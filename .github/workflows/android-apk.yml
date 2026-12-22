@@ -6,7 +6,7 @@ name: 打包 APK
 on:
   # push:
   #   branches: [main]
-  #   paths-ignore: ['docs/**', '*.md', 'tools/blender/**']
+  #   paths-ignore: ['docs/**', '*.md', 'tools/blender/**', 'tests/**']
   workflow_dispatch:
 permissions:
   contents: write

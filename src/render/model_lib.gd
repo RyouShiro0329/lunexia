@@ -7,11 +7,11 @@ static var _piv: Dictionary = {}
 static var _obj := 0
 
 static func mesh(name: String) -> Mesh:
-	return load("res://assets/models/%s.res" % name)
+	return load(ModelPaths.path(name))
 
 static func pivot(name: String) -> Vector3:
 	if _piv.is_empty():
-		_piv = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/pivots.json"))
+		_piv = JSON.parse_string(FileAccess.get_file_as_string(ModelPaths.PIVOTS))
 	var p: Array = _piv.get(name, [0, 0, 0])
 	return Vector3(p[0], p[1], p[2])
 
