@@ -1,11 +1,12 @@
-# 自動打包 Android 版 APK：main 有更新就重新打包，用固定金鑰簽章，放到 GitHub 的「apk-latest」發行版。
+# 打包 Android 版 APK：用固定金鑰簽章，放到 GitHub 的「apk-latest」發行版。
 # 下載位置：倉庫頁面 → Releases → apk-latest → lunexia.apk（倉庫是私人的，要登入 GitHub 才下載得到）。
 # 版本號每次加一，所以新版可以直接覆蓋安裝，存檔保留。金鑰見 android-key.yml。
 name: 打包 APK
+# 目前只能手動執行（Actions → 打包 APK → Run workflow）。要改回每次推送自動打包，把下面三行的註解拿掉。
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '*.md', 'tools/blender/**']
+  # push:
+  #   branches: [main]
+  #   paths-ignore: ['docs/**', '*.md', 'tools/blender/**']
   workflow_dispatch:
 permissions:
   contents: write

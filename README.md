@@ -14,7 +14,7 @@
 ## 自動流程（GitHub Actions）
 
 - **檢查**：每次推送都會檢查腳本能否編譯，並用每種武器各跑一場自動對戰。
-- **打包 APK**：`main` 有更新就自動打包 Android 版，放到 Releases 的 `apk-latest`。第一次使用前要先在倉庫的 Settings → Secrets and variables → Actions 建一個 `ANDROID_KEY_PASSWORD`（自己取的長密碼，至少 12 個字元），再到 Actions 手動執行一次「產生 APK 簽章金鑰」。
+- **打包 APK**：目前要手動執行（Actions → 打包 APK → Run workflow），打包好的 Android 版放到 Releases 的 `apk-latest`。第一次使用前要先在倉庫的 Settings → Secrets and variables → Actions 建一個 `ANDROID_KEY_PASSWORD`（自己取的長密碼，至少 12 個字元），再到 Actions 手動執行一次「產生 APK 簽章金鑰」。
 - 倉庫是私人的，APK 要登入 GitHub 才下載得到。
 
 ## 資料夾
