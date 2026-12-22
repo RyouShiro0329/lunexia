@@ -154,5 +154,5 @@ func _settings() -> void:
 	_row([_button("調整按鍵位置與大小", func(): request_layout_edit.emit())])
 	_body.add_child(_label("操作：左下搖桿移動，拖曳畫面轉鏡頭。攻擊鍵點一下是輕擊，按住蓄力、放開才砍下重擊；拿弓時按住拉弓、放開射出；輕弩與魔石步槍點一下射擊或裝填。格擋鍵按住防禦，在敵人打到的瞬間按下是完美格擋。", UiTheme.DIM))
 	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵翻滾、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
-	_body.add_child(_label("版本 %s" % Game.VERSION, UiTheme.DIM))
+	_body.add_child(_label("版本 v%s" % Game.VERSION, UiTheme.DIM))
 	_row([_button("重置進度（等級、點數、技能歸零）", func(): Game.reset_progress(); _refresh())])
