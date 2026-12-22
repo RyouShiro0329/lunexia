@@ -7,6 +7,13 @@
 3. **輸入**（`src/core/player_input.gd`、`src/ui/touch_controls.gd`）：每名玩家一個 `PlayerInput`，只記「按住了什麼」和短暫的按鍵緩衝。
 4. **顯示**（`src/render/`、`src/ui/`、`shaders/`）：只讀規則層的狀態來畫。
 
+## 遊戲內更新
+
+1. 打包時除了 APK，還產生 `game.pck`（整份遊戲資料）與 `update.json`（版本、大小、檢查碼），由 `tools/build_update.sh` 負責。
+2. `src/core/updater.gd` 在標題畫面比對版本。按「更新」後下載，大小與檢查碼都對才留下。
+3. `src/core/boot.gd` 在下次開機時掛上 `game.pck`。它是第一個自動載入，掛載寫在 `_init()`，所以連 `Game`、`Sfx` 都會是新版。
+4. 更新包有問題，或連續兩次沒開到標題畫面，就丟掉它並退回 APK 內建的版本。存檔在別的檔案，不受影響。
+
 ## 為四人連線預留的設計
 
 - 玩家是陣列 `GameWorld.players`，上限 `Game.MAX_PLAYERS`（4）。沒有「唯一的玩家」這種全域變數。

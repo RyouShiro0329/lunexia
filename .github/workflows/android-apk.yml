@@ -1,5 +1,6 @@
 # 打包 Android 版 APK：用固定金鑰簽章，放到 GitHub 的「apk-latest」發行版。
-# 下載位置：倉庫頁面 → Releases → apk-latest → lunexia.apk（倉庫是私人的，要登入 GitHub 才下載得到）。
+# 發行版放在 src/core/updater.gd 的 REPO 那個公開倉庫，手機不用登入就能下載。那裡不是這個倉庫時，要先建一個 RELEASE_TOKEN（步驟見 README.md）。
+# 同一個發行版還有 game.pck 與 update.json，給遊戲內更新用（src/core/updater.gd、src/core/boot.gd）。
 # 顯示的版本是 v 加三位數（取自 src/core/game.gd）；內部的打包編號（version/code）每次加一，所以新版可以直接覆蓋安裝，存檔保留。金鑰見 android-key.yml。
 name: 打包 APK
 # 目前只能手動執行（Actions → 打包 APK → Run workflow）。要改回每次推送自動打包，把下面三行的註解拿掉。
@@ -20,6 +21,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 確認放得上發行版
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          REPO=$(sed -n 's/^const REPO := "\(.*\)"/\1/p' src/core/updater.gd)
+          [ -n "$REPO" ] || { echo "::error::讀不到 updater.gd 的 REPO"; exit 1; }
+          if [ "$REPO" != "$GITHUB_REPOSITORY" ] && [ -z "$TOKEN" ]; then
+            echo "::error::還沒有 RELEASE_TOKEN，放不上 $REPO（建立步驟見 README.md）"; exit 1
+          fi
+          echo "REPO=$REPO" >> $GITHUB_ENV
       - name: 取出簽章金鑰
         env:
           PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -72,17 +84,19 @@ jobs:
           godot --headless --export-release Android "$RUNNER_TEMP/lunexia.apk" 2>&1 | tee "$RUNNER_TEMP/export.log"
           test -s "$RUNNER_TEMP/lunexia.apk" || { echo "::error::沒有產生 APK"; exit 1; }
           "$ANDROID_SDK_ROOT"/build-tools/$(ls "$ANDROID_SDK_ROOT"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$RUNNER_TEMP/lunexia.apk" | head -3
+          tools/build_update.sh "$RUNNER_TEMP"
           echo "CODE=$CODE" >> $GITHUB_ENV
           echo "VER=$VER" >> $GITHUB_ENV
       - name: 放到發行版 apk-latest
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest "$RUNNER_TEMP/lunexia.apk" apk_version.json --target "$GITHUB_SHA" --prerelease \
+          gh release delete apk-latest --repo "$REPO" --yes --cleanup-tag || true
+          gh release create apk-latest --repo "$REPO" --prerelease \
+            "$RUNNER_TEMP/lunexia.apk" "$RUNNER_TEMP/game.pck" "$RUNNER_TEMP/update.json" \
             --title "露涅希亞 Android 版 $VER（自動打包，第 $CODE 版）" \
-            --notes "main 的 ${GITHUB_SHA::7} 自動打包。用固定金鑰簽章，可以直接覆蓋安裝舊版，存檔保留。"
+            --notes "手機第一次安裝請下載 lunexia.apk。之後有新版，遊戲的標題畫面會提示，按「更新」就好，存檔保留。"
       - name: 清掉金鑰
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/k.enc"

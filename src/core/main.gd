@@ -16,6 +16,7 @@ var menu: Menu
 var bag_btn: Button
 var title: Control
 var over: Control
+var update_bar: UpdateBar
 var playing := false
 var _orbit := 0.0
 var _fps_t := 0.0
@@ -59,6 +60,8 @@ func _ready() -> void:
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
+	update_bar = UpdateBar.new()
+	ui.add_child(update_bar)
 	world.float_text.connect(hud.add_float)
 	world.finished.connect(_on_finished)
 	world.player_event.connect(_on_player_event)
@@ -68,12 +71,20 @@ func _ready() -> void:
 	cam.step(0.0, player, view.cam, 0.0, true)
 	_layout()
 	_show_title()
+	update_bar.updater.check()
+	_confirm_boot()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev"):
 			var d: Node = load("res://tests/dev_driver.gd").new()
 			d.main = self
 			d.arg = a
 			add_child(d)
+
+## 標題畫面真的畫出來幾格了，才算這份更新能用
+func _confirm_boot() -> void:
+	for i in 10:
+		await get_tree().process_frame
+	Updater.confirm_boot()
 
 # ---------- 版面 ----------
 func _layout() -> void:
@@ -89,6 +100,7 @@ func _layout() -> void:
 	view.short_px = int(Game.settings.px)
 	view.fit(_area)
 	hud.fs = _fs
+	update_bar.layout(_area, _fs)
 	touch.layout(_area, _fs)
 	bag_btn.size = Vector2(_fs * 4.2, _fs * 2.6)
 	bag_btn.position = Vector2(_area.x - bag_btn.size.x - 8 * u, 8 * u)
@@ -131,6 +143,7 @@ func _overlay(head: String, lines: Array, buttons: Array) -> Control:
 		btn.pressed.connect(b[1])
 		row.add_child(btn)
 	ui.add_child(c)
+	update_bar.show_on_top()
 	return c
 
 func _show_title() -> void:
@@ -144,6 +157,7 @@ func _show_title() -> void:
 		[["全螢幕開始", func(): _start(true)], ["直接開始", func(): _start(false)]])
 
 func _start(full: bool) -> void:
+	update_bar.allowed = false
 	if full:
 		_fullscreen()
 	if title != null:
