@@ -1,5 +1,7 @@
 # 露涅希亞 Lunexia
 
+參與開發的 AI 請先讀 `AGENTS.md`。
+
 像素風第三人稱動作遊戲，用 Godot 4.4 製作。3D 模型即時渲染成像素畫，畫風沿用 Abendrot 的定案規格。
 
 世界觀依照小說《露涅希亞》的正典。目前是試玩版：北大陸氏族聯盟的針葉林獵場、六頭污染野豬、六種武器加盾、背包、能力點與技能。
@@ -21,23 +23,25 @@
 
 | 資料夾 | 內容 |
 |---|---|
-| `assets/` | 模型（由腳本產生）與像素字型 |
+| `assets/models/` | 模型（由腳本產生），分成 `player/` 玩家、`boar/` 野豬、`weapons/` 武器與彈藥、`scenery/` 樹石草木 |
+| `assets/fonts/` | 像素字型 Fusion Pixel 12px 與授權檔（SIL OFL 1.1） |
 | `shaders/` | 畫風著色器：物件、編號通道、地面、草、粒子、後製描邊 |
 | `scenes/` | 進入場景 |
 | `src/core/` | 進入點、全域狀態與存檔、音效、玩家輸入 |
 | `src/data/` | 資料表：武器、物品、技能與能力、玩家進度 |
-| `src/render/` | 像素畫布、模型庫、關節人偶、跟隨鏡頭 |
+| `src/render/` | 像素畫布、模型庫與模型路徑表、關節人偶、跟隨鏡頭 |
 | `src/world/` | 遊戲世界（規則推進）、森林關卡 |
 | `src/actors/` | 玩家角色、玩家姿勢、敵人介面、野豬 |
 | `src/combat/` | 投射物、粒子特效 |
 | `src/ui/` | 介面外觀、觸控按鍵、戰鬥資訊、選單 |
-| `tools/` | Blender 建模腳本、模型匯入、建置與測試腳本 |
-| `docs/` | 架構說明 |
+| `tools/` | Blender 建模腳本、模型匯入、建置與檢查腳本 |
+| `tests/` | 自動對戰與截圖劇本 |
+| `docs/` | 開發規則、現況與交接、架構、世界觀對照 |
 
 ## 常見的修改
 
 - 加武器或調數值：`src/data/weapons.gd`。
 - 加技能、調升級曲線：`src/data/skills.gd`。
 - 加物品、調補給量：`src/data/items.gd`。
-- 改模型：改 `tools/blender/models.py`，執行它，再執行 `godot --headless -s tools/import_models.gd`。
+- 改模型：改 `tools/blender/models.py`，執行它，再執行 `godot --headless -s tools/import_models.gd`。新模型要先在 `src/render/model_paths.gd` 登記放哪個資料夾。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.reset()` 生成。

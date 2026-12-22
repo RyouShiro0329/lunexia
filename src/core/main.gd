@@ -70,7 +70,7 @@ func _ready() -> void:
 	_show_title()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev"):
-			var d: Node = load("res://tools/dev_driver.gd").new()
+			var d: Node = load("res://tests/dev_driver.gd").new()
 			d.main = self
 			d.arg = a
 			add_child(d)

@@ -1,5 +1,5 @@
 extends SceneTree
-# 把 tools/blender/out_models.json 轉成 assets/models/*.res
+# 把 tools/blender/out_models.json 轉成 assets/models/<分類>/*.res，分類表在 src/render/model_paths.gd
 # 用法：godot --headless -s tools/import_models.gd
 const PAL := {
 	"skin": 0xc99a72, "cloth": 0xb29a62, "hood": 0x4f6146, "hose": 0x5d5246, "leather": 0x80583a, "leatherdk": 0x4a3626,
@@ -12,7 +12,10 @@ func _init() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/blender/out_models.json"))
 	var keys: Array = data["keys"]
 	var piv: Dictionary = data["piv"]
-	DirAccess.make_dir_recursive_absolute("res://assets/models")
+	for name in data["parts"]:      # 先確認每個模型都有登記，免得匯入到一半才停
+		if ModelPaths.path(name) == "":
+			quit(1)
+			return
 	for name in data["parts"]:
 		var b := Marshalls.base64_to_raw(data["parts"][name])
 		var nv := b.decode_u32(0)
@@ -50,9 +53,11 @@ func _init() -> void:
 		arr[Mesh.ARRAY_INDEX] = idx
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		var err := ResourceSaver.save(m, "res://assets/models/%s.res" % name)
+		var path := ModelPaths.path(name)
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		var err := ResourceSaver.save(m, path)
 		print(name, " ", nv, " verts ", ni / 3, " tris ", "ok" if err == OK else "ERR %d" % err)
-	var f := FileAccess.open("res://assets/models/pivots.json", FileAccess.WRITE)
+	var f := FileAccess.open(ModelPaths.PIVOTS, FileAccess.WRITE)
 	f.store_string(JSON.stringify(piv))
 	f.close()
 	quit()
