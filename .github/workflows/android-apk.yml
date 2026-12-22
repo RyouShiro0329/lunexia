@@ -14,8 +14,9 @@ permissions:
 concurrency:
   group: android-apk
   cancel-in-progress: true
+# 不要取名 GODOT：tools/ 的腳本用 GODOT 指定執行檔位置
 env:
-  GODOT: 4.4.1
+  GODOT_VERSION: 4.4.1
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -48,21 +49,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot-cache
-          key: godot-${{ env.GODOT }}-android
+          key: godot-${{ env.GODOT_VERSION }}-android
       - name: 下載 Godot 與 Android 範本
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -e
           mkdir -p ~/godot-cache && cd ~/godot-cache
-          B=https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable
-          curl -sSfL -o g.zip $B/Godot_v$GODOT-stable_linux.x86_64.zip && unzip -q g.zip && rm g.zip
-          curl -sSfL -o t.tpz $B/Godot_v$GODOT-stable_export_templates.tpz
+          B=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION-stable
+          curl -sSfL -o g.zip $B/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip && unzip -q g.zip && rm g.zip
+          curl -sSfL -o t.tpz $B/Godot_v$GODOT_VERSION-stable_export_templates.tpz
           unzip -q -j t.tpz templates/version.txt templates/android_release.apk templates/android_debug.apk && rm t.tpz
       - name: 安裝 Godot
         run: |
           set -e
-          sudo cp ~/godot-cache/Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
-          T=~/.local/share/godot/export_templates/$GODOT.stable
+          sudo cp ~/godot-cache/Godot_v$GODOT_VERSION-stable_linux.x86_64 /usr/local/bin/godot
+          T=~/.local/share/godot/export_templates/$GODOT_VERSION.stable
           mkdir -p $T && cp ~/godot-cache/version.txt ~/godot-cache/android_*.apk $T/
           mkdir -p ~/.config/godot
           for f in editor_settings-4.tres editor_settings-4.4.tres; do
