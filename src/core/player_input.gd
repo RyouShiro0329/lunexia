@@ -1,0 +1,22 @@
+class_name PlayerInput
+## 一名玩家這一格的操作。本機玩家由 LocalInput 填，之後連線玩家由網路填。
+## 只放「按住了什麼」和短暫的按鍵緩衝，方便日後原樣傳送。
+
+var move := Vector2.ZERO     ## x 向右、y 向前，相對於 cam_yaw
+var cam_yaw := 0.0
+var attack := false          ## 攻擊鍵是否按住
+var block := false           ## 格擋鍵是否按住
+var roll := 0.0              ## 以下三個是按下後保留的緩衝秒數
+var item := 0.0
+var swap := 0.0
+
+func tick(dt: float) -> void:
+	roll = maxf(0.0, roll - dt)
+	item = maxf(0.0, item - dt)
+	swap = maxf(0.0, swap - dt)
+
+## 把搖桿方向轉成世界座標的 (x, z)
+func world_move() -> Vector2:
+	var s := sin(cam_yaw)
+	var c := cos(cam_yaw)
+	return Vector2(s * move.y - c * move.x, c * move.y + s * move.x)

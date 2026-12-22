@@ -1,0 +1,6 @@
+.godot/
+export/
+android/
+apk_version.json
+*.translation
+tools/blender/__pycache__/

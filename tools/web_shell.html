@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>露涅希亞 Lunexia</title>
+<meta name="claude:search" content="露涅希亞 Lunexia，用 Godot 製作、手機可玩的像素風第三人稱動作遊戲試玩版。玩家是冒險者，在北大陸的針葉林裡討伐污染野豬，可以用長劍、短劍、打刀、盾、短弓、輕弩與魔石步槍，有長按蓄力重擊、格擋與完美格擋反擊、翻滾、耐力、背包、能力點與技能。畫面是 3D 即時渲染成像素畫，有描邊與網點。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#16130f;color:#efe6cc;font:16px/1.5 sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#status{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:16px;background:#16130f}
+#status b{font-size:28px;font-weight:400;color:#f0c04c}#bar{width:220px;height:10px;background:#3a342a}#bar i{display:block;height:100%;width:0;background:#b9b48c}
+</style></head><body>
+<canvas id="canvas" tabindex="0" aria-label="遊戲畫面"></canvas>
+<div id="status"><b>露涅希亞</b><span id="msg">載入中</span><div id="bar"><i></i></div></div>
+<script>
+// 引擎與資料包以 gzip 存放，下載後在瀏覽器裡解壓，流量約為原本的四分之一
+const rawFetch = window.fetch.bind(window);
+const PACKED = { 'index.wasm': ['index.wasm.bin', 'application/wasm'], 'index.pck': ['index.pck.bin', 'application/octet-stream'] };
+window.fetch = async (url, opts) => {
+  const name = String(url).split('/').pop().split('?')[0];
+  if (!PACKED[name]) return rawFetch(url, opts);
+  const r = await rawFetch(String(url).replace(name, PACKED[name][0]), opts);
+  if (!r.ok) return r;
+  return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { status: 200, headers: { 'Content-Type': PACKED[name][1] } });
+};
+</script>
+<script src="index.js"></script>
+<script>
+const msg = document.getElementById('msg'), bar = document.querySelector('#bar i'), status = document.getElementById('status');
+const TOTAL = __TOTAL__;
+const engine = new Engine({ executable: 'index', mainPack: 'index.pck', canvas: document.getElementById('canvas'), canvasResizePolicy: 2, focusCanvas: true, args: [], unloadAfterInit: true });
+engine.startGame({ onProgress: (cur) => { bar.style.width = Math.min(100, Math.round(cur / TOTAL * 100)) + '%'; } })
+  .then(() => { status.remove(); })
+  .catch((e) => { msg.textContent = '載入失敗：' + (e && e.message ? e.message : e); console.error(e); });
+</script></body></html>

@@ -1,0 +1,40 @@
+# 每次推送都檢查：腳本能不能編譯、六種武器各跑一場自動對戰有沒有錯誤。
+name: 檢查
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+env:
+  GODOT: 4.4.1
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 快取 Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT }}-linux
+      - name: 下載 Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          curl -sSfL -o g.zip https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable/Godot_v$GODOT-stable_linux.x86_64.zip
+          unzip -q g.zip && rm g.zip
+      - name: 安裝 Godot
+        run: sudo cp ~/godot-cache/Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
+      - name: 匯入資源
+        run: godot --headless --import >/dev/null 2>&1 || true
+      - name: 腳本檢查
+        run: tools/check.sh
+      - name: 自動對戰
+        run: |
+          set -e
+          for m in sword greatsword dao dagger bow crossbow musket; do
+            out=$(timeout 300 godot --headless --fixed-fps 30 -- --dev=fight=$m 2>&1 || true)
+            echo "$out" | grep -E "RESULT|EVENTS" || { echo "::error::$m 沒有跑完"; exit 1; }
+            if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::$m 對戰中有腳本錯誤"; exit 1; fi
+          done
