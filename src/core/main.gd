@@ -140,7 +140,7 @@ func _show_title() -> void:
 	touch.visible = false
 	hud.visible = false
 	bag_btn.visible = false
-	title = _overlay("露涅希亞", ["Lunexia　試玩版 %s" % Game.VERSION, "北大陸，氏族聯盟的針葉林獵場。冒險者公會委託：討伐六頭污染野豬。攻擊鍵點一下輕擊，按住蓄力、放開重擊；格擋鍵抓準時機可以反擊。背包裡可以換武器、分配能力點與學技能。"],
+	title = _overlay("露涅希亞", ["Lunexia　試玩版 v%s" % Game.VERSION, "北大陸，氏族聯盟的針葉林獵場。冒險者公會委託：討伐六頭污染野豬。攻擊鍵點一下輕擊，按住蓄力、放開重擊；格擋鍵抓準時機可以反擊。背包裡可以換武器、分配能力點與學技能。"],
 		[["全螢幕開始", func(): _start(true)], ["直接開始", func(): _start(false)]])
 
 func _start(full: bool) -> void:
