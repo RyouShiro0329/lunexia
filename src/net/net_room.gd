@@ -3,7 +3,8 @@ extends Node
 ## 多人連線。原則：
 ## 1. 每個人只決定自己的角色；自己有沒有被打中由自己的畫面判斷，網路慢也不會覺得冤枉。
 ## 2. 敵人由房主推進，其他人播放收到的狀態。最早進房的人是房主，他離開就換下一位接手。
-## 3. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
+## 3. 雇來的同伴由房主推進，跟著房主的狀態一起送，其他人只播放。
+## 4. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
 
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
@@ -17,7 +18,7 @@ var world
 var link := NetTransport.new()
 var code := ""
 var joined := 0.0                ## 進房時間，用來決定誰是房主
-var peers := {}                  ## 對方 -> {j, actor, buf, ev, at, name}
+var peers := {}                  ## 對方 -> {j, actor, buf, ev, name, off, slots, crew：同伴編號 -> {actor, buf, slots}}
 var clock := 0.0
 var _send := 0.0
 var _ev: Array = []              ## 自己最近的事件：[編號, 時刻, 內容…]
@@ -69,6 +70,8 @@ func _drop(k: String) -> void:
 		var a = peers[k].actor
 		if a != null:
 			world.remove_player(a)
+		for c in peers[k].crew.values():      # 他雇的人跟著他走
+			world.remove_player(c.actor)
 		peers.erase(k)
 
 func label() -> String:
@@ -123,6 +126,7 @@ func _elect() -> void:
 		_snap.clear()
 		main.hud.banner("你現在是房主", 2.0)
 	elif was and not _host:
+		world.remove_buddies()
 		for e in world.enemies:
 			e.ghost = true
 
@@ -131,16 +135,17 @@ func _state() -> Dictionary:
 	var p: PlayerActor = world.players[0]
 	while _ev.size() > 0 and clock - _ev[0][1] > EVENT_KEEP:
 		_ev.pop_front()
-	var a: Dictionary = p.atk if p.state == "atk" else {}
 	var d := {
 		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
-		"p": [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.profile.shield_on) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)],
+		"p": _pose(p),
 		"s": [p.profile.slots[0], p.profile.slots[1], p.profile.active],
 		"v": _ev.map(func(e): return [e[0]] + e.slice(2)),
 	}
-	if not a.is_empty():
-		d["a"] = [a.anim, a.dur, a.a0, a.a1, int(a.get("heavy", false)), int(a.get("blunt", false))]
+	if p.state == "atk":
+		d["a"] = _swing(p)
 	if _host:
+		if not world.buddies.is_empty():
+			d["b"] = world.buddies.map(func(b): return [b.me.cid, _pose(b.me), b.me.profile.active, _swing(b.me) if b.me.state == "atk" else null])
 		d["e"] = _enemies()
 		var q: Quest = world.quest
 		d["q"] = [q.stage, q.count, world.kills]
@@ -150,6 +155,13 @@ func _state() -> Dictionary:
 				mask |= 1 << e.id
 		d["k"] = mask
 	return d
+
+func _pose(p: PlayerActor) -> Array:
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.profile.shield_on) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+
+func _swing(p: PlayerActor) -> Array:
+	var a := p.atk
+	return [a.anim, a.dur, a.a0, a.a1, int(a.get("heavy", false)), int(a.get("blunt", false))]
 
 func _enemies() -> Array:
 	var l: Array = []
@@ -198,14 +210,15 @@ func dirty_quest() -> void:
 func _receive(k: String, d: Dictionary) -> void:
 	var fresh: bool = not peers.has(k)
 	if fresh:
-		if world.players.size() - world.buddies.size() >= Game.MAX_PLAYERS:
+		if peers.size() + 1 >= Game.MAX_PLAYERS:
 			return
+		world.make_room()
 		var pf := PlayerProfile.new()
 		pf.name = str(d.get("n", "旅人")).left(12)
 		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
 		a.remote = true
 		a.tag = pf.name
-		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "slots": ""}
+		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "slots": "", "crew": {}}
 		main.hud.banner("%s 加入了" % pf.name, 2.0)
 	var o: Dictionary = peers[k]
 	o.j = float(d.get("j", 0.0))
@@ -214,13 +227,8 @@ func _receive(k: String, d: Dictionary) -> void:
 	var off := clock - c
 	o.off = off if fresh or absf(off - o.off) > 1.0 else (off if off < o.off else lerpf(o.off, off, 0.02))
 	if d.get("p") is Array and d.p.size() >= 16:
-		o.buf.append({"t": c + o.off, "p": d.p, "a": d.get("a")})
-		if o.buf.size() > 12:
-			o.buf.pop_front()
-		if fresh:
-			var a: PlayerActor = o.actor
-			a.pos = Vector2(d.p[0], d.p[1]) * 0.01
-			a.warp()
+		_push(o, c + o.off, d.p, d.get("a"))
+	_sync_crew(o, d.get("b", []) if _is_host_peer(k) else [], c + o.off)
 	var sl := JSON.stringify(d.get("s", []))
 	if sl != o.slots and d.get("s") is Array and d.s.size() == 3 and Weapons.DEFS.has(d.s[0]) and Weapons.DEFS.has(d.s[1]):
 		o.slots = sl
@@ -254,6 +262,38 @@ func _receive(k: String, d: Dictionary) -> void:
 					e.root().visible = false
 		if d.get("q") is Array:
 			_sync_quest(d.q)
+
+## 收下一筆姿勢。第一筆直接站到那裡
+func _push(o: Dictionary, t: float, p: Array, a) -> void:
+	if o.buf.is_empty():
+		o.actor.pos = Vector2(p[0], p[1]) * 0.01
+		o.actor.warp()
+	o.buf.append({"t": t, "p": p, "a": a})
+	if o.buf.size() > 12:
+		o.buf.pop_front()
+
+## 房主雇的同伴：有新的就加，名單上沒有的就收掉
+func _sync_crew(o: Dictionary, l, t: float) -> void:
+	var seen := {}
+	if l is Array:
+		for b in l:
+			if not (b is Array and b.size() >= 4 and Companions.DEFS.has(b[0]) and b[1] is Array and b[1].size() >= 16):
+				continue
+			seen[b[0]] = true
+			if not o.crew.has(b[0]):
+				var n: PlayerActor = world.make_companion(b[0])
+				n.remote = true
+				o.crew[b[0]] = {"actor": n, "buf": []}
+			var c: Dictionary = o.crew[b[0]]
+			_push(c, t, b[1], b[3])
+			var pf: PlayerProfile = c.actor.profile
+			if pf.active != clampi(int(b[2]), 0, 1):
+				pf.active = clampi(int(b[2]), 0, 1)
+				pf.changed.emit()
+	for id in o.crew.keys():
+		if not seen.has(id):
+			world.remove_player(o.crew[id].actor)
+			o.crew.erase(id)
 
 func _is_host_peer(k: String) -> bool:
 	for q in peers:
@@ -300,6 +340,8 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	for k in peers:
 		if peers[k].actor == p:
 			o = peers[k]
+		elif p.bot and peers[k].crew.has(p.cid) and peers[k].crew[p.cid].actor == p:
+			o = peers[k].crew[p.cid]
 	if o == null or o.buf.is_empty():
 		return
 	var at := clock - LAG

@@ -5,7 +5,7 @@ PV=dict(hips=(0,11,0),torso=(0,13,0),head=(0,21.5,0),armUL=(6,19.6,0),armUR=(-6,
  legUL=(2.3,11,0),legUR=(-2.3,11,0),legLL=(2.3,6.4,0),legLR=(-2.3,6.4,0),footL=(2.3,2,0),footR=(-2.3,2,0))
 def part(pre,name,v,pv=None,**k):
     p=pv or PV[name]; PIV[pre+name]=[q*U for q in p]; mesh(pre+name,v,U,PIV[pre+name],**k)
-def bend(pre,name,v,pv,L,**k):      # 會隨骨鏈彎曲的布料、頭髮、尾巴：由掛點往下長 L 格
+def bend(pre,name,v,pv,L,**k):      # 會隨骨鏈彎曲的布料、頭髮：由掛點往下長 L 格
     PIV[pre+name]=[q*U for q in pv]; mesh(pre+name,v,U,(0,0,0),**k); BEND[pre+name]=L*U
 SK=shade([0xf4cfae,0xf4cfae,0xeec4a1]); SKD=c(0xd9a383); LINE=c(0x33232e)
 LEA=shade([0x6b4632,0x7a523b,0x5a3a2a]); LEAD=shade([0x3d2922,0x49322a,0x33211c]); GOLD=shade([0xd9ab4e,0xe9c56c,0xb98a38]); STEEL=shade([0x8b9ab4,0x9dabc3,0x7787a4]); STH=c(0xc9d3e2)
@@ -249,7 +249,7 @@ def maggie(pre='m_'):
         v=V(); v.box(a,b,11,16,-2,1,SK,1); v.box(a,b,10,14,-2,2,LEA,1); v.box(a,b,13,14,-2,2,GOLD,1); part(pre,'armL'+n,v)
         v=V(); v.box(a,b,9,12,-2,1,LEAD,1); v.box(a,b,8,9,-1,1,SK); part(pre,'hand'+n,v)
     HC=[0x7d4d2b,0xa56d3b,0xc78f50,0xe2b36f,0xf3d296,0xfde9bd]; ht=hairtone(HC,.32,.18); hb=hairtone(HC,.35,.6); HB=ramp(HC)
-    hd,eo,ec=face(pre,(0x4d4178,0x7d6bb0,0xb3a3dc),c(HC[1]),blush=0xf2a296,girl=True)
+    BLUE=(0x1c4a8c,0x2f86dc,0x8fd2ff); hd,eo,ec=face(pre,BLUE,c(HC[1]),blush=0xf2a296,girl=True)      # 正典：平時湛藍，戰鬥狀態轉紫
     hv=V(); hv.ell(0,28.6,-.9,7.0,6.4,6.4,lambda x,y,z:HB(.42+.2*math.sin(x*1.7+z)+.05*(y-28)),p=2.3); hv.cut(lambda x,y,z:(z>=2 and y<31) or (z>=-1 and y<24) or y<22)
     for i,x in enumerate((-6.2,-4.2,-2.1,0,2.1,4.2,6.2)): hv.lock((x*.5,34,-1),(x*1.12,32,-8.6),(x*1.1,22.5-(i%2),-6.6),2.3,1.3,hb)
     for _ in range(2):                                                                               # 髮束之間的小缺口補平，否則頭頂每一階都是一排鋸齒
@@ -281,21 +281,15 @@ def maggie(pre='m_'):
                 if y>L-4 and (st%2==0) and y>L-1-(st%3): continue
                 v.set(x,-1-y,z,HB(.46+.22*math.sin(x*1.35+.25*math.sin(y*.6))+.22*math.exp(-((y-3)/2.2)**2)-.012*y+rr.uniform(-.04,.04)))
     bend(pre,'hairB',v,(0,25.5,-5.8),L)
-    for s,n in((1,'L'),(-1,'R')):                                                                   # 貓耳
-        v=V()
-        for y in range(0,7):
-            w=3.2-y*.46
-            for x in range(-4,4):
-                if abs(x+.5+s*-.0-(s*y*.18))>w: continue
-                v.set(x,y,-1,HB(.42+.05*y if y<5 else .12)); v.set(x,y,0,(c(0xe9a79c) if abs(x+.5-(s*y*.18))<w-1.1 and y<5 else HB(.6 if y<5 else .15)))
-        p=(s*4.6,33.2,-.5); PIV[pre+'ear'+n]=[q*U for q in p]; mesh(pre+'ear'+n,v,U,(0,0,0))
-    v=V(); L=17                                                                                      # 尾巴
-    for y in range(L):
-        r=1.0 if y<2 else (1.55 if y<L-3 else 1.2 if y<L-1 else .7)
-        for x in range(-2,2):
-            for z in range(-2,2):
-                if math.hypot(x+.5,z+.5)<=r+.25: v.set(x,-1-y,z,HB(.10 if y in(5,6,10,11) else (.92 if y>L-4 else .5+.1*math.sin(x+z))))
-    bend(pre,'tail',v,(0,12.2,-3.2),L)
+    TO={tuple(c(a)):c(b,g) for a,b,g in zip(BLUE,(0x4a1f86,0x9440ea,0xd9a2ff),(0,1,1))}                # 戰鬥狀態：紫瞳、耳朵略尖（CHR-10-3-5）。遊戲在拿起武器時換上
+    eb=V(); eb.d={k:TO.get(tuple(cc),cc) for k,cc in eo.d.items()}
+    PIV[pre+'eyeb']=PIV[pre+'head']; mesh(pre+'eyeb',eb,U,PIV[pre+'head'],ao=0,soft=0,edge=0)
+    v=V()
+    for s in(-1,1):
+        for k,(x,y,z) in enumerate(((7,25,0),(8,26,0),(9,28,-1))):
+            for a in range(2 if k<2 else 1):
+                for b in range(2 if k<2 else 1): v.set(x if s>0 else -1-x,y+a,z-b,c(0xd9a186 if a==0 and k<2 else 0xf3cbb0))
+    PIV[pre+'earb']=PIV[pre+'head']; mesh(pre+'earb',v,U,PIV[pre+'head'])
 # ============================================================ 村民：同一副骨架換髮型、衣服與配件
 def villager(pre,shirt,over,legs,hair,style,iris,apron=None,skirt=False,wide=0,brow=None):
     """style：beard 絡腮鬍短髮、bun 挽髻、hat 草帽白鬍"""

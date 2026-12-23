@@ -72,10 +72,13 @@ func _ready() -> void:
 	menu.request_fullscreen.connect(_fullscreen)
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
 	menu.request_title.connect(func(): menu.visible = false; _show_title())
+	menu.request_buddy.connect(_set_buddy)
 	pack_page = PackPage.new()
 	pack_page.quest = world.quest
 	pack_page.done.connect(_on_packed)
 	board_page = BoardPage.new()
+	board_page.world = world
+	board_page.request_buddy.connect(_set_buddy)
 	board_page.closed.connect(func(): touch.enabled = true)
 	board_page.picked.connect(_on_picked)
 	act_btn = _btn("補給處", _act)
@@ -83,6 +86,7 @@ func _ready() -> void:
 	ui.add_child(act_btn)
 	ui.add_child(pack_page)
 	ui.add_child(board_page)
+	touch.ordered.connect(func(what): Sfx.play("ui"); world.order(what))
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
 	update_bar = UpdateBar.new()
@@ -305,7 +309,8 @@ func _show_title() -> void:
 
 ## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
 func _title_scene() -> void:
-	if world.buddies.is_empty():
+	if world.buddy_of("maggie") == null:
+		world.remove_buddies()
 		world.add_buddy()
 	world.net = null
 	var c: Vector2 = world.forest.camp
@@ -436,7 +441,7 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	_home = Village.inside(player.pos)
 	hud.zone("廢礦坑" if inside else ("獵場村" if _home else "針葉林獵場"))
 	if world.buddies.size() > 0 and saved.is_empty():
-		world.buddies[0].say_once("start", "先看公告欄。挑一件我們做得完的。")
+		world.buddies[0].say("start")
 
 func _fullscreen() -> void:
 	var w := get_window()
@@ -456,11 +461,11 @@ func _open_menu() -> void:
 func _at_stall() -> bool:
 	return pack_page.visible or board_page.visible
 
-## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
+## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的
 func _spot() -> String:
 	if player.pos.distance_to(Village.COUNTER) < 2.2:
 		return "pack"
-	if world.net == null and player.pos.distance_to(Village.BOARD) < 2.6:
+	if player.pos.distance_to(Village.BOARD) < 2.6:
 		return "board"
 	return ""
 
@@ -468,6 +473,17 @@ func _act() -> void:
 	match _spot():
 		"pack": _open_pack()
 		"board": _open_board()
+
+## 單人時要不要麥琪同行。改了馬上生效
+func _set_buddy(on: bool) -> void:
+	Game.set_setting("buddy", on)
+	if not playing or world.net != null or on == (world.buddy_of("maggie") != null):
+		return
+	if on:
+		world.add_buddy()
+		world.buddies[-1].follow_warp(player.pos, player.yaw)
+	else:
+		world.remove_buddy("maggie")
 
 func _open_board() -> void:
 	touch.release_all()

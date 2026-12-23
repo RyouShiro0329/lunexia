@@ -28,6 +28,8 @@ var players: Array = []          ## PlayerActor，最多 Game.MAX_PLAYERS
 var buddies: Array = []          ## Buddy：操作同伴的電腦
 var _smoke_t := 0.0
 var folk: Array = []             ## 村民
+var _said := {}                  ## 同伴這趟說過哪些提醒
+var _ack := 0.0                  ## 上次回應指令的時刻
 var enemies: Array = []          ## Enemy
 var time := 0.0
 var kills := 0
@@ -131,16 +133,18 @@ func reset() -> void:
 	_over = false
 	_hold = 0.0
 	_slow = 0.0
+	_said.clear()
+	_ack = 0.0
 	cave.open_chest(0.0)
 	quest.reset()
+	for b in buddies:
+		b.supply()
 	for f in folk:
 		f.reset()
 	if net == null or net.is_host():
 		spawn_all()
 	for i in players.size():
 		if is_local(players[i]):
-			if players[i].bot:
-				players[i].profile.set_supplies({"arrow": 60, "bandage": 3})      # 同伴自己準備
 			players[i].ult = 100.0
 			players[i].respawn(forest.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
 	rift.clear()
@@ -352,22 +356,113 @@ func banner(text: String, secs: float = 3.0) -> void:
 func talk(who: String, text: String) -> void:
 	spoke.emit(who, text)
 
-## 加入同伴麥琪
-func add_buddy() -> PlayerActor:
+# ---------- 同伴 ----------
+## 同伴的角色：武器與造型照 Companions 的資料
+func make_companion(id: String) -> PlayerActor:
+	var d: Dictionary = Companions.DEFS[id]
 	var pf := PlayerProfile.new()
-	pf.name = "麥琪"
-	pf.slots = ["dagger", "bow"]
+	pf.name = d.name
+	pf.slots = d.slots.duplicate()
 	pf.active = 0
 	pf.shield_on = false
-	var p := add_player(pf, PlayerInput.new(), "maggie")
-	p.tag = "麥琪"
-	buddies.append(Buddy.new(self, p, players[0]))
+	var p := add_player(pf, PlayerInput.new(), d.who)
+	p.tag = d.name
+	p.bot = true
+	p.cid = id
 	return p
 
-func remove_buddies() -> void:
+## 加入一名由電腦操作的同伴，跟著第一位玩家
+func add_buddy(id: String = "maggie") -> PlayerActor:
+	var p := make_companion(id)
+	var b := Buddy.new(self, p, players[0], id)
+	buddies.append(b)
+	b.supply()
+	return p
+
+func buddy_of(id: String) -> Buddy:
 	for b in buddies:
+		if b.me.cid == id:
+			return b
+	return null
+
+func remove_buddy(id: String) -> void:
+	var b := buddy_of(id)
+	if b != null:
+		buddies.erase(b)
 		remove_player(b.me)
-	buddies.clear()
+
+## 全部離隊。雇來的人還沒出過門就退錢
+func remove_buddies() -> void:
+	while not buddies.is_empty():
+		dismiss(buddies[-1].me.cid)
+
+## 這個村民是不是正跟著隊伍（包括別人雇的）
+func hired(pre: String) -> bool:
+	for p in players:
+		if p.cid != "" and Companions.DEFS[p.cid].folk == pre:
+			return true
+	return false
+
+## 為什麼不能雇，可以雇就回傳空字串
+func hire_block(id: String) -> String:
+	if net != null and not net.is_host():
+		return "只有房主能雇人"
+	if players.size() >= Game.MAX_PLAYERS:
+		return "隊伍滿了"
+	if players[0].profile.coin < Companions.DEFS[id].price:
+		return "錢不夠"
+	return ""
+
+## 付錢雇一趟
+func hire(id: String) -> bool:
+	if buddy_of(id) != null or hire_block(id) != "":
+		return false
+	players[0].profile.coin -= Companions.DEFS[id].price
+	add_buddy(id)
+	var b := buddy_of(id)
+	b.follow_warp(players[0].pos, players[0].yaw)
+	b.say("start")
+	Game.save_soon()
+	return true
+
+## 請雇來的人回去。還沒出過大門，或是把位子讓給真人時，錢全退
+func dismiss(id: String, seat: bool = false) -> void:
+	var b := buddy_of(id)
+	if b == null:
+		return
+	var price: int = Companions.DEFS[id].price
+	if price > 0 and (seat or not b.went):
+		players[0].profile.coin += price
+		Game.save_soon()
+	remove_buddy(id)
+
+## 真人要進來但隊伍滿了：後雇的先讓位
+func make_room() -> void:
+	while players.size() >= Game.MAX_PLAYERS and not buddies.is_empty():
+		var p: PlayerActor = buddies[-1].me
+		banner("%s把位子讓出來，先回村了" % p.tag, 3.0)
+		dismiss(p.cid, true)
+
+## 對所有同伴下指令：follow、attack、hold
+func order(what: String) -> void:
+	for b in buddies:
+		b.command(what)
+	if time - _ack > 2.0 or _ack == 0.0:      # 連按時不要一直回話
+		for b in buddies:
+			if b.me.alive():
+				_ack = maxf(time, 0.01)
+				b.say(what)
+				break
+
+## 路上的提醒，每句一趟只說一次。由排在前面、醒著、而且有這句台詞的同伴來說
+func remark(id: String) -> void:
+	if _said.has(id):
+		return
+	for b in buddies:
+		if b.me.alive() and b.def.say.has(id):
+			_said[id] = true
+			b.say(id)
+			return
 
 func on_dodge(p) -> void:
 	if p.dodge_t > 0.0:
@@ -412,12 +507,12 @@ func on_enemy_killed(e, killer) -> void:
 func on_player_dead(p) -> void:
 	if p.bot:
 		p.down_t = 9.0
-		banner("麥琪倒下了，靠近她可以扶她起來", 3.0)
+		banner("%s倒下了，靠過去可以扶起來" % p.tag, 3.0)
 		return
 	player_event.emit(p, "dead")
 	p.down_t = 16.0
 	for o in players:
-		if o.alive() and not o.bot:
+		if o.alive() and (not o.bot or net != null):      # 連線時雇來的人還站著，就有機會被扶起來
 			return
 	if not _over:
 		_over = true

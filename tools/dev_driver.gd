@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
+## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
 
 var main
 var arg := ""
@@ -49,6 +49,8 @@ func _ready() -> void:
 		"trip": await _trip()
 		"sound": await _sound()
 		"icon": await _icon()
+		"crew": _crew()
+		"party": await _party()
 		"stall": await _stall()
 		"hud": await _hud()
 		"iairules": await _iai_rules()
@@ -862,7 +864,7 @@ func _resume() -> void:
 		var ok: bool = q.stage == mini(c[1], 2) if c[1] < 4 else q.stage == 4
 		ok = ok and body == (c[1] == 4) and q.count == c[2] and p.pos.distance_to(c[3]) < 1.5 and has_boss == (c[1] < 4) and w.kills >= 5 and main.world.cave.visible == (c[3].x > Cave.X0) and w.cave._gate.visible == (c[1] < 4) and w.buddies[0].me.pos.distance_to(p.pos) < 14.0
 		bad += 0 if ok else 1
-		print("  %s %s：階段 %d 位置 %s 頭目 %s 閘門 %s 目標 %s 計數 %d 討伐 %d 礦坑 %s 麥琪距離 %.1f" % ["通過" if ok else "失敗", c[0], q.stage, p.pos, has_boss, w.cave._gate.visible, q.marker(), q.count, w.kills, w.cave.visible, w.buddies[0].me.pos.distance_to(p.pos)])
+		print("  %s %s：階段 %d 位置 %s 頭目 %s 閘門 %s 目標 %s 計數 %d 討伐 %d 礦坑 %s 同伴距離 %.1f" % ["通過" if ok else "失敗", c[0], q.stage, p.pos, has_boss, w.cave._gate.visible, q.marker(), q.count, w.kills, w.cave.visible, w.buddies[0].me.pos.distance_to(p.pos)])
 	main._start(false)
 	# 手機的返回鍵：遊戲中叫出選單，再按一次關掉；公告欄開著就關公告欄
 	var steps: Array = []
@@ -966,6 +968,213 @@ func _stall() -> void:
 	await _save("stall_j")
 
 ## 遠征循環的規則：接委託、買賣、負重、剝取、倒下、回村、交付、存檔接續
+## 同伴的截圖：公告欄兩種頁面、指令選單、戰鬥中的麥琪與老獵人
+func _party() -> void:
+	var p: PlayerActor = main.player
+	var w: GameWorld = main.world
+	Game.settings.hints = Coach.TIPS.keys()
+	_stand(Village.BOARD + Vector2(0.4, 1.2), 0.0)
+	main._act()
+	main.board_page.tab = "crew"
+	main.board_page._build()
+	await _wait(0.4)
+	await _save("crew_solo")
+	main.board_page._close()
+	NetTransport.fake = true
+	w.net = main.net
+	w.remove_buddies()
+	p.profile.coin = 200
+	w.hire("hunter")
+	main._act()
+	await _wait(0.4)
+	await _save("crew_hire")
+	main.board_page._close()
+	w.net = null
+	w.add_buddy("maggie")
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	_stand(at, 0.0)
+	main.touch._open = 9.0
+	await _wait(0.6)
+	await _save("orders")
+	main.touch._open = 0.0
+	for e in w.enemies:
+		if e.pos.x < Cave.X0:
+			e.gone = true
+			e.state = "dead"
+	var e: Enemy = w.add_enemy(w.make_enemy("boar", at + Vector2(0.5, 7.0), 0))
+	e.max_hp = 9000.0
+	e.hp = 9000.0
+	e.target = p
+	e.set_state("stalk")
+	w.order("attack")
+	var done := {}
+	for i in 900:
+		await get_tree().process_frame
+		p.hp = p.profile.max_hp()
+		for b in w.buddies:
+			var k: String = b.me.cid
+			if not done.has(k) and (b.me.state == "draw" and b.me.draw_t > 0.8 if k == "hunter" else b.me.state == "atk" and b.me.body.eyeb.visible and b.me.pos.distance_to(e.pos) < 3.0):
+				done[k] = true
+				await _save("fight_" + k)
+				main.set_process(false)
+				var f: Vector2 = b.me.facing().rotated(0.6)
+				for o in w.players:      # 別人不要擋鏡頭
+					o.body.root.visible = o == b.me
+				_look_from(b.me.ground() + Vector3(f.x * 3.6, 1.5, f.y * 3.6), b.me.ground() + Vector3(0, 0.8, 0))
+				main.hud.visible = false
+				main.touch.visible = false
+				await _save("close_" + k)
+				main.hud.visible = true
+				main.touch.visible = true
+				for o in w.players:
+					o.body.root.visible = true
+				main.set_process(true)
+		if done.size() == 2:
+			break
+	print("RESULT 截圖 %s" % [done.keys()])
+
+## 同伴：跟隨、三種指令、弓手的打法、扶人、公告欄的開關、雇用與退錢
+func _crew() -> void:
+	var p: PlayerActor = main.player
+	var w: GameWorld = main.world
+	var n := [0, 0]
+	var ck := func(name: String, ok: bool, extra = "") -> void:
+		n[0 if ok else 1] += 1
+		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	var said: Array = []
+	w.spoke.connect(func(who, text): said.append([who, text]))
+	var stay := func(secs: float) -> void:      # 主角站著不動、不會死，時間往前走
+		for i in int(secs * 30.0):
+			p.hp = p.profile.max_hp()
+			main.input.move = Vector2.ZERO
+			_run(1)
+	var only := func(kind: String, at: Vector2, awake: bool) -> Enemy:      # 場上只留一隻
+		for e in w.enemies:
+			e.gone = true
+			e.state = "dead"
+		w._step_tiers(p)
+		var e: Enemy = w.add_enemy(w.make_enemy(kind, at, 0))
+		e.max_hp = 4000.0
+		e.hp = 4000.0
+		if awake:
+			e.target = p
+			e.set_state("stalk" if kind == "boar" else "circle")
+		return e
+	var leave := func(to: Vector2) -> void:      # 只有主角走開，同伴留在原地
+		p.pos = to
+		p.warp()
+	main.set_process(false)
+	var b: Buddy = w.buddies[0]
+	var m: PlayerActor = b.me
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	ck.call("單人預設麥琪同行", w.buddies.size() == 1 and m.cid == "maggie" and m.tag == "麥琪" and m.who == "maggie")
+	ck.call("平時藍眼，沒有貓耳與尾巴", m.body.eyeo.visible and not m.body.eyeb.visible and not m.body.earb.visible and m.body.ears.is_empty() and m.body.strands.size() == 2, "armed %s 眼 %s/%s 耳 %s 布料 %d" % [m.armed, m.body.eyeo.visible, m.body.eyec.visible, m.body.earb.visible, m.body.strands.size()])
+	# 跟緊
+	_stand(at, 0.0)
+	b.follow_warp(p.pos, 0.0)
+	var e: Enemy = only.call("boar", at + Vector2(0, 17), false)
+	stay.call(3.0)
+	ck.call("跟緊：遠處沒發現我們的敵人不去惹", e.hp == e.max_hp and m.pos.distance_to(p.pos) < 4.0, "離主角 %.1f" % m.pos.distance_to(p.pos))
+	e = only.call("boar", at + Vector2(0, 5), true)
+	stay.call(8.0)
+	ck.call("跟緊：靠過來的敵人會打", e.hp < e.max_hp, "扣了 %d" % (e.max_hp - e.hp))
+	ck.call("戰鬥狀態眼睛轉紫、耳朵略尖", m.armed and m.body.earb.visible and not m.body.eyeo.visible)
+	# 進攻
+	e = only.call("boar", at + Vector2(0, 14.5), false)
+	_stand(at, 0.0)
+	b.follow_warp(p.pos, 0.0)
+	said.clear()
+	w.order("attack")
+	ck.call("指令會回話", said.size() == 1 and said[0][0] == "麥琪", said)
+	w.order("attack")
+	ck.call("連按不會一直回話", said.size() == 1)
+	stay.call(0.1)
+	var first: bool = b._foe == e and e.state == "roam"
+	stay.call(8.0)
+	ck.call("進攻：主動去打還沒發現我們的敵人", first and e.hp < e.max_hp and b.order == "attack", "扣了 %d" % (e.max_hp - e.hp))
+	e.hp = 0.0
+	e.set_state("dead")
+	stay.call(4.0)
+	ck.call("進攻：打完自動回到跟緊", b.order == "follow")
+	# 守住
+	_stand(at, 0.0)
+	b.follow_warp(p.pos, 0.0)
+	var post := m.pos
+	w.order("hold")
+	leave.call(at + Vector2(0, -12.0))
+	stay.call(5.0)
+	ck.call("守住：主角走開也留在原地", m.pos.distance_to(post) < 1.6, "離原地 %.1f" % m.pos.distance_to(post))
+	e = only.call("boar", post + Vector2(0, 5), true)
+	stay.call(6.0)
+	ck.call("守住：打靠近的敵人", e.hp < e.max_hp)
+	e.hp = 0.0
+	e.set_state("dead")
+	stay.call(5.0)
+	ck.call("守住：打完回到原地", m.pos.distance_to(post) < 1.8, "離原地 %.1f" % m.pos.distance_to(post))
+	said.clear()
+	leave.call(Vector2(Forest.path_x(46.0), 46.0))
+	stay.call(8.0)
+	ck.call("守住：主角走太遠就跟上來", b.order == "follow" and m.pos.distance_to(p.pos) < 14.0 and said.size() == 1, "%s 離主角 %.1f" % [said, m.pos.distance_to(p.pos)])
+	# 倒下與扶起
+	_stand(at, 0.0)
+	b.follow_warp(p.pos, 0.0)
+	m._damage(900.0, Vector2(0, 1), true)
+	stay.call(0.5)
+	var fell := not m.alive()
+	_stand(m.pos + Vector2(0.8, 0), 0.0)
+	stay.call(2.5)
+	ck.call("同伴倒下，靠過去能扶起來", fell and m.alive())
+	# 公告欄的開關
+	_stand(Village.BOARD, 0.0)
+	main._act()
+	main.board_page.tab = "crew"
+	main.board_page._build()
+	main.board_page.request_buddy.emit(false)
+	ck.call("公告欄可以請麥琪留在村裡", w.buddies.is_empty() and w.players.size() == 1 and Game.settings.buddy == false)
+	main.board_page.request_buddy.emit(true)
+	ck.call("也可以再找她一起走", w.buddies.size() == 1 and w.buddy_of("maggie") != null and w.buddies[0].me.pos.distance_to(p.pos) < 3.0)
+	main.board_page._close()
+	# 雇用
+	w.remove_buddies()
+	p.profile.coin = 50
+	ck.call("錢不夠不能雇", not w.hire("hunter") and w.hire_block("hunter") == "錢不夠" and p.profile.coin == 50)
+	p.profile.coin = 100
+	var folk: Villager = w.folk.filter(func(f): return f.pre == "o_")[0]
+	_stand(Village.BOARD + Vector2(0.5, 1.0), 0.0)
+	ck.call("付錢雇老獵人", w.hire("hunter") and p.profile.coin == 40 and w.buddies.size() == 1 and not w.hire("hunter"))
+	stay.call(0.5)
+	ck.call("老獵人跟著走，村裡就看不到他", not folk.me.body.root.visible)
+	w.dismiss("hunter")
+	stay.call(0.2)
+	ck.call("出門前請他回去，錢全退", p.profile.coin == 100 and w.buddies.is_empty() and folk.me.body.root.visible)
+	w.hire("hunter")
+	b = w.buddies[0]
+	m = b.me
+	_stand(at, 0.0)
+	b.follow_warp(p.pos, 0.0)
+	# 弓手
+	e = only.call("boar", at + Vector2(0, 12), true)
+	var arrows: int = m.profile.count("arrow")
+	var near := 0.0
+	var shots := 0
+	for i in 12:
+		stay.call(1.0)
+		near += m.pos.distance_to(e.pos)
+	shots = arrows - m.profile.count("arrow")
+	ck.call("弓手放箭打中敵人", shots >= 3 and e.hp < e.max_hp, "射了 %d 箭，扣了 %d" % [shots, e.max_hp - e.hp])
+	ck.call("弓手保持距離", near / 12.0 > 4.0, "平均離敵人 %.1f 公尺" % (near / 12.0))
+	m.profile.set_supplies({})
+	stay.call(8.0)
+	ck.call("箭用完就換短劍", m.weapon_id() == "dagger")
+	w.dismiss("hunter")
+	ck.call("走過一趟才回去就不退錢", p.profile.coin == 40)
+	p.profile.coin = 100
+	_stand(Village.BOARD + Vector2(0.5, 1.0), 0.0)
+	w.hire("hunter")
+	main._show_title()
+	ck.call("還沒出門就離開房間也退錢，標題畫面換回麥琪", p.profile.coin == 100 and w.buddies.size() == 1 and w.buddies[0].me.cid == "maggie")
+	print("RESULT 通過 %d 失敗 %d" % n)
+
 ## App 圖示：了白的半身像。存成 assets/icon/ 底下的 fg.png（前景，透明底）、bg.png（底色）、icon.png（舊手機用的整張）
 func _icon() -> void:
 	var v := SubViewport.new()

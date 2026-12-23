@@ -4,6 +4,7 @@ class_name Villager
 var world
 var me: PlayerActor
 var name := ""
+var pre := ""                    ## 模型前綴，用來認出他是不是跟著出門了
 var lines: Array = []
 var _said := false
 var _yaw := 0.0
@@ -15,6 +16,7 @@ func _init(w, def: Array, i: int) -> void:
 	me.yaw = def[2]
 	_yaw = def[2]
 	name = def[3]
+	pre = def[0]
 	lines = def[4]
 	me.dir = me.facing()
 	me.hide_weapons()
@@ -28,7 +30,7 @@ func reset() -> void:
 func step(dt: float) -> void:
 	var p = world.players[0]
 	var d: float = p.pos.distance_to(me.pos)
-	if d > 40.0:
+	if d > 40.0 or world.hired(pre):      # 被雇走的人不會同時站在村裡
 		me.body.root.visible = false
 		return
 	me.body.root.visible = true

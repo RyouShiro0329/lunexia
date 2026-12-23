@@ -2,7 +2,7 @@
 
 第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。高解析場景搭配像素貼圖與方塊角色。
 
-世界觀依照小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行）或最多四人連線。
+世界觀依照小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，連線時房主可以在公告欄雇人補位。
 
 ## 怎麼開
 
@@ -30,12 +30,15 @@
 | `tools/check.sh` | 檢查腳本能否編譯 |
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
+| `godot --headless --fixed-fps 30 -- --dev=crew` | 逐條檢查同伴、指令與雇用 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、dagger、greatsword、bow、crossbow、musket） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
 | `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |
-| `tools/run_local.sh 200 -- --dev=tour`（或 cave、anim、foes、hud、perf） | 截圖、動作連拍、繪製量統計 |
+| `tools/run_local.sh 200 -- --dev=tour`（或 cave、anim、foes、hud、party、perf） | 截圖、動作連拍、繪製量統計 |
+
+同時跑好幾個測試時，每個要設不同的 `XDG_DATA_HOME`，否則會互相覆寫存檔而誤報失敗。
 
 ## 資料夾
 
@@ -44,7 +47,7 @@
 | `assets/` | 由腳本產生的模型、貼圖、礦坑資料，以及像素字型 |
 | `shaders/` | 角色、外框、場景、地面、礦坑、水、火、天空、特效、調色 |
 | `src/core/` | 進入點、全域狀態與存檔、音效介面、玩家輸入 |
-| `src/data/` | 資料表：武器、物品、技能與能力、玩家進度 |
+| `src/data/` | 資料表：武器、物品、技能與能力、同伴、玩家進度 |
 | `src/anim/` | 動作系統：反向運動學、腳步、揮砍、四足步態、布料 |
 | `src/actors/` | 玩家角色、同伴電腦、敵人（野豬、狼、蝙蝠、巨熊） |
 | `src/combat/` | 投射物、粒子、刀光、地面危險區、魔眼殘影 |
@@ -65,5 +68,5 @@
 - 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。
 - 改礦坑地形與擺設：`tools/art/cave.py`（地形公式在 `cave.c`），光影會一起重新烘焙。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.make_enemy()` 與 `spawn_all()` 登記，並在 `src/net/net_room.gd` 的 `KINDS`、`EST` 補上種類與狀態名稱。
-- 改麥琪的台詞：`src/world/quest.gd` 的 `_chat()` 與 `src/actors/buddy.gd`。
+- 加同伴、改同伴的台詞與價錢：`src/data/companions.gd`。什麼時候說話在 `src/world/quest.gd` 的 `_chat()`。
 - 改配樂：`tools/web/audio.js` 的 `SONG`，音符用 MIDI 編號、時間用十六分音符。

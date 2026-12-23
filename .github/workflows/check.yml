@@ -1,4 +1,4 @@
-# 每次推送都檢查：腳本能不能編譯、遊戲內更新、Android 版的聲音、七種武器各跑一場自動對戰、遠征規則、整條委託能不能走完、連線規則有沒有壞。
+# 每次推送都檢查：腳本能不能編譯、遊戲內更新、Android 版的聲音、七種武器各跑一場自動對戰、遠征規則、同伴與指令、整條委託能不能走完、連線規則有沒有壞。
 # 開 PR 時另外檢查：遊戲內容有改，版本號就要加一（版本沒變就不會發布）。
 name: 檢查
 on:
@@ -63,9 +63,9 @@ jobs:
             echo "$out" | grep -E "RESULT|EVENTS" || { echo "::error::$m 沒有跑完"; exit 1; }
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::$m 對戰中有腳本錯誤"; exit 1; fi
           done
-      - name: 遠征規則與存檔接續
+      - name: 遠征規則、存檔接續、同伴
         run: |
-          for m in "loop:RESULT 通過 [0-9]+ 失敗 0$" "resume:RESULT 失敗 0，"; do
+          for m in "loop:RESULT 通過 [0-9]+ 失敗 0$" "resume:RESULT 失敗 0，" "crew:RESULT 通過 [0-9]+ 失敗 0$"; do
             out=$(timeout 300 godot --headless --fixed-fps 30 -- --dev=${m%%:*} 2>&1 || true)
             echo "$out" | grep -E "RESULT|失敗 " || { echo "::error::${m%%:*} 沒有跑完"; exit 1; }
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi

@@ -8,6 +8,7 @@ const TIPS := {      # 名稱 -> [文字, 要圈起來的按鍵]
 	"eye": ["開魔眼，看得見敵人下一步會到哪裡", ["eye"]],
 	"ult": ["次元斬：按住蓄力，放開斬開整片範圍", ["ult"]],
 	"jump": ["跳躍能越過圍欄與倒木，空中按攻擊是下劈", ["jump"]],
+	"order": ["指揮同伴：跟緊、進攻、守住這裡", ["order"]],
 }
 var text := ""
 var marks: Array = []
@@ -71,11 +72,14 @@ func _pick(p: PlayerActor) -> String:
 			return "eye"
 	elif near > 20.0 and not _done("jump") and p.state == "run" and p.world.time > 20.0:
 		return "jump"
+	elif near > 20.0 and not _done("order") and not p.world.buddies.is_empty() and not Village.inside(p.pos):
+		return "order"
 	return ""
 
 func _met(p: PlayerActor) -> bool:
 	match _now:
 		"move": return p.pos.distance_to(_from) > 3.0
+		"order": return p.world.buddies.is_empty() or p.world.buddies[0].order != "follow"
 		"attack": return _n >= 2
 		"guard":
 			if p.state in ["block", "roll"]:
