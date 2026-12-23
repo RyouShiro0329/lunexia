@@ -1,0 +1,535 @@
+class_name HeroAnim
+## 人形角色（玩家與同伴）每個狀態的姿勢。只讀 PlayerActor 的狀態，把結果寫進 Body.tg。
+
+const U := Body.U
+const RUN := 4.6
+
+static func v(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x, y, z) * U
+
+static func apply(p: PlayerActor, dt: float) -> void:
+	var b: Body = p.body
+	var g := b.tg
+	var s: String = p.state
+	var t: float = p.t
+	var style: String = p.style()
+	var ry: float = b.root.rotation.y
+	var vn: Vector2 = p.vnow
+	var spd := vn.length()
+	var vel := Vector3(vn.x, 0, vn.y)
+	var at: Vector3 = b.root.position
+	var time: float = p.world.time + p.index * 1.7
+	var clip := s
+	var blend := 0.13
+	var feet := "stand"             # stand 站立跨步、free 由姿勢指定
+	var wl := Vector2(2.4, 0.5) * U
+	var wr := Vector2(-2.4, -0.7) * U
+	var thr := 0.10
+	var stp := 0.17
+	var fl := Vector3.ZERO          # free 時的腳（根空間）
+	var fr := Vector3.ZERO
+	var pl := 0.0
+	var pr := 0.0
+	var look := false
+	# 加減速與轉彎的傾斜
+	var fw := Vector2(sin(ry), cos(ry))
+	var vf := vn.dot(fw)
+	var vs := vn.dot(Vector2(fw.y, -fw.x))
+	var acc := (vn - p.vprev) / maxf(dt, 0.004)
+	p.vprev = vn
+	var k8 := 1.0 - exp(-8.0 * dt)
+	b.lean.x = lerpf(b.lean.x, clampf(acc.dot(fw) * 0.011, -0.30, 0.26), k8)
+	b.lean.y = lerpf(b.lean.y, clampf(-p.turn * spd * 0.055, -0.38, 0.38), k8)
+	b.spin = 0.0
+	match s:
+		"idle", "run", "block", "draw", "reload", "shot", "ready":
+			_loco(p, b, g, style, spd, vf, vs, time, dt)
+			clip = "loco_" + style
+			look = true
+			blend = 0.16
+			if style != "none":
+				wl = Vector2(2.7, -2.7) * U
+				wr = Vector2(-2.5, 2.7) * U
+				if p.has_shield() or style == "bow":
+					wl = Vector2(2.6, 2.7) * U
+					wr = Vector2(-2.7, -2.6) * U
+			if s == "block":
+				_block(p, g, style)
+				clip = "block"
+				blend = 0.07
+				if spd < 0.5:
+					wl = Vector2(2.9, 3.0) * U
+					wr = Vector2(-3.0, -3.0) * U
+			elif s == "ready":
+				var a: Dictionary = Weapons.heavy_attack(p.wdef(), maxi(1, p.charge_stage))
+				var f := Swings.sample(_name(a), 0.8, g)
+				g.r += v(sin(time * 47.0), cos(time * 53.0), 0) * 0.07 * (1.0 + p.charge_stage)
+				g.hp.y -= 0.02 * p.charge_stage
+				_left(g, style, p)
+				clip = "ready%d" % maxi(1, p.charge_stage)
+				blend = 0.2
+				look = false
+				wl = f[0]
+				wr = f[1]
+			elif s == "draw" or (s == "shot" and style == "bow"):
+				_bow(p, b, g, p.draw_t if s == "draw" else 0.0, s == "shot", t)
+				clip = "bow" if s == "draw" else "bowshot"
+				blend = 0.15 if s == "draw" else 0.04
+				look = false
+				if spd < 0.5:
+					wl = Vector2(2.0, 3.4) * U
+					wr = Vector2(-2.6, -3.0) * U
+			elif s == "shot":
+				_gun(p, b, g, t)
+				clip = "gun"
+				blend = 0.05
+				look = false
+			elif s == "reload":
+				var u := sin(t * 9.0)
+				g.tr = IK.eul(20, 6, 0)
+				g.ne = IK.eul(22, -4, 0)
+				g.r = v(-3.6, 1.6, 6.2)
+				g.rq = IK.aim(Vector3(0.62, 0.62, 0.45), Vector3(-0.3, 0.7, -0.6))
+				g.l = v(1.2 + u * 1.2, 4.6 + u * 2.2, 7.4)
+				clip = "reload"
+				look = false
+		"atk":
+			var a: Dictionary = p.atk
+			var nm := _name(a)
+			var k := Swings.axis(t, a)
+			var f := Swings.sample(nm, k, g)
+			if nm == "bash":
+				_bash(g, k)
+			else:
+				_left(g, style, p)
+				if nm == "l3":
+					b.spin = TAU * smoothstep(0.85, 1.95, k)
+				if k > 2.45:      # 收招時融回備戰姿勢
+					var r := Pose.new()
+					_loco(p, b, r, style, spd, vf, vs, time, 0.0)
+					g.mix(r, smoothstep(2.45, 3.0, k))
+			if style == "dg":      # 短劍動作幅度小
+				g.hp *= 0.8
+			clip = "atk%d" % p.combo_n
+			blend = minf(0.12, a.a0 * 0.75)
+			wl = f[0]
+			wr = f[1]
+			thr = 0.07
+			stp = 0.11
+			if k >= 1.95 and not p.stomp:
+				p.stomp = true
+				b.sqv -= 1.5 if a.get("heavy", false) else 0.7
+		"roll":
+			var u := clampf(t / PlayerActor.ROLL_T, 0.0, 1.0)
+			var e := smoothstep(0.02, 0.86, u)
+			var tuck := smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.72, 1.0, u))
+			g.hr = Quaternion(Vector3.RIGHT, e * TAU)
+			g.hp = Vector3(0, -0.13 * tuck + 0.30 * sin(PI * clampf(u / 0.9, 0.0, 1.0)), 0.02)
+			g.tr = IK.eul(52 * tuck, 0, 0)
+			g.ne = IK.eul(34 * tuck, 0, 0)
+			g.r = v(-4.6, -1.0, 6.4).lerp(v(-7, -1, 2), 1.0 - tuck)
+			g.l = v(4.6, -1.0, 6.4).lerp(v(7, -1, 2), 1.0 - tuck)
+			g.rq = IK.aim(Vector3(-0.3, -0.1, -0.95), Vector3.UP)
+			clip = "roll"
+			blend = 0.06
+			feet = "free"
+			b.frame(g)
+			fl = b.H * v(2.3, lerpf(-9.6, -5.4, tuck), lerpf(1.0, 4.6, tuck))
+			fr = b.H * v(-2.3, lerpf(-9.6, -6.2, tuck), lerpf(-1.0, 3.6, tuck))
+			pl = e * TAU
+			pr = e * TAU
+			if u > 0.82:
+				feet = "stand"
+				g.hr = IK.eul(14 * (1.0 - u) / 0.18, 0, 0)
+				clip = "rollend"
+		"air":
+			var up := clampf(p.vy / 6.0, -1.0, 1.0)
+			var rise := smoothstep(-0.35, 0.5, up)
+			g.hp = v(0, 0.4, 0)
+			g.hr = IK.eul(lerpf(2, 10, rise) + 6.0 * clampf(spd / RUN, 0, 1), 0, 0)
+			g.tr = IK.eul(lerpf(12, -4, rise), 0, 0)
+			g.ne = IK.eul(lerpf(16, -10, rise), 0, 0)
+			g.r = v(lerpf(-9.4, -7.8, rise), lerpf(5.0, 1.0, rise), lerpf(2.0, 3.0, rise))
+			g.l = v(lerpf(9.4, 7.4, rise), lerpf(5.6, 3.6, rise), lerpf(1.0, 4.0, rise))
+			g.rq = IK.aim(Vector3(-0.45, 0.25, -0.85), Vector3.UP)
+			g.lq = IK.aim(Vector3(0.3, 0.5, 0.8), Vector3.UP)
+			feet = "free"
+			fl = v(2.3, lerpf(0.6, 4.2, rise), lerpf(-1.2, 3.4, rise))
+			fr = v(-2.4, lerpf(1.6, 0.2, rise), lerpf(1.8, -3.4, rise))
+			pl = lerpf(0.5, 0.35, rise)
+			pr = lerpf(0.3, 0.9, rise)
+			clip = "air"
+			blend = 0.1
+		"climb", "mantle":
+			_climb(p, b, g, t)
+			feet = "free"
+			var c: float = p.cph
+			if s == "climb":
+				fl = v(3.0, 3.6 + 2.6 * sin(c), 5.4)
+				fr = v(-3.0, 3.6 - 2.6 * sin(c), 5.4)
+				pl = -0.5
+				pr = -0.5
+				blend = 0.14
+			else:
+				var u := clampf(t / PlayerActor.MANTLE_T, 0.0, 1.0)
+				fl = v(2.4, lerpf(2.0, 0.2, u) + 7.0 * sin(PI * clampf(u * 1.4, 0, 1)), lerpf(4.0, 1.0, u))
+				fr = v(-2.4, lerpf(0.0, 0.2, u) + 6.0 * sin(PI * clampf(u * 1.4 - 0.4, 0, 1)), lerpf(3.0, -1.0, u))
+				blend = 0.1
+		"hurt":
+			var u := sin(clampf(t / 0.4, 0.0, 1.0) * PI)
+			_loco(p, b, g, style, 0.0, 0.0, 0.0, time, dt)
+			g.hp += v(0, -1.6 * u, -1.8 * u)
+			g.tr = g.tr * IK.eul(-16 * u, 10 * u, 6 * u)
+			g.ne = IK.eul(-14 * u, -12 * u, 0)
+			g.r += v(-2.5, 1.5, -2.0) * u
+			g.l += v(3.0, 3.0, -1.5) * u
+			b.shut = maxf(b.shut, 0.05) if t < 0.3 else b.shut
+			wl = Vector2(2.9, 1.0) * U
+			wr = Vector2(-2.7, -3.6) * U
+			clip = "hurt"
+			blend = 0.05
+		"down", "dead":
+			var fly := smoothstep(0.0, 0.26, t)
+			var up := smoothstep(0.70, 1.05, t) if s == "down" else 0.0
+			var arc := sin(PI * clampf(t / 0.3, 0.0, 1.0))
+			var lie := fly * (1.0 - up)
+			g.hr = IK.eul(-84 * lie, 0, 6 * lie)
+			g.hp = Vector3(0, -0.345 * lie + 0.20 * arc - 0.12 * sin(PI * up), -0.10 * lie)
+			g.tr = IK.eul(lerpf(10, -6, fly) + 30 * sin(PI * up), 4, 0)
+			g.ne = IK.eul(-6 * lie + 10 * sin(PI * up), 14 * lie, 0)
+			g.r = v(-8.4, 3.6 * lie, 2.0).lerp(v(-6.4, -0.8, 3.0), up)
+			g.l = v(8.8, 4.6 * lie, 1.2).lerp(v(6.4, -0.8, 3.0), up)
+			g.rq = IK.aim(Vector3(-0.9, 0.1, 0.4), Vector3(0, 0, 1))
+			b.shut = maxf(b.shut, 0.05) if t < 0.65 or s == "dead" else b.shut
+			feet = "free" if up < 0.35 else "stand"
+			fl = v(3.0, 1.2 + 5.0 * arc, lerpf(1.0, 9.6, fly))
+			fr = v(-2.6, 0.6 + 3.0 * arc + 4.0 * lie * (1.0 if s == "down" else 0.0), lerpf(-1.0, 6.4, fly))
+			pl = -0.7 * lie
+			pr = -0.4 * lie
+			clip = s + ("up" if up > 0.0 else "")
+			blend = 0.09
+		"iai":
+			if p.iai_p == 0:
+				_iai_stance(p, b, g, p.iai_c, time)
+				wl = Vector2(3.4, -5.4) * U
+				wr = Vector2(-2.6, 4.8) * U
+				clip = "iai"
+				blend = 0.16
+			else:
+				_iai_noto(p, b, g, t, time)
+				wl = Vector2(2.8, 4.6) * U
+				wr = Vector2(-2.8, -4.4) * U
+				clip = "iai_out" if t < 0.40 else "iai_in"
+				blend = 0.01 if t < 0.40 else 0.20
+		"heal":
+			var u := sin(t * 11.0)
+			g.hp = v(0, -4.6, -0.4)
+			g.hr = IK.eul(6, -6, 0)
+			g.tr = IK.eul(20, 8, 0)
+			g.ne = IK.eul(20, 14, 0)
+			g.l = v(3.4, 1.6, 7.6)
+			g.r = v(1.6 + 1.6 * u, 2.6 + 1.4 * cos(t * 11.0), 8.2)
+			g.rq = IK.aim(Vector3(-0.4, -0.6, 0.6), Vector3.UP)
+			wl = Vector2(2.6, 4.6) * U
+			wr = Vector2(-2.6, -4.2) * U
+			clip = "heal"
+			blend = 0.18
+		"carve":      # 蹲低，左手按住屍體，右手的小刀來回割
+			var u := sin(t * 8.0)
+			g.hp = v(0, -5.4, -1.2)
+			g.hr = IK.eul(10, -8, 0)
+			g.tr = IK.eul(38, 10, 0)
+			g.ne = IK.eul(16, 4, 0)
+			g.l = v(3.0, -2.2, 9.4)
+			g.r = v(-1.2 + 1.8 * u, -2.6 + 0.6 * cos(t * 16.0), 9.6)
+			g.rq = IK.aim(Vector3(0.7, -0.5, 0.5), Vector3.UP)
+			wl = Vector2(2.6, 5.0) * U
+			wr = Vector2(-2.6, -4.6) * U
+			clip = "carve"
+			blend = 0.18
+			look = false
+	# 看向目標：頭轉過去，身體不動
+	var lk := Vector2.ZERO
+	if look and p.look_at != Vector3.ZERO:
+		var d: Vector3 = p.look_at - (at + Vector3(0, 1.1, 0))
+		var h := Vector2(d.x, d.z)
+		if h.length() > 0.5:
+			var body_yaw := (g.hr * g.tr).get_euler().y
+			lk.x = clampf(angle_difference(ry + body_yaw, atan2(h.x, h.y)), -1.15, 1.15)
+			lk.y = clampf(-atan2(d.y, h.length()), -0.5, 0.45)
+	p.lk = p.lk.lerp(lk, 1.0 - exp(-9.0 * dt))
+	if p.lk.length() > 0.01:
+		g.ne = Quaternion.from_euler(Vector3(p.lk.y, p.lk.x, 0)) * g.ne.slerp(Quaternion.IDENTITY, clampf(p.lk.length() * 2.0, 0.0, 0.8))
+	# 腳
+	var rp: Leg = b.legs[0]
+	var lp: Leg = b.legs[1]
+	if feet == "free":
+		var x := b.root.transform
+		var k := 1.0 - exp(-26.0 * dt)
+		rp.put(x * fr, ry, pr, k)
+		lp.put(x * fl, ry, pl, k)
+	elif spd > 0.55 and s in ["idle", "run", "block", "draw", "reload", "shot", "ready"]:
+		var f := 1.22 + 0.30 * spd
+		var beta := lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
+		var h := lerpf(0.05, 0.13, clampf(spd / RUN, 0.0, 1.0))
+		var kick := clampf(spd / RUN, 0.25, 1.0)
+		b.ph = fposmod(b.ph + f * dt, 1.0)
+		for l in b.legs:
+			l.base = Vector2(signf(l.s.x) * lerpf(2.2, 1.5, kick) * U, 0.0)
+			l.cycle(dt, b.ph, beta, 1.0 / f, at, vel, ry, h, kick)
+			if l.landed:
+				b.sqv -= 0.28 * kick
+				p.on_step(l.p)
+	else:
+		b.ph = 0.0 if lp.t < rp.t else 0.5
+		rp.stand(dt, at, vel, ry, wr, -0.16, lp.down or lp.t > 0.6, thr, stp)
+		lp.stand(dt, at, vel, ry, wl, 0.16, rp.down or rp.t > 0.6, thr, stp)
+	b.apply(dt, clip, blend)
+
+static func _name(a: Dictionary) -> String:
+	return a.get("anim", "l1")
+
+## 走、跑、站立（含備戰）的上半身與骨盆
+static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, vf: float, vs: float, time: float, _dt: float) -> void:
+	var m := clampf(spd / RUN, 0.0, 1.0)
+	var mv := smoothstep(0.12, 0.6, m)
+	var fi := b.ph * TAU
+	var c := cos(fi)
+	var beta := lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
+	var br := sin(time * 1.8)
+	var back := -1.0 if vf < -0.3 else 1.0
+	# 骨盆
+	var bob := -lerpf(0.012, 0.034, m) * cos(2.0 * (fi - PI * beta)) * mv
+	g.hp = Vector3(sin(time * 0.6) * 0.010 * (1.0 - mv) + 0.012 * sin(fi - PI * beta) * mv, bob - 0.045 * mv + br * 0.0035 * (1.0 - mv), 0.0)
+	var pitch := lerpf(1.5 + br, 9.0 * back, mv) + rad_to_deg(b.lean.x)
+	g.hr = IK.eul(pitch, -15.0 * m * c * mv, 3.0 * sin(fi) * m + rad_to_deg(b.lean.y) * 0.7)
+	g.tr = IK.eul(lerpf(2.0 + 1.6 * br, 7.0, mv), 24.0 * m * c * mv, rad_to_deg(b.lean.y) * 0.3)
+	g.ne = IK.eul(-lerpf(1.0, 13.0, mv) - rad_to_deg(b.lean.x) * 0.6, -9.0 * m * c * mv + (1.0 - mv) * 16.0 * sin(time * 0.37) * sin(time * 0.23), -rad_to_deg(b.lean.y) * 0.6)
+	g.rp = Vector3(-0.55, -0.1, -1.0)
+	g.lp = Vector3(0.55, -0.1, -1.0)
+	g.rq = IK.aim(Vector3(0.1, -0.2, 0.97), Vector3.UP)
+	g.lq = g.rq
+	# 空手：跑步時手肘彎、前後擺；站著時垂在身側
+	var kr := (c + 1.0) * 0.5
+	var arc := 2.2 * (1.0 - c * c)
+	var run_r := v(lerpf(-8.0, -4.4, kr), lerpf(-0.8, 1.8, kr) - arc, lerpf(-4.8, 7.0, kr))
+	var run_l := v(lerpf(4.4, 8.0, kr), lerpf(1.8, -0.8, kr) - arc, lerpf(7.0, -4.8, kr))
+	var idle_r := v(-7.4 - 0.1 * br, -2.3 + 0.12 * br, 1.2)
+	var idle_l := v(7.4 + 0.1 * br, -2.3 + 0.12 * br, 1.2)
+	if p.holster_side == "hip" and style == "none":
+		idle_l = v(6.6, -1.0 + 0.1 * br, 4.6)       # 左手扶著刀鞘
+		run_l = run_l.lerp(v(6.8, -0.6, 2.2), 0.45)
+	g.r = idle_r.lerp(run_r, mv)
+	g.l = idle_l.lerp(run_l, mv)
+	match style:
+		"2h":
+			var r0 := v(-0.4, 1.7 + 0.15 * br, 7.3)
+			var d0 := Vector3(0.05, 0.50, 0.86)
+			var r1 := v(-8.0, -0.9 + 0.4 * c, -1.0 + 1.0 * c)
+			g.r = r0.lerp(r1, mv)
+			g.rq = IK.aim(d0, Vector3.UP).slerp(IK.aim(Vector3(-0.30, -0.06 + 0.05 * c, -0.95), Vector3.UP), mv)
+			if mv < 0.99:
+				var on := g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.2 * U
+				g.l = on.lerp(g.l, mv)
+			g.tr = g.tr * IK.eul(0, -10 * (1.0 - mv), 0)
+			g.ne = IK.eul(0, 10 * (1.0 - mv), 0) * g.ne
+			g.hp.y -= 0.045 * (1.0 - mv)
+		"gs":
+			var bounce := 0.5 * c * mv
+			g.r = v(-6.6, 3.2 + 0.15 * br + bounce, 4.0)
+			g.rq = IK.aim(Vector3(-0.24, 0.62 + 0.02 * bounce, -0.75), Vector3(0.1, -0.7, -0.6))
+			g.l = (g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 6.0 * U).lerp(g.l, mv * 0.85)
+			g.hp.y -= 0.04 * (1.0 - mv)
+		"1h", "dg":
+			var low := style == "dg"
+			g.r = v(-6.0, 0.6 + 0.15 * br, 5.8).lerp(v(-7.8, -0.6, 0.6 + 2.4 * c), mv)
+			g.rq = IK.aim(Vector3(0.22, 0.50, 0.84), Vector3.UP).slerp(IK.aim(Vector3(-0.12, 0.12, 0.98 if low else -0.98), Vector3.UP), mv)
+			if low:
+				g.l = v(5.6, 1.4 + 0.15 * br, 6.0).lerp(v(7.6, 0.2, 0.6 - 2.4 * c), mv)
+				g.lq = IK.aim(Vector3(-0.3, 0.42, 0.86), Vector3.UP)
+				g.hp.y -= 0.06 * (1.0 - mv)
+				g.hr = g.hr * IK.eul(8 * (1.0 - mv), 0, 0)
+			elif not p.has_shield():
+				g.l = v(7.0, 0.4, 2.6).lerp(g.l, mv)
+			g.hp.y -= 0.03 * (1.0 - mv)
+		"bow":
+			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c), mv)
+			g.lq = IK.aim(Vector3(-0.35, 0.72, 0.60), Vector3(0, 0.5, -0.8))
+		"gun":
+			g.r = v(-5.0, 0.2, 3.4).lerp(v(-5.4, 0.4, 2.4 + c), mv)
+			g.rq = IK.aim(Vector3(0.62, 0.42, 0.66), Vector3(-0.3, 0.9, -0.3))
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * 8.4 * U
+	if p.has_shield() and style != "none":
+		g.l = v(5.4, 1.9, 6.6).lerp(v(7.2, 0.8, 2.8 - 1.4 * c), mv)
+		g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.4), mv))
+		g.lp = Vector3(0.9, -0.2, -0.6)
+	# 收刀、拔刀：右手伸向刀柄
+	if p.sheath_t > 0.0:
+		var w := sin(PI * clampf(p.sheath_t / PlayerActor.SHEATH_T, 0.0, 1.0))
+		var to := v(4.4, 0.2, 5.8) if p.holster_side == "hip" else v(-6.4, 9.4, -2.0)
+		g.r = g.r.lerp(to, w)
+		g.rp = Vector3(-0.8, 0.2, -0.4)
+	if mv > 0.0:
+		g.hr = g.hr * IK.eul(0, 0, -clampf(vs * 2.0, -8.0, 8.0) * mv)
+
+## 居合：壓低重心、身體往刀鞘那側扭，右手握柄、左手扶鞘口，臉仍看著前方
+static func _iai_stance(p: PlayerActor, b: Body, g: Pose, c: float, time: float) -> void:
+	var j := c * 0.012
+	g.hp = v(0.4, -2.6 - 1.0 * c, -0.8) + Vector3(sin(time * 61.0), 0, cos(time * 53.0)) * j * 0.3
+	g.hr = IK.eul(13.0 + 3.0 * c, 20.0, 0)
+	g.tr = IK.eul(20.0 + 8.0 * c, 22.0 + 8.0 * c, -4.0)
+	g.ne = IK.eul(-26.0 - 6.0 * c, -40.0 - 6.0 * c, 4.0)
+	b.frame(g)
+	var h: Transform3D = b.H * p._hol["dao"].transform
+	g.r = b.chest(h * Vector3(0, 0, -0.03 - p.iai_d)) + Vector3(sin(time * 71.0), cos(time * 67.0), 0) * j
+	g.l = b.chest(h * Vector3(0.0, 0, 0.17))
+	g.rp = Vector3(-0.9, 0.35, 0.1)
+	g.lp = Vector3(0.9, 0.3, -0.7)
+
+## 斬完：單膝點地，刀先停在外側，再一寸一寸收進鞘裡
+static func _iai_noto(p: PlayerActor, b: Body, g: Pose, t: float, time: float) -> void:
+	var up := smoothstep(PlayerActor.IAI_CLICK + 0.28, PlayerActor.IAI_END, t)
+	var click := exp(-maxf(0.0, t - PlayerActor.IAI_SEAT) * 14.0) if t >= PlayerActor.IAI_SEAT else 0.0
+	g.hp = v(0, lerpf(-4.7, 0.0, up) - 0.5 * click, -0.4 * (1.0 - up))
+	g.hr = IK.eul(5.0 * (1.0 - up), 8.0, 0)
+	g.rp = Vector3(-0.9, 0.2, -0.3)
+	g.lp = Vector3(0.9, 0.2, -0.6)
+	if t < 0.40:      # 殘心
+		g.tr = IK.eul(12, -20, 0)
+		g.ne = IK.eul(10, 14, 0)
+		g.r = v(-9.6, 1.4 + 0.2 * sin(time * 3.0), 3.4)
+		g.rq = IK.aim(Vector3(-0.80, -0.18, 0.55), Vector3(0, 1, 0))
+		g.l = v(6.4, -0.6, 4.2)
+	else:
+		var s := 1.0 - up
+		g.tr = IK.eul(14.0 * s, 16.0 * s, 0)
+		g.ne = IK.eul((16.0 + 5.0 * click) * s, -14.0 * s, 0)
+		b.frame(g)
+		var h: Transform3D = b.H * p._hol["dao"].transform
+		g.r = b.chest(h * Vector3(0, 0, -0.03 - p.iai_d)).lerp(v(-7.4, -2.3, 1.2), up)
+		g.l = b.chest(h * Vector3(0.0, 0, 0.17)).lerp(v(6.6, -1.0, 4.6), up)
+		if t < PlayerActor.IAI_CLICK + 0.45:
+			b.shut = maxf(b.shut, 0.05)      # 閉著眼收刀
+
+## 盾面朝向 f 的方位（盾的模型面朝 +x）
+static func _shield(f: Vector3) -> Quaternion:
+	var x := f.normalized()
+	var z := Vector3.UP.cross(x)
+	if z.length_squared() < 1e-4:
+		z = Vector3.BACK
+	z = z.normalized()
+	return Basis(x, z.cross(x), z).get_rotation_quaternion()
+
+## 揮砍時的左手：雙手武器握著柄尾，單手武器當平衡
+static func _left(g: Pose, style: String, p: PlayerActor) -> void:
+	g.rp = Vector3(-0.8, -0.35, -0.6)
+	g.lp = Vector3(0.8, -0.35, -0.6)
+	if style == "2h" or style == "gs":
+		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * (4.2 if style == "2h" else 6.0) * U
+	elif p.has_shield():
+		g.l = v(6.0, 1.8, 4.6)
+		g.lq = _shield(Vector3(0.8, 0.1, 0.7))
+	else:
+		var y := g.tr.get_euler().y
+		g.l = v(7.6, 1.6, 2.6 - 6.0 * y)
+		g.lq = IK.aim(Vector3(0.1, 0.35, 0.9), Vector3.UP)
+
+static func _block(p: PlayerActor, g: Pose, style: String) -> void:
+	g.hp.y -= 0.06
+	g.hr = IK.eul(6, -4, 0)
+	g.tr = IK.eul(8, 6, 0)
+	g.ne = IK.eul(-8, -2, 0)
+	g.lp = Vector3(0.8, -0.5, -0.4)
+	g.rp = Vector3(-0.8, -0.5, -0.4)
+	var rc := p.recoil * 2.4
+	if p.has_shield():
+		g.tr = IK.eul(10, -14, 0)
+		g.ne = IK.eul(-8, 18, 0)
+		g.l = v(1.8, 4.4, 9.4 - rc)
+		g.lq = _shield(Vector3(0.05, 0.08, 1))
+		g.r = v(-7.6, 0.6, 0.6)
+		g.rq = IK.aim(Vector3(-0.1, 0.45, 0.88), Vector3.UP)
+	elif style == "dg":
+		g.r = v(-1.6, 4.8, 8.6 - rc)
+		g.rq = IK.aim(Vector3(0.72, 0.68, 0.1), Vector3(0, 0.1, -1))
+		g.l = v(1.6, 4.8, 8.2 - rc)
+		g.lq = IK.aim(Vector3(-0.72, 0.68, 0.1), Vector3(0, 0.1, -1))
+	elif style == "gs":
+		g.r = v(-4.2, 8.4, 6.8 - rc)
+		g.rq = IK.aim(Vector3(0.36, -0.92, 0.1), Vector3(0, 0, 1))
+		g.l = v(1.6, 2.6, 8.4 - rc)
+	else:
+		g.r = v(-6.0, 5.4, 7.0 - rc)
+		g.rq = IK.aim(Vector3(0.96, 0.26, 0.06), Vector3(0.1, -0.2, -1))
+		g.l = v(5.6, 7.6, 7.2 - rc) if style == "2h" else v(6.4, 2.0, 4.0)
+
+static func _bash(g: Pose, k: float) -> void:
+	var w := smoothstep(0.0, 0.9, k)
+	var sw := smoothstep(0.9, 1.7, k)
+	var rc := smoothstep(2.2, 3.0, k)
+	g.hr = IK.eul(12 * sw, lerpf(12 * w, -16, sw), 0)
+	g.hp = v(0, -2.0 * w, lerpf(-1.4, 3.0, sw) * (1.0 - rc))
+	g.tr = IK.eul(12 * sw, lerpf(26 * w, -22, sw), 0)
+	g.ne = IK.eul(-14 * sw, lerpf(-34 * w, 34, sw), 0)
+	g.l = v(4.4, 3.6, 5.0).lerp(v(1.0, 5.2, 11.4), sw).lerp(v(5.4, 1.9, 6.6), rc)
+	g.lq = _shield(Vector3(0.1, 0.12, 1))
+	g.r = v(-7.8, 0.4, -0.6)
+	g.rq = IK.aim(Vector3(-0.2, 0.4, 0.9), Vector3.UP)
+
+static func _bow(p: PlayerActor, b: Body, g: Pose, d: float, shot: bool, t: float) -> void:
+	g.hr = IK.eul(0, -36, 0)
+	g.tr = IK.eul(0, -38, 0)
+	g.ne = IK.eul(-4, 70, 0)
+	g.hp.y -= 0.03
+	b.frame(g)
+	var dir := Vector3(0, sin(p.aim_pitch), cos(p.aim_pitch))
+	var sl: Vector3 = b.T * b.sh[1]
+	var lh := sl + dir * 9.6 * U
+	g.l = b.chest(lh)
+	var tb := b.T.basis.get_rotation_quaternion().inverse()
+	g.lq = tb * IK.aim(Vector3(0.16, 0.98, 0), -dir)
+	g.lp = Vector3(0.6, -0.8, 0.2)
+	var pull := 2.2 + 8.6 * d if not shot else lerpf(9.0, 13.0, smoothstep(0.0, 0.12, t))
+	g.r = b.chest(lh - dir * pull * U + Vector3(-0.4, 0.2, 0) * U)
+	g.rp = Vector3(-0.6, 0.25, -0.9)
+	g.rq = tb * IK.aim(dir, Vector3.UP)
+	if d >= 1.0:
+		g.r += v(sin(p.world.time * 41.0), cos(p.world.time * 37.0), 0) * 0.08
+
+static func _gun(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
+	var rc := 1.0 - smoothstep(0.0, 0.32, t)
+	g.hr = IK.eul(-5 * rc, -14, 0)
+	g.tr = IK.eul(2 - 12 * rc, -24, 0)
+	g.ne = IK.eul(2 + 8 * rc, 34, 4)
+	b.frame(g)
+	var dir := Vector3(0, 0.02 + 0.35 * rc, 1).normalized()
+	var tb := b.T.basis.get_rotation_quaternion().inverse()
+	var at: Vector3 = b.T * (b.sh[0] + v(1.2, -0.6, 0)) + dir * (6.0 - 2.4 * rc) * U
+	g.r = b.chest(at)
+	g.rq = tb * IK.aim(dir, Vector3.UP)
+	g.l = b.chest(at + dir * 8.0 * U + Vector3(0, -0.4, 0) * U)
+
+static func _climb(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
+	var c: float = p.cph
+	if p.state == "climb":
+		var k := sin(c)
+		g.hp = v(-0.8 * k, 0.5 * absf(cos(c)), -1.0)
+		g.hr = IK.eul(-3, 6 * k, 5 * k)
+		g.tr = IK.eul(4, -8 * k, -4 * k)
+		g.ne = IK.eul(-26, 0, 0)
+		b.frame(g)
+		g.r = b.chest(v(-5.4, 26.0 - 3.6 * k, 7.6))
+		g.l = b.chest(v(5.4, 26.0 + 3.6 * k, 7.6))
+	else:
+		var u := clampf(t / PlayerActor.MANTLE_T, 0.0, 1.0)
+		var push := smoothstep(0.0, 0.6, u)
+		g.hp = v(0, -3.0 * sin(PI * u), 1.6 * sin(PI * u))
+		g.hr = IK.eul(30 * sin(PI * u), 0, 0)
+		g.tr = IK.eul(16 * sin(PI * u), 0, 0)
+		g.ne = IK.eul(-20 * sin(PI * u), 0, 0)
+		b.frame(g)
+		g.r = b.chest(v(-6.4, lerpf(24.0, 9.0, push), lerpf(7.6, 3.0, push)))
+		g.l = b.chest(v(6.4, lerpf(24.0, 9.0, push), lerpf(7.6, 3.0, push)))
+	g.rp = Vector3(-1, -0.4, -0.3)
+	g.lp = Vector3(1, -0.4, -0.3)
+	g.rq = IK.aim(Vector3(-0.3, -0.1, -0.95), Vector3.UP)

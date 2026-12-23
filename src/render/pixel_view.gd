@@ -1,103 +1,130 @@
 class_name PixelView
 extends Control
-## 把 3D 場景畫到低解析度畫布，再用最近點放大。
-## 兩個畫布共用同一個世界：world_vp 畫顏色，id_vp 畫物件與零件編號，後製用編號找邊線。
+## 3D 畫面。場景用高解析度算圖，像素感來自貼圖與方塊角色。畫面高度可以固定，也可以依實際影格率自動調整。
 
 const LAYER_COLOR := 1
-const LAYER_ID := 2
-const LAYER_POST := 4
+const AUTO_MIN := 330.0
+const AUTO_MAX := 860.0
 
 var world_vp: SubViewport
-var id_vp: SubViewport
 var cam: Camera3D
-var id_cam: Camera3D
+var env: Environment
 var world: Node3D          ## 所有 3D 物件都掛在這裡
-var post_mat: ShaderMaterial
-var short_px := 230        ## 直向時短邊的像素數；橫向會乘 1.25
+var short_px := 0          ## 算圖的畫面高度（行數），0＝自動
+var auto_px := 600.0
+var grade: ShaderMaterial
 var _tex: TextureRect
+var _area := Vector2(1280, 720)
+var _good := 0.0
+var _hold := 0.0
+var _cap := AUTO_MAX
+var _dark := 0.0
+var _dark_to := 0.0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	id_vp = _make_vp()
-	add_child(id_vp)
-	world_vp = _make_vp()
-	var w3d := World3D.new()
-	world_vp.world_3d = w3d
-	id_vp.world_3d = w3d
+	world_vp = SubViewport.new()
+	world_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	world_vp.msaa_3d = Viewport.MSAA_2X
+	world_vp.handle_input_locally = false
+	world_vp.gui_disable_input = true
+	world_vp.positional_shadow_atlas_size = 0
+	world_vp.world_3d = World3D.new()
 	add_child(world_vp)
 	world = Node3D.new()
 	world_vp.add_child(world)
 	cam = Camera3D.new()
-	cam.cull_mask = LAYER_COLOR | LAYER_POST
-	cam.near = 0.6
-	cam.far = 150.0
-	cam.fov = 40.0
-	var env := Environment.new()
+	cam.near = 0.12
+	cam.far = 420.0
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.6, 0.72, 0.72)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.BLACK
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.0
 	cam.environment = env
 	world_vp.add_child(cam)
-	id_cam = Camera3D.new()
-	id_cam.cull_mask = LAYER_ID
-	var env2 := Environment.new()
-	env2.background_mode = Environment.BG_COLOR
-	env2.background_color = Color.BLACK
-	env2.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env2.ambient_light_color = Color.BLACK
-	id_cam.environment = env2
-	id_vp.add_child(id_cam)
-	# 後製用的全螢幕面
-	var quad := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(2, 2)
-	quad.mesh = qm
-	post_mat = ShaderMaterial.new()
-	post_mat.shader = preload("res://shaders/post.gdshader")
-	post_mat.set_shader_parameter("id_tex", id_vp.get_texture())
-	quad.material_override = post_mat
-	quad.layers = LAYER_POST
-	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	quad.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4))
-	cam.add_child(quad)
 	_tex = TextureRect.new()
 	_tex.texture = world_vp.get_texture()
-	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_tex.stretch_mode = TextureRect.STRETCH_SCALE
 	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade = ShaderMaterial.new()
+	grade.shader = preload("res://shaders/grade.gdshader")
+	_tex.material = grade
 	add_child(_tex)
+	set_zone(false)
 
-func _make_vp() -> SubViewport:
-	var v := SubViewport.new()
-	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	v.msaa_3d = Viewport.MSAA_DISABLED
-	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	v.use_taa = false
-	v.handle_input_locally = false
-	v.gui_disable_input = true
-	v.positional_shadow_atlas_size = 0
-	return v
+## 森林是明亮的藍天，礦坑是近乎全黑的冷色
+func set_zone(cave: bool) -> void:
+	env.background_color = Color(0.012, 0.020, 0.032) if cave else Color(0.55, 0.71, 0.85)
+	env.ambient_light_color = Color(0.60, 0.69, 0.86)
+	env.ambient_light_energy = 0.0 if cave else 0.95
+	env.fog_light_color = Color(0.020, 0.052, 0.075) if cave else Color(0.50, 0.67, 0.82)
+	env.fog_density = 0.015 if cave else 0.0100
+	cam.far = 90.0 if cave else 420.0
 
-## 依顯示區大小決定畫布解析度，放大倍率取整數
+func fade(to: float) -> void:
+	_dark_to = to
+
+## 每格更新調色
+func look(dt: float, hurt: float, low: float, eye: float, punch: float) -> void:
+	_dark = move_toward(_dark, _dark_to, dt * 3.4)
+	grade.set_shader_parameter("dark", _dark)
+	grade.set_shader_parameter("hurt", hurt)
+	grade.set_shader_parameter("low", low)
+	grade.set_shader_parameter("eye", eye)
+	grade.set_shader_parameter("punch", punch)
+
+## 次元斬的畫面效果
+func rift(r: Rift) -> void:
+	grade.set_shader_parameter("cut", r.cut)
+	grade.set_shader_parameter("seams", r.seams)
+	grade.set_shader_parameter("flash", r.flash)
+	grade.set_shader_parameter("neg", r.neg)
+	grade.set_shader_parameter("aspect", _area.x / maxf(1.0, _area.y))
+
+func is_dark() -> bool:
+	return _dark > 0.99
+
+func px() -> float:
+	return float(short_px) if short_px > 0 else auto_px
+
 func fit(area: Vector2) -> void:
+	_area = area
 	size = area
-	var target := short_px * (1.25 if area.x > area.y else 1.0)
-	var k: int = max(1, roundi(min(area.x, area.y) / target))
-	var s := Vector2i(ceili(area.x / k), ceili(area.y / k))
-	world_vp.size = s
-	id_vp.size = s
-	_tex.position = Vector2.ZERO
-	_tex.size = Vector2(s * k)
-	cam.fov = 58.0 if area.x < area.y else 40.0
+	_tex.size = area
+	_resize()
 
-## 每格在鏡頭移動後呼叫，讓編號鏡頭跟上
-func sync_cameras() -> void:
-	id_cam.global_transform = cam.global_transform
-	id_cam.fov = cam.fov
-	id_cam.near = cam.near
-	id_cam.far = cam.far
+func _resize() -> void:
+	var k := minf(1.0, px() / minf(_area.x, _area.y))
+	var s := Vector2i(ceili(_area.x * k), ceili(_area.y * k))
+	if world_vp.size != s:
+		world_vp.size = s
+
+## 每秒呼叫一次，依影格率調整解析度。降得快、升得慢，升上去又掉就記住上限
+func auto_tune(fps: float, dt: float) -> void:
+	if short_px > 0:
+		return
+	_hold -= dt
+	if fps < 44.0 and _hold <= 0.0 and auto_px > AUTO_MIN:
+		_cap = auto_px * 0.94
+		auto_px = maxf(AUTO_MIN, auto_px * (0.80 if fps < 32.0 else 0.90))
+		_good = 0.0
+		_hold = 2.0
+		_resize()
+	elif fps > 56.0:
+		_good += dt
+		if _good > 6.0 and auto_px * 1.10 <= _cap and auto_px < minf(AUTO_MAX, minf(_area.x, _area.y)):
+			auto_px = minf(AUTO_MAX, auto_px * 1.10)
+			_good = 0.0
+			_hold = 2.0
+			_resize()
+	else:
+		_good = 0.0
+
+func base_fov() -> float:
+	return 64.0 if _area.x < _area.y else 50.0
 
 ## 世界座標轉成這個 Control 裡的座標；回傳 [位置, 是否在畫面內]
 func project(p: Vector3) -> Array:

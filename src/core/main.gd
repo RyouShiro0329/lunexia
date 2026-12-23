@@ -1,5 +1,5 @@
 extends Node
-## 進入點：組裝畫面、世界、介面，管理遊戲流程（標題 → 戰鬥 → 結算）。
+## 進入點：組裝畫面、世界、介面，管理遊戲流程（標題 → 冒險 → 結局）。
 ## 手機直拿時，把整個畫面轉 90 度當橫向用。
 
 var screen_c: SubViewportContainer
@@ -12,16 +12,26 @@ var input := PlayerInput.new()
 var player: PlayerActor
 var touch: TouchControls
 var hud: Hud
+var coach := Coach.new()
+var pack_page: PackPage
+var board_page: BoardPage
+var _home := true                ## 目前在村莊裡
+var act_btn: Button              ## 站在公告欄或補給處前面才出現
 var menu: Menu
-var bag_btn: Button
-var title: Control
-var over: Control
+var bag_btn: TextureButton
+var page: Control                ## 標題、結算等覆蓋畫面
+var page_kind := ""
+var net: NetRoom
 var playing := false
 var _orbit := 0.0
 var _fps_t := 0.0
 var _fps_n := 0
 var _fs := 12
 var _area := Vector2.ZERO
+var _travel = null               ## 換場景中：[玩家, 是否進礦坑]
+var _warm: Array = []
+var _warm_n := 0
+var _mood_t := 0.0
 
 func _ready() -> void:
 	screen_c = SubViewportContainer.new()
@@ -49,32 +59,88 @@ func _ready() -> void:
 	touch.cam = cam
 	touch.player = player
 	ui.add_child(touch)
-	bag_btn = Button.new()
-	bag_btn.text = "背包"
+	bag_btn = TextureButton.new()
+	bag_btn.ignore_texture_size = true
+	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	bag_btn.texture_normal = Icons.get_icon("bag", UiTheme.INK)
+	bag_btn.texture_pressed = Icons.get_icon("bag", UiTheme.YELLOW)
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
 	menu = Menu.new()
 	menu.closed.connect(_close_menu)
 	menu.request_fullscreen.connect(_fullscreen)
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
+	menu.request_title.connect(func(): menu.visible = false; _show_title())
+	pack_page = PackPage.new()
+	pack_page.quest = world.quest
+	pack_page.done.connect(_on_packed)
+	board_page = BoardPage.new()
+	board_page.closed.connect(func(): touch.enabled = true)
+	board_page.picked.connect(_on_picked)
+	act_btn = _btn("補給處", _act)
+	act_btn.visible = false
+	ui.add_child(act_btn)
+	ui.add_child(pack_page)
+	ui.add_child(board_page)
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
+	net = NetRoom.new(self)
+	add_child(net)
 	world.float_text.connect(hud.add_float)
+	world.message.connect(hud.banner)
+	world.spoke.connect(hud.speak)
 	world.finished.connect(_on_finished)
 	world.player_event.connect(_on_player_event)
+	world.boss_state.connect(hud.set_boss)
+	world.travel_asked.connect(_on_travel)
 	Game.settings_changed.connect(_layout)
 	get_tree().root.size_changed.connect(_layout)
+	for i in Village.FOLK.size():
+		world.folk.append(Villager.new(world, Village.FOLK[i], i))
 	world.reset()
 	cam.step(0.0, player, view.cam, 0.0, true)
 	_layout()
+	_warm_up()
 	_show_title()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev"):
-			var d: Node = load("res://tests/dev_driver.gd").new()
+			var d: Node = load("res://tools/dev_driver.gd").new()
 			d.main = self
 			d.arg = a
 			add_child(d)
 
+## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
+func _warm_up() -> void:
+	var i := 0
+	for s in ["ring", "blob", "ghost", "after", "burst", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom"]:
+		var m := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * 0.003
+		m.mesh = q
+		var mt := ShaderMaterial.new()
+		mt.shader = load("res://shaders/%s.gdshader" % s)
+		if s in ["rift_dome", "gloom"]:      # 只要編譯，不要真的壓暗標題畫面
+			mt.set_shader_parameter("k", 0.0)
+		m.material_override = mt
+		m.position = Vector3(-0.3 + i * 0.05, 0, -1.0)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.cam.add_child(m)
+		_warm.append(m)
+		i += 1
+	for e in ["torch", "crystalA", "support"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true
+		mm.mesh = ModelLib.env(e, e == "support", true)
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.position = Vector3(0.0 + i * 0.02, 0.1, -1.0)
+		view.cam.add_child(n)
+		_warm.append(n)
+		i += 1
 # ---------- 版面 ----------
 func _layout() -> void:
 	var win := Vector2(get_tree().root.size)
@@ -85,76 +151,263 @@ func _layout() -> void:
 	screen_c.size = _area
 	_fs = UiTheme.font_size(_area)
 	ui.theme = UiTheme.make(_fs)
+	UiTheme.warm(_fs)
 	var u := _fs / 12.0
 	view.short_px = int(Game.settings.px)
 	view.fit(_area)
+	cam.fov = view.base_fov()
 	hud.fs = _fs
+	act_btn.custom_minimum_size = Vector2(_fs * 9, _fs * 3)
+	act_btn.size = act_btn.custom_minimum_size
+	act_btn.position = Vector2(_area.x / 2 - act_btn.size.x / 2, _area.y * 0.62)
 	touch.layout(_area, _fs)
-	bag_btn.size = Vector2(_fs * 4.2, _fs * 2.6)
-	bag_btn.position = Vector2(_area.x - bag_btn.size.x - 8 * u, 8 * u)
-	if title != null:      # 版面變了，標題畫面重排
+	bag_btn.size = Vector2.ONE * 34 * u
+	bag_btn.position = Vector2(_area.x - 46 * u, 10 * u)
+	Sfx.refresh()
+	if page != null and page_kind == "title":      # 版面變了，標題畫面重排
 		_show_title()
 
-func _overlay(head: String, lines: Array, buttons: Array) -> Control:
-	var c := Control.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+func _clear_page() -> void:
+	if page != null:
+		page.queue_free()
+		page = null
+	page_kind = ""
+
+## 覆蓋畫面：大標、說明、按鈕
+func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Array, dim: float = 0.55) -> VBoxContainer:
+	_clear_page()
+	page_kind = kind
+	var u := _fs / 12.0
+	page = Control.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = Color(UiTheme.BG, 0.55)
+	bg.color = Color(UiTheme.BG, dim)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.add_child(bg)
+	page.add_child(bg)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.add_child(cc)
+	page.add_child(cc)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", int(7 * u))
 	cc.add_child(v)
-	var h := Label.new()
-	h.text = head
-	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_theme_font_size_override("font_size", _fs * 3)
-	h.add_theme_color_override("font_color", UiTheme.YELLOW)
-	v.add_child(h)
+	_line(v, head, _fs * (3 if kind == "net" else 4), UiTheme.INK, 5)
+	if sub != "":
+		_line(v, sub, _fs, Hud.GOLD, 3)
 	for s in lines:
-		var l := Label.new()
-		l.text = s
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-		l.custom_minimum_size.x = minf(_area.x * 0.8, _fs * 34)
-		v.add_child(l)
+		_line(v, s, _fs, UiTheme.INK, 3)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(10 * u))
 	v.add_child(row)
 	for b in buttons:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.custom_minimum_size = Vector2(_fs * 9, _fs * 3.2)
-		btn.pressed.connect(b[1])
-		row.add_child(btn)
-	ui.add_child(c)
-	return c
+		row.add_child(_btn(b[0], b[1]))
+	ui.add_child(page)
+	return v
+
+func _btn(text: String, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(_fs * 9, _fs * 3.2)
+	btn.pressed.connect(func(): Sfx.play("ui"); cb.call())
+	return btn
+
+func _line(v: Control, s: String, z: int, col: Color, outline: int) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", z)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Hud.FRAME)
+	l.add_theme_constant_override("outline_size", int(outline * _fs / 12.0))
+	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.custom_minimum_size.x = minf(_area.x * 0.8, _fs * 34)
+	v.add_child(l)
+	return l
 
 func _show_title() -> void:
-	if title != null:
-		title.queue_free()
 	playing = false
+	pack_page.visible = false
+	board_page.visible = false
+	act_btn.visible = false
+	world.rift.clear()
+	Sfx.duck(1.0)
+	if player.state == "iai":
+		player.set_state("idle")
 	touch.visible = false
 	hud.visible = false
 	bag_btn.visible = false
-	title = _overlay("露涅希亞", ["Lunexia　試玩版 v%s" % Game.VERSION, "北大陸，氏族聯盟的針葉林獵場。冒險者公會委託：討伐六頭污染野豬。攻擊鍵點一下輕擊，按住蓄力、放開重擊；格擋鍵抓準時機可以反擊。背包裡可以換武器、分配能力點與學技能。"],
-		[["全螢幕開始", func(): _start(true)], ["直接開始", func(): _start(false)]])
+	net.leave()
+	if player.pos.x > Cave.X0:
+		world.reset()
+		_set_zone(false)
+	Sfx.mood("title")
+	_title_scene()
+	_clear_page()
+	page_kind = "title"
+	var u := _fs / 12.0
+	page = Control.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var g := Gradient.new()      # 左側壓暗，標題與按鈕放在那一邊
+	g.colors = PackedColorArray([Color(UiTheme.BG, 0.86), Color(UiTheme.BG, 0.50), Color(UiTheme.BG, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.34, 0.62])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	var bg := TextureRect.new()
+	bg.texture = gt
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(bg)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	v.offset_left = _area.x * 0.07
+	v.add_theme_constant_override("separation", int(6 * u))
+	page.add_child(v)
+	var w := minf(_area.x * 0.52, _fs * 27.0)
+	for e in [["露涅希亞", _fs * 4, UiTheme.INK, 6], ["L U N E X I A　　試玩版 %s" % Game.VERSION, _fs, Hud.GOLD, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.INK, 3]]:
+		var l := _line(v, e[0], e[1], e[2], e[3])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.custom_minimum_size.x = w
+	var sp := Control.new()
+	sp.custom_minimum_size.y = 6 * u
+	v.add_child(sp)
+	var go := [["開始冒險", func(): _start(false)]]
+	if not Game.quest_save.is_empty():
+		go = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", func(): _start(false)]]
+	for e in go + [["多人連線（測試中）", _show_net], ["全螢幕", _fullscreen]]:
+		var b := _btn(e[0], e[1])
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.custom_minimum_size = Vector2(_fs * 11, _fs * 2.7)
+		v.add_child(b)
+	ui.add_child(page)
 
-func _start(full: bool) -> void:
-	if full:
-		_fullscreen()
-	if title != null:
-		title.queue_free()
-		title = null
-	if over != null:
-		over.queue_free()
-		over = null
+## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
+func _title_scene() -> void:
+	if world.buddies.is_empty():
+		world.add_buddy()
+	world.net = null
+	var c: Vector2 = world.forest.camp
+	for e in [[player, c + Vector2(-1.5, -1.0), 3.5], [world.buddies[0].me, c + Vector2(1.5, 0.5), 3.9]]:
+		var p: PlayerActor = e[0]
+		p.pos = e[1]
+		p.yaw = e[2]
+		p.dir = p.facing()
+		p.warp()
+		p.arm(false, true)
+
+func _title_cam(dt: float) -> void:
+	_orbit += dt
+	var c: Vector2 = world.forest.camp
+	var k := sin(_orbit * 0.16)
+	var from := Forest.ground(c.x - 3.3 + 0.35 * k, c.y - 4.4) + Vector3(0, 0.95 + 0.08 * sin(_orbit * 0.23), 0)
+	var to := Forest.ground(c.x + 1.0, c.y + 1.2) + Vector3(0, 1.35, 0)
+	view.cam.position = from
+	view.cam.look_at(to)
+	view.cam.fov = view.base_fov() * 0.92
+
+const NAMES := ["了白", "麥琪", "旅人", "獵手", "劍客", "弓手", "礦工", "斥候"]
+var _code := ""
+
+## 連線頁：左邊選名字、角色、開房間；右邊用數字鍵輸入代碼加入（手機瀏覽器叫不出鍵盤，所以自己畫）
+func _show_net(note: String = "") -> void:
+	var u := _fs / 12.0
+	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [], 0.66)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(26 * u))
+	v.add_child(row)
+	var left := VBoxContainer.new()
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", int(7 * u))
+	row.add_child(left)
+	var w := Vector2(_fs * 13, _fs * 2.7)
+	var s: Dictionary = Game.settings
+	var who: String = s.get("hero", "ryohaku")
+	for e in [
+		["名字：%s" % player.profile.name, func():
+			player.profile.name = NAMES[(NAMES.find(player.profile.name) + 1) % NAMES.size()]
+			Game.save_all()
+			_show_net(note)],
+		["角色：%s" % ("麥琪" if who == "maggie" else "了白"), func():
+			Game.set_setting("hero", "ryohaku" if who == "maggie" else "maggie")
+			_show_net(note)],
+		["開房間", func(): net.host(); _start(true)],
+		["返回", _show_title]]:
+		var b := _btn(e[0], e[1])
+		b.custom_minimum_size = w
+		left.add_child(b)
+	if net.link.can_share():
+		var b := _btn("邀請同伴", net.link.share)
+		b.custom_minimum_size = w
+		left.add_child(b)
+	var right := VBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", int(4 * u))
+	row.add_child(right)
+	var lb := _line(right, "", _fs * 2, UiTheme.YELLOW, 3)
+	lb.custom_minimum_size.x = _fs * 14
+	var show := func(): lb.text = "代碼 " + " ".join((_code + "____").left(4).split(""))
+	show.call()
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", int(4 * u))
+	g.add_theme_constant_override("v_separation", int(4 * u))
+	right.add_child(g)
+	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "←", "0", "加入"]:
+		var b := _btn(k, func():
+			if k == "←":
+				_code = _code.left(-1)
+			elif k == "加入":
+				if _code.length() == 4:
+					net.join(_code)
+					_start(true)
+				return
+			elif _code.length() < 4:
+				_code += k
+			show.call())
+		b.custom_minimum_size = Vector2(_fs * 4.2, _fs * 2.5)
+		g.add_child(b)
+
+## 換主角（多人時可以選麥琪）
+func _set_hero(who: String) -> void:
+	if player.who == who:
+		return
+	world.remove_player(player)
+	player = world.add_player(Game.local_profile(), input, who)
+	world.players.erase(player)
+	world.players.push_front(player)
+	hud.player = player
+	touch.player = player
+
+func _start(multi: bool, saved: Dictionary = {}) -> void:
+	_clear_page()
+	hud.reset()
+	coach.reset()
+	world.remove_buddies()
+	if not multi:
+		net.leave()
+	world.net = net if multi else null
+	_set_hero(Game.settings.get("hero", "ryohaku") if multi else "ryohaku")
+	if Game.settings.get("buddy", true) and not multi:
+		world.add_buddy()
 	world.reset()
-	cam.yaw = 0.0
-	cam.pitch = 0.34
+	if not saved.is_empty():
+		world.resume(saved)
+		for b in world.buddies:
+			b.follow_warp(player.pos, player.yaw)
+	elif not multi:
+		Game.quest_save = {}
+	var inside := player.pos.x > Cave.X0
+	_set_zone(inside)
+	_travel = null
+	view.fade(0.0)
+	cam.yaw = player.yaw if not saved.is_empty() else 0.0
+	cam.pitch = 0.26
+	cam.dist = 5.6
 	cam.step(0.0, player, view.cam, 0.0, true)
 	touch.release_all()
 	touch.visible = true
@@ -162,6 +415,10 @@ func _start(full: bool) -> void:
 	hud.visible = true
 	bag_btn.visible = true
 	playing = true
+	_home = Village.inside(player.pos)
+	hud.zone("廢礦坑" if inside else ("獵場村" if _home else "針葉林獵場"))
+	if world.buddies.size() > 0 and saved.is_empty():
+		world.buddies[0].say_once("start", "先看公告欄。挑一件我們做得完的。")
 
 func _fullscreen() -> void:
 	var w := get_window()
@@ -170,11 +427,51 @@ func _fullscreen() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
 func _open_menu() -> void:
-	if not playing:
+	if not playing or _travel != null or _at_stall():
 		return
 	touch.release_all()
 	touch.enabled = false
+	menu.home = Village.inside(player.pos)
 	menu.open(player.profile, _fs)
+
+## 正在看公告欄或補給處的面板
+func _at_stall() -> bool:
+	return pack_page.visible or board_page.visible
+
+## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
+func _spot() -> String:
+	if player.pos.distance_to(Village.COUNTER) < 2.2:
+		return "pack"
+	if world.net == null and player.pos.distance_to(Village.BOARD) < 2.6:
+		return "board"
+	return ""
+
+func _act() -> void:
+	match _spot():
+		"pack": _open_pack()
+		"board": _open_board()
+
+func _open_board() -> void:
+	touch.release_all()
+	touch.enabled = false
+	board_page.open(player.profile, world.quest.contract, _fs)
+
+func _on_picked(id: String) -> void:
+	if id == "":
+		world.quest.abandon()
+	else:
+		world.quest.accept(id)
+
+func _open_pack() -> void:
+	touch.release_all()
+	touch.enabled = false
+	pack_page.open(player.profile, _fs)
+
+func _on_packed(ok: bool) -> void:
+	touch.enabled = true
+	if ok:
+		Sfx.play("grab")
+		world.quest.on_packed(player)
 
 func _close_menu() -> void:
 	touch.enabled = true
@@ -186,45 +483,190 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		else:
 			_open_menu()
 
+# ---------- 流程 ----------
 func _on_finished(win: bool) -> void:
-	await get_tree().create_timer(1.6).timeout
-	if not playing:
+	await get_tree().create_timer(1.8 if not win else 0.8).timeout
+	if not playing or page != null or (not win and player.alive()):
 		return
-	if win:
-		Sfx.play("level")
 	touch.release_all()
 	touch.enabled = false
 	var pf := player.profile
-	over = _overlay("委託完成" if win else "你倒下了", ["討伐 %d/%d　等級 %d　獠牙 %d　豬皮 %d" % [world.kills, world.enemies.size(), pf.level, pf.count("tusk"), pf.count("hide")], "等級、點數與戰利品會保留。"],
-		[["再來一次", func(): _start(false)]])
+	var q := world.quest
+	if win:
+		Sfx.mood("win")
+		var l := ["報酬 %s　　身上共有 %s" % [Contracts.coin(q.last.get("pay", 0)), Contracts.coin(pf.coin)], "討伐 %d　等級 %d　費時 %d 分 %d 秒" % [world.kills, pf.level, int(world.time) / 60, int(world.time) % 60]]
+		if q.last.get("name", "") == Contracts.DEFS.source.name:
+			l.push_front("巨熊倒下了。礦坑深處的礦脈還在發光，污染沒有結束。")
+		_overlay("over", "委託完成", q.last.get("name", ""), l,
+			[["再來一次", func(): _start(true)] if world.net != null else ["繼續", _resume_play], ["回到標題", _show_title]])
+	else:
+		var d := []
+		for k in q.lost:
+			d.append("%s ×%d" % [Items.name_of(k), q.lost[k]])
+		var btns := []
+		if q.camped:
+			btns.append(["回到營火", _retry.bind(false)])
+		if world.net == null:
+			btns.append(["回村休養", _retry.bind(true)])
+		elif not q.camped:
+			btns.append(["重新站起", _retry.bind(false)])
+		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", "麥琪能把你拖回營火，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
+			btns + [["回到標題", _show_title]], 0.6)
+
+## 交付完留在村裡，繼續下一趟
+func _resume_play() -> void:
+	_clear_page()
+	Sfx.mood("forest")
+	touch.enabled = true
+
+func _retry(home: bool = false) -> void:
+	_clear_page()
+	view.fade(1.0)
+	await get_tree().create_timer(0.4).timeout
+	world.retry(home)
+	for b in world.buddies:
+		b.follow_warp(player.pos, player.yaw)
+	_set_zone(player.pos.x > Cave.X0)
+	cam.yaw = player.yaw
+	cam.step(0.0, player, view.cam, 0.0, true)
+	view.fade(0.0)
+	hud.reset()
+	touch.enabled = true
+
+func _on_travel(p, cave: bool) -> void:
+	if p != player or _travel != null:
+		return
+	_travel = [p, cave]
+	touch.release_all()
+	touch.enabled = false
+	view.fade(1.0)
+	Sfx.play("door")
+
+func _set_zone(cave: bool) -> void:
+	Game.in_cave = cave
+	view.set_zone(cave)
+	world.forest.visible = not cave
+	world.cave.visible = cave
 
 func _on_player_event(p, what: String) -> void:
 	if p != player:
 		return
 	if what == "hurt":
 		hud.flash()
+		Game.buzz(45)
+	elif what == "parry":
+		Game.buzz(30)
+	elif what == "iai":
+		Game.buzz(90)
+	elif what == "heavy":
+		Game.buzz(18)
 	elif what == "level":
 		hud.banner("升級！等級 %d" % p.profile.level)
 		Sfx.play("level")
 
+## 依狀況換配樂
+func _step_mood(dt: float) -> void:
+	_mood_t -= dt
+	if _mood_t > 0.0:
+		return
+	_mood_t = 0.4
+	var m := "cave" if player.pos.x > Cave.X0 else "forest"
+	if world.boss != null:
+		m = "boss"
+	else:
+		for e in world.enemies:
+			if e.alive() and not e.state in ["roam", "sleep"] and e.pos.distance_to(player.pos) < 20.0:
+				m = "battle"
+				_mood_t = 3.0
+				break
+	Sfx.mood(m)
+	# 水聲、火聲依距離
+	var p := player.pos
+	var water := 0.0
+	var fire := 9e9
+	if p.x > Cave.X0:
+		water = clampf(1.0 - p.distance_to(Vector2(224.5, -12.6)) / 30.0, 0.0, 1.0)
+		for t in world.fx._torches:
+			fire = minf(fire, Vector2(t.x, t.z).distance_to(p) * 1.4)
+	else:
+		water = maxf(clampf(1.0 - absf(p.y - Forest.river_z(p.x)) / 15.0, 0.0, 1.0) * 0.45, clampf(1.0 - p.distance_to(Vector2(-44, 1)) / 34.0, 0.0, 1.0))
+		fire = minf(p.distance_to(world.forest.camp), p.distance_to(Forest.CAMP2))
+	Sfx.near(water * water, clampf(1.0 - fire / 8.0, 0.0, 1.0))
+
+## 切到別的 App 時放開所有按鍵，免得回來後角色自己一直跑
+func _notification(what: int) -> void:
+	if touch != null and (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
+		touch.release_all()
+
 # ---------- 每格 ----------
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
-	if playing and not menu.visible and not touch.editing:
-		world.step(dt)
+	if _warm_n < 4:
+		_warm_n += 1
+		if _warm_n == 4:
+			world.rift.clear()
+			for m in _warm:
+				m.queue_free()
+			_warm.clear()
+	if _travel != null and view.is_dark():
+		var to: bool = _travel[1]
+		world.travel(_travel[0], to)
+		_set_zone(to)
+		_travel = null
+		cam.yaw = player.yaw
+		cam.pitch = 0.22
+		cam.step(0.0, player, view.cam, 0.0, true)
+		view.fade(0.0)
+		touch.enabled = true
+		hud.zone("廢礦坑" if to else "北側高台")
+	var spot := _spot()
+	act_btn.visible = spot != "" and playing and page == null and not menu.visible and not _at_stall() and not touch.editing and player.alive()
+	if act_btn.visible:
+		act_btn.text = "看公告欄" if spot == "board" else "補給處"
+	var paused: bool = (menu.visible or touch.editing or _at_stall()) and world.net == null
+	if playing and not paused:
+		if _travel == null:
+			world.step(dt)
+		net.step(dt)
 		cam.step(dt, player, view.cam, world.shake)
+		world.clear_view(view.cam.global_position, dt)
+		var home := Village.inside(player.pos, 0.8 if _home else -0.8)      # 進出村莊各留一點餘裕，站在門口不會一直跳字
+		if home != _home and player.pos.x < Cave.X0:
+			_home = home
+			hud.zone("獵場村" if home else "針葉林獵場")
+		coach.step(dt, player)
+		hud.hint = coach.text
+		touch.marks = coach.marks
 		hud.step(dt)
+		_step_mood(dt)
 	elif not playing:
-		_orbit += dt
-		cam.yaw = sin(_orbit * 0.15) * 0.5
-		cam.step(dt, player, view.cam, 0.0, true)
-		world.fx.step(0.0)
-	view.sync_cameras()
+		_title_cam(dt)
+		world.time += dt
+		for p in world.players:
+			p.present(dt)
+		world.fx.ambient(dt, player)
+		world.fx.step(dt)
 	world.fx.cam_basis = view.cam.global_basis
-	RenderingServer.global_shader_parameter_set("player_pos", player.ground())
+	var g := player.ground()
+	RenderingServer.global_shader_parameter_set("player_pos", g)
+	var cave := g.x > Cave.X0
+	RenderingServer.global_shader_parameter_set("lamp", Vector4(0.42, 0.34, 0.24, 8.0) if cave else Vector4(0, 0, 0, 1))
+	Sfx.ear(view.cam.global_position.lerp(g, 0.6), view.cam.global_basis.x)
+	var low := clampf(1.0 - player.hp / (player.profile.max_hp() * 0.3), 0.0, 1.0) if playing else 0.0
+	view.look(delta, hud.hurt, low, 1.0 if player.eye_on else 0.0, 0.0 if world.rift.visible else world.punch)      # 次元斬不要色散，刀痕才會是純銀白
+	view.rift(world.rift)
+	RenderingServer.global_shader_parameter_set("cine", 1.0 if player.state == "iai" and player.iai_p != 1 and (player.t > 0.12 or player.iai_p == 2) else 0.0)
+	hud.cine = world.rift.bars
+	hud.move_a = world.rift.title
+	touch.modulate.a = 1.0 - world.rift.bars
+	bag_btn.modulate.a = touch.modulate.a
+	bag_btn.disabled = world.rift.bars > 0.3
 	_fps_n += 1
 	_fps_t += delta
 	if _fps_t > 1.0:
-		hud.fps_text = "%d FPS" % roundi(_fps_n / _fps_t)
+		var f := _fps_n / _fps_t
+		hud.fps_text = "%d FPS　%d 行" % [roundi(f), view.world_vp.size.y if _area.x > _area.y else view.world_vp.size.x]
+		if world.rift.bars <= 0.0:      # 放大招時的影格率不列入畫質調整
+			view.auto_tune(f, _fps_t)
 		_fps_t = 0.0
 		_fps_n = 0

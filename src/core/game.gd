@@ -2,19 +2,25 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.3.1"
+const VERSION := "0.9.0"
 const MAX_PLAYERS := 4
 const SAVE_PATH := "user://save.json"
 
 signal settings_changed
 
 var profiles: Array = []          ## PlayerProfile；第 0 個是本機玩家
-var settings := {"px": 230, "mute": false, "landscape": true, "layout": {}}      ## layout：按鍵名 -> [x 比例, y 比例, 大小倍率]
+var quest_save := {}              ## 單人委託進行到哪裡，空的表示沒有可接續的
+var in_cave := false              ## 音效要不要加洞穴回音
+var settings := {"px": 0, "mute": false, "nomusic": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}}      ## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：震動；px：畫面行數，0＝自動；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]
+
+var _js: JavaScriptObject = null
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		_js = JavaScriptBridge.get_interface("LunSave")
 	profiles.append(PlayerProfile.new())
 	load_all()
-	profiles[0].changed.connect(save_all)
+	profiles[0].changed.connect(save_soon)
 
 func local_profile() -> PlayerProfile:
 	return profiles[0]
@@ -24,26 +30,59 @@ func set_setting(k: String, v) -> void:
 	save_all()
 	settings_changed.emit()
 
-func save_all() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify({"version": VERSION, "settings": settings, "profile": profiles[0].to_dict()}))
-	f.close()
+## 手機震動 ms 毫秒（瀏覽器或系統不支援就沒反應）
+func buzz(ms: int) -> void:
+	if settings.get("buzz", true):
+		Input.vibrate_handheld(ms)
 
+var _dirty := 0.0                 ## 還有多久要存檔，0 是沒有要存
+
+## 換武器、撿東西這類會連續發生的變動：最後一次變動後 0.6 秒才真的存，狂按也只存一次
+func save_soon() -> void:
+	_dirty = 0.6
+
+func _process(dt: float) -> void:
+	if _dirty > 0.0:
+		_dirty -= dt
+		if _dirty <= 0.0:
+			save_all()
+
+func _notification(what: int) -> void:
+	if _dirty > 0.0 and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:
+		save_all()
+
+func save_all() -> void:
+	_dirty = 0.0
+	var s := JSON.stringify({"version": VERSION, "at": Time.get_unix_time_from_system(), "settings": settings, "profile": profiles[0].to_dict(), "quest": quest_save})
+	if _js != null:
+		_js.put(s)
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(s)
+		f.close()
+
+## 讀檔。瀏覽器裡有兩份（引擎的檔案與立即寫入的那份），用比較新的
 func load_all() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(d) != TYPE_DICTIONARY:
+	var d := {}
+	var src: Array = [FileAccess.get_file_as_string(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else ""]
+	if _js != null:
+		src.append(str(_js.take()))
+	for s in src:
+		var x = JSON.parse_string(s) if s.begins_with("{") else null
+		if typeof(x) == TYPE_DICTIONARY and (d.is_empty() or float(x.get("at", 0.0)) >= float(d.get("at", 0.0))):
+			d = x
+	if d.is_empty():
 		return
 	for k in settings:
 		if d.get("settings", {}).has(k):
 			settings[k] = d.settings[k]
 	if d.has("profile"):
 		profiles[0].from_dict(d.profile)
+	if typeof(d.get("quest")) == TYPE_DICTIONARY:
+		quest_save = d.quest
 
 func reset_progress() -> void:
+	quest_save = {}
 	var p := PlayerProfile.new()
 	profiles[0].from_dict(p.to_dict())
 	profiles[0].bag = p.bag

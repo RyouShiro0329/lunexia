@@ -1,70 +1,73 @@
 extends Node
-## 音效（自動載入，名稱 Sfx）。全部在啟動時用程式合成，不需要音檔。
+## 音效與音樂（自動載入，名稱 Sfx）。聲音全部由瀏覽器端的 audio.js 即時合成（原始檔在 tools/web），這裡只負責發號施令。
+## 在桌面版測試時沒有聲音，只記錄播過哪些，方便檢查。
 
-const RATE := 22050
-var _streams := {}
-var _players: Array = []
-var _next := 0
+var _js = null
+var _ear := Vector3.ZERO
+var _right := Vector3.RIGHT
+var log := {}                    ## 名稱 -> 播放次數（測試用）
+var _mood := ""
+var trace := false               ## 測試用：把每個指令印出來，錄影時可以照著重現聲音
+
+func _t(a: Array) -> void:
+	if trace:
+		print("聲 ", Engine.get_frames_drawn(), " ", JSON.stringify(a))
 
 func _ready() -> void:
-	for i in 10:
-		var p := AudioStreamPlayer.new()
-		add_child(p)
-		_players.append(p)
-	# 名稱: [長度, 雜訊起始頻率, 雜訊結束頻率, 雜訊音量, 音調起始, 音調結束, 音調音量, 波形(0 正弦 1 方波 2 鋸齒)]
-	var defs := {
-		"swing": [0.2, 900.0, 3200.0, 0.5, 0.0, 0.0, 0.0, 0], "cut": [0.16, 2600.0, 500.0, 0.7, 150.0, 60.0, 0.5, 0],
-		"thud": [0.3, 500.0, 80.0, 0.9, 90.0, 40.0, 0.8, 0], "squeal": [0.4, 1800.0, 900.0, 0.2, 620.0, 340.0, 0.35, 2],
-		"grunt": [0.25, 400.0, 200.0, 0.3, 130.0, 80.0, 0.5, 2], "step": [0.1, 300.0, 90.0, 0.25, 0.0, 0.0, 0.0, 0],
-		"hurt": [0.25, 900.0, 160.0, 0.7, 200.0, 90.0, 0.5, 1], "roll": [0.3, 500.0, 150.0, 0.35, 0.0, 0.0, 0.0, 0],
-		"heal": [0.3, 0.0, 0.0, 0.0, 520.0, 780.0, 0.35, 0], "crash": [0.6, 1200.0, 70.0, 1.0, 70.0, 30.0, 0.8, 0],
-		"paw": [0.12, 300.0, 80.0, 0.5, 0.0, 0.0, 0.0, 0], "block": [0.18, 1500.0, 300.0, 0.7, 240.0, 120.0, 0.4, 1],
-		"parry": [0.3, 5000.0, 2500.0, 0.5, 1400.0, 1900.0, 0.4, 0], "bow": [0.22, 1200.0, 300.0, 0.4, 180.0, 90.0, 0.4, 0],
-		"xbow": [0.16, 2200.0, 400.0, 0.6, 300.0, 100.0, 0.5, 1], "gun": [0.7, 3000.0, 60.0, 1.0, 110.0, 30.0, 0.9, 0],
-		"reload": [0.12, 2500.0, 1800.0, 0.3, 900.0, 700.0, 0.2, 1], "level": [0.6, 0.0, 0.0, 0.0, 523.0, 784.0, 0.4, 0],
-		"ui": [0.06, 0.0, 0.0, 0.0, 700.0, 700.0, 0.25, 1],
-	}
-	for k in defs:
-		_streams[k] = _make(defs[k])
+	if OS.has_feature("web"):
+		_js = JavaScriptBridge.get_interface("LunAudio")
 
-func _make(d: Array) -> AudioStreamWAV:
-	var n := int(d[0] * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var lp := 0.0
-	var phase := 0.0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(d)
-	for i in n:
-		var u := float(i) / n
-		var env := pow(1.0 - u, 1.6)
-		var s := 0.0
-		if d[3] > 0.0:
-			var fc: float = d[1] * pow(d[2] / d[1], u)
-			var a := clampf(TAU * fc / RATE, 0.0, 1.0)
-			lp += (rng.randf_range(-1.0, 1.0) - lp) * a
-			s += lp * d[3]
-		if d[6] > 0.0:
-			phase += (d[4] * pow(d[5] / d[4], u)) / RATE
-			var w := sin(phase * TAU)
-			if d[7] == 1:
-				w = signf(w) * 0.6
-			elif d[7] == 2:
-				w = (fmod(phase, 1.0) * 2.0 - 1.0) * 0.7
-			s += w * d[6]
-		data.encode_s16(i * 2, int(clampf(s * env, -1.0, 1.0) * 30000.0))
-	var st := AudioStreamWAV.new()
-	st.format = AudioStreamWAV.FORMAT_16_BITS
-	st.mix_rate = RATE
-	st.data = data
-	return st
+## 每格更新耳朵的位置與右方向
+func ear(p: Vector3, right: Vector3) -> void:
+	_ear = p
+	_right = right
 
-func play(name: String, pitch: float = 1.0, db: float = 0.0) -> void:
-	if Game.settings.mute or not _streams.has(name):
+func play(name: String, pitch: float = 1.0, db: float = 0.0, pan: float = 0.0) -> void:
+	log[name] = log.get(name, 0) + 1
+	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
+	_t(["play", name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0])
+	if _js != null and not Game.settings.mute:
+		_js.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)
+
+## 中途收掉一個聲音，sec 秒內淡出
+func stop(name: String, sec := 0.05) -> void:
+	_t(["stop", name, sec])
+	if _js != null:
+		_js.stop(name, sec)
+
+## 在世界中的某一點發聲：越遠越小聲，左右會偏
+func at(name: String, p: Vector3, pitch: float = 1.0, db: float = 0.0) -> void:
+	var d := p - _ear
+	var l := d.length()
+	if l > 45.0:
 		return
-	var p: AudioStreamPlayer = _players[_next]
-	_next = (_next + 1) % _players.size()
-	p.stream = _streams[name]
-	p.pitch_scale = pitch * randf_range(0.94, 1.06)
-	p.volume_db = db - 6.0
-	p.play()
+	var g := 1.0 / (1.0 + pow(l / 9.0, 2.0) * 2.2)
+	if g < 0.02:
+		return
+	play(name, pitch, db + linear_to_db(g), clampf(d.dot(_right) / maxf(l, 3.0), -0.85, 0.85))
+
+## 配樂與環境音：title、forest、cave、battle、boss、win
+func mood(m: String) -> void:
+	if m == _mood:
+		return
+	_mood = m
+	log["mood:" + m] = log.get("mood:" + m, 0) + 1
+	_t(["mood", m])
+	if _js != null:
+		_js.mood(m)
+
+## 水聲與火聲的大小（0~1），由主程式依距離更新
+func near(water: float, fire: float) -> void:
+	_t(["near", water, fire])
+	if _js != null:
+		_js.near(water, fire)
+
+## 壓低配樂與環境音，讓大招的聲音突出。1 是正常
+func duck(v: float) -> void:
+	_t(["duck", v])
+	if _js != null:
+		_js.duck(v)
+
+func refresh() -> void:
+	if _js != null:
+		_js.volume(0.0 if Game.settings.mute else 1.0, 0.0 if Game.settings.get("nomusic", false) else 1.0)

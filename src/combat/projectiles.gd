@@ -19,7 +19,28 @@ func clear() -> void:
 		o.node.queue_free()
 	_l.clear()
 
-func fire(owner, wdef: Dictionary, from: Vector3, vel: Vector3, dmg: float) -> void:
+## 直線會射進地面時（目標在坡後或河谷裡），改走剛好越過坡頂的拋物線。回傳 [初速, 重力]，不需要就回傳空陣列
+func arc(from: Vector3, to: Vector3, speed: float) -> Array:
+	var flat := Vector2(to.x - from.x, to.z - from.z).length()
+	for h in [0.0, 0.4, 0.8, 1.3, 2.0, 3.0]:
+		var ok := true
+		var n := ceili(flat / 0.6)
+		for i in range(1, n):
+			var u := float(i) / n
+			if u * flat > flat - 0.6:      # 最後一小段讓箭落到目標身上
+				break
+			var p := from.lerp(to, u)
+			if p.y + 4.0 * h * u * (1.0 - u) < Forest.height(p.x, p.z) + 0.12:
+				ok = false
+				break
+		if ok:
+			if h == 0.0:
+				return []
+			var tt := flat / speed
+			return [(to - from) / tt + Vector3(0, 4.0 * h / tt, 0), 8.0 * h / (tt * tt)]
+	return []
+
+func fire(owner, wdef: Dictionary, from: Vector3, vel: Vector3, dmg: float, grav: float = -1.0) -> void:
 	var n := Node3D.new()
 	if wdef.proj == "bullet":
 		var m := MeshInstance3D.new()
@@ -29,9 +50,9 @@ func fire(owner, wdef: Dictionary, from: Vector3, vel: Vector3, dmg: float) -> v
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(m)
 	else:
-		ModelLib.add_mesh(n, ModelLib.mesh(wdef.proj), ModelLib.make_mats())
+		ModelLib.add_part(n, wdef.proj, ModelLib.make_mats())
 	add_child(n)
-	_l.append({"node": n, "p": from, "v": vel, "dmg": dmg, "owner": owner, "w": wdef, "t": 0.0, "stuck": 0.0, "hit": [], "pierce": int(wdef.get("pierce", 0))})
+	_l.append({"node": n, "p": from, "v": vel, "dmg": dmg, "owner": owner, "w": wdef, "t": 0.0, "stuck": 0.0, "hit": [], "pierce": int(wdef.get("pierce", 0)), "g": wdef.get("gravity", 0.0) if grav < 0.0 else grav})
 	_place(_l[-1])
 
 func _place(o: Dictionary) -> void:
@@ -55,17 +76,17 @@ func step(dt: float) -> void:
 		var h := dt / n
 		var done := false
 		for i in n:
-			o.v.y -= o.w.get("gravity", 0.0) * h
+			o.v.y -= o.g * h
 			o.p += o.v * h
 			var p2 := Vector2(o.p.x, o.p.z)
 			for e in world.enemies:
 				if not e.alive() or o.hit.has(e):
 					continue
-				var gy := Forest.height(e.pos.x, e.pos.y)
-				if p2.distance_to(e.pos) < e.radius + 0.2 and o.p.y > gy and o.p.y < gy + e.height:
+				var gy: float = e.y + e.hover - 0.1
+				if p2.distance_to(e.pos) < e.radius + 0.2 and o.p.y > gy and o.p.y < gy + e.height + 0.2:
 					o.hit.append(e)
 					var d2 := Vector2(o.v.x, o.v.z).normalized()
-					e.take_hit({"dmg": o.dmg, "dir": d2, "heavy": o.w.proj == "bullet", "src": o.owner, "ranged": true, "skull": o.w.get("skull", 0.6), "back": 1.25})
+					e.take_hit({"dmg": o.dmg, "dir": d2, "heavy": o.w.proj == "bullet", "src": o.owner, "ranged": true, "proj": o.w.proj, "skull": o.w.get("skull", 0.6), "back": 1.25})
 					if o.pierce > 0:
 						o.pierce -= 1
 						o.dmg *= 0.6
@@ -74,12 +95,13 @@ func step(dt: float) -> void:
 						break
 			if done:
 				break
-			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or (world.forest.blocked(p2) and o.p.y < Forest.height(o.p.x, o.p.z) + 5.0):
+			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y):
 				if o.w.proj == "bullet":
 					world.fx.dust(o.p.x, o.p.z, 3, 0.25)
 					done = true
 				else:
 					o.stuck = 12.0
+					Sfx.at("arrow_hit", o.p, 0.9, -6.0)
 				break
 		_place(o)
 		if done or o.t > 4.0:

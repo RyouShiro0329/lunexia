@@ -2,22 +2,16 @@ class_name Boar
 extends Enemy
 ## 污染野豬（受魔礦石粉塵污染而變異的野豬）：繞行、刨地預警後直線衝鋒、近身甩頭。衝鋒撞到樹或岩石會暈眩。
 
-const TREE := ["b_body", [["b_head"], ["b_fUL", [["b_fLL"]]], ["b_fUR", [["b_fLR"]]], ["b_hUL", [["b_hLL"]]], ["b_hUR", [["b_hLR"]]]]]
-
-var home: Vector2
 var side := 1.0
-var ph := 0.0
-var spd := 0.0
-var cd := 1.0
-var wander := Vector2.ZERO
-var wander_t := 0.0
-var hit_done := false
 var charge_dist := 0.0
 var run := 0.0
-var target = null
+var crashed := false             ## 上次衝鋒撞到東西
+var pinned := 0.0                ## 背後被擋住退不了，剩幾秒改成走上前頂人
+var flank := 0.0                 ## 繞路剩餘秒數
 
 func _init(w, p: Vector2, index: int) -> void:
 	world = w
+	kind = "boar"
 	name = "污染野豬"
 	pos = p
 	home = p
@@ -25,193 +19,179 @@ func _init(w, p: Vector2, index: int) -> void:
 	side = 1.0 if index % 2 == 0 else -1.0
 	yaw = index * 1.7
 	cd = 0.6 + 0.3 * index
-	rig = Rig.new(TREE, ModelLib.make_mats(-1, 1.0))
-	_place()
-
-func _place() -> void:
-	var f := facing()
-	rig.root.position = Forest.ground(pos.x, pos.y)
-	var sl := (Forest.height(pos.x + f.x * 0.6, pos.y + f.y * 0.6) - Forest.height(pos.x - f.x * 0.6, pos.y - f.y * 0.6)) / 1.2
-	rig.root.rotation = Vector3(-atan(sl) * 0.8, yaw, 0)
-
-func velocity() -> Vector2:
-	return facing() * spd if state == "charge" else Vector2.ZERO
+	height = 1.25
+	radius = 0.6
+	y = Forest.height(p.x, p.y)
+	q = Quad.new("b_", 0.05, 0.08)
+	q.f0 = 1.1
+	q.f1 = 0.17
+	q.run_v = 9.0
+	q.lift = 0.10
+	q.reset_pose(at(), yaw)
 
 func warning() -> bool:
 	return state == "tele" or state == "charge"
 
-func stagger() -> void:
-	if alive() and state != "stun":
-		set_state("flinch")
+func weak(info: Dictionary, front: float) -> Array:
+	if front > 0.55:
+		var m: float = info.get("skull", 0.6)
+		return [m, "顱骨" if m < 1.0 else "", "d"]
+	return super(info, front)
 
-func take_hit(info: Dictionary) -> void:
-	if not alive():
+func on_hurt(heavy: bool, info: Dictionary) -> void:
+	if state == "stun":
 		return
-	var d: Vector2 = info.dir
-	var front := -d.dot(facing())
-	var src = info.get("src")
-	var mul := 1.0
-	var txt := ""
-	var kind := ""
-	if state == "stun" or state == "skid" or state == "flinch":
-		mul = 1.5
-		txt = "破綻"
-		kind = "y"
-		if src != null and src.profile.has_skill("execute"):
-			mul += 0.5
-	elif front > 0.55:
-		mul = info.get("skull", 0.6)
-		if mul < 1.0:
-			txt = "顱骨"
-			kind = "d"
-	elif front < -0.2:
-		mul = info.get("back", 1.25)
-		if mul >= 2.0:
-			txt = "背刺"
-			kind = "y"
-	if info.get("counter", false):
-		txt = "反擊"
-		kind = "y"
-	var heavy: bool = info.get("heavy", false)
-	var dmg := roundi(info.dmg * mul * randf_range(0.92, 1.08))
-	hp -= dmg
-	flash = 1.0
-	world.hitstop(0.12 if heavy else 0.06)
-	world.add_shake(0.35 if heavy else 0.16)
-	Sfx.play("thud" if info.get("blunt", false) else "cut")
-	if randf() < 0.6:
-		Sfx.play("squeal")
-	var g := Forest.ground(pos.x, pos.y)
-	if not info.get("blunt", false):
-		world.fx.blood(g + Vector3(-d.x * 0.4, 0.8, -d.y * 0.4), 12 if heavy else 7, d)
-	world.say(g + Vector3(0, 1.5, 0), ("%s %d" % [txt, dmg]) if txt != "" else str(dmg), kind)
-	pos += d * (0.5 if heavy else 0.18)
-	if hp <= 0.0:
-		hp = 0.0
-		set_state("dead")
-		rig.set_flag(0.0)
-		world.fx.dust(pos.x, pos.y, 8, 0.5)
-		Sfx.play("thud")
-		world.on_enemy_killed(self, src)
-	elif info.get("stun", 0.0) > 0.0:
-		set_state("stun")
-		world.say(g + Vector3(0, 1.9, 0), "暈眩", "y")
-	elif heavy or state == "tele" or state == "gore":
-		if state != "stun":
-			set_state("flinch")
+	if heavy or state == "tele" or state == "gore":
+		set_state("flinch")
 	elif state == "roam" or state == "stalk":
 		set_state("stalk")
 		cd = minf(cd, 0.5)
 
-func step(dt: float) -> void:
-	t += dt
-	cd -= dt
-	flash = maxf(0.0, flash - dt * 5.0)
-	rig.set_hit(flash)
-	if state == "dead":
-		_pose(dt)
-		return
-	if target == null or not target.alive() or state == "roam" or state == "stalk":
-		target = world.nearest_player(pos)
+func blow() -> Array:
+	if state == "charge" and t > 0.12:
+		return [36.0, 0.75, 0.1, true, 0.9, false]
+	if state == "gore" and t > 0.44 and t < 0.58:
+		return [18.0, 1.5, 0.35, false, 1.1, false]
+	return []
+
+func react(what: String) -> void:
+	if what == "block" and state == "charge":
+		set_state("skid")
+	else:
+		super(what)
+
+func on_ghost_state() -> void:
+	if state == "charge":
+		Sfx.at("squeal", at(), 0.9, 3.0)
+	elif state == "gore" or state == "stalk":
+		Sfx.at("grunt", at())
+
+func cry() -> void:
+	Sfx.at("squeal", at())
+
+func foresee() -> Array:
+	var o: Array = []
+	if state == "tele" or state == "charge":
+		var n := 5
+		var far := 11.0 if state == "tele" else maxf(1.0, charge_dist - run)
+		for i in range(1, n + 1):
+			var p := pos + facing() * far * i / n
+			o.append({"at": Vector3(p.x, Forest.height(p.x, p.y), p.y), "yaw": yaw, "k": float(i) / n})
+	elif state == "gore" and t < 0.44:
+		var p := pos + facing() * 1.1
+		o.append({"at": Vector3(p.x, y, p.y), "yaw": yaw + 0.4, "k": 0.4})
+	return o
+
+func think(dt: float) -> void:
 	var has := target != null
-	var dv: Vector2 = (target.pos - pos) if has else Vector2(0, 1)
+	var dv: Vector2 = (target.pos - pos) if has else facing()
 	var d := maxf(dv.length(), 0.001)
 	var f := facing()
-	var sp := 0.0
-	var turn := 0.0
-	var ty := yaw
+	var ty := atan2(dv.x, dv.y)
 	match state:
 		"roam":
-			wander_t -= dt
-			if wander_t < 0.0:
-				wander_t = randf_range(2, 6)
-				var a := randf() * TAU
-				wander = home + Vector2(cos(a), sin(a)) * randf_range(0, 6)
-			var wv := wander - pos
-			if wv.length() > 0.6:
-				ty = atan2(wv.x, wv.y)
-				sp = 1.1
-				turn = 2.0
-			if has and (d < 13.0 or hp < max_hp):
+			if roam(dt, 1.1, 2.0, 13.0):
 				set_state("stalk")
 				cd = randf_range(0.8, 1.6)
-				Sfx.play("grunt")
+				Sfx.at("grunt", at())
 		"stalk":
-			ty = atan2(dv.x, dv.y)
-			turn = 3.2
 			if not has:
 				set_state("roam")
-			else:
-				if d > 9.0:
-					sp = 2.4
-				elif d < 4.2 and d > 2.1:
-					sp = -1.2
-				elif cd > 0.7:
-					sp = 1.5
-					ty += side * 1.2
+				return
+			var sp := 0.0
+			if flank > 0.0:      # 剛撞過東西，繞到沒有遮擋的地方再衝
+				flank -= dt
+				sp = 3.0
+				ty += side * 1.25
+			elif d > 9.0:
+				sp = 2.8
+			elif d < 4.8 and d > 2.1:      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
+				sp = -1.3 if pinned <= 0.0 else 1.9
+			elif cd > 0.7:
+				sp = 1.7
+				ty += side * 1.2
+			elif d > 2.2:
+				sp = 1.3
+			face(ty, 3.2, dt)
+			var was := pos
+			if go(facing(), sp, dt)[1] != null and flank > 0.0 and t > 0.8:
+				side = -side
+				t = 0.0
+			pinned = 2.0 if sp < 0.0 and pos.distance_to(was) < 0.3 * absf(sp) * dt else pinned - dt
+			var fc := dv.dot(facing()) / d
+			if d < 2.3 and fc > 0.6 and cd < 0.6:
+				set_state("gore")
+				Sfx.at("grunt", at())
+			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and world.token(self, 2):
+				if crashed and not lane(dv / d, d - 1.2):
+					flank = 1.4
 				else:
-					sp = 1.2 if d > 2.2 else 0.0
-				var fc := dv.dot(f) / d
-				if d < 2.3 and fc > 0.6 and cd < 0.6:
-					set_state("gore")
-					hit_done = false
-					Sfx.play("grunt")
-				elif cd < 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and _chargers() < 2:
 					set_state("tele")
-				if d > 30.0:
-					set_state("roam")
+			elif d > 30.0:
+				set_state("roam")
 		"tele":
-			ty = atan2(dv.x, dv.y)
-			turn = 5.0
+			face(ty, 5.0, dt)
 			if sin(t * 13.0) > 0.9 and sin((t - dt) * 13.0) <= 0.9:
-				Sfx.play("paw")
+				Sfx.at("paw", at())
 				world.fx.dust(pos.x + f.x * 0.5, pos.y + f.y * 0.5, 3, 0.3)
+				world.fx.steam(at() + Vector3(f.x * 1.3, 0.6, f.y * 1.3), Vector3(f.x, 0.2, f.y))
 			if t > 0.95:
 				set_state("charge")
-				hit_done = false
 				charge_dist = d + 5.0
 				run = 0.0
-				Sfx.play("squeal")
+				Sfx.at("squeal", at(), 0.9, 3.0)
 		"charge":
-			ty = atan2(dv.x, dv.y)
-			turn = 0.0 if dv.dot(f) < 0.0 else 0.75
-			sp = 11.5 * smoothstep(0.0, 0.25, t)
+			if dv.dot(f) > 0.0:
+				face(ty, 0.75, dt)
+			var sp := 12.0 * smoothstep(0.0, 0.25, t)
 			run += sp * dt
-			if randf() < dt * 14.0:
-				world.fx.dust(pos.x - f.x * 0.6, pos.y - f.y * 0.6, 1, 0.4)
-			if not hit_done and has and d < 1.15:
-				var r: String = target.take_hit({"dmg": 36.0, "dir": f, "down": true, "src": self, "kind": "charge"})
-				if r != "miss":
-					hit_done = true
-				if r == "hit":
-					Sfx.play("thud")
-				elif r == "block":
-					set_state("skid")
-					spd = 2.0
-					return
-				elif r == "parry":
+			if randf() < dt * 18.0:
+				world.fx.dust(pos.x - f.x * 0.6, pos.y - f.y * 0.6, 1, 0.45)
+			var r := go(facing(), sp, dt)
+			var k := try_blow()
+			if k == "hit":
+				Sfx.at("thud", at())
+			elif k == "block":
+				set_state("skid")
+				return
+			elif k == "parry":
+				return
+			var c = r[1]
+			if c != null and t > 0.3 and c.get("h", 9.0) > 1.2:
+				var nv := Vector2(c.x, c.z) - pos if c.has("x") else f
+				if nv.normalized().dot(f) > 0.5:
+					crashed = true
+					set_state("stun")
+					hp = maxf(1.0, hp - 10.0)
+					Sfx.at("crash", at())
+					world.add_shake(0.45 if d < 12.0 else 0.1)
+					world.fx.dust(pos.x, pos.y, 8, 0.5)
+					world.fx.shards(at() + Vector3(0, 1, 0), 8, crystal)
+					q.kick(1, Vector3(-9, 0, 3))
+					if c.kind == "tree":
+						world.fx.leaves(c.x, c.z, 16)
+					world.say(head_pos(), "撞擊 暈眩", "y")
 					return
 			if run > charge_dist or t > 2.6:
+				crashed = false
 				set_state("skid")
 				spd = sp
-				return
 		"skid":
 			spd *= exp(-4.0 * dt)
-			sp = spd
-			if randf() < dt * 20.0 and sp > 2.0:
+			go(f, spd, dt)
+			if randf() < dt * 20.0 and spd > 2.0:
 				world.fx.dust(pos.x, pos.y, 1, 0.45)
 			if t > 1.15:
+				spd = 0.0
 				set_state("stalk")
 				cd = randf_range(1.4, 2.6)
 		"gore":
 			if t < 0.4:
-				ty = atan2(dv.x, dv.y)
-				turn = 4.0
-			sp = 3.5 if t > 0.38 and t < 0.56 else 0.0
-			if t > 0.44 and t < 0.58 and not hit_done and has and d < 1.9 and dv.dot(f) / d > 0.35:
-				hit_done = true
-				target.take_hit({"dmg": 18.0, "dir": dv / d, "down": false, "src": self, "kind": "gore"})
-			if t > 0.95 and state == "gore":
+				face(ty, 4.0, dt)
+			if t > 0.38 and t < 0.56:
+				go(f, 4.0, dt)
+			try_blow()
+			if t > 0.95:
 				set_state("stalk")
 				cd = randf_range(1.0, 2.0)
 		"stun":
@@ -222,132 +202,62 @@ func step(dt: float) -> void:
 			if t > 0.42:
 				set_state("stalk")
 				cd = maxf(cd, 0.5)
-	var s := state
-	yaw += clampf(angle_difference(yaw, ty), -turn * dt, turn * dt)
-	var old := pos
-	pos += facing() * sp * dt
-	var res: Array = world.forest.collide(pos, radius)
-	pos = res[0]
-	var c = res[1]
-	if c != null and s == "charge" and t > 0.3 and c.kind != "log":
-		var nv := Vector2(c.x, c.z) - pos
-		if nv.normalized().dot(f) > 0.55:
-			set_state("stun")
-			hp = maxf(1.0, hp - 10.0)
-			Sfx.play("crash")
-			world.add_shake(0.45 if d < 12.0 else 0.1)
-			world.fx.dust(pos.x, pos.y, 8, 0.5)
-			if c.kind == "tree":
-				world.fx.leaves(c.x, c.z, 16)
-			world.say(Forest.ground(pos.x, pos.y) + Vector3(0, 1.6, 0), "撞擊 暈眩", "y")
-	for o in world.enemies:
-		if o == self or not o.alive():
-			continue
-		var bv: Vector2 = pos - o.pos
-		var bd := bv.length()
-		if bd < 1.2 and bd > 0.01:
-			pos = o.pos + bv / bd * 1.2
-	if s != "charge":
-		for p in world.players:
-			if not p.alive():
-				continue
-			var pv: Vector2 = pos - p.pos
-			if pv.length() < 1.0 and pv.length() > 0.01:
-				pos = p.pos + pv.normalized() * 1.0
-	if state != "skid":
-		spd = old.distance_to(pos) / maxf(dt, 1e-4)
-	ph += dt * (17.0 if s == "charge" else absf(sp) * 4.2)
-	_place()
-	_pose(dt)
 
-func _chargers() -> int:
-	var n := 0
-	for b in world.enemies:
-		if b.state == "tele" or b.state == "charge":
-			n += 1
-	return n
-
-func _pose(dt: float) -> void:
-	var tg := {}
-	var by := 0.0
-	var k := 1.0 - exp(-14.0 * dt)
+func pose(_dt: float) -> void:
+	q.cp = Vector3.ZERO
+	q.cr = Vector3.ZERO
+	q.rr = Vector3.ZERO
+	q.hr = Vector3(0.12, 0, 0)
+	q.jw = 0.0
+	q.brace = Vector2.ZERO
+	q.stiff = 15.0
+	q.free = [null, null, null, null]
+	var br := sin(world.time * 2.4 + id)
 	match state:
-		"roam", "stalk":
-			var m := clampf(spd / 2.2, 0.0, 1.0)
-			_trot(tg, 0.5 * m, 0.7 * m)
-			tg["b_body"] = Vector3(0, 0, sin(ph) * 0.03 * m)
-			tg["b_head"] = Vector3(0.35 + sin(world.time * 1.3 + pos.x) * 0.15 if state == "roam" else -0.05, sin(ph) * 0.06, 0)
+		"roam":
+			q.hr = Vector3(0.42 + 0.14 * sin(world.time * 1.3 + id), 0.18 * sin(world.time * 0.7 + id), 0)
+			q.cp.y = 0.006 * br
+		"stalk":
+			q.hr = Vector3(0.05, _aim(0.7), 0)
+			q.cp.y = 0.008 * br
 		"tele":
-			var p := maxf(0.0, sin(t * 13.0))
-			tg["b_body"] = Vector3(0.14, 0, 0)
-			tg["b_head"] = Vector3(0.5, sin(t * 9.0) * 0.12, 0)
-			tg["b_fUL"] = Vector3(-0.5 + 0.5 * p, 0, 0)
-			tg["b_fLL"] = Vector3(0.9 * p, 0, 0)
-			tg["b_hUL"] = Vector3(0.2, 0, 0)
-			tg["b_hUR"] = Vector3(0.2, 0, 0)
-			by = -0.05
+			var p := sin(t * 13.0)
+			q.cr = Vector3(0.20, 0, 0)
+			q.cp = Vector3(0, -0.07, -0.10)
+			q.rr = Vector3(-0.10, 0, 0)
+			q.hr = Vector3(0.42, 0.10 * sin(t * 9.0), 0.06 * sin(t * 17.0))
+			q.jw = 0.3
+			q.free[0] = Vector3(-0.2, 0.10 + 0.10 * p, 0.42 - 0.22 * p)
 		"charge":
-			k = 1.0 - exp(-26.0 * dt)
-			tg["b_fUL"] = Vector3(-sin(ph) * 0.95, 0, 0)
-			tg["b_fUR"] = Vector3(-sin(ph + 0.35) * 0.95, 0, 0)
-			tg["b_hUL"] = Vector3(sin(ph + 1.1) * 0.95, 0, 0)
-			tg["b_hUR"] = Vector3(sin(ph + 1.45) * 0.95, 0, 0)
-			tg["b_fLL"] = Vector3(0.9 * maxf(0.0, cos(ph)), 0, 0)
-			tg["b_fLR"] = Vector3(0.9 * maxf(0.0, cos(ph + 0.35)), 0, 0)
-			tg["b_hLL"] = Vector3(-0.8 * maxf(0.0, cos(ph + 1.1)), 0, 0)
-			tg["b_hLR"] = Vector3(-0.8 * maxf(0.0, cos(ph + 1.45)), 0, 0)
-			tg["b_body"] = Vector3(sin(ph + 0.6) * 0.1, 0, 0)
-			tg["b_head"] = Vector3(0.42, 0, 0)
-			by = absf(sin(ph + 0.3)) * 0.1
+			q.stiff = 22.0
+			q.cr = Vector3(0.06, 0, 0)
+			q.hr = Vector3(0.40, 0, 0)
+			q.cp.y = -0.03
+			q.jw = 0.35
 		"skid":
-			tg["b_body"] = Vector3(-0.12, 0, 0)
-			tg["b_head"] = Vector3(0.1, sin(t * 5.0) * 0.3, 0)
-			for n in ["b_fUL", "b_fUR"]:
-				tg[n] = Vector3(-0.6, 0, 0)
-			for n in ["b_hUL", "b_hUR"]:
-				tg[n] = Vector3(-0.5, 0, 0)
-			for n in ["b_hLL", "b_hLR"]:
-				tg[n] = Vector3(0.6, 0, 0)
-			by = -0.08
+			q.cr = Vector3(0.10 if t < 0.5 else 0.0, 0.25 * exp(-t * 2.0), 0)
+			q.cp = Vector3(0, -0.10 * exp(-t * 2.0), -0.12 * exp(-t * 2.0))
+			q.brace = Vector2(0, 0.20 * exp(-t * 2.5))
+			q.hr = Vector3(-0.15 * exp(-t * 2.0), sin(t * 6.0) * 0.3 * smoothstep(0.3, 0.6, t), 0)
 		"gore":
-			k = 1.0 - exp(-28.0 * dt)
-			var w := smoothstep(0.0, 0.42, t)
-			var sw := smoothstep(0.42, 0.56, t)
-			tg["b_head"] = Vector3(lerpf(0.6 * w, -0.65, sw), lerpf(-0.7 * w, 0.8, sw), 0)
-			tg["b_body"] = Vector3(lerpf(0.12 * w, -0.1, sw), lerpf(-0.15 * w, 0.2, sw), 0)
-			tg["b_fUL"] = Vector3(-0.2 * sw, 0, 0)
-			tg["b_fUR"] = Vector3(-0.2 * sw, 0, 0)
+			q.stiff = 26.0
+			var w := smoothstep(0.0, 0.40, t)
+			var s := smoothstep(0.42, 0.54, t)
+			q.hr = Vector3(lerpf(0.55 * w, -0.65, s), lerpf(-0.75 * w, 0.75, s), lerpf(0.25 * w, -0.35, s))
+			q.cr = Vector3(lerpf(0.14 * w, -0.14, s), lerpf(-0.18 * w, 0.24, s), 0)
+			q.cp = Vector3(0, lerpf(-0.06 * w, 0.03, s), lerpf(-0.12 * w, 0.16, s))
+			q.jw = 0.4 * w
 		"stun":
-			var w := sin(t * 6.0)
-			tg["b_body"] = Vector3(0.1, 0, w * 0.07)
-			tg["b_head"] = Vector3(0.55, w * 0.35, w * 0.2)
-			tg["b_fUL"] = Vector3(-0.3, 0, 0.15)
-			tg["b_fUR"] = Vector3(-0.3, 0, -0.15)
-			tg["b_fLL"] = Vector3(0.5, 0, 0)
-			tg["b_fLR"] = Vector3(0.5, 0, 0)
-			by = -0.14
+			q.stiff = 9.0
+			var w := sin(t * 5.0)
+			q.cr = Vector3(0.10, w * 0.06, w * 0.13)
+			q.cp.y = -0.12
+			q.hr = Vector3(0.45, sin(t * 5.0 - 0.8) * 0.45, w * 0.3)
+			q.jw = 0.45
 		"flinch":
 			var u := sin(clampf(t / 0.4, 0.0, 1.0) * PI)
-			tg["b_body"] = Vector3(-0.15 * u, 0, 0.12 * u)
-			tg["b_head"] = Vector3(-0.4 * u, 0.4 * u, 0)
-			by = -0.05 * u
+			q.cr = Vector3(-0.16 * u, 0, 0.1 * u)
+			q.hr = Vector3(-0.4 * u, 0.4 * u, 0)
+			q.jw = 0.5 * u
 		"dead":
-			k = 1.0 - exp(-8.0 * dt)
-			tg["b_body"] = Vector3(0, 0, 1.42)
-			tg["b_head"] = Vector3(0.2, 0.3, 0)
-			tg["b_fUL"] = Vector3(-0.5, 0, -0.3)
-			tg["b_fUR"] = Vector3(-0.2, 0, 0)
-			tg["b_hUL"] = Vector3(0.4, 0, -0.3)
-			tg["b_hUR"] = Vector3(0.2, 0, 0)
-			tg["b_fLL"] = Vector3(0.4, 0, 0)
-			tg["b_hLL"] = Vector3(-0.3, 0, 0)
-			by = -0.42 * smoothstep(0.0, 0.5, t)
-	rig.pose(tg, k)
-	var b: Node3D = rig.joints["b_body"]
-	b.position.y += (rig.rest_y("b_body") + by - b.position.y) * k
-
-func _trot(tg: Dictionary, a: float, kn: float) -> void:
-	for e in [["fUL", 0.0], ["hUR", 0.0], ["fUR", PI], ["hUL", PI]]:
-		var n: String = e[0]
-		tg["b_" + n] = Vector3(sin(ph + e[1]) * a, 0, 0)
-		tg["b_" + n[0] + "L" + n[2]] = Vector3((1.0 if n[0] == "f" else -1.0) * kn * maxf(0.0, cos(ph + e[1])), 0, 0)
+			dead_pose()

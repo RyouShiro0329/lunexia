@@ -1,0 +1,47 @@
+shader_type canvas_item;
+// 最後一道調色：暗角、受傷泛紅、低血量褪色、魔眼視野
+uniform float hurt = 0.0;
+uniform float low = 0.0;
+uniform float eye = 0.0;
+uniform float dark = 0.0;          // 換場景時的黑幕
+uniform float punch = 0.0;         // 重擊瞬間的色散
+uniform float cut = 0.0;           // 次元斬：畫面沿著裂縫錯開
+uniform float seams = 0.0;
+uniform float flash = 0.0;
+uniform float neg = 0.0;
+uniform float aspect = 1.8;
+void fragment() {
+	vec2 uv = UV;
+	float crack = 0.0;
+	if (seams > 0.5) {
+		vec2 p = (UV - 0.5) * vec2(aspect, 1.0);
+		for (int i = 0; i < 7; i++) {
+			float f = float(i);
+			if (f >= seams) break;
+			float a = f * 2.39 + 0.42;
+			vec2 n = vec2(cos(a), sin(a));
+			float d = dot(p, n) - (fract(f * 0.618 + 0.31) - 0.5) * 0.85;
+			uv += vec2(-n.y / aspect, n.x) * sign(d) * cut * (0.35 + fract(f * 0.371 + 0.2));
+			crack += smoothstep(0.0035 + cut * 0.05, 0.0, abs(d)) * min(1.0, cut * 60.0);
+		}
+		uv = 1.0 - abs(1.0 - abs(uv));      // 錯開後露出的邊緣用鏡射補
+	}
+	vec2 q = UV - 0.5;
+	float r = length(q * vec2(1.0, 0.86));
+	vec3 c;
+	if (punch > 0.01) {
+		vec2 o = q * punch * 0.03;
+		c = vec3(texture(TEXTURE, uv + o).r, texture(TEXTURE, uv).g, texture(TEXTURE, uv - o).b);
+	} else c = texture(TEXTURE, uv).rgb;
+	float g = dot(c, vec3(0.3, 0.59, 0.11));
+	c = mix(c, vec3(g), low * 0.45);
+	vec3 e = mix(vec3(g) * vec3(0.62, 0.66, 0.80), c * vec3(1.25, 0.9, 0.9), clamp((c.r - max(c.g, c.b)) * 3.0, 0.0, 1.0));
+	c = mix(c, e, eye * 0.85);
+	float v = smoothstep(0.34, 0.80, r);
+	c *= 1.0 - v * (0.42 + 0.3 * eye);
+	c += vec3(0.62, 0.05, 0.05) * v * (hurt + low * 0.35 * (0.7 + 0.3 * sin(TIME * 5.0)) + eye * 0.35);
+	c = mix(c, vec3(0.90, 0.92, 0.96), min(1.0, crack * 0.85));
+	if (neg > 0.0) c = mix(c, vec3(1.0 - smoothstep(0.25, 0.55, dot(c, vec3(0.3, 0.59, 0.11)))) * vec3(0.93, 0.95, 0.98), step(0.3, neg));
+	c = mix(c, vec3(0.95, 0.97, 1.0), flash);
+	COLOR = vec4(c * (1.0 - dark), 1.0);
+}
