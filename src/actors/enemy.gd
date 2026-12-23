@@ -1,9 +1,14 @@
 class_name Enemy
-## 敵人的共同介面。新敵人繼承這個，實作 step() 與 take_hit()。
+## 敵人的共同部分：受擊、死亡、移動、外觀更新。新敵人繼承這個，實作 think() 與 pose()。
 
 var world
-var rig: Rig
+var id := 0                      ## 連線用的編號
+var kind := "boar"
+var q: Quad
 var pos := Vector2.ZERO          ## 世界座標的 (x, z)
+var y := 0.0
+var hover := 0.0                 ## 離地高度（飛行、跳撲）
+var flying := false
 var yaw := 0.0
 var hp := 100.0
 var max_hp := 100.0
@@ -14,6 +19,20 @@ var state := "roam"
 var t := 0.0
 var flash := 0.0
 var name := "敵人"
+var boss := false
+var target = null
+var home := Vector2.ZERO
+var vel := Vector2.ZERO          ## 這一格實際移動的速度，動作系統用
+var spd := 0.0
+var push := Vector2.ZERO         ## 被打退的速度
+var hit_done := false
+var cd := 1.0
+var wander := Vector2.ZERO
+var wander_t := 0.0
+var gone := false                ## 屍體消失後可以移除
+var ghost := false               ## 連線時由房主控制，本機只播放
+var crystal := Color(0.45, 0.95, 0.92)
+var loot := ""
 
 func alive() -> bool:
 	return state != "dead"
@@ -21,26 +40,302 @@ func alive() -> bool:
 func facing() -> Vector2:
 	return Vector2(sin(yaw), cos(yaw))
 
+func at() -> Vector3:
+	return Vector3(pos.x, y + hover, pos.y)
+
 func set_state(s: String) -> void:
 	state = s
 	t = 0.0
+	hit_done = false
 
-func step(_dt: float) -> void:
-	pass
+func root() -> Node3D:
+	return q.root
 
-## info：dmg、dir（攻擊行進方向）、heavy、src（玩家）、ranged、skull（正面倍率）、back（背後倍率）、stun（暈眩秒數）
-func take_hit(_info: Dictionary) -> void:
-	pass
-
-## 被完美格擋或驚嚇時的短暫失衡
-func stagger() -> void:
-	pass
+func rig_mesh() -> RigMesh:
+	return q.rig
 
 func velocity() -> Vector2:
-	return Vector2.ZERO
+	return vel
 
 func warning() -> bool:
 	return false
 
 func head_pos() -> Vector3:
-	return Vector3(pos.x, Forest.height(pos.x, pos.y) + height + 0.25, pos.y)
+	return at() + Vector3(0, height + 0.25, 0)
+
+func stun_state() -> bool:
+	return state == "stun"
+
+func stagger() -> void:
+	if ghost:
+		world.net_react(self, "parry")
+	elif alive() and state != "stun":
+		set_state("flinch")
+
+## 魔眼看到的軌跡：回傳 [{at, yaw, k}]，k 是時間先後 0~1。沒有預備動作時回傳空陣列
+func foresee() -> Array:
+	return []
+
+## 子類別覆寫 -----------------------------------------------------------
+func think(_dt: float) -> void:
+	pass
+
+func pose(_dt: float) -> void:
+	pass
+
+## 傷害倍率：回傳 [倍率, 文字, 顏色代號]
+func weak(info: Dictionary, front: float) -> Array:
+	if front < -0.2:
+		var b: float = info.get("back", 1.25)
+		return [b, "背刺" if b >= 2.0 else "", "y" if b >= 2.0 else ""]
+	return [1.0, "", ""]
+
+func on_hurt(heavy: bool, _info: Dictionary) -> void:
+	if state == "stun":
+		return
+	if heavy:
+		set_state("flinch")
+
+func cry() -> void:
+	pass
+# ----------------------------------------------------------------------
+
+func step(dt: float) -> void:
+	t += dt
+	cd -= dt
+	flash = maxf(0.0, flash - dt * 5.0)
+	var old := pos
+	if state != "dead" and not ghost:
+		if target == null or not target.alive() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
+			target = world.nearest_player(pos)
+		think(dt)
+	elif ghost and alive():
+		if try_blow() == "block":
+			world.net_react(self, "block")
+	push *= exp(-8.0 * dt)
+	if not ghost:
+		if push.length() > 0.05:
+			pos = world.walk(pos, pos + push * dt, y, radius)[0]
+		y = lerpf(y, Forest.height(pos.x, pos.y), 1.0 - exp(-20.0 * dt))
+	vel = (pos - old) / maxf(dt, 0.004)
+	if vel.length() > 25.0:
+		vel = Vector2.ZERO
+	present(dt)
+
+func present(dt: float) -> void:
+	pose(dt)
+	var mts := q.all_mats()
+	for m in mts:
+		m.set_shader_parameter("hit", flash)
+	world.light_actor(mts, pos)
+	q.set_flag(1.0 if warning() else 0.0)
+	q.step(dt, at(), yaw, vel, world.time)
+	for p in q.steps:
+		on_step(p)
+	if state == "dead" and t > 5.0 and not gone:
+		q.root.position.y -= (t - 5.0) * 0.5
+		if t > 7.5:
+			gone = true
+			q.root.visible = false
+
+func on_step(p: Vector3) -> void:
+	Sfx.at(world.surface(Vector2(p.x, p.z)), p, 0.7, -10.0)
+
+## 轉向 ty，每秒最多 turn 弧度
+func face(ty: float, turn: float, dt: float) -> void:
+	yaw += clampf(angle_difference(yaw, ty), -turn * dt, turn * dt)
+
+func go(dir: Vector2, sp: float, dt: float) -> Array:
+	var r: Array = world.walk(pos, pos + dir * sp * dt, y, radius)
+	if not Village.inside(r[0], radius + 0.5):      # 進不了村莊
+		pos = r[0]
+	for o in world.enemies:      # 同伴之間保持距離
+		if o == self or not o.alive() or o.flying != flying:
+			continue
+		var bv: Vector2 = pos - o.pos
+		var lim: float = radius + o.radius + 0.1
+		if bv.length() < lim and bv.length() > 0.01:
+			pos = world.walk(pos, o.pos + bv.normalized() * lim, y, radius)[0]
+	return r
+
+## 往 dir 直走 dist 公尺會不會撞到東西
+func lane(dir: Vector2, dist: float) -> bool:
+	var p := pos
+	var n := ceili(dist / 0.6)
+	for i in n:
+		var r: Array = world.walk(p, p + dir * 0.6, y, radius)
+		if r[1] != null or r[0].distance_to(p) < 0.3:
+			return false
+		p = r[0]
+	return true
+
+func roam(dt: float, sp: float, turn: float, sight: float) -> bool:
+	wander_t -= dt
+	if wander_t < 0.0:
+		wander_t = randf_range(2, 6)
+		wander = home + Vector2.from_angle(randf() * TAU) * randf_range(0, 6)
+	var wv := wander - pos
+	if wv.length() > 0.6:
+		face(atan2(wv.x, wv.y), turn, dt)
+		go(facing(), sp, dt)
+	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp)
+
+## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度
+func strike(dmg: float, r: float, cone: float, down: bool, top: float = 1.1, area: bool = false) -> String:
+	var res := "miss"
+	for p in world.players:
+		if not p.alive() or not world.is_local(p):
+			continue
+		var dv: Vector2 = p.pos - pos
+		var d := dv.length()
+		if d > r + p.radius or p.y - y > top or y - p.y > 1.6:
+			continue
+		if cone > -1.0 and d > 0.5 and dv.dot(facing()) / d < cone:
+			continue
+		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "down": down, "src": self, "kind": state, "area": area})
+		if k != "miss":
+			res = k
+	return res
+
+## info：dmg、dir（攻擊行進方向）、heavy、src（玩家）、ranged、skull（正面倍率）、back（背後倍率）、stun（暈眩秒數）
+func take_hit(info: Dictionary) -> void:
+	if not alive():
+		return
+	var m := measure(info)
+	var dmg: int = m[0]
+	world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
+	if ghost:      # 連線：數字先顯示，實際扣血交給房主
+		var i := info.duplicate()
+		i.dmg = dmg
+		world.net_hit(self, i)
+		impact(info)
+		return
+	apply_hit(dmg, info)
+
+## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
+func measure(info: Dictionary) -> Array:
+	var d: Vector2 = info.dir
+	var src = info.get("src")
+	var w := weak(info, -d.dot(facing()))
+	var mul: float = w[0]
+	var txt: String = w[1]
+	var col: String = w[2]
+	if stun_state() or state == "skid" or state == "flinch":
+		mul = maxf(mul, 1.0) * 1.5
+		txt = "破綻"
+		col = "y"
+		if src != null and src.profile.has_skill("execute"):
+			mul += 0.5
+	if info.get("counter", false):
+		txt = "反擊"
+		col = "y"
+	return [maxi(1, roundi(info.dmg * mul * randf_range(0.92, 1.08))), txt, col]
+
+## 連斬中途的一刀：扣血但不會倒下，身體往刀的方向抖一下。side 是左右交替的 1、-1
+func nick(dmg: int, d: Vector2, side: float) -> void:
+	hp = maxf(1.0, hp - dmg)
+	jerk(side)
+	push += d * 0.6 * (0.25 if boss else 1.0)
+
+func jerk(side: float) -> void:
+	var k := 0.45 if boss else 1.0
+	q.kick(1, Vector3(0, side * 2.2, side * 3.4) * k)
+	q.kick(3, Vector3(-2.0, side * 6.0, 0) * k)
+
+## 真正扣血與反應（單人、房主）
+func apply_hit(dmg: int, info: Dictionary) -> void:
+	var by = info.get("src")
+	if by != null and not info.get("rift", false):
+		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
+	var heavy: bool = info.get("heavy", false)
+	hp -= dmg
+	impact(info)
+	if randf() < 0.6:
+		cry()
+	if hp <= 0.0:
+		hp = 0.0
+		die(info)
+		world.on_enemy_killed(self, info.get("src"))
+	elif info.get("stun", 0.0) > 0.0 and not boss:
+		set_state("stun")
+		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
+	else:
+		on_hurt(heavy, info)
+
+## 其他玩家格擋的結果
+func react(what: String) -> void:
+	if what == "parry":
+		stagger()
+
+## 這一刻有沒有殺傷力：回傳 strike() 的參數，沒有就回空陣列。房主與其他玩家都用這個判斷
+func blow() -> Array:
+	return []
+
+## 對自己畫面上的玩家判定。回傳 miss、hit、block、parry
+func try_blow() -> String:
+	if hit_done:
+		return "miss"
+	var b := blow()
+	if b.is_empty():
+		return "miss"
+	var k := strike(b[0], b[1], b[2], b[3], b[4], b[5])
+	if k != "miss":
+		hit_done = true
+	return k
+
+## 連線端換狀態時補上音效
+func on_ghost_state() -> void:
+	pass
+
+## 命中的視覺與聲音回饋
+func impact(info: Dictionary) -> void:
+	var d: Vector2 = info.dir
+	var heavy: bool = info.get("heavy", false)
+	flash = 1.0
+	world.hitstop(0.12 if heavy else 0.06)
+	world.add_shake(0.35 if heavy else 0.16)
+	if heavy and info.get("src") == world.players[0]:
+		world.player_event.emit(world.players[0], "heavy")
+	var shaft: bool = info.get("proj", "") in ["arrow", "bolt"]      # 箭與弩箭是釘進去的悶響，不是刀聲
+	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
+	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
+	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false))
+	if not info.get("blunt", false):
+		world.fx.blood(c, 12 if heavy else 7, d)
+	if randf() < (0.8 if heavy else 0.35):
+		world.fx.shards(c + Vector3(0, 0.3, 0), 5 if heavy else 3, crystal)
+	push += d * (5.0 if heavy else 2.0) * (0.25 if boss else 1.0)
+	var l := Vector2(d.x * cos(yaw) - d.y * sin(yaw), d.x * sin(yaw) + d.y * cos(yaw))
+	var k := (1.6 if heavy else 0.9) * (0.4 if boss else 1.0)
+	q.kick(1, Vector3(l.y * 3.0, -l.x * 2.5, -l.x * 4.0) * k)
+	q.kick(3, Vector3(-3.0, -l.x * 7.0, 0) * k)
+
+func die(info: Dictionary) -> void:
+	set_state("dead")
+	push += info.get("dir", Vector2.ZERO) * 4.0
+	world.fx.dust(pos.x, pos.y, 8, 0.5)
+	world.fx.shards(at() + Vector3(0, height * 0.7, 0), 14, crystal)
+	Sfx.at("shatter", at(), 1.0, -2.0)
+
+## 頭要轉多少才看著目標
+func _aim(lim: float) -> float:
+	if target == null:
+		return 0.0
+	var dv: Vector2 = target.pos - pos
+	return clampf(angle_difference(yaw, atan2(dv.x, dv.y)), -lim, lim)
+
+## 側倒：身體翻 85 度，四腳離地伸直抽動一下
+func dead_pose(k: float = 1.0) -> void:
+	var u := smoothstep(0.0, 0.45, t)
+	q.stiff = 13.0
+	q.damp = 0.8
+	q.cr = Vector3(0, 0, 1.45 * u)
+	q.rr = Vector3(0.1, 0.15, 0)
+	q.hr = Vector3(0.25, 0.2, 0.1)
+	q.jw = 0.4
+	q.cp = Vector3(0.10 * u, (-0.42 * u + 0.12 * sin(PI * clampf(t / 0.45, 0, 1))) * k, 0)
+	var tw := 0.05 * sin(t * 24.0) * exp(-t * 2.5)
+	for i in 4:
+		var g: Leg = q.legs[i]
+		var hi: bool = g.base.x < 0.0
+		q.free[i] = Vector3(-0.62 * k * u + g.base.x * (1.0 - u), (0.42 if hi else 0.14) * k * u + tw, g.base.y * (1.0 + 0.15 * u) + tw)

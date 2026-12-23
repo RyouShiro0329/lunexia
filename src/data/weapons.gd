@@ -1,5 +1,5 @@
 class_name Weapons
-## 武器資料表。要加新武器只要在這裡加一筆，再在 tools/blender/models.py 做模型。
+## 武器資料表。要加新武器只要在這裡加一筆，再在 tools/art/weapons.py 做模型、src/anim/swings.gd 排動作。
 ## 近戰招式欄位：anim 動作、dur 全長、a0~a1 判定時間、dmg 傷害、st 耗耐力、reach 距離、arc 半角（弧度）、lunge 前衝速度
 ## heavy 是蓄力段數表，由短到長排列：hold 是按住幾秒到達這一段，name 是這一段的招式名。
 ## 每把武器的段數與效果都不同，放開時出目前蓄到的那一段。
@@ -38,7 +38,7 @@ const DEFS := {
 		"light": [
 			{"anim": "l1", "dur": 0.32, "a0": 0.09, "a1": 0.19, "dmg": 12, "st": 7, "reach": 1.5, "arc": 1.0, "lunge": 2.0},
 			{"anim": "l2", "dur": 0.32, "a0": 0.09, "a1": 0.19, "dmg": 12, "st": 7, "reach": 1.5, "arc": 1.0, "lunge": 2.0},
-			{"anim": "l1", "dur": 0.36, "a0": 0.1, "a1": 0.2, "dmg": 15, "st": 8, "reach": 1.5, "arc": 1.0, "lunge": 2.2},
+			{"anim": "l3", "dur": 0.46, "a0": 0.13, "a1": 0.26, "dmg": 17, "st": 9, "reach": 1.6, "arc": 2.2, "lunge": 2.4},
 		],
 		"heavy": [
 			{"hold": 0.22, "name": "突刺", "anim": "stab", "dur": 0.6, "a0": 0.26, "a1": 0.38, "dmg": 34, "st": 16, "reach": 1.9, "arc": 0.45, "lunge": 4.5, "heavy": true},
@@ -47,14 +47,15 @@ const DEFS := {
 	},
 	"dao": {
 		"name": "打刀", "type": "melee", "model": "dao", "hand": "r",
-		"trait": "格擋判定較寬。在正確時機格擋會自動反擊，傷害 2.6 倍。重擊可蓄兩段：橫掃、踏步橫斬（往前衝一大步）。",
+		"trait": "輕擊三段：袈裟斬、逆袈裟、迴身斬。格擋判定較寬，抓準時機會自動反擊，傷害 2.6 倍。重擊可蓄兩段：橫掃、踏步橫斬（往前衝一大步）。",
 		"light": [
-			{"anim": "l1", "dur": 0.46, "a0": 0.15, "a1": 0.28, "dmg": 20, "st": 12, "reach": 2.0, "arc": 1.2, "lunge": 2.4},
-			{"anim": "l2", "dur": 0.46, "a0": 0.14, "a1": 0.27, "dmg": 20, "st": 12, "reach": 2.0, "arc": 1.2, "lunge": 2.4},
+			{"anim": "l1", "dur": 0.48, "a0": 0.16, "a1": 0.27, "dmg": 19, "st": 11, "reach": 2.0, "arc": 1.2, "lunge": 3.4},
+			{"anim": "l2", "dur": 0.48, "a0": 0.15, "a1": 0.26, "dmg": 19, "st": 11, "reach": 2.0, "arc": 1.2, "lunge": 3.2},
+			{"anim": "l3", "dur": 0.66, "a0": 0.22, "a1": 0.38, "dmg": 27, "st": 15, "reach": 2.2, "arc": 2.4, "lunge": 3.0},
 		],
 		"heavy": [
-			{"hold": 0.28, "name": "橫掃", "anim": "l1", "dur": 0.85, "a0": 0.36, "a1": 0.54, "dmg": 40, "st": 24, "reach": 2.2, "arc": 1.7, "lunge": 2.2, "heavy": true},
-			{"hold": 0.9, "name": "踏步橫斬", "anim": "l1", "dur": 0.9, "a0": 0.36, "a1": 0.54, "dmg": 62, "st": 34, "reach": 2.4, "arc": 1.7, "lunge": 6.5, "heavy": true},
+			{"hold": 0.28, "name": "橫掃", "anim": "sweep", "dur": 0.85, "a0": 0.34, "a1": 0.48, "dmg": 40, "st": 24, "reach": 2.3, "arc": 1.8, "lunge": 2.6, "heavy": true},
+			{"hold": 0.9, "name": "踏步橫斬", "anim": "dash", "dur": 0.95, "a0": 0.30, "a1": 0.44, "dmg": 64, "st": 34, "reach": 2.4, "arc": 1.8, "lunge": 13.0, "heavy": true},
 		],
 		"block": 0.9, "parry": 0.27, "riposte": 2.6, "back": 1.25,
 	},
@@ -75,6 +76,8 @@ const DEFS := {
 	},
 }
 
+## 空中按攻擊：往下斬，落地有小範圍震波
+const PLUNGE := {"anim": "plunge", "dur": 0.62, "a0": 0.12, "a1": 0.30, "dmg": 46, "st": 20, "reach": 2.1, "arc": 3.2, "lunge": 0.0, "heavy": true}
 ## 完美格擋後的自動反擊
 const RIPOSTE := {"anim": "l2", "dur": 0.5, "a0": 0.1, "a1": 0.24, "dmg": 20, "st": 0, "reach": 2.5, "arc": 1.5, "lunge": 3.0, "auto": true}
 const BASH := {"anim": "bash", "dur": 0.52, "a0": 0.1, "a1": 0.24, "dmg": 10, "st": 0, "reach": 1.9, "arc": 1.3, "lunge": 2.6, "auto": true, "stun": 2.6, "blunt": true}

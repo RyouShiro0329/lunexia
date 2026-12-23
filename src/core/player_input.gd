@@ -6,14 +6,20 @@ var move := Vector2.ZERO     ## x 向右、y 向前，相對於 cam_yaw
 var cam_yaw := 0.0
 var attack := false          ## 攻擊鍵是否按住
 var block := false           ## 格擋鍵是否按住
-var roll := 0.0              ## 以下三個是按下後保留的緩衝秒數
+var roll := 0.0              ## 以下幾個是按下後保留的緩衝秒數
 var item := 0.0
 var swap := 0.0
+var jump := 0.0
+var eye := 0.0               ## 魔眼（按一下開、再按一下關）
+
+var ult := false             ## 次元斬鍵是否按住
 
 func tick(dt: float) -> void:
 	roll = maxf(0.0, roll - dt)
 	item = maxf(0.0, item - dt)
 	swap = maxf(0.0, swap - dt)
+	jump = maxf(0.0, jump - dt)
+	eye = maxf(0.0, eye - dt)
 
 ## 把搖桿方向轉成世界座標的 (x, z)
 func world_move() -> Vector2:

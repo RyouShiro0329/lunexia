@@ -3,7 +3,7 @@ class_name PlayerProfile
 
 signal changed
 
-var name := "旅人"
+var name := "了白"
 var level := 1
 var xp := 0
 var attr_pts := 0
@@ -11,14 +11,13 @@ var skill_pts := 0
 var attrs := {"vit": 0, "end": 0, "str": 0, "dex": 0}
 var skills := {}                 ## 已學會的技能 id -> true
 var bag := {}                    ## 物品 id -> 數量
-var slots := ["sword", "bow"]    ## 隨身的兩把武器
+var slots := ["dao", "bow"]    ## 隨身的兩把武器
 var active := 0                  ## 目前拿在手上的是第幾把
-var shield_on := true
+var shield_on := false
 
 func _init() -> void:
 	for k in Items.STARTER:
 		bag[k] = Items.STARTER[k]
-	resupply()
 
 func max_hp() -> float:
 	return 100.0 + 12.0 * attrs.vit
@@ -45,9 +44,16 @@ func add(id: String, n: int = 1) -> void:
 	bag[id] = max(0, count(id) + n)
 	changed.emit()
 
-func resupply() -> void:
-	for k in Items.SUPPLY:
-		bag[k] = max(count(k), Items.SUPPLY[k])
+## 目前帶著的補給品數量
+func supplies() -> Dictionary:
+	var d := {}
+	for k in Items.PACK:
+		d[k] = count(k)
+	return d
+
+func set_supplies(d: Dictionary) -> void:
+	for k in Items.PACK:
+		bag[k] = int(d.get(k, 0))
 	changed.emit()
 
 ## 回傳升了幾級

@@ -1,0 +1,143 @@
+# 錄音來源
+
+全部是 CC0（公有領域貢獻宣告），可商用、不強制標註；這裡列出來以示感謝，也方便日後查證。
+刀劍聲在 `mix.py`，腳步、野獸、弓槍在 `mix_world.py`。2026-12-23 逐頁確認過授權。
+
+## Freesound
+
+- [cymbal-reversed-glassy-resonance.wav](https://freesound.org/s/9523/)，burnttoys
+- [Sword_Sheath.wav](https://freesound.org/s/56264/)，Q.K.
+- [unsheath_sword.wav](https://freesound.org/s/107589/)，Qat
+- [sheath_sword.wav](https://freesound.org/s/107590/)，Qat
+- [Bell 1 reverse.wav](https://freesound.org/s/160734/)，Mornagar
+- [Crossbow Shot](https://freesound.org/s/163453/)，LeMudCrab
+- [Ticking Clock](https://freesound.org/s/188033/)，AntumDeluge
+- [Rustling foilage 4.wav](https://freesound.org/s/190638/)，GUS_MAN
+- [dirt/gravel footstep 3](https://freesound.org/s/223154/)，Yoyodaman234
+- [Pig - Grunt 1 - 96kHz.wav](https://freesound.org/s/233169/)，JarredGibb
+- [Pig - Grunt 2 - 96kHz.wav](https://freesound.org/s/233170/)，JarredGibb
+- [Pig - Grunt 3 - 96kHz.wav](https://freesound.org/s/233171/)，JarredGibb
+- [Pig - Grunt 4 - 96kHz.wav](https://freesound.org/s/233172/)，JarredGibb
+- [Pig - Grunt 5 (deep) - 96kHz.wav](https://freesound.org/s/233173/)，JarredGibb
+- [Pig - Grunt and Squeal 2 - 96kHz.wav](https://freesound.org/s/233175/)，JarredGibb
+- [Pig - Grunt and Squeal 3 - 96kHz.wav](https://freesound.org/s/233176/)，JarredGibb
+- [Pig - Grunt and Squeal 4 - 96kHz.wav](https://freesound.org/s/233177/)，JarredGibb
+- [Musket Shot.wav](https://freesound.org/s/234869/)，mlsulli
+- [Metallic Whoosh.wav](https://freesound.org/s/240640/)，MissCellany
+- [Reverse Mapex Ride (Harmonic) ](https://freesound.org/s/240713/)，MarcusGraham325
+- [Crossbow - Ballesta.wav](https://freesound.org/s/246015/)，Lunevix
+- [Crossbow Shot.wav](https://freesound.org/s/249810/)，spookymodem
+- [Throaty dog bark.wav](https://freesound.org/s/260773/)，iccleste
+- [Sword Sheath](https://freesound.org/s/276873/)，lucabia
+- [Foot Drag Dirt 6.wav](https://freesound.org/s/319203/)，worthahep88
+- [Blanket Movement 6](https://freesound.org/s/320144/)，OwlStorm
+- [Bush Cut.wav](https://freesound.org/s/327894/)，Kreastricon62
+- [Dog_Bark_Agressive.wav](https://freesound.org/s/332176/)，ivolipa
+- [Sword Clash](https://freesound.org/s/334169/)，loudernoises
+- [Glass Shattering and Falling](https://freesound.org/s/336425/)，221Beimesche
+- [Body fall_02.wav](https://freesound.org/s/346694/)，deleted_user_2104797
+- [musket.wav](https://freesound.org/s/347647/)，fennelliott
+- [Slow Motion Glass Shatter](https://freesound.org/s/349905/)，bevibeldesign
+- [Human Impact on Ground](https://freesound.org/s/364690/)，alegemaate
+- [Growl and Roar](https://freesound.org/s/366837/)，Jofae
+- [Crossbow Fire 1](https://freesound.org/s/384906/)，Ali_6868
+- [S020_Rock_Impact_Mono.wav](https://freesound.org/s/385938/)，Pól
+- [Movement.wav](https://freesound.org/s/391551/)，2create
+- [Longbow Release 2.wav](https://freesound.org/s/394179/)，saturdaysoundguy
+- [Arrow Loose and Flyby](https://freesound.org/s/394180/)，saturdaysoundguy
+- [ARCHERY flyby 2.wav](https://freesound.org/s/394181/)，saturdaysoundguy
+- [Arrow  Loose.wav](https://freesound.org/s/394185/)，saturdaysoundguy
+- [Single Clean Light Sword Whoosh](https://freesound.org/s/394877/)，deleted_user_6479820
+- [Sword Movement Single 4](https://freesound.org/s/395263/)，deleted_user_6479820
+- [Sword Movement Single 2](https://freesound.org/s/395265/)，deleted_user_6479820
+- [Wolf howl](https://freesound.org/s/398430/)，NaturesTemper
+- [Cinematic Low Pitch Impact](https://freesound.org/s/408141/)，Jofae
+- [Roar.wav](https://freesound.org/s/410343/)，waxsocks
+- [Deep Cut / Slash / Gash](https://freesound.org/s/420674/)，SypherZent
+- [sword slash.wav](https://freesound.org/s/441666/)，ethanchase7744
+- [Sword Hit](https://freesound.org/s/442769/)，qubodup
+- [Slash](https://freesound.org/s/442903/)，qubodup
+- [Cartoon - Bat / Mouse Squeak](https://freesound.org/s/445958/)，Breviceps
+- [bark yelp dog small int.flac](https://freesound.org/s/452180/)，kyles
+- [GrassSteps.wav](https://freesound.org/s/463852/)，The120thwhisper
+- [Sword Fast Unsheath.wav](https://freesound.org/s/468695/)，ethanchase7744
+- [R19-13-Bear Roaring.wav](https://freesound.org/s/479825/)，craigsmith
+- [Metallic latch release.wav](https://freesound.org/s/481789/)，Crinkem
+- [Growling Dog 2.wav](https://freesound.org/s/483190/)，SpaceJoe
+- [Footsteps_Dirt_Single_05.wav](https://freesound.org/s/487862/)，BenDrain
+- [Footsteps_Dirt_Single_07.wav](https://freesound.org/s/487864/)，BenDrain
+- [Footsteps_Grass_Single_03.wav](https://freesound.org/s/488074/)，BenDrain
+- [LeavesRustlingFast07](https://freesound.org/s/489941/)，falcospizaetus
+- [Bow Drawn](https://freesound.org/s/490556/)，Paveroux
+- [Clothes Rustling Movement 13_22](https://freesound.org/s/493505/)，Joao_Janz
+- [Boots Gravel Feet Slide  1_5](https://freesound.org/s/504383/)，Joao_Janz
+- [Knife slice](https://freesound.org/s/504610/)，NeoSpica
+- [BODY FALL - V HVY - DIRT](https://freesound.org/s/504626/)，leonelmail
+- [Foot_Stone1.wav](https://freesound.org/s/505135/)，mitchanary
+- [Rock Smash](https://freesound.org/s/512243/)，NeoSpica
+- [Samurai Slash2](https://freesound.org/s/512785/)，nekoninja
+- [Hiking Boot Footsteps on Wooden Planks](https://freesound.org/s/521589/)，Fission9
+- [Hiking Boot Footsteps on Stone](https://freesound.org/s/521590/)，Fission9
+- [Concrete SMASH 2](https://freesound.org/s/522099/)，magnuswaker
+- [Glass Smash 2](https://freesound.org/s/523063/)，magnuswaker
+- [sword-01-ping stereo](https://freesound.org/s/523517/)，Eelke
+- [Anime_drama_shing_sword_2.wav](https://freesound.org/s/529019/)，Euphrosyyn
+- [puddle footsteps.wav](https://freesound.org/s/531566/)，patchytherat
+- [ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01](https://freesound.org/s/534956/)，JoeDinesSound
+- [Combat Whooshes](https://freesound.org/s/535359/)，EminYILDIRIM
+- [Bow Impact](https://freesound.org/s/536066/)，EminYILDIRIM
+- [Bow Loading](https://freesound.org/s/536067/)，EminYILDIRIM
+- [old musket bang.wav](https://freesound.org/s/538795/)，bruno.auzet
+- [land a jump.wav](https://freesound.org/s/540272/)，zepurple
+- [OWI_Bow Srting 2.wav](https://freesound.org/s/542517/)，matthewHoldenSound
+- [OWI_Bow string thwang.wav](https://freesound.org/s/542559/)，matthewHoldenSound
+- [Steps - Dirt.wav](https://freesound.org/s/545511/)，kr-sound
+- [Cinematic Boom](https://freesound.org/s/559529/)，Rizzard
+- [jump_land.wav](https://freesound.org/s/572459/)，nhill2003
+- [Wooden Chest Open.wav](https://freesound.org/s/573654/)，The_Frisbee_of_Peace
+- [Slash1.ogg](https://freesound.org/s/574821/)，Wenpire
+- [Sword draw unsheathe](https://freesound.org/s/581594/)，SamsterBirdies
+- [Katana unsheathing.wav](https://freesound.org/s/593484/)，Scottrex05
+- [Bodyfall](https://freesound.org/s/614064/)，magnuswaker
+- [22 bolt action rifle cycle](https://freesound.org/s/620928/)，Metrolynn
+- [Loading a Ballista](https://freesound.org/s/660765/)，MadPanCake
+- [Musket shots.mp3](https://freesound.org/s/662875/)，alppdcjr12
+- [rope leathery creaking.wav](https://freesound.org/s/664929/)，vestibule-door
+- [Bat Screech](https://freesound.org/s/667579/)，Yoyodaman234
+- [S21-01 Musket shots.wav](https://freesound.org/s/675622/)，craigsmith
+- [S03-14 Punch & body fall; short.wav](https://freesound.org/s/675930/)，craigsmith
+- [Stretch - Short](https://freesound.org/s/676988/)，NearTheAtmoshphere
+- [Unsheathing a Katana Sword Blade SFX](https://freesound.org/s/708027/)，Soup_UnderScore
+- [Arrow_Hit_1](https://freesound.org/s/708223/)，Mythmazter
+- [Brick crash](https://freesound.org/s/711656/)，discofield
+- [Stone crash](https://freesound.org/s/711657/)，discofield
+- [Small Dog Cry](https://freesound.org/s/735365/)，haulaway
+- [Sound Design Elements Impact SFX PS 001](https://freesound.org/s/749465/)，AudioPapkin
+- [Crossbow Fire XI](https://freesound.org/s/752211/)，DUDE_X-SoundLab
+- [Sound Design Elements Impact SFX PS 017](https://freesound.org/s/755054/)，AudioPapkin
+- [Pig Squealing Sound Effect](https://freesound.org/s/770339/)，Mastersoundboy2005
+- [Sword Sheath](https://freesound.org/s/776203/)，hushless
+- [Weapon Swings - Variations](https://freesound.org/s/784302/)，SecureSubset
+- [Screech](https://freesound.org/s/788212/)，Phorgador
+- [Mauser 98k - bolt-action mechanism sound](https://freesound.org/s/802673/)，Walking.With.Microphones
+- [Ratchet strap-8](https://freesound.org/s/812058/)，nikerk
+- [Mechanical switch (latch) 02](https://freesound.org/s/815493/)，xkeril
+- [dry bush 04](https://freesound.org/s/825425/)，_sinny_
+- [Sound Design Elements Impact SFX PS 103](https://freesound.org/s/827562/)，AudioPapkin
+- [Low dog growl](https://freesound.org/s/829986/)，randbsoundbites
+- [Sword Swing 1](https://freesound.org/s/840716/)，Nomagician
+- [Glass Smash](https://freesound.org/s/848312/)，dwswords
+- [swoosh_bamboo_05](https://freesound.org/s/850168/)，Evan_McLoud
+- [Heavy Footsteps | Crunchy Thuds](https://freesound.org/s/854190/)，GammaGool
+- [Hard Glass Break 3](https://freesound.org/s/861044/)，ElevatorFan2020
+- [Splashing Footsteps Shallow Water](https://freesound.org/s/861369/)，ChristopherJngs
+- [Person Rolling on Floor Clothing Rustle](https://freesound.org/s/872226/)，KoimeMatsuchiya
+- [Reverse Swell 2.5s](https://freesound.org/s/877966/)，Qvantor
+- [Swish Swipe Short](https://freesound.org/s/877976/)，Qvantor
+- [Whoosh Deep Heavy](https://freesound.org/s/877977/)，Qvantor
+- [Low Thud](https://freesound.org/s/879272/)，Qvantor
+
+## OpenGameArt
+
+- [Fantasy Weapons and Apparel SFX Library](https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library)（刀劍相擊、入鞘、皮革）
+- [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack)，artisticdude（拔劍）

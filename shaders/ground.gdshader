@@ -1,32 +1,35 @@
 shader_type spatial;
-render_mode specular_disabled, ambient_light_disabled;
+render_mode specular_disabled, diffuse_lambert_wrap;
 #include "common.gdshaderinc"
-// 林地地面：苔、針葉落葉、小徑。筆觸斜向拉長
-varying vec3 v_world;
-varying vec3 f_col;
-
-void vertex() { v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-
+// 地形：草地、泥土小徑、岩壁。交界以像素為單位切換
+uniform sampler2D grass_tex : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D dirt_tex : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D rock_tex : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D noise_n : filter_nearest_mipmap, repeat_enable;
+uniform sampler2D noise_l : filter_linear_mipmap, repeat_enable;
+varying vec3 w_pos;
+varying vec3 w_nor;
+void vertex() { w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w_nor = NORMAL; }
 void fragment() {
-	vec2 p = v_world.xz;
-	vec2 q = mat2(vec2(0.86, 0.5), vec2(-0.5, 0.86)) * p;
-	float a = ns(vec3(q.x * 0.09, q.y * 0.2, 1.0)) * 0.6 + ns(vec3(q.x * 0.3, q.y * 0.7, 4.0)) * 0.4;
-	float s = ns(vec3(q.x * 0.7, q.y * 3.0, 7.0)), t = ns(vec3(q.x * 1.1, q.y * 5.2, 2.0));
-	vec3 moss = vec3(0.38, 0.49, 0.25), mossl = vec3(0.50, 0.58, 0.29), dk = vec3(0.26, 0.37, 0.23), lit = vec3(0.50, 0.40, 0.27), dirt = vec3(0.47, 0.37, 0.26);
-	vec3 c = mix(moss, mossl, smoothstep(0.5, 0.75, s)); c = mix(c, dk, step(0.62, t) * 0.7);
-	float li = smoothstep(0.5, 0.6, a + (s - 0.5) * 0.25); c = mix(c, mix(lit, lit * 0.78, step(0.55, t)), li * 0.85);
-	float rd = abs(p.x - 6.0 * sin(p.y * 0.08) - 3.0 * sin(p.y * 0.031 + 2.0));
-	float m = smoothstep(1.7, 0.9, rd + (s - 0.5) * 1.2); c = mix(c, dirt * (0.88 + 0.3 * s), m * 0.85);
-	if (m > 0.5 && t > 0.72) c = mix(c, vec3(0.56, 0.55, 0.52), 0.7);
-	c = mix(c, c * 0.8, step(0.83, ns(vec3(p * 2.6, 9.0))) * 0.6);
-	f_col = c * 0.97;
-	ALBEDO = vec3(1.0);
-}
-
-void light() {
-	if (LIGHT_IS_DIRECTIONAL) {
-		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		float L = 0.27 + 0.13 * wn.y + 0.6 * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
-		DIFFUSE_LIGHT = to_lin(ramp(f_col, L, bayer(FRAGCOORD.xy)));
-	}
+	vec3 n = normalize(w_nor), q = floor(w_pos * 20.0) / 20.0;
+	vec2 p = w_pos.xz;
+	vec3 big = texture(noise_l, p / 64.0).rgb;
+	float a = big.g * 0.6 + texture(noise_n, p * (20.0 / 256.0)).r * 0.52;
+	vec3 g = texture(grass_tex, p / 4.0).rgb;
+	g *= mix(0.78, 1.22, big.b);
+	vec3 d = texture(dirt_tex, p / 4.0).rgb;
+	float road = abs(q.x - 6.0 * sin(q.z * 0.08) - 3.0 * sin(q.z * 0.031 + 2.0));
+	float m = max(step(road + (a - 0.55) * 4.2, 1.35), step(0.76, a) * step(0.93, n.y));
+	float square = length((q.xz - vec2(-1.2, -31.5)) * vec2(1.0, 0.8));      // 村莊廣場踩實的泥地
+	m = max(m, step(square + (a - 0.55) * 6.0, 5.6));
+	vec3 c = mix(g, d, m);
+	vec3 b = pow(abs(n), vec3(3.0)); b /= b.x + b.y + b.z;
+	vec3 r = texture(rock_tex, w_pos.zy * vec2(1.0, -1.0) / 6.4).rgb * b.x + texture(rock_tex, p / 6.4).rgb * b.y + texture(rock_tex, w_pos.xy * vec2(1.0, -1.0) / 6.4).rgb * b.z;
+	r *= mix(0.72, 1.2, texture(noise_l, vec2(w_pos.x + w_pos.z, w_pos.y * 2.2) / 60.0).b);
+	c = mix(c, r * vec3(1.0, 0.97, 0.93), step(n.y + (a - 0.55) * 0.35, 0.74));
+	// 河床：碎石，水面下偏暗
+	float wet = smoothstep(-0.80, -1.25, w_pos.y) * step(length(p), 60.0);
+	c = mix(c, mix(texture(rock_tex, p / 3.2).rgb, d, 0.35) * vec3(0.62, 0.78, 0.86), step(0.35, wet + (a - 0.5) * 0.6) * step(w_pos.y, -0.7));
+	ALBEDO = c;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

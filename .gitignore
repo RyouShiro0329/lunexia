@@ -3,4 +3,9 @@ export/
 android/
 apk_version.json
 *.translation
-tools/blender/__pycache__/
+__pycache__/
+# 產生美術時的中間檔（tools/art/*.py 的輸出；匯入後的成品在 assets/，那些要進倉庫）
+tools/art/tex/
+tools/art/*.json
+tools/art/*.bin
+tools/art/*.so

@@ -1,98 +1,253 @@
 class_name GameWorld
 extends Node3D
-## 一場遊戲的全部狀態：地圖、玩家、敵人、投射物、特效。
-## 所有規則都在 step() 裡推進；之後連線時由主機跑這個函式，其他人只送 PlayerInput。
+## 一場遊戲的全部狀態：地圖、玩家、敵人、投射物、特效、任務進度。
+## 所有規則都在 step() 裡推進；連線時敵人由房主推進，其他人只播放收到的狀態。
 
 signal float_text(pos: Vector3, text: String, kind: String)
-signal enemy_killed(enemy)
 signal finished(win: bool)
 signal player_event(player, what: String)
+signal message(text: String, secs: float)
+signal spoke(who: String, text: String)
+signal travel_asked(player, cave: bool)      ## 走進洞口：先由畫面淡出，再呼叫 travel()
+signal boss_state(boss)
 
-const SPAWN_OFFSETS := [Vector2(0, 0), Vector2(1.6, -0.8), Vector2(-1.6, -0.8), Vector2(0, -1.8)]
+const SPAWN_OFFSETS := [Vector2(0, 0), Vector2(1.5, -0.9), Vector2(-1.5, -0.9), Vector2(0, -1.9)]
+const STEP_H := 0.55
 
 var forest: Forest
+var cave: Cave
 var fx: Fx
+var hazards: Hazards
+var ghosts: Ghosts
+var rift: Rift                   ## 次元斬的畫面
+var combo: IaiCombo              ## 次元斬收刀後的 12 下
 var projectiles: Projectiles
+var quest: Quest
+var net = null                   ## 連線物件，單人時是 null
 var players: Array = []          ## PlayerActor，最多 Game.MAX_PLAYERS
+var buddies: Array = []          ## Buddy：操作同伴的電腦
+var _smoke_t := 0.0
+var folk: Array = []             ## 村民
 var enemies: Array = []          ## Enemy
 var time := 0.0
 var kills := 0
 var shake := 0.0
+var punch := 0.0
+var boss = null
 var _hold := 0.0
+var _slow := 0.0
+var _slow_k := 1.0
 var _over := false
+var _tries := 0                 ## 頭目戰重來過幾次
+var _howl := 0.0
+var _next_id := 1
+var _blobs: Array = []
 
 func _init() -> void:
+	Cave.load_data()
 	forest = Forest.new()
 	add_child(forest)
+	cave = Cave.new()
+	add_child(cave)
 	fx = Fx.new()
 	add_child(fx)
+	hazards = Hazards.new(self)
+	add_child(hazards)
+	ghosts = Ghosts.new(self)
+	add_child(ghosts)
+	rift = Rift.new(self)
+	add_child(rift)
+	combo = IaiCombo.new(self)
 	projectiles = Projectiles.new(self)
 	add_child(projectiles)
+	quest = Quest.new(self)
 
-func add_player(profile: PlayerProfile, input: PlayerInput) -> PlayerActor:
-	var p := PlayerActor.new(self, profile, input, players.size())
+func add_player(profile: PlayerProfile, input: PlayerInput, who: String = "ryohaku") -> PlayerActor:
+	var p := PlayerActor.new(self, profile, input, players.size(), who)
 	players.append(p)
-	add_child(p.rig.root)
+	add_child(p.body.root)
 	add_child(p.trail)
 	return p
+
+func remove_player(p: PlayerActor) -> void:
+	players.erase(p)
+	p.body.root.queue_free()
+	p.trail.queue_free()
+
+func add_enemy(e: Enemy, id: int = 0) -> Enemy:
+	e.id = id if id > 0 else _next_id
+	_next_id = maxi(_next_id, e.id) + 1
+	enemies.append(e)
+	add_child(e.root())
+	return e
+
+## 依名稱生成敵人（連線時也用這個還原）
+func make_enemy(kind: String, p: Vector2, i: int) -> Enemy:
+	match kind:
+		"wolf":
+			return Wolf.new(self, p, i)
+		"bat":
+			return Bat.new(self, p, i)
+		"bear":
+			return Bear.new(self, p, i)
+	return Boar.new(self, p, i)
 
 ## 重新開始一場：敵人重生、玩家回起點並補給
 func reset() -> void:
 	for e in enemies:
-		e.rig.root.queue_free()
+		e.root().queue_free()
 	enemies.clear()
 	projectiles.clear()
+	hazards.clear()
 	fx.clear()
 	kills = 0
 	time = 0.0
+	boss = null
+	_tries = 0
 	_over = false
-	var sp := [Vector2(Forest.path_x(-12.0) + 2.0, -11.0), Vector2(Forest.path_x(12.0) + 9.0, 11.0), Vector2(Forest.path_x(12.0) + 5.0, 17.0),
-		Vector2(Forest.path_x(33.0) - 5.0, 31.0), Vector2(Forest.path_x(33.0) - 1.0, 36.0), Vector2(-24.0, 2.0)]
-	for i in sp.size():
-		var b := Boar.new(self, sp[i], i)
-		enemies.append(b)
-		add_child(b.rig.root)
+	_hold = 0.0
+	_slow = 0.0
+	_next_id = 1
+	cave.set_seal(false)
+	cave.set_gate(true)
+	cave.open_chest(0.0)
+	quest.reset()
+	for f in folk:
+		f.reset()
+	if net == null or net.is_host():
+		spawn_all()
 	for i in players.size():
-		players[i].profile.resupply()
-		players[i].respawn(forest.start + SPAWN_OFFSETS[i])
+		if is_local(players[i]):
+			if players[i].bot:
+				players[i].profile.set_supplies({"arrow": 60, "bandage": 3})      # 同伴自己準備
+			players[i].ult = 100.0
+			players[i].respawn(forest.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
+	boss_state.emit(null)
+	rift.clear()
+	combo.clear()
 
-func hitstop(t: float) -> void:
-	_hold = maxf(_hold, t)
+## 接續上次的委託。敵人照樣重生，已經打倒的頭目不再出現
+func resume(d: Dictionary) -> void:
+	quest.from_dict(d)
+	kills = int(d.get("kills", 0))
+	time = float(d.get("time", 0.0))
+	if quest.stage >= 4:
+		for e in enemies:
+			if e.boss:
+				e.root().queue_free()
+		enemies = enemies.filter(func(e): return not e.boss)
+		cave.set_gate(false)
+	players[0].profile.set_supplies(quest.pack)
+	players[0].respawn(quest.checkpoint, quest.check_yaw)
 
-func add_shake(v: float) -> void:
-	shake = maxf(shake, v)
+func spawn_all() -> void:
+	var px := func(z: float, o: float) -> float: return Forest.path_x(z) + o
+	for q in [["boar", px.call(-7.0, 3.5), -6.5], ["boar", px.call(14.0, 9.0), 14.0], ["boar", px.call(14.0, 5.0), 19.0],
+		["wolf", px.call(30.0, -5.0), 28.0], ["wolf", px.call(30.0, -2.0), 32.0], ["wolf", px.call(30.0, -6.5), 32.5], ["boar", -24.0, -4.0],
+		["bat", 176.0, -20.0], ["bat", 179.0, -15.0], ["bat", 173.0, -16.0], ["wolf", 182.0, -21.0], ["wolf", 183.0, -17.0],
+		["bat", 211.0, -8.0], ["bat", 216.0, -3.0], ["wolf", 209.0, -12.0], ["boar", 218.0, -7.0], ["wolf", 214.0, -13.0],
+		["bat", 205.0, 17.0], ["bat", 201.0, 21.5]]:
+		add_enemy(make_enemy(q[0], Vector2(q[1], q[2]), enemies.size()))
+	add_enemy(make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
 
-func say(pos: Vector3, text: String, kind: String = "") -> void:
-	float_text.emit(pos, text, kind)
+# ---------- 給角色與敵人用的查詢 ----------
+## 從 a 走到 b：太陡的坡會擋住並沿著走，再推出障礙物。回傳 [位置, 撞到的東西]
+func walk(a: Vector2, b: Vector2, y: float, r: float) -> Array:
+	var d := b - a
+	var l := d.length()
+	var hit = null
+	if l > 1e-5:
+		var q := b + d / l * r
+		if Forest.height(q.x, q.y) > y + STEP_H:
+			var e := 0.25
+			var g := Vector2(Forest.height(q.x + e, q.y) - Forest.height(q.x - e, q.y), Forest.height(q.x, q.y + e) - Forest.height(q.x, q.y - e))
+			hit = {"kind": "slope", "h": 9.0, "x": q.x, "z": q.y}
+			if g.length_squared() > 1e-6:
+				g = g.normalized()
+				d -= g * maxf(0.0, d.dot(g))
+				b = a + d
+				q = b + d.normalized() * r * 0.5
+				if d.length_squared() > 1e-10 and Forest.height(q.x, q.y) > y + STEP_H:
+					b = a
+			else:
+				b = a
+	var o := forest.collide(b, r, y)
+	if o[1] == null:
+		o[1] = hit
+	return o
 
-func step(dt: float) -> void:
-	shake = maxf(0.0, shake - dt * 1.6)
-	if _hold > 0.0:
-		_hold -= dt
+func surface(p: Vector2) -> String:
+	if p.x > Cave.X0:
+		return "step_water" if Forest.height(p.x, p.y) < Cave.pool_y else "step_stone"
+	var t := Forest.terrain(p.x, p.y)
+	if Forest.height(p.x, p.y) > t + 0.05:
+		return "step_wood"
+	if t < Forest.WATER - 0.05:
+		return "step_water"
+	if t > 5.0:
+		return "step_stone"
+	return "step_dirt" if absf(p.x - Forest.path_x(p.y)) < 1.3 else "step_grass"
+
+## 礦坑裡沒有太陽：把烘好的光餵給角色材質
+func light_actor(mats: Array, p: Vector2) -> void:
+	var ins := p.x > Cave.X0
+	for m in mats:
+		if m.get_shader_parameter("indoor") != (1.0 if ins else 0.0):
+			m.set_shader_parameter("indoor", 1.0 if ins else 0.0)
+	if not ins:
 		return
-	time += dt
-	for p in players:
-		p.step(dt)
-		p.input.tick(dt)
-	for e in enemies:
-		e.step(dt)
-	projectiles.step(dt)
-	fx.step(dt)
+	var l := Cave.light(p.x, p.y)
+	var a: Vector3 = l[0]
+	var w: float = l[1]
+	var d: Vector3 = l[2]
+	var me = players[0]
+	var k := clampf(1.0 - me.pos.distance_to(p) / 7.0, 0.0, 1.0)
+	a = a * 1.9 + Vector3(0.20, 0.21, 0.25) + Vector3(0.24, 0.20, 0.15) * k      # 角色要比背景亮一點才看得清楚
+	a = Vector3(a.x / (1.0 + 0.4 * a.x), a.y / (1.0 + 0.4 * a.y), a.z / (1.0 + 0.4 * a.z)) * 1.15
+	var fl := 0.92 + 0.08 * sin(time * 8.0 + p.x)
+	var key := Vector3(1.25, 0.74, 0.36) * minf(1.1, w * 2.0) * fl
+	d = d.normalized() if d.length_squared() > 1e-5 else Vector3.UP
+	for m in mats:
+		m.set_shader_parameter("amb", a)
+		m.set_shader_parameter("key", key)
+		m.set_shader_parameter("key_dir", d)
 
-func alive_enemies() -> int:
-	var n := 0
-	for e in enemies:
-		if e.alive():
-			n += 1
-	return n
+func wading(p: Vector2, y: float) -> bool:
+	return y < (Cave.pool_y if p.x > Cave.X0 else Forest.WATER) - 0.15
+
+func wind_at(p) -> Vector3:
+	if p.pos.x > Cave.X0:
+		return Vector3(0.25, 0, 0.35)
+	var k := 0.6 + 0.6 * sin(time * 0.5) + (0.8 if p.y > 5.0 else 0.0)
+	return Vector3(1.6 * k, 0, 0.9 * k)
+
+func is_local(p) -> bool:
+	return not p.remote
+
+## 同時出手的敵人最多 n 隻
+func token(e, n: int) -> bool:
+	var c := 0
+	for o in enemies:
+		if o != e and o.alive() and o.warning() and o.pos.distance_to(e.pos) < 20.0:
+			c += 1
+	return c < n
+
+func howl_ok() -> bool:
+	if time < _howl:
+		return false
+	_howl = time + 9.0
+	return true
+
+func local_dist(p: Vector3) -> float:
+	return players[0].ground().distance_to(p) if players.size() > 0 else 99.0
 
 func nearest_player(pos: Vector2):
 	var best = null
-	var bd := 1e9
+	var bd := 60.0
 	for p in players:
-		if not p.alive():
+		if not p.alive() or Village.inside(p.pos):      # 村裡是安全的
 			continue
-		var d: float = p.pos.distance_to(pos)
+		var d: float = p.pos.distance_to(pos) * (1.25 if p.bot else 1.0)      # 稍微偏好真人玩家
 		if d < bd:
 			bd = d
 			best = p
@@ -106,32 +261,310 @@ func nearest_enemy(pos: Vector2, maxd: float, dir: Vector2 = Vector2.ZERO, cone 
 		if not e.alive():
 			continue
 		var v: Vector2 = e.pos - pos
-		var d := v.length()
+		var d: float = v.length() - e.radius * 0.5
 		if d >= bd:
 			continue
-		if cone != null and d > 0.01 and v.dot(dir) / d < cone:
+		if cone != null and d > 0.01 and v.normalized().dot(dir) < cone:
 			continue
 		bd = d
 		best = e
 	return best
 
+func alive_enemies() -> int:
+	var n := 0
+	for e in enemies:
+		if e.alive():
+			n += 1
+	return n
+
+# ---------- 回饋 ----------
+func hitstop(t: float) -> void:
+	_hold = maxf(_hold, t * (0.5 if net != null else 1.0))
+
+func add_shake(v: float) -> void:
+	shake = maxf(shake, v)
+	if v > 0.45:
+		punch = maxf(punch, v)
+	if v >= 0.8:
+		Game.buzz(60)
+
+## 放慢時間 secs 秒（連線時不慢）
+func slow(secs: float, k: float) -> void:
+	if net == null:
+		_slow = secs
+		_slow_k = k
+
+func say(pos: Vector3, text: String, kind: String = "") -> void:
+	float_text.emit(pos, text, kind)
+
+func banner(text: String, secs: float = 3.0) -> void:
+	message.emit(text, secs)
+
+func talk(who: String, text: String) -> void:
+	spoke.emit(who, text)
+
+## 加入同伴麥琪
+func add_buddy() -> PlayerActor:
+	var pf := PlayerProfile.new()
+	pf.name = "麥琪"
+	pf.slots = ["dagger", "bow"]
+	pf.active = 0
+	pf.shield_on = false
+	var p := add_player(pf, PlayerInput.new(), "maggie")
+	p.tag = "麥琪"
+	buddies.append(Buddy.new(self, p, players[0]))
+	return p
+
+func remove_buddies() -> void:
+	for b in buddies:
+		remove_player(b.me)
+	buddies.clear()
+
+func on_dodge(p) -> void:
+	if p.dodge_t > 0.0:
+		return
+	p.dodge_t = 0.6
+	say(p.ground() + Vector3(0, 1.9, 0), "看破", "y")
+	p.mp = minf(100.0, p.mp + 18.0)
+	p.gain_ult(9.0)
+	p.st = minf(p.profile.max_st(), p.st + 20.0)
+	slow(0.42, 0.35)
+	Sfx.at("dodge", p.ground())
+	fx.after_image(p)
+
+func boss_start(e) -> void:
+	boss = e
+	cave.set_seal(true, net == null)
+	fx.shards(Vector3(Cave.SEAL.x, 1.0, Cave.SEAL.y), 20, e.crystal)
+	boss_state.emit(e)
+	banner("晶背巨熊", 3.2)
+
 func on_enemy_killed(e, killer) -> void:
 	kills += 1
-	enemy_killed.emit(e)
 	for p in players:      # 合作：經驗與掉落每人各一份
+		if p.bot or not is_local(p):
+			continue
 		var ups: int = p.profile.gain_xp(e.xp)
-		p.profile.add("tusk", 1)
-		if randf() < 0.5:
+		if e.loot != "":
+			p.profile.add(e.loot, 1)
+		if e.kind == "boar" and randf() < 0.5:
 			p.profile.add("hide", 1)
 		if ups > 0:
 			player_event.emit(p, "level")
 	if killer != null and killer.profile.has_skill("second_wind"):
 		killer.st = minf(killer.profile.max_st(), killer.st + 30.0)
-	if alive_enemies() == 0 and not _over:
-		_over = true
-		finished.emit(true)
+	if e.boss:
+		slow(1.6, 0.25)
+		boss = null
+		boss_state.emit(null)
+		hazards.clear()
+		cave.set_seal(false)
+		cave.set_gate(false)
+		fx.shards(Vector3(Cave.SEAL.x, 1.0, Cave.SEAL.y), 26, e.crystal)
+	quest.on_kill(e)
 
-func on_player_dead(_p) -> void:
-	if nearest_player(Vector2.ZERO) == null and not _over:
+func on_player_dead(p) -> void:
+	if p.bot:
+		p.down_t = 9.0
+		banner("麥琪倒下了，靠近她可以扶她起來", 3.0)
+		return
+	player_event.emit(p, "dead")
+	p.down_t = 16.0
+	for o in players:
+		if o.alive() and not o.bot:
+			return
+	if not _over:
 		_over = true
 		finished.emit(false)
+
+## 倒下後從最近的營火重來：頭目回滿血，其他敵人維持原狀
+func retry() -> void:
+	_over = false
+	hazards.clear()
+	projectiles.clear()
+	if boss != null and (net == null or net.is_host()):
+		_tries += 1
+		boss.hp = boss.max_hp * maxf(0.64, 1.0 - 0.12 * _tries)      # 上一戰的傷沒有全好，愈打愈有機會
+		boss.phase = 1
+		boss.woke = false
+		boss.pos = boss.home
+		boss.set_state("sleep")
+		boss.q.reset_pose(boss.at(), boss.yaw)
+		boss = null
+		cave.set_seal(false)
+		boss_state.emit(null)
+	for e in enemies:
+		if e.alive() and not e.boss and not e.ghost:
+			e.pos = e.home
+			e.hp = e.max_hp
+			e.set_state("roam")
+	for i in players.size():
+		if is_local(players[i]) and (net == null or not players[i].alive()):
+			if not players[i].bot:
+				players[i].profile.set_supplies(quest.pack)      # 物資回到上次記錄時的數量
+			players[i].respawn(quest.checkpoint + SPAWN_OFFSETS[i % 4] * 0.8, quest.check_yaw)
+
+func net_react(e, what: String) -> void:
+	if net != null:
+		net.send_react(e, what)
+
+func enemy_by_id(id: int):
+	for e in enemies:
+		if e.id == id:
+			return e
+	return null
+
+func net_hit(e, info: Dictionary) -> void:
+	if net != null:
+		net.send_hit(e, info)
+
+## 換區：把本機玩家與同伴一起移過去
+func travel(p, to_cave: bool) -> void:
+	var at := Cave.START if to_cave else Vector2(Forest.PX, 48.6)
+	var yaw := 0.0 if to_cave else PI
+	p.pos = at
+	p.yaw = yaw
+	p.dir = p.facing()
+	p.warp()
+	if p == players[0]:
+		for b in buddies:
+			b.follow_warp(at, yaw)
+	quest.on_zone(to_cave)
+
+# ---------- 每格 ----------
+func step(dt: float) -> void:
+	shake = maxf(0.0, shake - dt * 1.6)
+	punch = maxf(0.0, punch - dt * 4.0)
+	rift.step(dt)
+	combo.step(dt)
+	if _hold > 0.0:
+		_hold -= dt
+		fx.step_bursts(dt * 0.35)      # 頓格時特效仍慢慢走
+		return
+	if _slow > 0.0:
+		_slow -= dt
+		dt *= lerpf(1.0, _slow_k, clampf(_slow * 6.0, 0.0, 1.0))
+	elif net == null and players.size() > 0 and players[0].eye_on:
+		dt *= 0.55
+	var me = players[0]
+	var real := dt
+	if me.state == "iai" and net == null and not me._clicked:      # 次元斬：蓄力時四周變慢，斬擊到收刀之間時間停住
+		dt *= 0.22 if me.iai_p == 0 else 0.0
+	time += dt
+	for b in buddies:
+		b.think(dt)
+	if forest.visible:
+		for f in folk:
+			f.step(dt)
+		_smoke_t -= dt
+		if _smoke_t <= 0.0 and players[0].pos.y < 0.0:      # 農舍的炊煙
+			_smoke_t = 0.35
+			var h: Array = Village.HOMES[randi() % 3]
+			var o := Basis(Vector3.UP, h[2]) * Vector3(1.0, 0, -h[4] * 0.5)
+			var c := Forest.ground(h[1].x + o.x, h[1].y + o.z)
+			fx.add(c + Vector3(0, 5.9 if h[0] == "cottageA" else 5.1, 0), Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
+	for p in players:
+		var k: float = real if p == me else dt
+		if k > 0.0:
+			p.step(k)
+			p.input.tick(k)
+	for e in enemies:
+		if dt <= 0.0:
+			break
+		var near: float = me.pos.distance_to(e.pos)
+		if net != null:
+			for p in players:
+				near = minf(near, p.pos.distance_to(e.pos))
+		if (me.pos.x > Cave.X0) != (e.pos.x > Cave.X0) and (net == null or not _anyone_near(e)):
+			if e.state != "roam" and e.alive() and not e.boss:
+				e.set_state("roam")
+			continue
+		if near > 48.0 and e.state in ["roam", "sleep"] and Engine.get_process_frames() % 6 != e.id % 6:
+			continue      # 遠處的敵人少更新
+		e.step(dt)
+	for i in range(enemies.size() - 1, -1, -1):
+		if enemies[i].gone and not enemies[i].boss:
+			enemies[i].root().queue_free()
+			enemies.remove_at(i)
+	_step_tiers(me)
+	if dt > 0.0:
+		projectiles.step(dt)
+		hazards.step(dt)
+		fx.ambient(dt, me)
+	fx.step(real)
+	ghosts.step(me)
+	quest.step(dt)
+	_step_blobs()
+
+## 次元斬途中，範圍內敵人身上的刀光（只有畫面，傷害在收刀時算）
+func rift_spark(p, r: float, i: int) -> void:
+	var l := IaiCombo.within(self, p, r)
+	if l.size() > 0:
+		var e = l[i / 2 % l.size()]
+		fx.impact(e.at() + Vector3(randf_range(-0.4, 0.4), e.hover + e.height * randf_range(0.3, 0.9), randf_range(-0.4, 0.4)), true, true, true)
+
+## 依距離決定每隻角色畫多細
+func _step_tiers(me) -> void:
+	for e in enemies:
+		var k := 1.9 if e.boss else 1.0
+		var d: float = e.pos.distance_to(me.pos) / k
+		var far: bool = (e.pos.x > Cave.X0) != (me.pos.x > Cave.X0)
+		e.rig_mesh().set_tier(3 if far or d > 62.0 else (2 if d > 30.0 else (1 if d > 15.0 else 0)))
+	for p in players:
+		if p != me:
+			p.body.rig.set_tier(1 if p.pos.distance_to(me.pos) > 15.0 else 0)
+
+## 擋在鏡頭與主角之間的同伴自動變淡
+func clear_view(from: Vector3, dt: float) -> void:
+	var me = players[0]
+	var ab: Vector3 = me.ground() + Vector3(0, 1.0, 0) - from
+	for p in players:
+		if p == me:
+			continue
+		var q: Vector3 = p.ground() + Vector3(0, 0.9, 0) - from
+		var k: float = q.dot(ab) / ab.length_squared()
+		var on: bool = k > 0.0 and k < 0.92 and (q - ab * k).length() < 0.9
+		p.veil = move_toward(p.veil, 1.0 if on else 0.0, dt * 5.0)
+		p.body.set_near(lerpf(p.body.near, maxf(p.body.near, q.length() * 1.8), p.veil))
+
+func _anyone_near(e) -> bool:
+	for p in players:
+		if (p.pos.x > Cave.X0) == (e.pos.x > Cave.X0):
+			return true
+	return false
+
+## 腳下的圓影，跳起來時留在地面，方便判斷落點
+func _step_blobs() -> void:
+	var l: Array = []
+	for p in players:
+		l.append([p.pos, p.y, 0.40, p.pos.x > Cave.X0])
+	for e in enemies:
+		if not e.gone and (e.alive() or e.t < 4.0) and (e.pos.x > Cave.X0) == (players[0].pos.x > Cave.X0) and e.pos.distance_to(players[0].pos) < 40.0:
+			l.append([e.pos, e.y + e.hover, e.radius * 1.25, e.pos.x > Cave.X0])
+	while _blobs.size() < l.size():
+		var m := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2.ONE * 2.0
+		m.mesh = pm
+		var bm := ShaderMaterial.new()
+		bm.shader = preload("res://shaders/blob.gdshader")
+		bm.render_priority = -1
+		m.material_override = bm
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_blobs.append(m)
+	for i in _blobs.size():
+		var m: MeshInstance3D = _blobs[i]
+		m.visible = i < l.size()
+		if not m.visible:
+			continue
+		var p: Vector2 = l[i][0]
+		var g := Forest.height(p.x, p.y)
+		var up: float = clampf(l[i][1] - g, 0.0, 6.0)
+		var e := 0.3
+		var n := Vector3(Forest.height(p.x - e, p.y) - Forest.height(p.x + e, p.y), 2.0 * e, Forest.height(p.x, p.y - e) - Forest.height(p.x, p.y + e)).normalized()
+		var x := Vector3.RIGHT - n * n.x
+		x = x.normalized()
+		var s: float = l[i][2] * (1.0 - up * 0.07)
+		m.transform = Transform3D(Basis(x * s, n, x.cross(n) * s), Vector3(p.x, g + 0.03, p.y))
+		(m.material_override as ShaderMaterial).set_shader_parameter("power", (0.55 if l[i][3] else 0.30) * (1.0 - up * 0.08))

@@ -1,0 +1,401 @@
+class_name NetRoom
+extends Node
+## 多人連線。原則：
+## 1. 每個人只決定自己的角色；自己有沒有被打中由自己的畫面判斷，網路慢也不會覺得冤枉。
+## 2. 敵人由房主推進，其他人播放收到的狀態。最早進房的人是房主，他離開就換下一位接手。
+## 3. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
+
+const RATE := 15.0
+const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
+const EVENT_KEEP := 1.6
+const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai"]
+const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
+const KINDS := ["boar", "wolf", "bat", "bear"]
+
+var main
+var world
+var link := NetTransport.new()
+var code := ""
+var joined := 0.0                ## 進房時間，用來決定誰是房主
+var peers := {}                  ## 對方 -> {j, actor, buf, ev, at, name}
+var clock := 0.0
+var _send := 0.0
+var _ev: Array = []              ## 自己最近的事件：[編號, 時刻, 內容…]
+var _en := 0
+var _host := true
+var _qdirty := false
+var _snap := {}                  ## 房主送來的敵人：編號 -> [{t, d}]
+var _status := ""
+var _quest_seen := -1
+
+func _init(m) -> void:
+	main = m
+
+func is_host() -> bool:
+	return _host
+
+func active() -> bool:
+	return code != ""
+
+func count() -> int:
+	return peers.size() + 1
+
+func host() -> void:
+	join(str(randi_range(1000, 9999)))
+
+func join(c: String) -> void:
+	leave()
+	world = main.world
+	code = c
+	joined = link.now()
+	clock = 0.0
+	_host = true
+	_ev.clear()
+	_snap.clear()
+	_quest_seen = -1
+	link.open(c)
+
+func leave() -> void:
+	if code == "":
+		return
+	for k in peers.keys():
+		_drop(k)
+	link.close()
+	code = ""
+	_status = ""
+
+func _drop(k: String) -> void:
+	if peers.has(k):
+		var a = peers[k].actor
+		if a != null:
+			world.remove_player(a)
+		peers.erase(k)
+
+func label() -> String:
+	match _status:
+		"on":
+			return "房間 %s　%d 人%s" % [code, count(), "　房主" if _host else ""]
+		"joining":
+			return "連線中…"
+		"fail":
+			return "無法連線（%s）" % {"unavailable": "這個頁面目前不能連線", "not_granted": "要登入並受邀的人才能連線", "not_permitted": "沒有連線權限"}.get(link.reason(), link.reason())
+	return ""
+
+# ---------- 每格 ----------
+func step(dt: float) -> void:
+	if code == "":
+		return
+	clock += dt
+	_status = link.status()
+	if _status != "on":
+		return
+	for m in link.poll():
+		var k: String = str(m[0])
+		if m[1] == null:
+			var who: String = peers[k].name if peers.has(k) else ""
+			_drop(k)
+			if who != "":
+				main.hud.banner("%s 離開了" % who, 2.0)
+		else:
+			var d = JSON.parse_string(m[1])
+			if d is Dictionary:
+				_receive(k, d)
+	_elect()
+	_send -= dt
+	if _send <= 0.0:
+		_send = 1.0 / RATE
+		link.send(JSON.stringify(_state()))
+	if not _host:
+		_play_enemies(dt)
+
+func _elect() -> void:
+	var was := _host
+	_host = true
+	for k in peers:
+		var j: float = peers[k].j
+		if j < joined or (j == joined and k < link.me()):
+			_host = false
+	if _host and not was:      # 接手當房主：從目前看到的敵人繼續推進
+		for e in world.enemies:
+			e.ghost = false
+		if world.enemies.is_empty():
+			world.spawn_all()
+		_snap.clear()
+		main.hud.banner("你現在是房主", 2.0)
+	elif was and not _host:
+		for e in world.enemies:
+			e.ghost = true
+
+# ---------- 送出 ----------
+func _state() -> Dictionary:
+	var p: PlayerActor = world.players[0]
+	while _ev.size() > 0 and clock - _ev[0][1] > EVENT_KEEP:
+		_ev.pop_front()
+	var a: Dictionary = p.atk if p.state == "atk" else {}
+	var d := {
+		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
+		"p": [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.profile.shield_on) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)],
+		"s": [p.profile.slots[0], p.profile.slots[1], p.profile.active],
+		"v": _ev.map(func(e): return [e[0]] + e.slice(2)),
+	}
+	if not a.is_empty():
+		d["a"] = [a.anim, a.dur, a.a0, a.a1, int(a.get("heavy", false)), int(a.get("blunt", false))]
+	if _host:
+		d["e"] = _enemies()
+		var q: Quest = world.quest
+		d["q"] = [q.stage, q.count, world.kills]
+		var mask := 0
+		for e in world.enemies:
+			if e.alive() and e.id < 40:
+				mask |= 1 << e.id
+		d["k"] = mask
+	return d
+
+func _enemies() -> Array:
+	var l: Array = []
+	for e in world.enemies:
+		if e.gone:
+			continue
+		var near := 1e9
+		for p in world.players:
+			if (p.pos.x > Cave.X0) == (e.pos.x > Cave.X0):
+				near = minf(near, p.pos.distance_to(e.pos))
+		if near < 42.0:
+			l.append([near, e])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	var o: Array = []
+	for q in l.slice(0, 16):
+		var e = q[1]
+		var x := 0
+		if e.kind == "bear":
+			x = (1 if e.phase == 2 else 0) + (2 if e.woke else 0) + (4 if e.sw > 0.0 else 0) + 8 * e.combo
+		o.append([e.id, KINDS.find(e.kind), int(e.pos.x * 100), int(e.pos.y * 100), int(e.y * 100), int(e.hover * 100), int(e.yaw * 100), EST.find(e.state), int(e.t * 100), int(ceilf(e.hp)), x])
+	return o
+
+func _event(a: Array) -> void:
+	_en += 1
+	_ev.append([_en, clock] + a)
+	if _ev.size() > 14:
+		_ev.pop_front()
+
+## 自己砍中房主管的敵人
+func send_hit(e, info: Dictionary) -> void:
+	_event(["h", e.id, int(info.dmg), snappedf(info.dir.x, 0.01), snappedf(info.dir.y, 0.01), int(info.get("heavy", false)), snappedf(info.get("stun", 0.0), 0.1)])
+
+## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
+func send_react(e, what: String) -> void:
+	_event(["r", e.id, what])
+
+func send_hazard(a: Array) -> void:
+	if _host:
+		_event(["z"] + a)
+
+func dirty_quest() -> void:
+	if not _host:
+		_event(["q", world.quest.stage])
+
+# ---------- 收到 ----------
+func _receive(k: String, d: Dictionary) -> void:
+	var fresh: bool = not peers.has(k)
+	if fresh:
+		if world.players.size() - world.buddies.size() >= Game.MAX_PLAYERS:
+			return
+		var pf := PlayerProfile.new()
+		pf.name = str(d.get("n", "旅人")).left(12)
+		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
+		a.remote = true
+		a.tag = pf.name
+		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "slots": ""}
+		main.hud.banner("%s 加入了" % pf.name, 2.0)
+	var o: Dictionary = peers[k]
+	o.j = float(d.get("j", 0.0))
+	var c := float(d.get("c", 0.0))
+	# 對方時鐘換算成自己的：取延遲最小的那次，慢慢跟
+	var off := clock - c
+	o.off = off if fresh or absf(off - o.off) > 1.0 else (off if off < o.off else lerpf(o.off, off, 0.02))
+	if d.get("p") is Array and d.p.size() >= 16:
+		o.buf.append({"t": c + o.off, "p": d.p, "a": d.get("a")})
+		if o.buf.size() > 12:
+			o.buf.pop_front()
+		if fresh:
+			var a: PlayerActor = o.actor
+			a.pos = Vector2(d.p[0], d.p[1]) * 0.01
+			a.warp()
+	var sl := JSON.stringify(d.get("s", []))
+	if sl != o.slots and d.get("s") is Array and d.s.size() == 3 and Weapons.DEFS.has(d.s[0]) and Weapons.DEFS.has(d.s[1]):
+		o.slots = sl
+		var pf: PlayerProfile = o.actor.profile
+		pf.slots = [d.s[0], d.s[1]]
+		pf.active = clampi(int(d.s[2]), 0, 1)
+		pf.changed.emit()
+	if d.get("v") is Array:
+		for e in d.v:
+			if e is Array and e.size() > 1 and int(e[0]) > o.ev:
+				if not fresh:
+					_handle(o, e)
+				o.ev = maxi(o.ev, int(e[0]))
+	# 房主附帶的敵人與任務
+	if not _host and d.get("e") is Array and _is_host_peer(k):
+		for e in d.e:
+			if e is Array and e.size() >= 11:
+				var id := int(e[0])
+				if not _snap.has(id):
+					_snap[id] = []
+				_snap[id].append([c + o.off, e])
+				if _snap[id].size() > 10:
+					_snap[id].pop_front()
+		if d.has("k"):      # 房主那邊已經死掉的，自己這邊也收掉
+			var mask := int(d.k)
+			for e in world.enemies:
+				if e.alive() and e.id < 40 and not (mask & (1 << e.id)) and not _snap.has(e.id):
+					e.state = "dead"
+					e.t = 99.0
+					e.gone = true
+					e.root().visible = false
+		if d.get("q") is Array:
+			_sync_quest(d.q)
+
+func _is_host_peer(k: String) -> bool:
+	for q in peers:
+		if peers[q].j < peers[k].j:
+			return false
+	return peers[k].j < joined
+
+func _handle(o: Dictionary, e: Array) -> void:
+	match str(e[1]):
+		"h":
+			if _host:
+				var x = world.enemy_by_id(int(e[2]))
+				if x != null and x.alive():
+					x.apply_hit(clampi(int(e[3]), 1, 9999), {"dir": Vector2(e[4], e[5]), "heavy": int(e[6]) == 1, "stun": float(e[7]), "src": o.actor, "dmg": float(e[3]), "remote": true})
+		"r":
+			if _host:
+				var x = world.enemy_by_id(int(e[2]))
+				if x != null and x.alive():
+					x.react(str(e[3]))
+		"z":
+			world.hazards.from_net(e.slice(2))
+		"q":
+			if _host and int(e[2]) > world.quest.stage and int(e[2]) <= 5:
+				world.quest._advance(int(e[2]))
+
+func _sync_quest(q: Array) -> void:
+	var s := int(q[0])
+	world.quest.count = int(q[1])
+	if s != world.quest.stage:
+		if s > world.quest.stage:
+			world.quest.stage = s
+			world.banner(world.quest.title(), 3.0)
+			if s == 5:
+				world.finished.emit(true)
+		elif _quest_seen < 0:
+			world.quest.stage = s
+		if world.quest.stage >= 4:
+			world.cave.set_gate(false)
+			world.cave.set_seal(false)
+	_quest_seen = s
+
+## 其他玩家：在兩份狀態之間內插
+func puppet(p: PlayerActor, dt: float) -> void:
+	var o = null
+	for k in peers:
+		if peers[k].actor == p:
+			o = peers[k]
+	if o == null or o.buf.is_empty():
+		return
+	var at := clock - LAG
+	var b: Array = o.buf
+	while b.size() > 2 and b[1].t <= at:
+		b.pop_front()
+	var s0: Dictionary = b[0]
+	var s1: Dictionary = b[mini(1, b.size() - 1)]
+	var u := clampf((at - s0.t) / maxf(0.001, s1.t - s0.t), 0.0, 1.0) if s1 != s0 else 1.0
+	var a: Array = s0.p
+	var c: Array = s1.p
+	var far := Vector2(a[0] - c[0], a[1] - c[1]).length() > 500.0
+	if far:
+		u = 1.0
+	p.pos = Vector2(lerpf(a[0], c[0], u), lerpf(a[1], c[1], u)) * 0.01
+	p.y = lerpf(a[2], c[2], u) * 0.01
+	p.yaw = lerp_angle(a[3] * 0.01, c[3] * 0.01, u)
+	p.dir = p.facing()
+	var n: Array = c if u > 0.5 else a
+	var st: String = PST[clampi(int(n[4]), 0, PST.size() - 1)]
+	var tt: float = n[5] * 0.01
+	if st != p.state or int(n[10]) != p.combo_n:
+		p.state = st
+		p.t = tt
+		p.stomp = false
+		p.combo_n = int(n[10])
+	else:
+		p.t = p.t + dt if absf(p.t + dt - tt) < 0.25 else tt
+	p.hp = n[6]
+	p.vnow = Vector2(lerpf(a[8], c[8], u), lerpf(a[9], c[9], u)) * 0.1
+	p.spd = p.vnow.length()
+	p.on_ground = not st in ["air", "climb", "mantle"]
+	var fl := int(n[11])
+	if (fl & 1 == 1) != p.armed or (fl & 2 == 2) != p.profile.shield_on:
+		p.armed = fl & 1 == 1
+		p.profile.shield_on = fl & 2 == 2
+		p._place_weapons()
+	p.eye_on = fl & 4 == 4
+	p.charge_stage = int(n[12])
+	p.draw_t = n[13] * 0.01
+	p.aid = n[14] * 0.01
+	p.cph = n[15] * 0.01
+	var at2 = (s1 if u > 0.5 else s0).a
+	if at2 is Array and at2.size() >= 6:
+		p.atk = {"anim": str(at2[0]), "dur": at2[1], "a0": at2[2], "a1": at2[3], "heavy": int(at2[4]) == 1, "blunt": int(at2[5]) == 1}
+	elif st == "atk" and p.atk.is_empty():
+		p.state = "idle"
+	if far:
+		p.body.reset_pose(p.ground(), p.yaw)
+
+func _play_enemies(dt: float) -> void:
+	var at := clock - LAG
+	for id in _snap:
+		var b: Array = _snap[id]
+		while b.size() > 2 and b[1][0] <= at:
+			b.pop_front()
+		var s0: Array = b[0]
+		var s1: Array = b[mini(1, b.size() - 1)]
+		var a: Array = s0[1]
+		var c: Array = s1[1]
+		var u := clampf((at - s0[0]) / maxf(0.001, s1[0] - s0[0]), 0.0, 1.0) if s1 != s0 else 1.0
+		var e = world.enemy_by_id(id)
+		if e == null:
+			if EST[clampi(int(c[7]), 0, EST.size() - 1)] == "dead":
+				continue
+			e = world.add_enemy(world.make_enemy(KINDS[clampi(int(c[1]), 0, 3)], Vector2(c[2], c[3]) * 0.01, id), id)
+			e.ghost = true
+		e.ghost = true
+		if not e.alive():
+			continue
+		e.pos = Vector2(lerpf(a[2], c[2], u), lerpf(a[3], c[3], u)) * 0.01
+		e.y = lerpf(a[4], c[4], u) * 0.01
+		e.hover = lerpf(a[5], c[5], u) * 0.01
+		e.yaw = lerp_angle(a[6] * 0.01, c[6] * 0.01, u)
+		var n: Array = c if u > 0.5 else a
+		var st: String = EST[clampi(int(n[7]), 0, EST.size() - 1)]
+		var tt: float = n[8] * 0.01
+		if e.kind == "bear":
+			var x := int(n[10])
+			e.phase = 2 if x & 1 else 1
+			e.sw = 1.0 if x & 4 else -1.0
+			e.combo = x >> 3
+			if x & 2 and not e.woke:
+				e.woke = true
+				world.boss_start(e)
+		e.hp = minf(e.hp, n[9]) if n[9] < e.max_hp else float(n[9])
+		if st == "dead":
+			e.hp = 0.0
+			e.die({"dir": -e.facing()})
+			world.on_enemy_killed(e, null)
+		elif st != e.state or tt < e.t - 0.3:
+			e.set_state(st)
+			e.t = tt
+			e.on_ghost_state()
+		elif absf(e.t - tt) > 0.25:
+			e.t = tt
+		if e.target == null or not e.target.alive() or randf() < dt:
+			e.target = world.nearest_player(e.pos)

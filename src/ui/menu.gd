@@ -5,6 +5,7 @@ extends Control
 signal closed
 signal request_fullscreen
 signal request_layout_edit
+signal request_title
 
 var profile: PlayerProfile
 var tab := "bag"
@@ -116,7 +117,7 @@ func _bag() -> void:
 			continue
 		var d: Dictionary = Weapons.DEFS[id]
 		_row([_label("%s：%s" % [d.name, d.trait]), _button("裝到一", func(): p.equip(0, id), p.slots[0] != id), _button("裝到二", func(): p.equip(1, id), p.slots[1] != id)])
-	_body.add_child(_label("物品", UiTheme.YELLOW))
+	_body.add_child(_label("物品　　補給負重 %d／%d，只能在村莊的補給處整理" % [Items.weight(p.supplies()), Items.CAP], UiTheme.YELLOW))
 	for id in Items.DEFS:
 		var d: Dictionary = Items.DEFS[id]
 		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:
@@ -142,17 +143,27 @@ func _skill() -> void:
 
 func _settings() -> void:
 	var s: Dictionary = Game.settings
-	var px := _row([_label("像素大小", UiTheme.INK, false)])
-	for e in [[320, "細"], [230, "中"], [150, "粗"]]:
+	var px := _row([_label("畫質", UiTheme.INK, false)])
+	for e in [[0, "自動"], [400, "省電"], [600, "標準"], [860, "高"]]:
 		var b := _button(e[1], func(): Game.set_setting("px", e[0]); _refresh())
 		b.toggle_mode = true
 		b.button_pressed = int(s.px) == e[0]
 		px.add_child(b)
-	_row([_button("音效：%s" % ("關" if s.mute else "開"), func(): Game.set_setting("mute", not s.mute); _refresh()),
-		_button("方向：%s" % ("橫向" if s.landscape else "跟著手機"), func(): Game.set_setting("landscape", not s.landscape); _refresh()),
-		_button("全螢幕", func(): request_fullscreen.emit())])
-	_row([_button("調整按鍵位置與大小", func(): request_layout_edit.emit())])
-	_body.add_child(_label("操作：左下搖桿移動，拖曳畫面轉鏡頭。攻擊鍵點一下是輕擊，按住蓄力、放開才砍下重擊；拿弓時按住拉弓、放開射出；輕弩與魔石步槍點一下射擊或裝填。格擋鍵按住防禦，在敵人打到的瞬間按下是完美格擋。", UiTheme.DIM))
-	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵翻滾、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
-	_body.add_child(_label("版本 v%s" % Game.VERSION, UiTheme.DIM))
-	_row([_button("重置進度（等級、點數、技能歸零）", func(): Game.reset_progress(); _refresh())])
+	_row([_button("聲音：%s" % ("關" if s.mute else "開"), func(): Game.set_setting("mute", not s.mute); _refresh()),
+		_button("音樂：%s" % ("關" if s.get("nomusic", false) else "開"), func(): Game.set_setting("nomusic", not s.get("nomusic", false)); _refresh()),
+		_button("影格率：%s" % ("顯示" if s.get("fps", true) else "隱藏"), func(): Game.set_setting("fps", not s.get("fps", true)); _refresh())])
+	_row([_button("戰鬥鏡頭輔助：%s" % ("開" if s.get("assist", true) else "關"), func(): Game.set_setting("assist", not s.get("assist", true)); _refresh()),
+		_button("再教一次操作", func(): Game.set_setting("hints", []); close()),
+		_button("震動：%s" % ("開" if s.get("buzz", true) else "關"), func(): Game.set_setting("buzz", not s.get("buzz", true)); Game.buzz(40); _refresh())])
+	_row([_button("方向：%s" % ("橫向" if s.landscape else "跟著手機"), func(): Game.set_setting("landscape", not s.landscape); _refresh()),
+		_button("全螢幕", func(): request_fullscreen.emit()),
+		_button("調整按鍵", func(): request_layout_edit.emit())])
+	_row([_button("單人時麥琪同行：%s" % ("是" if s.get("buddy", true) else "否"), func(): Game.set_setting("buddy", not s.get("buddy", true)); _refresh()),
+		_button("回到標題", func(): request_title.emit())])
+	_body.add_child(_label("移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。", UiTheme.DIM))
+	_body.add_child(_label("戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。", UiTheme.DIM))
+	_body.add_child(_label("次元斬（了白）：按住專用鍵壓低身體蓄力，放開就斬開周圍整片範圍，收刀入鞘時一次結算傷害。蓄越久範圍越大。需要滿的劍勢，靠命中、完美格擋、看破與討伐累積；蓄力時翻滾可以取消。", UiTheme.DIM))
+	_body.add_child(_label("魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。", UiTheme.DIM))
+	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、E 魔眼、R 次元斬、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
+	_body.add_child(_label("版本 %s" % Game.VERSION, UiTheme.DIM))
+	_row([_button("重置進度（等級、點數、技能、委託歸零）", func(): Game.reset_progress(); _refresh())])
