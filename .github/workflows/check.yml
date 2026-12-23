@@ -1,35 +1,60 @@
-# 每次推送都檢查：腳本能不能編譯、七種武器各跑一場自動對戰、遠征規則、整條委託能不能走完、連線規則有沒有壞。
+# 每次推送都檢查：腳本能不能編譯、遊戲內更新、Android 版的聲音、七種武器各跑一場自動對戰、遠征規則、整條委託能不能走完、連線規則有沒有壞。
+# 開 PR 時另外檢查：遊戲內容有改，版本號就要加一（版本沒變就不會發布）。
 name: 檢查
 on:
   push:
   pull_request:
   workflow_dispatch:
+# 不要取名 GODOT：tools/ 的腳本用 GODOT 指定執行檔位置
 env:
-  GODOT: 4.4.1
+  GODOT_VERSION: 4.4.1
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 版本號
+        run: |
+          set -e
+          tools/version.sh
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 0
+          git fetch -q --depth=1 origin main
+          CH=$(git diff --name-only FETCH_HEAD HEAD -- src assets shaders scenes tools/web tools/web_shell.html project.godot export_presets.cfg)
+          [ -n "$CH" ] || exit 0
+          NEW=$(tools/version.sh | cut -d' ' -f2)
+          mkdir -p "$RUNNER_TEMP/m/tools" "$RUNNER_TEMP/m/src/core"
+          cp tools/version.sh "$RUNNER_TEMP/m/tools/" && git show FETCH_HEAD:src/core/game.gd > "$RUNNER_TEMP/m/src/core/game.gd"
+          OLD=$("$RUNNER_TEMP/m/tools/version.sh" | cut -d' ' -f2)
+          [ "$NEW" -gt "$OLD" ] || { echo "::error::遊戲內容有改，請把 src/core/game.gd 的 VERSION 加一（main 是 $OLD，這裡是 $NEW）"; exit 1; }
+          if git cat-file -e FETCH_HEAD:src/core/boot.gd 2>/dev/null && ! git diff --quiet FETCH_HEAD HEAD -- project.godot export_presets.cfg src/core/boot.gd; then
+            [ "$(git show FETCH_HEAD:src/core/boot.gd | grep '^const SHELL')" != "$(grep '^const SHELL' src/core/boot.gd)" ] || echo "::warning::改到 App 本體的設定，遊戲內更新換不掉。確認要不要把 boot.gd 的 SHELL 加一（規則見 docs/RULES.md）"
+          fi
       - name: 快取 Godot
         id: cache
         uses: actions/cache@v4
         with:
           path: ~/godot-cache
-          key: godot-${{ env.GODOT }}-linux
+          key: godot-${{ env.GODOT_VERSION }}-linux
       - name: 下載 Godot
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -e
           mkdir -p ~/godot-cache && cd ~/godot-cache
-          curl -sSfL -o g.zip https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable/Godot_v$GODOT-stable_linux.x86_64.zip
+          curl -sSfL -o g.zip https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip
           unzip -q g.zip && rm g.zip
       - name: 安裝 Godot
-        run: sudo cp ~/godot-cache/Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
+        run: sudo cp ~/godot-cache/Godot_v$GODOT_VERSION-stable_linux.x86_64 /usr/local/bin/godot
       - name: 匯入資源
         run: godot --headless --import >/dev/null 2>&1 || true
       - name: 腳本檢查
         run: tools/check.sh
+      - name: 遊戲內更新
+        run: tools/update_test.sh
+      - name: Android 版的聲音
+        run: |
+          out=$(timeout 100 godot --headless -- --dev=sound 2>&1 || true)
+          echo "$out" | grep -E "通過|失敗|SCRIPT ERROR"
+          echo "$out" | grep -qE "RESULT 通過 [0-9]+ 失敗 0$" || { echo "::error::聲音檢查沒通過"; exit 1; }
       - name: 自動對戰
         run: |
           set -e

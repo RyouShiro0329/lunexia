@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
+## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
 
 var main
 var arg := ""
@@ -47,6 +47,8 @@ func _ready() -> void:
 		"play": await _play()
 		"loop": await _loop()
 		"trip": await _trip()
+		"sound": await _sound()
+		"icon": await _icon()
 		"stall": await _stall()
 		"hud": await _hud()
 		"iairules": await _iai_rules()
@@ -862,6 +864,19 @@ func _resume() -> void:
 		bad += 0 if ok else 1
 		print("  %s %s：階段 %d 位置 %s 頭目 %s 閘門 %s 目標 %s 計數 %d 討伐 %d 礦坑 %s 麥琪距離 %.1f" % ["通過" if ok else "失敗", c[0], q.stage, p.pos, has_boss, w.cave._gate.visible, q.marker(), q.count, w.kills, w.cave.visible, w.buddies[0].me.pos.distance_to(p.pos)])
 	main._start(false)
+	# 手機的返回鍵：遊戲中叫出選單，再按一次關掉；公告欄開著就關公告欄
+	var steps: Array = []
+	main.go_back()
+	steps.append(main.menu.visible)
+	main.go_back()
+	steps.append(not main.menu.visible and main.touch.enabled)
+	_stand(Village.BOARD, 0.0)
+	main._act()
+	steps.append(main.board_page.visible)
+	main.go_back()
+	steps.append(not main.board_page.visible and main.playing)
+	bad += 0 if steps.all(func(x): return x) else 1
+	print("  %s 返回鍵一層一層往回退 %s" % ["通過" if not false in steps else "失敗", steps])
 	print("RESULT 失敗 %d，重新開始後存檔 %s" % [bad, Game.quest_save])
 
 
@@ -951,6 +966,122 @@ func _stall() -> void:
 	await _save("stall_j")
 
 ## 遠征循環的規則：接委託、買賣、負重、剝取、倒下、回村、交付、存檔接續
+## App 圖示：了白的半身像。存成 assets/icon/ 底下的 fg.png（前景，透明底）、bg.png（底色）、icon.png（舊手機用的整張）
+func _icon() -> void:
+	var v := SubViewport.new()
+	v.size = Vector2i(432, 432)
+	v.own_world_3d = true
+	v.transparent_bg = true
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.62, 0.60, 0.72)
+	v.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.7, 0.75, 0)
+	sun.light_color = Color(1.0, 0.9, 0.72)
+	sun.light_energy = 1.3
+	v.add_child(sun)
+	var me := PlayerActor.new(main.world, PlayerProfile.new(), PlayerInput.new(), 5, "ryohaku")
+	me.pos = Vector2(0, 0)
+	me.yaw = 0.38
+	me.dir = me.facing()
+	me.hide_weapons()
+	me.warp()
+	v.add_child(me.body.root)
+	for i in 30:
+		me.present(0.033)
+	var c := Camera3D.new()
+	c.fov = 24.0
+	v.add_child(c)
+	var g := me.ground()
+	c.position = g + Vector3(0, 1.36, 3.35)
+	c.look_at(g + Vector3(0, 1.30, 0))
+	c.make_current()
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	var fg := v.get_texture().get_image()
+	fg.convert(Image.FORMAT_RGBA8)
+	var bg := Image.create(432, 432, false, Image.FORMAT_RGBA8)      # 深褐底、中央一點火光色，和標題畫面同色系
+	for y in 432:
+		for x in 432:
+			var k := clampf(1.0 - Vector2(x - 216, y - 200).length() / 250.0, 0.0, 1.0)
+			bg.set_pixel(x, y, UiTheme.BG.lerp(Color("7a4a22"), floorf(k * 7.0) / 7.0))
+	var full := bg.duplicate() as Image
+	full.blend_rect(fg, Rect2i(0, 0, 432, 432), Vector2i.ZERO)
+	full = full.get_region(Rect2i(72, 72, 288, 288))
+	full.resize(192, 192, Image.INTERPOLATE_LANCZOS)
+	DirAccess.make_dir_recursive_absolute(out)
+	fg.save_png(out + "/fg.png")
+	bg.save_png(out + "/bg.png")
+	full.save_png(out + "/icon.png")
+
+## Android 版的聲音：程式裡用到的名稱都要有檔案，而且真的有東西播出來
+func _sound() -> void:
+	var n := [0, 0]
+	var ck := func(name: String, ok: bool, extra = "") -> void:
+		n[0 if ok else 1] += 1
+		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	var t0 := Time.get_ticks_msec()
+	var a := NativeAudio.new()
+	add_child(a)
+	var ms := Time.get_ticks_msec() - t0
+	var rx := RegEx.create_from_string("Sfx\\.(play|at|stop|mood)\\(\"([a-z_0-9]+)\"")
+	var lack: Array = []
+	var used := 0
+	var dirs := ["res://src"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for x in DirAccess.get_directories_at(d):
+			dirs.append(d + "/" + x)
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"):
+				for m in rx.search_all(FileAccess.get_file_as_string(d + "/" + f)):
+					used += 1
+					var k := ("song_" if m.get_string(1) == "mood" else "") + m.get_string(2)
+					if not a.has(k) and k not in lack:
+						lack.append(k)
+	for k in ["step_grass", "step_dirt", "step_stone", "step_wood", "step_water", "song_title", "song_forest", "song_cave", "song_battle", "song_boss", "song_win"]:
+		if not a.has(k):
+			lack.append(k)
+	ck.call("用到的聲音都有檔案", lack.is_empty() and used > 40, "查了 %d 處，缺 %s，載入 %d 毫秒" % [used, lack, ms])
+	var cap := AudioEffectCapture.new()
+	AudioServer.add_bus_effect(0, cap)
+	var level := func(sec: float) -> float:      # 這段時間播出來的平均音量
+		cap.clear_buffer()
+		await get_tree().create_timer(sec).timeout
+		var b := cap.get_buffer(cap.get_frames_available())
+		var e := 0.0
+		for v in b:
+			e += v.length_squared()
+		return sqrt(e / maxf(b.size(), 1.0))
+	var quiet: float = await level.call(0.5)
+	a.mood("battle")
+	await get_tree().create_timer(0.4).timeout
+	var song: float = await level.call(1.0)
+	ck.call("配樂播得出來", quiet < 0.002 and song > 0.02, "%.4f → %.4f" % [quiet, song])
+	a.duck(0.0)
+	await get_tree().create_timer(0.4).timeout
+	ck.call("大招時配樂會壓低", await level.call(0.5) < song * 0.2)
+	a.play("roar", 1.0, 1.0, -0.8, 1.0)
+	await get_tree().create_timer(0.1).timeout
+	cap.clear_buffer()
+	await get_tree().create_timer(0.8).timeout
+	var l := 0.0
+	var r := 0.0
+	for v in cap.get_buffer(cap.get_frames_available()):
+		l += v.x * v.x
+		r += v.y * v.y
+	ck.call("音效會偏向來源那一側", l > 0.5 and l > r * 1.8, "左 %.1f 右 %.1f" % [l, r])
+	a.stop("roar", 0.05)
+	a.volume(0.0, 1.0)      # 收音點在靜音開關之前，量不到，直接看開關
+	var off := AudioServer.is_bus_mute(0)
+	a.volume(1.0, 1.0)
+	ck.call("設定裡關掉聲音就靜音，再打開會恢復", off and not AudioServer.is_bus_mute(0))
+	print("RESULT 通過 %d 失敗 %d" % n)
+
 func _loop() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world

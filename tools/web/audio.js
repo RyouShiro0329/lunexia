@@ -395,5 +395,5 @@ window.LunAudio = (() => {
     for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown']) window.addEventListener(e, wake, { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   }
-  return { play, stop, mood, volume, duck, near: (w, f) => { near = [w, f]; }, _raw: raw, _rec: () => rec, _tick: tick, _init: init, _song: SONG, _bus: () => ({ mus, out }), _state: () => ({ state: ctx && ctx.state, mood: cur && cur.name, voices }) };
+  return { play, stop, mood, volume, duck, near: (w, f) => { near = [w, f]; }, _raw: raw, _rec: () => rec, _tick: tick, _init: init, _song: SONG, _bus: () => ({ mus, out, amb, send }), _dump: () => ({ buf, lp, noise: LEVEL, rec: REC_LV }), _state: () => ({ state: ctx && ctx.state, mood: cur && cur.name, voices }) };
 })();

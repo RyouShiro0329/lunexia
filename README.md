@@ -2,13 +2,26 @@
 
 第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。高解析場景搭配像素貼圖與方塊角色。
 
-世界觀依照小說《露涅希亞》的正典。目前是試玩版 0.8.1：北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行）或最多四人連線。
+世界觀依照小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行）或最多四人連線。
 
 ## 怎麼開
 
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
 - 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
+- 改了 `tools/web/` 的聲音後，重算 Android 版的聲音檔：`node tools/sfx/render_bank.js`（需要 playwright 與 ffmpeg）。
+
+## 發布
+
+合併到 `main` 後自動發布網站與 APK，版本規則見 `docs/RULES.md` 第五節。以下設定只做一次，全部可以用手機完成：
+
+1. 在 GitHub 建立公開倉庫 `lunexia-play`，勾選「Add a README file」。原始碼留在這個私人倉庫，那邊只放成品。
+2. 建立權杖（Settings → Developer settings → Fine-grained tokens）：只選 `lunexia-play`，權限只開 Contents：Read and write。權杖會到期，到期後要重做這一步和下一步。
+3. 在這個倉庫的 Settings → Secrets and variables → Actions 新增 `RELEASE_TOKEN`，貼上權杖。不要貼到對話或檔案裡。
+4. 到 Actions 手動執行一次「發布網站與 APK」。
+5. 在 `lunexia-play` 的 Settings → Pages 選 `main` 分支、根目錄。網址是 `https://ryoushiro0329.github.io/lunexia-play/`。
+
+`ANDROID_KEY_PASSWORD` 與 `android-key` 分支是 APK 的簽章金鑰，已經建好，不可刪除。
 
 ## 測試
 
@@ -20,6 +33,8 @@
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、dagger、greatsword、bow、crossbow、musket） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
+| `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
+| `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |
 | `tools/run_local.sh 200 -- --dev=tour`（或 cave、anim、foes、hud、perf） | 截圖、動作連拍、繪製量統計 |
 
 ## 資料夾

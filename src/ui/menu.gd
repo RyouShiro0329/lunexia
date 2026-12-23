@@ -171,5 +171,5 @@ func _settings() -> void:
 	_body.add_child(_label("遠征：在公告欄接委託，到補給處買補給，出門後自己決定深入或折返。驗證部位要帶回守望屋才算數。武器、補給、戰利品都有重量，超過上限會跑得慢、翻滾更累。倒下會掉一半戰利品，用掉的補給不會補回來。", UiTheme.DIM))
 	_body.add_child(_label("魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。", UiTheme.DIM))
 	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、E 魔眼、R 次元斬、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
-	_body.add_child(_label("版本 %s" % Game.VERSION, UiTheme.DIM))
+	_body.add_child(_label("版本 v%s" % Game.VERSION, UiTheme.DIM))
 	_row([_button("重置進度（等級、點數、技能、錢、裝備、委託歸零）", func(): Game.reset_progress(); _refresh())])

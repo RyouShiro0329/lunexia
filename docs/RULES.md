@@ -40,14 +40,20 @@
 2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=sword`，另有 greatsword、dao、dagger、bow、crossbow、musket。
 3. 完整流程：`godot --headless --fixed-fps 30 -- --dev=play=dao`（委託從頭跑到尾）、`--dev=loop`（遠征規則逐條檢查）、`--dev=trip=boar`（自動跑一趟遠征，可換 wolf）、`--dev=resume`（存檔接續）與 `godot --headless --fixed-fps 30 res://tools/net_test.tscn`（連線規則）。
 4. 改到畫面時用 `tools/run_local.sh` 截圖並親眼看過。
-5. 沒跑的寫「未測試」和原因。手機實機一律寫「待主人實機驗收」。
+5. 動到更新或聲音：`tools/update_test.sh`（下載、換版、壞檔、斷電、退回）、`godot --headless -- --dev=sound`（Android 版用到的聲音都有檔案、播得出來）。
+6. 沒跑的寫「未測試」和原因。手機實機一律寫「待主人實機驗收」。
 
-推送後 GitHub Actions 的「檢查」會自動跑第 1、2、3 項。
+推送後 GitHub Actions 的「檢查」會自動跑第 1、2、3、5 項。
 
-## 五、版本號
-- 顯示的版本一律是 v 加三位數，例如 v0.3.1。只在 `src/core/game.gd` 的 `VERSION` 改，那裡寫數字、不加 v。
-- 遊戲內容有改就更新版本：小修改加第三位，新功能加第二位。
-- 打包編號由 GitHub Actions 自動加一，只用來判斷能不能覆蓋安裝，寫在 Releases 的標題（第幾版）。
+## 五、版本與發布
+- 版本一律是 v 加三位數，例如 v0.10.0。只在 `src/core/game.gd` 的 `VERSION` 改，那裡寫數字、不加 v。
+- 遊戲內容有改就更新版本：小修改加第三位，新功能加第二位。沒加版本的 PR 檢查不會過，因為版本沒變就不會發布。
+- 合併到 `main` 後，GitHub Actions 的「發布網站與 APK」自動執行：網站、APK、遊戲內更新用同一份程式、同一個版本，一次換新。成品放在公開倉庫 `lunexia-play`，不要手動改那裡的檔案。
+- 手機裝過一次 APK 之後，新版會在標題畫面提示，按「更新」就好。只有以下改動換不掉，必須把 `src/core/boot.gd` 的 `SHELL` 加一，遊戲會改為請玩家重新下載 APK：
+  - Godot 版本。
+  - `export_presets.cfg` 的 Android 設定（權限、圖示、套件名稱）。
+  - `project.godot` 裡開機就要用的設定，或 `boot.gd` 本身。
+- 簽章金鑰放在 `android-key` 分支（已加密），不可刪除。換了金鑰，手機上的舊版就不能覆蓋安裝。
 
 ## 六、紀錄
 - `docs/HANDOFF.md` 只寫現況，固定四段，每次改寫，不往後加。

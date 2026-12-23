@@ -30,6 +30,10 @@ func close() -> void:
 	_last.clear()
 	_code = ""
 
+## 這個版本能不能連線：目前只有 claude.ai 上的網頁有房間功能，Android 版與公開網站沒有
+func usable() -> bool:
+	return fake or (_js != null and bool(_js.usable()))
+
 ## off、joining、on、fail
 func status() -> String:
 	if _js != null:

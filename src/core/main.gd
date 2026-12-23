@@ -18,6 +18,7 @@ var board_page: BoardPage
 var _home := true                ## 目前在村莊裡
 var act_btn: Button              ## 站在公告欄或補給處前面才出現
 var menu: Menu
+var update_bar: UpdateBar
 var bag_btn: TextureButton
 var page: Control                ## 標題、結算等覆蓋畫面
 var page_kind := ""
@@ -84,6 +85,8 @@ func _ready() -> void:
 	ui.add_child(board_page)
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
+	update_bar = UpdateBar.new()
+	ui.add_child(update_bar)
 	net = NetRoom.new(self)
 	add_child(net)
 	world.float_text.connect(hud.add_float)
@@ -102,12 +105,20 @@ func _ready() -> void:
 	_layout()
 	_warm_up()
 	_show_title()
+	update_bar.updater.check()
+	_confirm_boot()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev"):
 			var d: Node = load("res://tools/dev_driver.gd").new()
 			d.main = self
 			d.arg = a
 			add_child(d)
+
+## 標題畫面真的畫出來幾格了，才算這份更新能用
+func _confirm_boot() -> void:
+	for i in 10:
+		await get_tree().process_frame
+	Updater.confirm_boot()
 
 ## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
 func _warm_up() -> void:
@@ -161,6 +172,7 @@ func _layout() -> void:
 	act_btn.size = act_btn.custom_minimum_size
 	act_btn.position = Vector2(_area.x / 2 - act_btn.size.x / 2, _area.y * 0.62)
 	touch.layout(_area, _fs)
+	update_bar.layout(_area, _fs)
 	bag_btn.size = Vector2.ONE * 34 * u
 	bag_btn.position = Vector2(_area.x - 46 * u, 10 * u)
 	Sfx.refresh()
@@ -172,6 +184,7 @@ func _clear_page() -> void:
 		page.queue_free()
 		page = null
 	page_kind = ""
+	update_bar.allowed = false
 
 ## 覆蓋畫面：大標、說明、按鈕
 func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Array, dim: float = 0.55) -> VBoxContainer:
@@ -268,7 +281,7 @@ func _show_title() -> void:
 	v.add_theme_constant_override("separation", int(6 * u))
 	page.add_child(v)
 	var w := minf(_area.x * 0.52, _fs * 27.0)
-	for e in [["露涅希亞", _fs * 4, UiTheme.INK, 6], ["L U N E X I A　　試玩版 %s" % Game.VERSION, _fs, Hud.GOLD, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.INK, 3]]:
+	for e in [["露涅希亞", _fs * 4, UiTheme.INK, 6], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.INK, 3]]:
 		var l := _line(v, e[0], e[1], e[2], e[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.custom_minimum_size.x = w
@@ -278,12 +291,17 @@ func _show_title() -> void:
 	var go := [["開始冒險", func(): _start(false)]]
 	if not Game.quest_save.is_empty():
 		go = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", func(): _start(false)]]
-	for e in go + [["多人連線（測試中）", _show_net], ["全螢幕", _fullscreen]]:
+	var more := [["多人連線（測試中）" if net.link.usable() else "這個版本不能連線", _show_net]]
+	if not OS.has_feature("android"):      # App 本來就是全螢幕
+		more.append(["全螢幕", _fullscreen])
+	for e in go + more:
 		var b := _btn(e[0], e[1])
+		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		b.custom_minimum_size = Vector2(_fs * 11, _fs * 2.7)
 		v.add_child(b)
 	ui.add_child(page)
+	update_bar.show_on_top()
 
 ## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
 func _title_scene() -> void:
@@ -476,6 +494,24 @@ func _on_packed(ok: bool) -> void:
 func _close_menu() -> void:
 	touch.enabled = true
 
+## 手機的返回鍵：一層一層往回退，在標題畫面才關掉遊戲
+func go_back() -> void:
+	if touch.editing:
+		touch._finish_edit()
+	elif menu.visible:
+		menu.close()
+	elif pack_page.visible:
+		pack_page._close(false)
+	elif board_page.visible:
+		board_page._close()
+	elif page_kind == "net":
+		_show_title()
+	elif page_kind == "title":
+		Game.save_all()
+		get_tree().quit()
+	elif playing and page == null:
+		_open_menu()
+
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_TAB and playing:
 		if menu.visible:
@@ -595,6 +631,8 @@ func _step_mood(dt: float) -> void:
 
 ## 切到別的 App 時放開所有按鍵，免得回來後角色自己一直跑
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		go_back()
 	if touch != null and (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
 		touch.release_all()
 
