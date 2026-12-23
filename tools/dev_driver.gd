@@ -1136,6 +1136,19 @@ func _loop() -> void:
 	ck.call("倒下不會弄丟爪牙與結晶核", pf.count("claw") == 1 and pf.count("core") == 1)
 	q.abandon()
 	ck.call("放棄委託：回到沒接的狀態", q.contract == "" and not boss.call())
+	# 站著不動也會被野豬打：貼近時、野豬背後就是村牆時
+	var hx := Forest.path_x(-9.0)
+	for c in [["野豬貼近時會出手", Vector2(hx, -9.0), Vector2(0, 4.0)], ["野豬退不了時也會出手", Vector2(hx - 6.0, Village.wall_z(hx - 6.0) + 4.6), Vector2(0, -3.0)]]:
+		_solo()
+		_stand(c[1], 0.0)
+		p.hp = pf.max_hp()
+		var b := w.add_enemy(w.make_enemy("boar", c[1] + c[2], 0))
+		b.set_state("stalk")
+		b.cd = 0.5
+		var t0 := w.time
+		while w.time - t0 < 14.0 and p.hp >= pf.max_hp():
+			await get_tree().process_frame
+		ck.call(c[0], p.hp < pf.max_hp(), "%.1f 秒，野豬在 %s %s" % [w.time - t0, b.pos, b.state])
 	# 舊存檔
 	var old := PlayerProfile.new()
 	old.from_dict({"level": 3, "bag": {"sword": 1, "musket": 1, "dao": 1, "bow": 1, "tusk": 5, "bandage": 2}, "slots": ["sword", "musket"]})

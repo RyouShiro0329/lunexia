@@ -6,6 +6,7 @@ var side := 1.0
 var charge_dist := 0.0
 var run := 0.0
 var crashed := false             ## 上次衝鋒撞到東西
+var pinned := 0.0                ## 背後被擋住退不了，剩幾秒改成走上前頂人
 var flank := 0.0                 ## 繞路剩餘秒數
 
 func _init(w, p: Vector2, index: int) -> void:
@@ -104,17 +105,19 @@ func think(dt: float) -> void:
 				ty += side * 1.25
 			elif d > 9.0:
 				sp = 2.8
-			elif d < 4.2 and d > 2.1:
-				sp = -1.3
+			elif d < 4.8 and d > 2.1:      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
+				sp = -1.3 if pinned <= 0.0 else 1.9
 			elif cd > 0.7:
 				sp = 1.7
 				ty += side * 1.2
 			elif d > 2.2:
 				sp = 1.3
 			face(ty, 3.2, dt)
+			var was := pos
 			if go(facing(), sp, dt)[1] != null and flank > 0.0 and t > 0.8:
 				side = -side
 				t = 0.0
+			pinned = 2.0 if sp < 0.0 and pos.distance_to(was) < 0.3 * absf(sp) * dt else pinned - dt
 			var fc := dv.dot(facing()) / d
 			if d < 2.3 and fc > 0.6 and cd < 0.6:
 				set_state("gore")
