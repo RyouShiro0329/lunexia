@@ -6,6 +6,7 @@ const RUN_SPEED := 4.8
 const ROLL_T := 0.55
 const MANTLE_T := 0.55
 const SHEATH_T := 0.42
+const CARVE_T := 1.8             ## 剝取一刀要幾秒
 const JUMP_V := 7.4
 const GRAV := 21.0
 # 次元斬（居合）
@@ -57,6 +58,7 @@ var draw_t := 0.0                ## 拉弓程度 0~1
 var aim_pitch := 0.0
 var reload_t := 0.0
 var loaded := {}                 ## 武器 id -> 是否已裝填
+var body_at = null               ## 正在剝取的屍體
 var charge := 0.0                ## 給介面畫蓄力圈：0~1
 var charge_stage := 0            ## 重擊蓄到第幾段
 var charge_max := 0              ## 這把武器的重擊共幾段
@@ -232,6 +234,10 @@ func ground() -> Vector3:
 func in_cave() -> bool:
 	return pos.x > Cave.X0
 
+## 背的東西超過負重上限了（同伴自己會打理，不算）
+func heavy() -> bool:
+	return not bot and not remote and profile.over() > 0.0
+
 ## 動作系統用的持武方式
 func style() -> String:
 	if not armed:
@@ -249,7 +255,7 @@ func style() -> String:
 	return "gun"
 
 func busy() -> bool:
-	return state in ["roll", "hurt", "down", "dead", "heal", "atk", "climb", "mantle"]
+	return state in ["roll", "hurt", "down", "dead", "heal", "carve", "atk", "climb", "mantle"]
 
 func refresh_equipment() -> void:
 	if state in ["draw", "reload", "shot", "block", "ready"]:
@@ -527,7 +533,7 @@ func step(dt: float) -> void:
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
 	if st_t <= 0.0 and st < profile.max_st() and alive():
-		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * dt)
+		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * (0.75 if heavy() else 1.0) * dt)
 	combo_t -= dt
 	if combo_t <= 0.0:
 		combo_i = 0
@@ -569,6 +575,15 @@ func step(dt: float) -> void:
 					_say("沒有繃帶", "d")
 				elif hp < profile.max_hp():
 					set_state("heal")
+			elif input.use > 0.0 and world.corpse_near(self) != null:
+				input.use = 0.0
+				body_at = world.corpse_near(self)
+				var to: Vector2 = body_at.pos - pos
+				if to.length() > 0.1:
+					dir = to.normalized()
+				arm(false, true)
+				set_state("carve")
+				Sfx.play("cut", 0.7, -10.0)
 			elif melee:
 				if input.block and st > 0.0:
 					set_state("block")
@@ -748,8 +763,19 @@ func step(dt: float) -> void:
 				Sfx.play("heal")
 				_say("+%d" % int(amount), "g")
 				set_state("idle")
+		"carve":      # 剝取：兩秒內不能打也不能擋，推搖桿或翻滾就放棄這一刀
+			charge = clampf(t / CARVE_T, 0.0, 1.0)
+			if input.roll > 0.0 and st > 0.0:
+				_roll(mvn)
+			elif m > 0.5 and t > 0.25 or body_at.next_cut().is_empty():
+				set_state("idle")
+			elif t > CARVE_T:
+				world.carve(self, body_at)
+				set_state("idle")
 	if world.wading(pos, y) and state != "roll":
 		sp *= 0.72
+	if heavy() and state in ["idle", "run", "air", "roll"]:      # 超重：剛超過就慢一點，愈重愈慢
+		sp *= lerpf(0.88, 0.6, profile.over())
 	spd = sp
 	vel *= exp(-7.0 * dt)
 	var goal := move_dir * sp
@@ -1027,7 +1053,7 @@ func _light(w: Dictionary) -> Dictionary:
 	return a
 
 func _roll(mvn: Vector2) -> void:
-	st = maxf(0.0, st - 22.0 * (0.7 if profile.has_skill("light_foot") else 1.0))
+	st = maxf(0.0, st - 22.0 * (0.7 if profile.has_skill("light_foot") else 1.0) * (1.5 if heavy() else 1.0))
 	st_t = 0.75
 	if mvn != Vector2.ZERO:
 		dir = mvn

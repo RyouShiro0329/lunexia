@@ -22,7 +22,6 @@ func _init(w, p: Vector2, index: int) -> void:
 	height = 1.1
 	radius = 0.45
 	xp = 32
-	loot = "fang"
 	y = Forest.height(p.x, p.y)
 	q = Quad.new("w_", 0.05, 0.08)
 	q.f0 = 1.2

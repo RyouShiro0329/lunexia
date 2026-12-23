@@ -31,6 +31,7 @@ var folk: Array = []             ## 村民
 var enemies: Array = []          ## Enemy
 var time := 0.0
 var kills := 0
+var dead_ids: Array = []         ## 這趟打倒的敵人編號，存檔接續時不會又活過來
 var shake := 0.0
 var punch := 0.0
 var boss = null
@@ -92,24 +93,44 @@ func make_enemy(kind: String, p: Vector2, i: int) -> Enemy:
 			return Bear.new(self, p, i)
 	return Boar.new(self, p, i)
 
-## 重新開始一場：敵人重生、玩家回起點並補給
-func reset() -> void:
+## 收掉場上所有敵人與危險區，礦坑的門回到還沒打贏頭目的樣子
+func _clear_field() -> void:
 	for e in enemies:
+		e.state = "dead"      # 還記著牠的人（同伴、鏡頭）就知道不用再追
+		e.gone = true
 		e.root().queue_free()
 	enemies.clear()
+	dead_ids.clear()
 	projectiles.clear()
 	hazards.clear()
-	fx.clear()
-	kills = 0
-	time = 0.0
 	boss = null
 	_tries = 0
-	_over = false
-	_hold = 0.0
-	_slow = 0.0
 	_next_id = 1
 	cave.set_seal(false)
 	cave.set_gate(true)
+	boss_state.emit(null)
+
+## 換一批敵人：接新委託、休養、出門夠久再回村時（只有單人）。主線已經打倒的頭目不再出現
+func renew() -> void:
+	_clear_field()
+	spawn_all()
+	if quest.contract == "source" and quest.stage >= 4:
+		cave.set_gate(false)
+		if not quest.met():      # 打倒了但還沒取核：屍體還在原地
+			var e := add_enemy(make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
+			e.hp = 0.0
+			e.set_state("dead")
+			e.t = 60.0
+
+## 重新開始一場：敵人重生、玩家回起點
+func reset() -> void:
+	_clear_field()
+	fx.clear()
+	kills = 0
+	time = 0.0
+	_over = false
+	_hold = 0.0
+	_slow = 0.0
 	cave.open_chest(0.0)
 	quest.reset()
 	for f in folk:
@@ -122,22 +143,21 @@ func reset() -> void:
 				players[i].profile.set_supplies({"arrow": 60, "bandage": 3})      # 同伴自己準備
 			players[i].ult = 100.0
 			players[i].respawn(forest.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
-	boss_state.emit(null)
 	rift.clear()
 	combo.clear()
 
-## 接續上次的委託。敵人照樣重生，已經打倒的頭目不再出現
+## 接續上次的遠征。補給與戰利品照身上剩的算，已經打倒的敵人不會又活過來
 func resume(d: Dictionary) -> void:
 	quest.from_dict(d)
 	kills = int(d.get("kills", 0))
 	time = float(d.get("time", 0.0))
-	if quest.stage >= 4:
-		for e in enemies:
-			if e.boss:
-				e.root().queue_free()
-		enemies = enemies.filter(func(e): return not e.boss)
-		cave.set_gate(false)
-	players[0].profile.set_supplies(quest.pack)
+	renew()
+	for id in d.get("dead", []):
+		var e = enemy_by_id(int(id))
+		if e != null and not e.boss:
+			dead_ids.append(int(id))
+			enemies.erase(e)
+			e.root().queue_free()
 	players[0].respawn(quest.checkpoint, quest.check_yaw)
 
 func spawn_all() -> void:
@@ -148,7 +168,8 @@ func spawn_all() -> void:
 		["bat", 211.0, -8.0], ["bat", 216.0, -3.0], ["wolf", 209.0, -12.0], ["boar", 218.0, -7.0], ["wolf", 214.0, -13.0],
 		["bat", 205.0, 17.0], ["bat", 201.0, 21.5]]:
 		add_enemy(make_enemy(q[0], Vector2(q[1], q[2]), enemies.size()))
-	add_enemy(make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
+	if quest.contract == "source" and quest.stage < 4:      # 巨熊只在主線出現
+		add_enemy(make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
 
 # ---------- 給角色與敵人用的查詢 ----------
 ## 從 a 走到 b：太陡的坡會擋住並沿著走，再推出障礙物。回傳 [位置, 撞到的東西]
@@ -270,6 +291,34 @@ func nearest_enemy(pos: Vector2, maxd: float, dir: Vector2 = Vector2.ZERO, cone 
 		best = e
 	return best
 
+## 手邊可以剝取的屍體
+func corpse_near(p):
+	var best = null
+	var bd := 1.3
+	for e in enemies:
+		if e.next_cut().is_empty() or e.t < 0.8 or absf(e.y - p.y) > 1.6:
+			continue
+		var d: float = e.pos.distance_to(p.pos) - e.radius
+		if d < bd:
+			bd = d
+			best = e
+	return best
+
+## 剝下一刀
+func carve(p, e) -> void:
+	var c: Array = e.next_cut()
+	if c.is_empty():
+		return
+	e.cuts += 1
+	fx.blood(e.at() + Vector3(0, 0.3, 0), 6, p.facing())
+	if randf() <= c[1]:
+		p.profile.add(c[0], 1)
+		say(p.ground() + Vector3(0, 1.7, 0), "%s +1" % Items.name_of(c[0]), "g")
+		Sfx.at("grab", p.ground())
+	else:
+		say(p.ground() + Vector3(0, 1.7, 0), "皮破了，賣不掉", "d")
+	quest.on_carved(c[0])
+
 func alive_enemies() -> int:
 	var n := 0
 	for e in enemies:
@@ -341,14 +390,11 @@ func boss_start(e) -> void:
 
 func on_enemy_killed(e, killer) -> void:
 	kills += 1
-	for p in players:      # 合作：經驗與掉落每人各一份
+	dead_ids.append(e.id)
+	for p in players:      # 合作：經驗每人各一份。素材要自己去剝，每個人的刀數也各算各的
 		if p.bot or not is_local(p):
 			continue
 		var ups: int = p.profile.gain_xp(e.xp)
-		if e.loot != "":
-			p.profile.add(e.loot, 1)
-		if e.kind == "boar" and randf() < 0.5:
-			p.profile.add("hide", 1)
 		if ups > 0:
 			player_event.emit(p, "level")
 	if killer != null and killer.profile.has_skill("second_wind"):
@@ -375,11 +421,15 @@ func on_player_dead(p) -> void:
 			return
 	if not _over:
 		_over = true
+		quest.on_wiped()
 		finished.emit(false)
 
-## 倒下後從最近的營火重來：頭目回滿血，其他敵人維持原狀
-func retry() -> void:
+## 倒下之後。home 是送回村裡休養（外面的敵人會補上），否則回到最近的營火：頭目回滿血，其他敵人維持原狀。
+## 兩種都不會補回用掉的補給，戰利品在倒下時已經掉了一半
+func retry(home: bool = false) -> void:
 	_over = false
+	if home:
+		quest.go_home()
 	hazards.clear()
 	projectiles.clear()
 	if boss != null and (net == null or net.is_host()):
@@ -400,8 +450,6 @@ func retry() -> void:
 			e.set_state("roam")
 	for i in players.size():
 		if is_local(players[i]) and (net == null or not players[i].alive()):
-			if not players[i].bot:
-				players[i].profile.set_supplies(quest.pack)      # 物資回到上次記錄時的數量
 			players[i].respawn(quest.checkpoint + SPAWN_OFFSETS[i % 4] * 0.8, quest.check_yaw)
 
 func net_react(e, what: String) -> void:

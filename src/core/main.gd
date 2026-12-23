@@ -14,8 +14,9 @@ var touch: TouchControls
 var hud: Hud
 var coach := Coach.new()
 var pack_page: PackPage
+var board_page: BoardPage
 var _home := true                ## 目前在村莊裡
-var act_btn: Button              ## 站在補給處前面才出現
+var act_btn: Button              ## 站在公告欄或補給處前面才出現
 var menu: Menu
 var bag_btn: TextureButton
 var page: Control                ## 標題、結算等覆蓋畫面
@@ -71,11 +72,16 @@ func _ready() -> void:
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
 	menu.request_title.connect(func(): menu.visible = false; _show_title())
 	pack_page = PackPage.new()
+	pack_page.quest = world.quest
 	pack_page.done.connect(_on_packed)
-	act_btn = _btn("整理行囊", _open_pack)
+	board_page = BoardPage.new()
+	board_page.closed.connect(func(): touch.enabled = true)
+	board_page.picked.connect(_on_picked)
+	act_btn = _btn("補給處", _act)
 	act_btn.visible = false
 	ui.add_child(act_btn)
 	ui.add_child(pack_page)
+	ui.add_child(board_page)
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
 	net = NetRoom.new(self)
@@ -222,6 +228,7 @@ func _line(v: Control, s: String, z: int, col: Color, outline: int) -> Label:
 func _show_title() -> void:
 	playing = false
 	pack_page.visible = false
+	board_page.visible = false
 	act_btn.visible = false
 	world.rift.clear()
 	Sfx.duck(1.0)
@@ -411,7 +418,7 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	_home = Village.inside(player.pos)
 	hud.zone("廢礦坑" if inside else ("獵場村" if _home else "針葉林獵場"))
 	if world.buddies.size() > 0 and saved.is_empty():
-		world.buddies[0].say_once("start", "先去補給處。出了大門就沒得補了。")
+		world.buddies[0].say_once("start", "先看公告欄。挑一件我們做得完的。")
 
 func _fullscreen() -> void:
 	var w := get_window()
@@ -420,11 +427,40 @@ func _fullscreen() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
 func _open_menu() -> void:
-	if not playing or _travel != null or pack_page.visible:
+	if not playing or _travel != null or _at_stall():
 		return
 	touch.release_all()
 	touch.enabled = false
+	menu.home = Village.inside(player.pos)
 	menu.open(player.profile, _fs)
+
+## 正在看公告欄或補給處的面板
+func _at_stall() -> bool:
+	return pack_page.visible or board_page.visible
+
+## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
+func _spot() -> String:
+	if player.pos.distance_to(Village.COUNTER) < 2.2:
+		return "pack"
+	if world.net == null and player.pos.distance_to(Village.BOARD) < 2.6:
+		return "board"
+	return ""
+
+func _act() -> void:
+	match _spot():
+		"pack": _open_pack()
+		"board": _open_board()
+
+func _open_board() -> void:
+	touch.release_all()
+	touch.enabled = false
+	board_page.open(player.profile, world.quest.contract, _fs)
+
+func _on_picked(id: String) -> void:
+	if id == "":
+		world.quest.abandon()
+	else:
+		world.quest.accept(id)
 
 func _open_pack() -> void:
 	touch.release_all()
@@ -455,19 +491,39 @@ func _on_finished(win: bool) -> void:
 	touch.release_all()
 	touch.enabled = false
 	var pf := player.profile
+	var q := world.quest
 	if win:
 		Sfx.mood("win")
-		_overlay("over", "委託完成", "", ["巨熊倒下了。礦坑深處的礦脈還在發光，污染沒有結束。", "討伐 %d　等級 %d　費時 %d 分 %d 秒" % [world.kills, pf.level, int(world.time) / 60, int(world.time) % 60], "等級、點數與戰利品會保留。"],
-			[["再來一次", func(): _start(world.net != null)], ["回到標題", _show_title]])
+		var l := ["報酬 %s　　身上共有 %s" % [Contracts.coin(q.last.get("pay", 0)), Contracts.coin(pf.coin)], "討伐 %d　等級 %d　費時 %d 分 %d 秒" % [world.kills, pf.level, int(world.time) / 60, int(world.time) % 60]]
+		if q.last.get("name", "") == Contracts.DEFS.source.name:
+			l.push_front("巨熊倒下了。礦坑深處的礦脈還在發光，污染沒有結束。")
+		_overlay("over", "委託完成", q.last.get("name", ""), l,
+			[["再來一次", func(): _start(true)] if world.net != null else ["繼續", _resume_play], ["回到標題", _show_title]])
 	else:
-		_overlay("over", "你倒下了", "", ["從最近的營火重新站起來，已經打倒的敵人不會復活。"],
-			[["重新站起", _retry], ["回到標題", _show_title]], 0.6)
+		var d := []
+		for k in q.lost:
+			d.append("%s ×%d" % [Items.name_of(k), q.lost[k]])
+		var btns := []
+		if q.camped:
+			btns.append(["回到營火", _retry.bind(false)])
+		if world.net == null:
+			btns.append(["回村休養", _retry.bind(true)])
+		elif not q.camped:
+			btns.append(["重新站起", _retry.bind(false)])
+		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", "麥琪能把你拖回營火，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
+			btns + [["回到標題", _show_title]], 0.6)
 
-func _retry() -> void:
+## 交付完留在村裡，繼續下一趟
+func _resume_play() -> void:
+	_clear_page()
+	Sfx.mood("forest")
+	touch.enabled = true
+
+func _retry(home: bool = false) -> void:
 	_clear_page()
 	view.fade(1.0)
 	await get_tree().create_timer(0.4).timeout
-	world.retry()
+	world.retry(home)
 	for b in world.buddies:
 		b.follow_warp(player.pos, player.yaw)
 	_set_zone(player.pos.x > Cave.X0)
@@ -563,8 +619,11 @@ func _process(delta: float) -> void:
 		view.fade(0.0)
 		touch.enabled = true
 		hud.zone("廢礦坑" if to else "北側高台")
-	act_btn.visible = playing and page == null and not menu.visible and not pack_page.visible and not touch.editing and player.alive() and player.pos.distance_to(Village.COUNTER) < 2.2
-	var paused: bool = (menu.visible or touch.editing or pack_page.visible) and world.net == null
+	var spot := _spot()
+	act_btn.visible = spot != "" and playing and page == null and not menu.visible and not _at_stall() and not touch.editing and player.alive()
+	if act_btn.visible:
+		act_btn.text = "看公告欄" if spot == "board" else "補給處"
+	var paused: bool = (menu.visible or touch.editing or _at_stall()) and world.net == null
 	if playing and not paused:
 		if _travel == null:
 			world.step(dt)

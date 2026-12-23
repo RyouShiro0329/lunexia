@@ -26,7 +26,6 @@ func _init(w, p: Vector2, _index: int) -> void:
 	height = 2.5
 	radius = 1.25
 	xp = 400
-	loot = "core"
 	state = "sleep"
 	y = Forest.height(p.x, p.y)
 	q = Quad.new("e_", 0.16, 0.30)

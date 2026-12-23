@@ -15,7 +15,9 @@
 | 指令 | 用途 |
 |---|---|
 | `tools/check.sh` | 檢查腳本能否編譯 |
-| `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把整個委託從頭跑到尾，回報死亡次數與時間 |
+| `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
+| `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
+| `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、dagger、greatsword、bow、crossbow、musket） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `tools/run_local.sh 200 -- --dev=tour`（或 cave、anim、foes、hud、perf） | 截圖、動作連拍、繪製量統計 |
@@ -44,7 +46,7 @@
 ## 常見的修改
 
 - 加武器或調數值：`src/data/weapons.gd`；揮砍動作在 `src/anim/swings.gd`。
-- 加技能、調升級曲線：`src/data/skills.gd`。物品與補給量：`src/data/items.gd`。
+- 加技能、調升級曲線：`src/data/skills.gd`。物品、價格、重量、剝取：`src/data/items.gd`。委託與報酬：`src/data/contracts.gd`。
 - 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。
 - 改礦坑地形與擺設：`tools/art/cave.py`（地形公式在 `cave.c`），光影會一起重新烘焙。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.make_enemy()` 與 `spawn_all()` 登記，並在 `src/net/net_room.gd` 的 `KINDS`、`EST` 補上種類與狀態名稱。

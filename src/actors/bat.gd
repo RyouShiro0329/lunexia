@@ -93,7 +93,6 @@ func _init(w, p: Vector2, index: int) -> void:
 	xp = 18
 	cd = 1.5 + index * 0.6
 	crystal = Color(0.75, 0.6, 1.0)
-	loot = "wing"
 	y = Forest.height(p.x, p.y)
 	hover = hang
 	q = null
@@ -205,11 +204,7 @@ func present(dt: float) -> void:
 	world.light_actor([rig.mesh.mat], pos)
 	rig.set_flag(1.0 if warning() else 0.0)
 	rig.step(dt, at(), yaw, vel, world.time)
-	if state == "dead" and t > 2.5 and not gone:
-		rig.root.position.y -= (t - 2.5) * 0.4
-		if t > 4.0:
-			gone = true
-			rig.root.visible = false
+	_rot(dt)
 
 func jerk(side: float) -> void:
 	rig.kick(0, Vector3(-3, side * 6.0, side * 7.0))

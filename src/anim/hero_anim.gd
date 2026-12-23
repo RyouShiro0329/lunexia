@@ -234,6 +234,20 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			wr = Vector2(-2.6, -4.2) * U
 			clip = "heal"
 			blend = 0.18
+		"carve":      # 蹲低，左手按住屍體，右手的小刀來回割
+			var u := sin(t * 8.0)
+			g.hp = v(0, -5.4, -1.2)
+			g.hr = IK.eul(10, -8, 0)
+			g.tr = IK.eul(38, 10, 0)
+			g.ne = IK.eul(16, 4, 0)
+			g.l = v(3.0, -2.2, 9.4)
+			g.r = v(-1.2 + 1.8 * u, -2.6 + 0.6 * cos(t * 16.0), 9.6)
+			g.rq = IK.aim(Vector3(0.7, -0.5, 0.5), Vector3.UP)
+			wl = Vector2(2.6, 5.0) * U
+			wr = Vector2(-2.6, -4.6) * U
+			clip = "carve"
+			blend = 0.18
+			look = false
 	# 看向目標：頭轉過去，身體不動
 	var lk := Vector2.ZERO
 	if look and p.look_at != Vector3.ZERO:

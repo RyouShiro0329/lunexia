@@ -9,6 +9,7 @@ signal request_title
 
 var profile: PlayerProfile
 var tab := "bag"
+var home := true                 ## 人在村裡，可以更換隨身武器
 var _body: VBoxContainer
 var _tabs: HBoxContainer
 var _fs := 12
@@ -106,23 +107,27 @@ func _refresh() -> void:
 
 func _bag() -> void:
 	var p := profile
-	_body.add_child(_label("隨身武器（戰鬥中按「換武器」切換）", UiTheme.YELLOW))
+	_body.add_child(_label("負重 %d／%d%s　　錢 %s" % [p.weight(), Items.CAP, "（太重，跑不快）" if p.over() > 0.0 else "", Contracts.coin(p.coin)], UiTheme.RED if p.over() > 0.0 else UiTheme.YELLOW))
+	_body.add_child(_label("隨身武器（戰鬥中按「換武器」切換%s）" % ("" if home else "；要換成別把得回村裡"), UiTheme.YELLOW))
 	for i in 2:
-		_body.add_child(_label("%s：%s%s" % ["一" if i == 0 else "二", Weapons.get_def(p.slots[i]).name, "　← 手上" if p.active == i else ""]))
+		_body.add_child(_label("%s：%s　重 %d%s" % ["一" if i == 0 else "二", Weapons.get_def(p.slots[i]).name, Items.GEAR[p.slots[i]].w, "　← 手上" if p.active == i else ""]))
 	if p.count("shield") > 0:
-		_row([_label("盾：%s。%s" % ["使用中" if p.shield_on else "收起", Weapons.SHIELD.trait]), _button("收起" if p.shield_on else "拿出", func(): p.shield_on = not p.shield_on; p.changed.emit())])
+		_row([_label("盾：%s，重 %d。%s" % ["帶著" if p.shield_on else "放在村裡", Items.GEAR.shield.w, Weapons.SHIELD.trait]), _button("放下" if p.shield_on else "帶上", func(): p.shield_on = not p.shield_on; p.changed.emit(), home)])
 	_body.add_child(_label("武器", UiTheme.YELLOW))
 	for id in Weapons.DEFS:
 		if p.count(id) <= 0:
 			continue
 		var d: Dictionary = Weapons.DEFS[id]
-		_row([_label("%s：%s" % [d.name, d.trait]), _button("裝到一", func(): p.equip(0, id), p.slots[0] != id), _button("裝到二", func(): p.equip(1, id), p.slots[1] != id)])
-	_body.add_child(_label("物品　　補給負重 %d／%d，只能在村莊的補給處整理" % [Items.weight(p.supplies()), Items.CAP], UiTheme.YELLOW))
+		_row([_label("%s（重 %d）：%s" % [d.name, Items.GEAR[id].w, d.trait]), _button("裝到一", func(): p.equip(0, id), home and p.slots[0] != id), _button("裝到二", func(): p.equip(1, id), home and p.slots[1] != id)])
+	_body.add_child(_label("物品（補給只能在村莊的補給處買，戰利品也在那裡賣）", UiTheme.YELLOW))
 	for id in Items.DEFS:
 		var d: Dictionary = Items.DEFS[id]
 		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:
 			continue
-		_body.add_child(_label("%s ×%d　%s" % [d.name, p.count(id), d.get("desc", "")]))
+		if Items.LOOT.has(id):
+			_row([_label("%s ×%d（一個重 %d）　%s" % [d.name, p.count(id), Items.LOOT[id].w, d.get("desc", "")]), _button("丟掉一個", func(): p.add(id, -1))])
+		else:
+			_body.add_child(_label("%s ×%d　%s" % [d.name, p.count(id), d.get("desc", "")]))
 
 func _attr() -> void:
 	var p := profile
@@ -163,7 +168,8 @@ func _settings() -> void:
 	_body.add_child(_label("移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。", UiTheme.DIM))
 	_body.add_child(_label("戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。", UiTheme.DIM))
 	_body.add_child(_label("次元斬（了白）：按住專用鍵壓低身體蓄力，放開就斬開周圍整片範圍，收刀入鞘時一次結算傷害。蓄越久範圍越大。需要滿的劍勢，靠命中、完美格擋、看破與討伐累積；蓄力時翻滾可以取消。", UiTheme.DIM))
+	_body.add_child(_label("遠征：在公告欄接委託，到補給處買補給，出門後自己決定深入或折返。驗證部位要帶回守望屋才算數。武器、補給、戰利品都有重量，超過上限會跑得慢、翻滾更累。倒下會掉一半戰利品，用掉的補給不會補回來。", UiTheme.DIM))
 	_body.add_child(_label("魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。", UiTheme.DIM))
 	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、E 魔眼、R 次元斬、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
 	_body.add_child(_label("版本 %s" % Game.VERSION, UiTheme.DIM))
-	_row([_button("重置進度（等級、點數、技能、委託歸零）", func(): Game.reset_progress(); _refresh())])
+	_row([_button("重置進度（等級、點數、技能、錢、裝備、委託歸零）", func(): Game.reset_progress(); _refresh())])

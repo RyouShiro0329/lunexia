@@ -254,10 +254,15 @@ func _draw_status() -> void:
 	elif player.has_shield():
 		line += "＋盾"
 	_ink(Vector2(x, y + 42 * u), line, CREAM)
+	var over := pf.over() > 0.0
+	var pack := "負重 %d／%d" % [pf.weight(), Items.CAP] + ("　太重了" if over else "")
+	if Village.inside(player.pos):
+		pack += "　" + Contracts.coin(pf.coin)
+	_ink(Vector2(x, y + 57 * u), pack, UiTheme.RED if over else UiTheme.DIM)
 	if pf.attr_pts > 0 or pf.skill_pts > 0:
-		_ink(Vector2(x, y + 57 * u), "背包裡有未分配的點數", UiTheme.YELLOW)
+		_ink(Vector2(x, y + 72 * u), "背包裡有未分配的點數", UiTheme.YELLOW)
 	if world.net != null:
-		_ink(Vector2(x, y + 72 * u), world.net.label(), Color("9fd8ff"))
+		_ink(Vector2(x, y + 87 * u), world.net.label(), Color("9fd8ff"))
 	if Game.settings.get("fps", true) and fps_text != "":
 		_ink(Vector2(x, S.y - 5 * u), fps_text, Color(UiTheme.DIM, 0.8))
 

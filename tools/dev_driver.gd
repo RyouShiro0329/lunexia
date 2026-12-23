@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## menu 選單、heavy、charge、layout
+## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
 
 var main
 var arg := ""
@@ -45,11 +45,13 @@ func _ready() -> void:
 		"anim": await _anim()
 		"foes": await _foes()
 		"play": await _play()
+		"loop": await _loop()
+		"trip": await _trip()
+		"stall": await _stall()
 		"hud": await _hud()
 		"iairules": await _iai_rules()
 		"shots": _shots()
 		"rift": await _rift()
-		"pack": await _pack()
 		"resume": await _resume()
 		"trap": await _trap()
 		"perf": await _perf()
@@ -629,6 +631,7 @@ func _play() -> void:
 	p.profile.active = 0
 	p.profile.shield_on = false
 	p.profile.changed.emit()
+	w.quest.accept("source")
 	_kit(mode)
 	var win := [false]
 	var deaths := [0]
@@ -663,7 +666,7 @@ func _play() -> void:
 		if not p.alive():
 			if main.page_kind == "over":
 				print("  -- 倒下 t=%.0f 位置 %s 階段 %d" % [t, p.pos, w.quest.stage])
-				main._retry()
+				main._retry(not w.quest.camped)
 				await _wait(1.0)
 				i = 0
 				if p.pos.x > Cave.X0:
@@ -692,6 +695,11 @@ func _play() -> void:
 				i += 1
 			if (road[i].x > Cave.X0) != (p.pos.x > Cave.X0) and p.pos.x > Cave.X0:
 				i += 1
+		elif not w.quest.met():      # 先剝巨熊的爪牙與結晶核
+			var m = w.quest.marker()
+			goal = Vector2(m.x, m.z) if m != null else p.pos
+			if _carve(p):
+				continue
 		else:
 			if i < 1000:
 				i = 1000
@@ -832,6 +840,7 @@ func _resume() -> void:
 	var w: GameWorld = main.world
 	var bad := 0
 	for c in [["打完一頭豬", 0, 1, w.forest.start], ["準備爬牆", 1, 3, Forest.CAMP2], ["礦坑入口", 2, 3, Vector2(174.0, -19.0)], ["頭目戰前", 3, 3, Vector2(199.0, 23.0)], ["頭目已倒", 4, 3, Vector2(199.0, 23.0)]]:
+		w.quest.contract = "source"
 		w.quest.stage = c[1]
 		w.quest.count = c[2]
 		w.quest.checkpoint = c[3]
@@ -846,44 +855,355 @@ func _resume() -> void:
 			await get_tree().process_frame
 		var q: Quest = w.quest
 		var p: PlayerActor = main.player
-		var has_boss := w.enemies.any(func(e): return e.boss)
+		var has_boss := w.enemies.any(func(e): return e.boss and e.alive())
+		var body := w.enemies.any(func(e): return e.boss and not e.next_cut().is_empty())      # 打倒了還沒剝：屍體要在
 		var ok: bool = q.stage == mini(c[1], 2) if c[1] < 4 else q.stage == 4
-		ok = ok and q.count == c[2] and p.pos.distance_to(c[3]) < 1.5 and has_boss == (c[1] < 4) and w.kills >= 5 and main.world.cave.visible == (c[3].x > Cave.X0) and w.cave._gate.visible == (c[1] < 4) and w.buddies[0].me.pos.distance_to(p.pos) < 14.0
+		ok = ok and body == (c[1] == 4) and q.count == c[2] and p.pos.distance_to(c[3]) < 1.5 and has_boss == (c[1] < 4) and w.kills >= 5 and main.world.cave.visible == (c[3].x > Cave.X0) and w.cave._gate.visible == (c[1] < 4) and w.buddies[0].me.pos.distance_to(p.pos) < 14.0
 		bad += 0 if ok else 1
 		print("  %s %s：階段 %d 位置 %s 頭目 %s 閘門 %s 目標 %s 計數 %d 討伐 %d 礦坑 %s 麥琪距離 %.1f" % ["通過" if ok else "失敗", c[0], q.stage, p.pos, has_boss, w.cave._gate.visible, q.marker(), q.count, w.kills, w.cave.visible, w.buddies[0].me.pos.distance_to(p.pos)])
 	main._start(false)
 	print("RESULT 失敗 %d，重新開始後存檔 %s" % [bad, Game.quest_save])
 
 
-## 補給處：走到櫃台前、打開介面、調整、確認
-func _pack() -> void:
+## 腳邊有屍體就剝。回傳是不是正在忙這件事
+func _carve(p: PlayerActor) -> bool:
+	if p.state == "carve":
+		main.input.move = Vector2.ZERO
+		return true
+	if main.world.corpse_near(p) == null or not p.state in ["idle", "run"] or main.world.nearest_enemy(p.pos, 9.0) != null and main.world.nearest_enemy(p.pos, 9.0).state != "roam":
+		return false
+	main.input.move = Vector2.ZERO
+	main.input.attack = false
+	main.input.use = 0.2
+	return true
+
+func _stand(at: Vector2, yaw: float) -> void:
 	var p: PlayerActor = main.player
-	p.pos = Village.COUNTER
-	p.yaw = -PI / 2.0
+	p.pos = at
+	p.yaw = yaw
 	p.dir = p.facing()
 	p.warp()
-	main.cam.yaw = p.yaw
+	main._set_zone(at.x > Cave.X0)
+	main.cam.yaw = yaw
 	main.cam.step(0.0, p, main.view.cam, 0.0, true)
 	for b in main.world.buddies:
 		b.follow_warp(p.pos, p.yaw)
+
+func _fall(p: PlayerActor) -> void:
+	p.hp = 0.0
+	p.set_state("dead")
+	main.world.on_player_dead(p)
+
+## 公告欄、補給處、剝取的畫面
+func _stall() -> void:
+	var p: PlayerActor = main.player
+	var w: GameWorld = main.world
+	_stand(Village.BOARD + Vector2(1.4, 0.6), -PI / 2.0)
 	await _wait(2.5)
-	await _save("pack_a")
-	print("  按鈕出現：", main.act_btn.visible, "　標題：", main.world.quest.title())
-	main._open_pack()
+	await _save("stall_a")
+	main._act()
+	await _wait(0.4)
+	await _save("stall_b")
+	main.board_page._pick("wolf")
+	_stand(Village.COUNTER, -PI / 2.0)
+	await _wait(2.5)
+	main._act()
+	main.pack_page._load_kit({"bandage": 4, "arrow": 30})
+	await _wait(0.4)
+	await _save("stall_c")
+	main.pack_page.tab = "gear"
+	main.pack_page._build()
+	await _wait(0.4)
+	await _save("stall_d")
+	p.profile.add("fang", 4)
+	p.profile.add("pelt", 2)
+	p.profile.add("hide", 3)
+	main.pack_page.tab = "sell"
+	main.pack_page._build()
+	await _wait(0.4)
+	await _save("stall_e")
+	main.pack_page._close(false)
+	main.touch.visible = true
+	main._open_menu()
+	await _wait(0.4)
+	await _save("stall_f")
+	main.menu.close()
+	_solo()
+	p.profile.add("hide", 5)
+	w.remove_buddies()
+	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
+	var e := w.add_enemy(w.make_enemy("wolf", p.pos + Vector2(0.2, 1.4), 0))
+	await _wait(0.2)
+	e.hp = 1.0
+	e.take_hit({"dmg": 50.0, "dir": Vector2(0, 1), "src": p})
+	await _wait(2.0)
+	_stand(e.pos + Vector2(-1.0, 0.1), PI / 2.0)
+	main.cam.yaw = 0.5
+	await _wait(0.4)
+	await _save("stall_g")
+	main.input.use = 0.3
+	await _wait(1.0)
+	await _save("stall_h")
+	await _wait(1.2)
+	await _save("stall_i")
+	_fall(p)
+	await _wait(2.4)
+	await _save("stall_j")
+
+## 遠征循環的規則：接委託、買賣、負重、剝取、倒下、回村、交付、存檔接續
+func _loop() -> void:
+	var p: PlayerActor = main.player
+	var w: GameWorld = main.world
+	var q: Quest = w.quest
+	var pf: PlayerProfile = p.profile
 	var g: PackPage = main.pack_page
-	for i in 5:
-		g._step("bandage", 1)
-	for i in 9:
-		g._step("arrow", 1)
-	await _wait(0.5)
-	await _save("pack_b")
-	var over := Items.weight(g._d)
+	var n := [0, 0]
+	var ck := func(name: String, ok: bool, extra = "") -> void:
+		n[0 if ok else 1] += 1
+		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	var boss := func() -> bool: return w.enemies.any(func(e): return e.boss and e.alive())
+	var alive := func(kind: String) -> int: return w.enemies.filter(func(e): return e.alive() and e.kind == kind).size()
+	# 開場
+	ck.call("新角色只有打刀與短弓、有起始的錢", pf.count("dao") == 1 and pf.count("bow") == 1 and pf.count("sword") == 0 and pf.coin == Items.START_COIN, pf.bag)
+	ck.call("還沒接委託：沒有巨熊、指向公告欄", q.contract == "" and not boss.call() and q.title() == "到公告欄接委託" and q.marker() == Vector3(Village.BOARD.x, 2.0, Village.BOARD.y))
+	_stand(Village.BOARD, 0.0)
+	ck.call("公告欄前面可以看委託", main._spot() == "board")
+	main._act()
+	main.board_page._pick("boar")
+	ck.call("接下野豬委託", q.contract == "boar" and not main.board_page.visible and q.title() == "到補給處整理行囊", q.title())
+	q.accept("wolf")
+	ck.call("一次只能接一件", q.contract == "boar")
+	# 買補給
+	_stand(Village.COUNTER, 0.0)
+	ck.call("補給處前面可以買東西", main._spot() == "pack")
+	main._act()
+	g._load_kit({"bandage": 8, "arrow": 30, "bolt": 20, "bullet": 16})
+	ck.call("錢不夠就買不下去", g._cost() <= pf.coin and g._load() <= Items.CAP, "花 %d 帶 %s" % [g._cost(), g._d])
+	g._load_kit({"bandage": 5, "arrow": 30})
 	g._close(true)
-	print("  負重 %d 帶著 %s　標題：%s" % [over, p.profile.supplies(), main.world.quest.title()])
-	p.profile.add("bandage", -3)
-	main.world.quest.checkpoint = Vector2(0, -34)
-	main.world.retry()
-	print("  用掉三個再倒下重來：繃帶 ", p.profile.count("bandage"))
+	ck.call("付錢帶走", pf.coin == 0 and pf.count("bandage") == 5 and pf.count("arrow") == 30, "剩 %d" % pf.coin)
+	pf.add("arrow", -3)
+	main._act()
+	g._load_kit({})
+	g._close(true)
+	ck.call("放回去照剩下的數量退錢，不會多退", pf.coin == 47, pf.coin)
+	pf.coin = 5000
+	main._act()
+	g._load_kit({"bandage": 8, "arrow": 30, "bolt": 20, "bullet": 16})
+	ck.call("有錢也不能超過負重", g._load() <= Items.CAP, "%d／%d %s" % [g._load(), Items.CAP, g._d])
+	g._close(false)
+	ck.call("按離開不算數", pf.coin == 5000 and pf.count("bandage") == 0)
+	ck.call("買武器", pf.buy("sword") and pf.count("sword") == 1 and pf.coin == 5000 - Items.GEAR.sword.price and not pf.buy("sword"))
+	pf.set_supplies({"bandage": 3, "arrow": 20})
+	var w0 := pf.weight()
+	pf.equip(1, "sword")
+	ck.call("換上比較重的武器，負重跟著變", pf.weight() == w0 + Items.GEAR.sword.w - Items.GEAR.bow.w, "%d → %d" % [w0, pf.weight()])
+	pf.equip(1, "bow")
+	# 剝取
+	w.remove_buddies()
+	for e in w.enemies:
+		if e.kind != "boar":
+			e.pos.y += 400.0
+	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
+	await _wait(0.3)
+	ck.call("出門就算出發", q.ready and q.title() == "剝取污染野豬獠牙 0/3", q.title())
+	var pig = w.enemies.filter(func(e): return e.kind == "boar")[0]
+	pig.pos = p.pos + Vector2(0, 1.3)
+	pig.hp = 1.0
+	pig.take_hit({"dmg": 50.0, "dir": Vector2(0, 0.01), "src": p})
+	ck.call("打倒不會自動拿到素材", not pig.alive() and pf.loot().is_empty())
+	await _wait(1.5)
+	ck.call("屍體旁邊可以剝", w.corpse_near(p) == pig, pig.pos.distance_to(p.pos))
+	main.input.use = 0.2
+	await _wait(0.5)
+	ck.call("剝取中", p.state == "carve")
+	main.input.move = Vector2(0, -1)
+	Input.action_press("ui_down")
+	main.touch._stick_v = Vector2(0, 1)
+	await _wait(0.4)
+	main.touch._stick_v = Vector2.ZERO
+	Input.action_release("ui_down")
+	ck.call("中途走開就沒有", p.state != "carve" and pf.count("tusk") == 0 and pig.cuts == 0, p.state)
+	_stand(pig.pos + Vector2(0, -1.3), 0.0)
+	await _wait(0.2)
+	main.input.use = 0.2
+	await _wait(0.6)
+	p.take_hit({"dmg": 5.0, "dir": Vector2(0, 1), "src": pig})
+	await _wait(PlayerActor.CARVE_T)
+	ck.call("剝取中被打就中斷", pig.cuts == 0 and pf.count("tusk") == 0, p.state)
+	_stand(pig.pos + Vector2(0, -1.3), 0.0)
+	await _wait(0.2)
+	main.input.use = 0.2
+	await _wait(PlayerActor.CARVE_T + 0.4)
+	ck.call("第一刀是驗證部位", pf.count("tusk") == 1 and pig.cuts == 1, pf.loot())
+	main.input.use = 0.2
+	await _wait(PlayerActor.CARVE_T + 0.4)
+	ck.call("第二刀是皮，剝完就沒了", pig.cuts == 2 and pig.next_cut().is_empty() and w.corpse_near(p) == null, pf.loot())
+	# 超重
+	await _wait(1.0)
+	var light := p.spd
+	ck.call("沒超重時不受影響", not p.heavy() and light == 0.0)
+	pf.add("hide", 10)
+	ck.call("撿太多會超重", p.heavy() and pf.over() > 0.0, "%d／%d" % [pf.weight(), Items.CAP])
+	_stand(Vector2(Forest.path_x(-12.0), -14.0), 0.0)
+	main.touch._stick_v = Vector2(0, -1)
+	await _wait(0.6)
+	ck.call("超重跑不快", p.spd < PlayerActor.RUN_SPEED * 0.89 and p.spd > 1.0, "%.2f" % p.spd)
+	main.touch._stick_v = Vector2.ZERO
+	pf.add("hide", -pf.count("hide"))
+	# 存檔接續
+	var coin := pf.coin
+	q.save()
+	Game.quest_save = {}
+	Game.load_all()
+	main._start(false, Game.quest_save)
+	w.remove_buddies()
+	p = main.player
+	pf = p.profile
+	await _wait(0.2)
+	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("bandage") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
+	ck.call("讀檔後打倒的不會復活", alive.call("boar") == 4 and w.dead_ids.size() == 1, alive.call("boar"))
+	# 倒下
+	pf.add("tusk", 4)
+	_stand(w.forest.camp + Vector2(1.5, 0), 0.0)
+	await _wait(0.2)
+	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
+	pf.add("bandage", -2)
+	_fall(p)
+	await _wait(2.2)
+	ck.call("倒下掉一半素材，零頭算掉", pf.count("tusk") == 2 and q.lost.get("tusk", 0) == 3 and main.page_kind == "over", q.lost)
+	main._retry(true)
+	await _wait(1.2)
+	ck.call("回村休養：人在村裡、野獸補上、補給不補", Village.inside(p.pos) and p.alive() and alive.call("boar") == 5 and pf.count("bandage") == 1 and w.dead_ids.is_empty(), "%s 繃帶 %d" % [p.pos, pf.count("bandage")])
+	_stand(Forest.CAMP2, 0.0)
+	await _wait(0.3)
+	ck.call("在野外點過營火", q.camped, q.checkpoint)
+	_fall(p)
+	await _wait(2.2)
+	main._retry(false)
+	await _wait(1.2)
+	ck.call("回到營火", p.pos.distance_to(Forest.CAMP2) < 4.0 and p.alive(), p.pos)
+	# 出門夠久再回村
+	w.dead_ids.append(1)
+	q._away = Quest.AWAY + 1.0
+	_stand(w.forest.start, 0.0)
+	await _wait(0.3)
+	ck.call("出門夠久再回村，野獸補上、營火重算", w.dead_ids.is_empty() and not q.camped)
+	# 交付
+	pf.bag["tusk"] = 4
+	coin = pf.coin
+	ck.call("數量夠了就指向守望屋", q.met() and q.title() == "回獵場守望屋交付", q.title())
+	_stand(Vector2(Forest.HOUSE.x - 3.4, Forest.HOUSE.y - 0.7), 0.0)
+	await _wait(1.2)
+	ck.call("交付：收走三份、留下多的、拿到報酬", q.contract == "" and pf.count("tusk") == 1 and pf.coin == coin + Contracts.DEFS.boar.pay and main.page_kind == "over", "%d → %d" % [coin, pf.coin])
+	main._resume_play()
+	ck.call("交付後可以直接接下一件", main.page_kind == "" and main.playing and q.title() == "到公告欄接委託", q.title())
+	coin = pf.coin
+	ck.call("賣掉多的", pf.sell("tusk", 9) == Items.LOOT.tusk.sell and pf.coin == coin + Items.LOOT.tusk.sell and pf.count("tusk") == 0)
+	# 主線
+	# 礦坑裡的蝙蝠：掉到地上也剝得到
+	q.accept("bat")
+	w.remove_buddies()
+	pf.set_supplies({})
+	for i in 4:
+		var bat = w.enemies.filter(func(e): return e.alive() and e.kind == "bat")[0]
+		for e in w.enemies:
+			if e != bat and e.alive():      # 其他敵人移遠，免得一直來打斷
+				e.pos = Vector2(171.5, 5.0) if bat.pos.distance_to(Vector2(171.5, 5.0)) > 25.0 else Vector2(216.0, -5.0)
+				e.set_state("roam")
+		_stand(bat.pos + Vector2(0, 0.9), PI)
+		bat.hp = 1.0
+		bat.take_hit({"dmg": 50.0, "dir": Vector2(0, -0.01), "src": p})
+		await _wait(1.6)
+		p.hp = pf.max_hp()
+		main.input.use = 0.2
+		await _wait(PlayerActor.CARVE_T + 0.4)
+	ck.call("礦坑委託：四隻蝙蝠都剝得到", q.met() and q.ready and pf.count("wing") == 4, "%s %s" % [pf.loot(), q.title()])
+	ck.call("在礦坑裡指向出口", q.marker() == Vector3(Cave.EXIT.x, 1.5, Cave.EXIT.y), q.marker())
+	_stand(w.forest.start, 0.0)
+	q.abandon()
+	q.accept("source")
+	ck.call("主線才有巨熊", boss.call())
+	q.stage = 3
+	var bear = w.enemies.filter(func(e): return e.boss)[0]
+	bear.hp = 1.0
+	bear.take_hit({"dmg": 500.0, "dir": Vector2(0, 0.01), "src": p})
+	ck.call("打倒巨熊之後還要剝取", q.stage == 4 and not q.met() and q.title() == "剝取巨熊的爪牙與結晶核", q.title())
+	for i in 2:
+		w.carve(p, bear)
+	ck.call("爪牙與結晶核都到手才能回報", q.met() and pf.count("claw") == 1 and pf.count("core") == 1 and not bear.next_cut().is_empty(), pf.loot())
+	pf.drop_half()
+	ck.call("倒下不會弄丟爪牙與結晶核", pf.count("claw") == 1 and pf.count("core") == 1)
+	q.abandon()
+	ck.call("放棄委託：回到沒接的狀態", q.contract == "" and not boss.call())
+	# 舊存檔
+	var old := PlayerProfile.new()
+	old.from_dict({"level": 3, "bag": {"sword": 1, "musket": 1, "dao": 1, "bow": 1, "tusk": 5, "bandage": 2}, "slots": ["sword", "musket"]})
+	ck.call("0.8 的存檔：武器保留、戰利品換成錢", old.count("musket") == 1 and old.loot().is_empty() and old.coin == Items.START_COIN + 5 * Items.LOOT.tusk.sell and old.slots == ["sword", "musket"], old.coin)
+	q.from_dict({"stage": 2, "count": 3, "x": 0.0, "z": -34.0})
+	ck.call("0.8 的委託進度接成主線", q.contract == "source" and q.stage == 2)
+	print("RESULT 通過 %d 失敗 %d" % n)
+
+## 從接委託到交付自動跑一趟：買補給、出門、打獵、剝取、回村交付、賣掉多的，最後報告賺了多少
+func _trip() -> void:
+	var p: PlayerActor = main.player
+	var w: GameWorld = main.world
+	var q: Quest = w.quest
+	var id := arg.get_slice("=", 2) if arg.count("=") > 1 else "boar"
+	_listen()
+	q.accept(id)
+	main.pack_page.open(p.profile, 12)
+	main.pack_page._load_kit({"bandage": 5, "arrow": 30})
+	main.pack_page._close(true)
+	var B := Forest.BR
+	var win := [false, 0]
+	w.finished.connect(func(k): win[0] = k; win[1] += 0 if k else 1)
+	var t := 0.0
+	var last := p.pos
+	var stuck := 0.0
+	var side := 1.0
+	while t < 300.0 and not win[0]:
+		await get_tree().process_frame
+		t += 1.0 / 30.0
+		if not p.alive():
+			if main.page_kind == "over":
+				print("  -- 倒下 t=%.0f 掉了 %s" % [t, q.lost])
+				main._retry(true)
+			continue
+		if _carve(p):
+			continue
+		var m = q.marker()
+		var goal := Vector2(m.x, m.z) if m != null else p.pos
+		var bank := Forest.river_z(p.pos.x)
+		if (p.pos.y > bank) != (goal.y > Forest.river_z(goal.x)):      # 隔著河：走橋
+			var s := 1.0 if goal.y > Forest.river_z(goal.x) else -1.0
+			var foot := B - Forest.BR_D * 5.6 * s
+			goal = B + Forest.BR_D * 6.5 * s if p.pos.distance_to(foot) < 1.6 or p.pos.distance_to(B) < 5.5 else foot
+		var gate := Vector2(Village.gate_x(), Village.GATE_Z)
+		if Village.inside(p.pos, 1.5) and not Village.inside(goal):
+			goal = gate + Vector2(0, 4.0 if absf(p.pos.x - gate.x) < 1.2 and p.pos.y > gate.y - 7.0 else -4.5)
+		elif not Village.inside(p.pos, -2.0) and Village.inside(goal):
+			goal = gate + Vector2(0, 3.0 if absf(p.pos.x - gate.x) > 1.0 and p.pos.y > gate.y + 1.0 else -4.5)
+		var foe = _brain("dao", goal)
+		# 被樹或石頭擋住：往旁邊走一秒再試，還不行就換邊
+		if stuck > 1.5:
+			stuck = -1.0
+			side = -side
+		if stuck < 0.0 and foe == null and p.state in ["idle", "run"]:
+			main.input.move = Vector2(side, 0.25)
+			stuck = minf(0.0, stuck + 1.0 / 30.0)
+		elif foe == null and p.state == "run" and p.pos.distance_to(last) < 0.05:
+			stuck += 1.0 / 30.0
+		last = p.pos
+		if arg.count("=") > 2 and fmod(t, 10.0) < 1.0 / 30.0:
+			print("  %.0f %s %s hp%d 往 %s %s %s" % [t, p.pos, p.state, p.hp, goal, q.title(), p.profile.loot()])
+	var pf := p.profile
+	var left := pf.loot()
+	var got := 0
+	for k in left:
+		got += pf.sell(k, left[k])
+	print("EVENTS ", events)
+	print("RESULT trip=%s win=%s t=%.0f deaths=%d kills=%d 報酬 %d 另外賣 %d %s 剩繃帶 %d 錢 %d" % [id, win[0], t, win[1], w.kills, q.last.get("pay", 0), got, left, pf.count("bandage"), pf.coin])
 
 
 ## 次元斬演出：rift=forest 或 rift=boss，配合 --write-movie 錄影

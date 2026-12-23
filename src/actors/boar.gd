@@ -18,7 +18,6 @@ func _init(w, p: Vector2, index: int) -> void:
 	side = 1.0 if index % 2 == 0 else -1.0
 	yaw = index * 1.7
 	cd = 0.6 + 0.3 * index
-	loot = "tusk"
 	height = 1.25
 	radius = 0.6
 	y = Forest.height(p.x, p.y)

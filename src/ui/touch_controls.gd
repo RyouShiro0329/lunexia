@@ -20,6 +20,7 @@ var _sel := ""
 var _bar: HBoxContainer
 var _pen: UiPaint
 var _sig := []                   ## 上次畫的內容，沒變就不重畫
+var _body := false               ## 腳邊有屍體可以剝，剝取鍵才出現
 var marks: Array = []            ## 操作提示要圈起來的按鍵
 
 signal edit_done
@@ -44,6 +45,7 @@ func layout(area: Vector2, fs: int) -> void:
 		"eye": {"c": Vector2(area.x - 238 * a, area.y - 102 * a), "r": 31 * a, "label": "魔眼", "col": Color("5b2338")},
 		"ult": {"c": Vector2(area.x - 226 * a, area.y - 176 * a), "r": 36 * a, "label": "次元斬", "col": Color("27407e")},
 		"item": {"c": Vector2(area.x - 143 * a, area.y - 211 * a), "r": 28 * a, "label": "繃帶", "col": Color("33302a")},
+		"use": {"c": Vector2(area.x - 258 * a, area.y - 44 * a), "r": 28 * a, "label": "剝取", "col": Color("6b4a1e")},
 		"swap": {"c": Vector2(area.x - 48 * a, area.y - 246 * a), "r": 28 * a, "label": "換武器", "col": Color("33302a")},
 	}
 	# 套用玩家自訂的位置與大小
@@ -179,6 +181,8 @@ func _input(ev: InputEvent) -> void:
 				if ev.pressed: input.eye = 0.28
 			KEY_H:
 				if ev.pressed: input.item = 0.28
+			KEY_F:
+				if ev.pressed: input.use = 0.28
 			KEY_Q:
 				if ev.pressed: input.swap = 0.28
 
@@ -190,7 +194,7 @@ func _pointer(id: int, pressed: bool, p: Vector2) -> void:
 	if pressed:
 		var use := "cam"
 		for k in _btn:
-			if p.distance_to(_btn[k].c) < _btn[k].r * 1.15:
+			if p.distance_to(_btn[k].c) < _btn[k].r * 1.15 and (k != "use" or _body):
 				use = k
 		if use == "cam" and p.distance_to(_stick_c) < _stick_r * 2.0 and not _touch.values().has("stick"):
 			use = "stick"
@@ -204,6 +208,7 @@ func _pointer(id: int, pressed: bool, p: Vector2) -> void:
 			"ult": input.ult = true
 			"item": input.item = 0.28
 			"swap": input.swap = 0.28
+			"use": input.use = 0.28
 			"stick": _set_stick(p)
 	else:
 		var use: String = _touch.get(id, "")
@@ -252,7 +257,8 @@ func _process(_dt: float) -> void:
 
 ## 畫面上的東西有變才重畫
 func _refresh() -> void:
-	var sig := [_stick_v, _touch.values(), editing, _sel, marks, Engine.get_process_frames() / 2 if marks.size() > 0 else 0]
+	_body = player != null and player.alive() and (player.state == "carve" or player.world.corpse_near(player) != null)
+	var sig := [_body, _stick_v, _touch.values(), editing, _sel, marks, Engine.get_process_frames() / 2 if marks.size() > 0 else 0]
 	if player != null:
 		sig.append_array([player.profile.weapon(), player.is_loaded(), player.ammo(), player.profile.count("bandage"), roundi(player.mp), player.eye_on, player.eye_lock > 0.0, player.charge, player.charge_stage, int(player.ult), Engine.get_process_frames() / 3 if player.ult >= 100.0 and player.who == "ryohaku" else 0])
 	if sig != _sig:
@@ -292,6 +298,8 @@ func _paint() -> void:
 	for k in _btn:
 		if k == "ult" and player != null and player.who != "ryohaku":
 			continue
+		if k == "use" and not _body and not editing:
+			continue
 		var b: Dictionary = _btn[k]
 		var icon: String = "rift" if k == "ult" else k
 		var label := ""
@@ -308,6 +316,10 @@ func _paint() -> void:
 			elif k == "item":
 				label = str(player.profile.count("bandage"))
 				off = player.profile.count("bandage") <= 0
+			elif k == "use":
+				label = "剝取"
+				if player.state == "carve":
+					fill = player.charge
 			elif k == "ult":
 				fill = player.ult / 100.0
 				off = player.ult < 100.0
@@ -327,7 +339,7 @@ func _paint() -> void:
 			pen.disc(b.c, b.r - 4 * a, Color(0.36, 0.55, 1.0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.005)))
 		if fill >= 0.0:
 			pen.ring(b.c, b.r - 3 * a, 4 * a, Color("6fb7ee") if not off else UiTheme.DIM, fill)
-		if k == "attack" and player != null and (player.charge > 0.0 or player.charge_stage > 0):
+		if k == "attack" and player != null and player.state != "carve" and (player.charge > 0.0 or player.charge_stage > 0):
 			pen.ring(b.c, b.r - 5 * a, 5 * a, UiTheme.YELLOW, player.charge)
 			var n := player.charge_max      # 蓄力段數：每段一格，蓄滿的塗黃
 			for i in n:

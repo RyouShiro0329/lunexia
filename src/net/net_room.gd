@@ -8,7 +8,7 @@ extends Node
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
 const EVENT_KEEP := 1.6
-const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai"]
+const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve"]
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
 
@@ -154,7 +154,7 @@ func _state() -> Dictionary:
 func _enemies() -> Array:
 	var l: Array = []
 	for e in world.enemies:
-		if e.gone:
+		if e.gone or (not e.alive() and e.t > 6.0):      # 屍體留在各人自己的畫面上，不用一直傳
 			continue
 		var near := 1e9
 		for p in world.players:
@@ -283,8 +283,7 @@ func _sync_quest(q: Array) -> void:
 	var s := int(q[0])
 	world.quest.count = int(q[1])
 	if s != world.quest.stage:
-		if s > world.quest.stage:
-			world.quest.stage = s
+		if world.quest.sync(s):
 			world.banner(world.quest.title(), 3.0)
 			if s == 5:
 				world.finished.emit(true)

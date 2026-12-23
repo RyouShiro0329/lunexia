@@ -32,7 +32,9 @@ var wander_t := 0.0
 var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
 var crystal := Color(0.45, 0.95, 0.92)
-var loot := ""
+var cuts := 0                    ## 屍體已經剝了幾刀
+var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
+const KEEP := 150.0              ## 沒剝完的屍體最多留幾秒。頭目的一直留著
 
 func alive() -> bool:
 	return state != "dead"
@@ -132,11 +134,26 @@ func present(dt: float) -> void:
 	q.step(dt, at(), yaw, vel, world.time)
 	for p in q.steps:
 		on_step(p)
-	if state == "dead" and t > 5.0 and not gone:
-		q.root.position.y -= (t - 5.0) * 0.5
-		if t > 7.5:
-			gone = true
-			q.root.visible = false
+	_rot(dt)
+
+## 屍體還能剝到什麼：[物品 id, 機率]，沒有就是空的
+func next_cut() -> Array:
+	var l: Array = Items.CARVE.get(kind, [])
+	return l[cuts] if state == "dead" and sink < 0.0 and cuts < l.size() else []
+
+## 屍體留在原地讓人剝取，剝完或放太久才沉下去
+func _rot(dt: float) -> void:
+	if state != "dead" or gone:
+		return
+	if sink < 0.0:
+		if t > 5.0 and (next_cut().is_empty() or (t > KEEP and not boss)):
+			sink = 0.0
+		return
+	sink += dt
+	root().position.y -= sink * 0.5
+	if sink > 2.5:
+		gone = true
+		root().visible = false
 
 func on_step(p: Vector3) -> void:
 	Sfx.at(world.surface(Vector2(p.x, p.z)), p, 0.7, -10.0)

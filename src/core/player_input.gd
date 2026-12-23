@@ -10,6 +10,7 @@ var roll := 0.0              ## 以下幾個是按下後保留的緩衝秒數
 var item := 0.0
 var swap := 0.0
 var jump := 0.0
+var use := 0.0               ## 剝取腳邊的屍體
 var eye := 0.0               ## 魔眼（按一下開、再按一下關）
 
 var ult := false             ## 次元斬鍵是否按住
@@ -20,6 +21,7 @@ func tick(dt: float) -> void:
 	swap = maxf(0.0, swap - dt)
 	jump = maxf(0.0, jump - dt)
 	eye = maxf(0.0, eye - dt)
+	use = maxf(0.0, use - dt)
 
 ## 把搖桿方向轉成世界座標的 (x, z)
 func world_move() -> Vector2:
