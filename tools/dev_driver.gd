@@ -980,17 +980,11 @@ func _party() -> void:
 	await _wait(0.4)
 	await _save("crew_solo")
 	main.board_page._close()
-	NetTransport.fake = true
-	w.net = main.net
-	w.remove_buddies()
-	p.profile.coin = 200
-	w.hire("hunter")
 	main._act()
 	await _wait(0.4)
-	await _save("crew_hire")
+	await _save("board")
 	main.board_page._close()
-	w.net = null
-	w.add_buddy("maggie")
+	w.quest.accept("source")
 	var at := Vector2(Forest.path_x(-2.0), -2.0)
 	_stand(at, 0.0)
 	main.touch._open = 9.0
@@ -1033,7 +1027,7 @@ func _party() -> void:
 			break
 	print("RESULT 截圖 %s" % [done.keys()])
 
-## 同伴：跟隨、三種指令、弓手的打法、扶人、公告欄的開關、雇用與退錢
+## 同伴：跟隨、三種指令、弓手的打法、扶人、公告欄的開關、委託安排的 NPC
 func _crew() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
@@ -1068,7 +1062,7 @@ func _crew() -> void:
 	var m: PlayerActor = b.me
 	var at := Vector2(Forest.path_x(-2.0), -2.0)
 	ck.call("單人預設麥琪同行", w.buddies.size() == 1 and m.cid == "maggie" and m.tag == "麥琪" and m.who == "maggie")
-	ck.call("平時藍眼，沒有貓耳與尾巴", m.body.eyeo.visible and not m.body.eyeb.visible and not m.body.earb.visible and m.body.ears.is_empty() and m.body.strands.size() == 2, "armed %s 眼 %s/%s 耳 %s 布料 %d" % [m.armed, m.body.eyeo.visible, m.body.eyec.visible, m.body.earb.visible, m.body.strands.size()])
+	ck.call("平時藍眼，有貓耳與尾巴", m.body.eyeo.visible and not m.body.eyeb.visible and m.body.ears.size() == 2 and m.body.strands.size() == 3)
 	# 跟緊
 	_stand(at, 0.0)
 	b.follow_warp(p.pos, 0.0)
@@ -1078,7 +1072,7 @@ func _crew() -> void:
 	e = only.call("boar", at + Vector2(0, 5), true)
 	stay.call(8.0)
 	ck.call("跟緊：靠過來的敵人會打", e.hp < e.max_hp, "扣了 %d" % (e.max_hp - e.hp))
-	ck.call("戰鬥狀態眼睛轉紫、耳朵略尖", m.armed and m.body.earb.visible and not m.body.eyeo.visible)
+	ck.call("戰鬥狀態眼睛轉紫", m.armed and not m.body.eyeo.visible and (m.body.eyeb.visible or m.body.eyec.visible))
 	# 進攻
 	e = only.call("boar", at + Vector2(0, 14.5), false)
 	_stand(at, 0.0)
@@ -1090,7 +1084,13 @@ func _crew() -> void:
 	ck.call("連按不會一直回話", said.size() == 1)
 	stay.call(0.1)
 	var first: bool = b._foe == e and e.state == "roam"
-	stay.call(8.0)
+	var spot := e.pos
+	for i in 40:      # 野豬一直沒發現，看她會不會自己走過去打
+		if e.hp < e.max_hp:
+			break
+		e.pos = spot
+		e.set_state("roam")
+		stay.call(0.2)
 	ck.call("進攻：主動去打還沒發現我們的敵人", first and e.hp < e.max_hp and b.order == "attack", "扣了 %d" % (e.max_hp - e.hp))
 	e.hp = 0.0
 	e.set_state("dead")
@@ -1115,6 +1115,23 @@ func _crew() -> void:
 	leave.call(Vector2(Forest.path_x(46.0), 46.0))
 	stay.call(8.0)
 	ck.call("守住：主角走太遠就跟上來", b.order == "follow" and m.pos.distance_to(p.pos) < 14.0 and said.size() == 1, "%s 離主角 %.1f" % [said, m.pos.distance_to(p.pos)])
+	# 過河：對岸的敵人要走得到，不會卡在河裡
+	var slow := []
+	for q in [Vector2(1.7, 12.5), Vector2(8.0, 14.0), Vector2(-4.0, 11.5), Vector2(3.4, 13.5)]:
+		_stand(Vector2(Forest.path_x(-2.0), -2.0), 0.0)
+		b.follow_warp(p.pos, 0.0)
+		e = only.call("boar", q, false)
+		e.hp = 4000.0
+		w.order("attack")
+		var took := 0.0
+		while took < 12.0 and m.pos.distance_to(e.pos) > 2.6:
+			e.pos = q
+			e.set_state("roam")
+			stay.call(0.2)
+			took += 0.2
+		slow.append(snappedf(took, 0.1))
+	w.order("follow")
+	ck.call("進攻：對岸的敵人也走得到", slow.max() < 7.0, "各花 %s 秒" % [slow])
 	# 倒下與扶起
 	_stand(at, 0.0)
 	b.follow_warp(p.pos, 0.0)
@@ -1134,21 +1151,26 @@ func _crew() -> void:
 	main.board_page.request_buddy.emit(true)
 	ck.call("也可以再找她一起走", w.buddies.size() == 1 and w.buddy_of("maggie") != null and w.buddies[0].me.pos.distance_to(p.pos) < 3.0)
 	main.board_page._close()
-	# 雇用
-	w.remove_buddies()
-	p.profile.coin = 50
-	ck.call("錢不夠不能雇", not w.hire("hunter") and w.hire_block("hunter") == "錢不夠" and p.profile.coin == 50)
-	p.profile.coin = 100
+	# 委託安排的 NPC
 	var folk: Villager = w.folk.filter(func(f): return f.pre == "o_")[0]
 	_stand(Village.BOARD + Vector2(0.5, 1.0), 0.0)
-	ck.call("付錢雇老獵人", w.hire("hunter") and p.profile.coin == 40 and w.buddies.size() == 1 and not w.hire("hunter"))
+	w.quest.accept("boar")
+	ck.call("沒安排人的委託不會有人加入", w.buddies.size() == 1)
+	w.quest.abandon()
+	said.clear()
+	w.quest.accept("source")
 	stay.call(0.5)
+	ck.call("接下追查污染源，老獵人自己加入", w.buddy_of("hunter") != null and w.buddies.size() == 2 and w.players.size() == 3 and said.size() > 0 and said[0][0] == "老獵人", said)
 	ck.call("老獵人跟著走，村裡就看不到他", not folk.me.body.root.visible)
-	w.dismiss("hunter")
+	w.quest.abandon()
 	stay.call(0.2)
-	ck.call("出門前請他回去，錢全退", p.profile.coin == 100 and w.buddies.is_empty() and folk.me.body.root.visible)
-	w.hire("hunter")
-	b = w.buddies[0]
+	ck.call("放棄委託他就回村，麥琪還在", w.buddies.size() == 1 and w.buddy_of("maggie") != null and folk.me.body.root.visible)
+	w.quest.accept("source")
+	w.quest.save()
+	main._start(false, Game.quest_save.duplicate(true))
+	ck.call("存檔接續後他還在", w.buddy_of("hunter") != null and w.buddies.size() == 2)
+	w.remove_buddy("maggie")
+	b = w.buddy_of("hunter")
 	m = b.me
 	_stand(at, 0.0)
 	b.follow_warp(p.pos, 0.0)
@@ -1166,13 +1188,31 @@ func _crew() -> void:
 	m.profile.set_supplies({})
 	stay.call(8.0)
 	ck.call("箭用完就換短劍", m.weapon_id() == "dagger")
-	w.dismiss("hunter")
-	ck.call("走過一趟才回去就不退錢", p.profile.coin == 40)
-	p.profile.coin = 100
-	_stand(Village.BOARD + Vector2(0.5, 1.0), 0.0)
-	w.hire("hunter")
+	# 頭目不會被同伴吵醒
+	m.profile.set_supplies({"arrow": 60})
+	for x in w.enemies:
+		x.gone = true
+		x.state = "dead"
+	var bear: Enemy = w.add_enemy(w.make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
+	_stand(Vector2(199.0, 23.0), 0.0)
+	b.command("hold")
+	m.pos = bear.pos + Vector2(5, -5)
+	m.warp()
+	b.post = m.pos
+	var from := m.ground() + Vector3(0, 1.0, 0)
+	w.projectiles.fire(m, Weapons.get_def("bow"), from, (bear.at() + Vector3(0, 0.9, 0) - from).normalized() * 40.0, 30.0)
+	stay.call(2.0)
+	var slept: bool = bear.state == "sleep" and w.boss == null
+	p.pos = bear.pos + Vector2(7, -7)
+	p.warp()
+	stay.call(0.3)
+	ck.call("同伴走近或射到睡著的頭目都不會吵醒，真人走近才會", slept and bear.woke)
+	w.quest.stage = 4
+	w.quest._turn_in()
+	ck.call("交付之後他就離隊", w.buddy_of("hunter") == null)
+	w.quest.accept("source")
 	main._show_title()
-	ck.call("還沒出門就離開房間也退錢，標題畫面換回麥琪", p.profile.coin == 100 and w.buddies.size() == 1 and w.buddies[0].me.cid == "maggie")
+	ck.call("標題畫面只有麥琪", w.buddies.size() == 1 and w.buddies[0].me.cid == "maggie")
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## App 圖示：了白的半身像。存成 assets/icon/ 底下的 fg.png（前景，透明底）、bg.png（底色）、icon.png（舊手機用的整張）

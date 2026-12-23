@@ -130,17 +130,11 @@ func _ready() -> void:
 	check("甲看到乙倒下", a.n.peers.values()[0].actor.state == "dead")
 	tick.call(70)
 	check("靠近能扶起乙", b.p.alive(), "乙 %d 血" % b.p.hp)
-	# 雇用同伴：房主雇，兩邊都看得到
-	a.p.pos = Village.BOARD + Vector2(1, 2)
-	b.p.pos = Village.BOARD + Vector2(3, 3)
-	a.p.warp()
-	b.p.warp()
-	tick.call(10)
-	a.p.profile.coin = 100
-	b.p.profile.coin = 100
-	check("不是房主就不能雇人", not b.w.hire("hunter") and b.p.profile.coin == 100, b.w.hire_block("hunter"))
-	check("房主雇老獵人", a.w.hire("hunter") and a.p.profile.coin == 40)
+	# 委託安排的 NPC：由房主那邊推進，兩邊都看得到
+	a.w.sync_allies()
+	b.w.sync_allies()
 	tick.call(40)
+	check("主線有老獵人，只有房主在推進", a.w.buddies.size() == 1 and b.w.buddies.is_empty())
 	var ha: PlayerActor = a.w.buddies[0].me
 	var crew := func(x: Dictionary) -> Array: return x.w.players.filter(func(q): return q.cid != "")
 	var l: Array = crew.call(b)
@@ -188,32 +182,27 @@ func _ready() -> void:
 			break
 	check("老獵人會去扶倒下的真人", up > 0 and b.p.pos.distance_to(at + Vector2(6, -3)) < 3.0, "%.1f 秒" % (up / 30.0))
 	size = JSON.stringify(a.n._state()).length()
-	check("加了同伴狀態仍不超過 4 KiB", size < 3600, "%d 位元組" % size)
+	check("加了 NPC 狀態仍不超過 4 KiB", size < 3600, "%d 位元組" % size)
 	# 真人坐滿就讓位
 	var c: Dictionary = add.call(2)
 	c.n.join("1234")
 	c.w.reset()
 	tick.call(40)
 	check("三個真人加老獵人剛好四人", a.w.players.size() == 4 and crew.call(a).size() == 1 and crew.call(c).size() == 1 and c.n.count() == 3)
-	check("滿了就不能再雇", a.w.hire_block("hunter") == "隊伍滿了")
-	var coin: int = a.p.profile.coin
 	var d: Dictionary = add.call(3)
 	d.n.join("1234")
 	d.w.reset()
 	tick.call(60)
-	check("第四個真人進來，老獵人讓位並退錢", crew.call(a).is_empty() and a.w.buddies.is_empty() and a.p.profile.coin == coin + 60)
+	check("第四個真人進來，老獵人讓位", crew.call(a).is_empty() and a.w.buddies.is_empty())
 	check("每個人看到的都是四個真人", W.all(func(x): return x.w.players.size() == 4 and x.n.count() == 4 and crew.call(x).is_empty()))
 	d.n.leave()
 	c.n.leave()
-	tick.call(20)
-	a.p.profile.coin = 100
-	a.w.hire("hunter")
-	tick.call(20)
-	var had: int = crew.call(b).size()
+	tick.call(40)
+	check("有人離開，老獵人就回來", crew.call(a).size() == 1 and crew.call(b).size() == 1)
 	# 房主離開，乙接手
 	a.n.leave()
 	tick.call(60)
 	check("房主離開後由乙接手", b.n.is_host() and b.n.count() == 1 and b.w.enemies.all(func(e): return not e.ghost))
-	check("房主雇的人跟著他離開", had == 1 and crew.call(b).is_empty() and b.w.players.size() == 1)
+	check("老獵人改由乙推進，只有一個", b.w.buddies.size() == 1 and crew.call(b).size() == 1 and b.w.players.size() == 2)
 	print("RESULT 通過 %d 失敗 %d" % [ok, bad])
 	get_tree().quit(1 if bad else 0)

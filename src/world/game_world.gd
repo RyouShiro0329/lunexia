@@ -149,6 +149,7 @@ func reset() -> void:
 			players[i].respawn(forest.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
 	rift.clear()
 	combo.clear()
+	sync_allies()
 
 ## 接續上次的遠征。補給與戰利品照身上剩的算，已經打倒的敵人不會又活過來
 func resume(d: Dictionary) -> void:
@@ -163,6 +164,7 @@ func resume(d: Dictionary) -> void:
 			enemies.erase(e)
 			e.root().queue_free()
 	players[0].respawn(quest.checkpoint, quest.check_yaw)
+	sync_allies()
 
 func spawn_all() -> void:
 	var px := func(z: float, o: float) -> float: return Forest.path_x(z) + o
@@ -391,57 +393,36 @@ func remove_buddy(id: String) -> void:
 		buddies.erase(b)
 		remove_player(b.me)
 
-## 全部離隊。雇來的人還沒出過門就退錢
 func remove_buddies() -> void:
 	while not buddies.is_empty():
-		dismiss(buddies[-1].me.cid)
+		remove_buddy(buddies[-1].me.cid)
 
-## 這個村民是不是正跟著隊伍（包括別人雇的）
-func hired(pre: String) -> bool:
+## 委託安排的 NPC 該在就在、該走就走。連線時只有房主管，隊伍滿了就不加
+func sync_allies() -> void:
+	var want: Array = quest.def().get("with", []) if net == null or net.is_host() else []
+	for b in buddies.duplicate():
+		if b.me.cid != "maggie" and not want.has(b.me.cid):
+			remove_buddy(b.me.cid)
+	for id in want:
+		if buddy_of(id) == null and players.size() < Game.MAX_PLAYERS:
+			add_buddy(id)
+			buddy_of(id).follow_warp(players[0].pos, players[0].yaw)
+			if Village.inside(players[0].pos):      # 接續遠征時已經在路上，不用再打招呼
+				buddy_of(id).say("start")
+
+## 這個村民是不是正跟著隊伍（包括房主那邊的）
+func with_us(pre: String) -> bool:
 	for p in players:
 		if p.cid != "" and Companions.DEFS[p.cid].folk == pre:
 			return true
 	return false
 
-## 為什麼不能雇，可以雇就回傳空字串
-func hire_block(id: String) -> String:
-	if net != null and not net.is_host():
-		return "只有房主能雇人"
-	if players.size() >= Game.MAX_PLAYERS:
-		return "隊伍滿了"
-	if players[0].profile.coin < Companions.DEFS[id].price:
-		return "錢不夠"
-	return ""
-
-## 付錢雇一趟
-func hire(id: String) -> bool:
-	if buddy_of(id) != null or hire_block(id) != "":
-		return false
-	players[0].profile.coin -= Companions.DEFS[id].price
-	add_buddy(id)
-	var b := buddy_of(id)
-	b.follow_warp(players[0].pos, players[0].yaw)
-	b.say("start")
-	Game.save_soon()
-	return true
-
-## 請雇來的人回去。還沒出過大門，或是把位子讓給真人時，錢全退
-func dismiss(id: String, seat: bool = false) -> void:
-	var b := buddy_of(id)
-	if b == null:
-		return
-	var price: int = Companions.DEFS[id].price
-	if price > 0 and (seat or not b.went):
-		players[0].profile.coin += price
-		Game.save_soon()
-	remove_buddy(id)
-
-## 真人要進來但隊伍滿了：後雇的先讓位
+## 真人要進來但隊伍滿了：NPC 先讓位
 func make_room() -> void:
 	while players.size() >= Game.MAX_PLAYERS and not buddies.is_empty():
 		var p: PlayerActor = buddies[-1].me
 		banner("%s把位子讓出來，先回村了" % p.tag, 3.0)
-		dismiss(p.cid, true)
+		remove_buddy(p.cid)
 
 ## 對所有同伴下指令：follow、attack、hold
 func order(what: String) -> void:
@@ -512,7 +493,7 @@ func on_player_dead(p) -> void:
 	player_event.emit(p, "dead")
 	p.down_t = 16.0
 	for o in players:
-		if o.alive() and (not o.bot or net != null):      # 連線時雇來的人還站著，就有機會被扶起來
+		if o.alive() and (not o.bot or net != null):      # 連線時還有 NPC 站著，就有機會被扶起來
 			return
 	if not _over:
 		_over = true

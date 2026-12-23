@@ -40,7 +40,7 @@ static func rig_parts(pre: String) -> Array:
 	_load_piv()
 	return _rig[pre]
 
-## 彎曲零件（披風、頭髮）的長度
+## 彎曲零件（披風、頭髮、尾巴）的長度
 static func bend_len(name: String) -> float:
 	_load_piv()
 	return _bend.get(name, 0.5)

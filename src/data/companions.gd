@@ -2,11 +2,11 @@ class_name Companions
 ## 同伴資料表。加一名同伴只要加一列，戰鬥、連線、介面都不用改。
 ## who 是造型（maggie 或 tools/art/chars.py 的模型前綴）、slots 是兩把武器（先近後遠或先主後副都可以）、
 ## style 是打法：front 貼上去繞背，shoot 保持距離射箭，敵人近身才換刀。
-## price 是雇一趟的錢（銅露恩），0 是不用雇、單人時同行的夥伴。folk 是村裡的同一個人（Village.FOLK 的模型），出門時村裡就看不到。
+## 誰在哪件委託加入，寫在 Contracts 的 with。folk 是村裡的同一個人（Village.FOLK 的模型），同行時村裡就看不到。
 ## say 是台詞：路上的提醒（每趟只說一次）與聽到指令的回應。沒寫的就不說。台詞都是暫定，由作者改。
 
 const DEFS := {
-	"maggie": {"name": "麥琪", "who": "maggie", "slots": ["dagger", "bow"], "style": "front", "price": 0, "folk": "",
+	"maggie": {"name": "麥琪", "who": "maggie", "slots": ["dagger", "bow"], "style": "front", "folk": "",
 		"note": "前鋒。貼近敵人，專繞背後。",
 		"say": {
 			"start": "走啦，先看公告欄！挑一件打得過的，我可不想扛你回來。",
@@ -29,10 +29,10 @@ const DEFS := {
 			"hold": "這裡我守著，你快點回來。",
 			"lost": "你跑太遠了，我過去找你！",
 		}},
-	"hunter": {"name": "老獵人", "who": "o_", "slots": ["bow", "dagger"], "style": "shoot", "price": 60, "folk": "o_",
+	"hunter": {"name": "老獵人", "who": "o_", "slots": ["bow", "dagger"], "style": "shoot", "folk": "o_",
 		"note": "弓手。站在後面放箭，會去扶倒地的人。",
 		"say": {
-			"start": "價錢說好了，走一趟。我站後面，箭不會從你們背上過。",
+			"start": "這東西我追了半個冬天，算我一個。我站後面，箭不會從你們背上過。",
 			"boar": "腳印還新。先看清楚有幾頭，再動手。",
 			"carve": "刀往關節下，別割壞皮。",
 			"wall": "一個一個上。上面的人先看四周。",
@@ -49,7 +49,3 @@ const DEFS := {
 			"rescue": "撐著，我過去扶你。",
 		}},
 }
-
-## 可以在公告欄雇的人
-static func hires() -> Array:
-	return DEFS.keys().filter(func(k): return DEFS[k].price > 0)

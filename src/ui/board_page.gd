@@ -1,7 +1,6 @@
 class_name BoardPage
 extends StallPage
-## 公會委託所的公告欄。委託一次接一件，做完或放棄才能換；同伴那頁決定誰跟著出門。
-## 多人連線固定玩主線，只有同伴那頁，由房主雇人。
+## 公會委託所的公告欄。委託一次接一件，做完或放棄才能換；同伴那頁決定麥琪要不要同行。
 
 signal closed
 signal picked(id: String)        ## 接下哪一件，空字串是放棄目前這件
@@ -15,7 +14,7 @@ func open(p: PlayerProfile, now: String, fs: int) -> void:
 	profile = p
 	_now = now
 	_fs = fs
-	tab = "work" if world.net == null else "crew"
+	tab = "work"
 	visible = true
 	_build()
 
@@ -33,14 +32,13 @@ func _close() -> void:
 
 func _build() -> void:
 	var v := _panel()
-	if world.net == null:
-		var tabs := HBoxContainer.new()
-		for e in [["work", "委託"], ["crew", "同伴"]]:
-			var b := _button(e[1], func(): tab = e[0]; _build(), _fs * 7.0)
-			b.toggle_mode = true
-			b.button_pressed = tab == e[0]
-			tabs.add_child(b)
-		v.add_child(tabs)
+	var tabs := HBoxContainer.new()
+	for e in [["work", "委託"], ["crew", "同伴"]]:
+		var b := _button(e[1], func(): tab = e[0]; _build(), _fs * 7.0)
+		b.toggle_mode = true
+		b.button_pressed = tab == e[0]
+		tabs.add_child(b)
+	v.add_child(tabs)
 	if tab == "work":
 		_tab_work(v)
 	else:
@@ -58,27 +56,14 @@ func _tab_work(v: VBoxContainer) -> void:
 		var mine := k == _now
 		var ink := UiTheme.INK if _now == "" or mine else UiTheme.DIM
 		var b := _button("放棄", func(): _pick(""), _fs * 6.0) if mine else _button("接下", func(): _pick(k), _fs * 6.0, _now == "")
-		_entry(v, d.grade, "%s　%s　%s" % [d.name, Contracts.coin(d.pay), Contracts.parts_text(d)], "%s。%s" % [d.place, d.note], b, ink)
+		_entry(v, d.grade, "%s　%s　%s" % [d.name, Contracts.coin(d.pay), Contracts.parts_text(d)], "%s。%s%s" % [d.place, d.note, "%s會一起去。" % "、".join(d.with.map(func(c): return Companions.DEFS[c].name)) if d.has("with") else ""], b, ink)
 
 func _tab_crew(v: VBoxContainer) -> void:
-	if world.net == null:
-		v.add_child(_label("和誰一起出門", UiTheme.YELLOW))
-		var d: Dictionary = Companions.DEFS.maggie
-		var on := world.buddy_of("maggie") != null
-		_entry(v, "", "%s　%s" % [d.name, "同行中" if on else "留在村裡"], d.note, _button("留在村裡" if on else "一起走", func(): request_buddy.emit(not on); _build(), _fs * 7.0), UiTheme.INK)
-	else:
-		v.add_child(_label("雇人同行　　錢 %s　　隊伍 %d／%d" % [Contracts.coin(profile.coin), world.players.size(), Game.MAX_PLAYERS], UiTheme.YELLOW))
-		for id in Companions.hires():
-			var k: String = id
-			var d: Dictionary = Companions.DEFS[k]
-			var b: Button
-			if world.buddy_of(k) != null:
-				b = _button("請他回去", func(): world.dismiss(k); _build(), _fs * 9.0)
-			else:
-				var why := world.hire_block(k)
-				b = _button("雇用" if why == "" else why, func(): world.hire(k); _build(), _fs * 9.0, why == "")
-			_entry(v, "", "%s　一趟 %s" % [d.name, Contracts.coin(d.price)], d.note, b, UiTheme.INK)
-		v.add_child(_label("還沒出大門就請回去，錢全退。有真人加入而位子不夠時，雇來的人會讓位並退錢。", UiTheme.DIM))
+	v.add_child(_label("和誰一起出門", UiTheme.YELLOW))
+	var d: Dictionary = Companions.DEFS.maggie
+	var on := world.buddy_of("maggie") != null
+	_entry(v, "", "%s　%s" % [d.name, "同行中" if on else "留在村裡"], d.note, _button("留在村裡" if on else "一起走", func(): request_buddy.emit(not on); _build(), _fs * 7.0), UiTheme.INK)
+	v.add_child(_label("有些委託會有人自己加入，寫在委託的說明裡。", UiTheme.DIM))
 	v.add_child(_label("路上用左側的指令鍵指揮：跟緊、進攻、守住這裡。", UiTheme.DIM))
 
 ## 一列：前面的等級、兩行說明、右邊的按鈕

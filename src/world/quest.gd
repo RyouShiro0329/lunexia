@@ -82,6 +82,7 @@ func accept(id: String) -> void:
 	world.renew()
 	world.banner("接下委託：" + def().name, 3.0)
 	Sfx.play("quest", 1.0, -3.0)
+	world.sync_allies()
 	save()
 
 ## 放棄目前的委託，沒有處罰
@@ -90,6 +91,7 @@ func abandon() -> void:
 	stage = 0
 	count = 0
 	world.renew()
+	world.sync_allies()
 	save()
 
 ## 交付：收走驗證部位、付報酬
@@ -113,6 +115,7 @@ func _turn_in() -> void:
 		stage = 0
 		count = 0
 		done = false
+		world.sync_allies()
 		save()
 	world.finished.emit(true)
 

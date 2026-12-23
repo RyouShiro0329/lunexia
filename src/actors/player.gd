@@ -132,6 +132,7 @@ func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_wh
 	if who == "maggie":
 		body.add_strand("hairB", body.head, "head", {"rest": Vector3(0, -1, -0.12), "stiff": 9.0, "grav": 10.0, "back": -0.19, "drag": 0.88})
 		body.add_strand("cape", body.torso, "torso", {"rest": Vector3(0, -1, -0.22), "stiff": 7.0, "grav": 10.0, "back": -0.16, "drag": 0.86})
+		body.add_strand("tail", body.hips, "hips", {"rest": Vector3(0, -0.35, -1.0), "stiff": 9.0, "grav": 1.0, "back": -0.1, "drag": 0.84, "sway": 0.35})
 	elif who == "ryohaku":
 		body.add_strand("scA", body.torso, "torso", {"rest": Vector3(0.10, -1, -0.45), "stiff": 4.2, "grav": 7.0, "back": -0.24, "drag": 0.90})
 		body.add_strand("scB", body.torso, "torso", {"rest": Vector3(-0.05, -1, -0.45), "stiff": 4.8, "grav": 7.0, "back": -0.24, "drag": 0.89})

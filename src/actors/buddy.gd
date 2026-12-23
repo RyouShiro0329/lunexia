@@ -14,16 +14,19 @@ var input: PlayerInput
 var def: Dictionary
 var order := "follow"
 var post := Vector2.ZERO         ## 守住的位置
-var went := false                ## 已經跟著出過大門
 var _goal := Vector2.ZERO
 var _stuck := 0.0
 var _far := 0.0
 var _last := Vector2.ZERO
+var _aim := Vector2.ZERO         ## 判斷卡住用：上次的目的地、離它最近到多少、還要繞幾秒
+var _best := 999.0
+var _detour := 0.0
 var _tick := 0.0
 var _foe = null
 var _side := 1.0
 var _rest := 0.0
 var _flank := 1.0
+var _helping = null              ## 正要去扶誰
 var _calm := 0.0                 ## 進攻時已經多久找不到敵人
 var _clear := true               ## 弓手和目標之間沒有東西擋住
 
@@ -88,9 +91,7 @@ func think(dt: float) -> void:
 		return
 	_rest -= dt
 	_tick -= dt
-	if not Village.inside(lead.pos, 1.0):
-		went = true
-	elif me.profile.count("arrow") < 60 and Village.inside(me.pos):
+	if Village.inside(me.pos) and me.profile.count("arrow") < 60:
 		supply()
 	var gap := me.pos.distance_to(lead.pos)
 	var dy := lead.y - me.y
@@ -110,6 +111,8 @@ func think(dt: float) -> void:
 		if _calm > 3.0:
 			order = "follow"
 	var down = _fallen()
+	if down == null:
+		_helping = null
 	if down != null:
 		_rescue(down)
 	elif _foe != null and _foe.alive():
@@ -141,20 +144,53 @@ func _catch_up(dt: float, gap: float, dy: float) -> bool:
 	me.warp()
 	return true
 
-## 走不動：先試著跳，再換邊
+## 走向 to。k 是力道
+func _walk(to: Vector2, k: float = 1.0) -> void:
+	_goal = _route(to)
+	_go((_goal - me.pos).normalized() * k)
+
+## 要去的地方在河對岸而且橋不遠，就先走到橋頭、過橋，不要跳進河裡。橋太遠就直接涉水
+func _route(to: Vector2) -> Vector2:
+	if me.in_cave() or to.x > Cave.X0:
+		return to
+	var b := to.y - Forest.river_z(to.x)
+	if absf(b) < 3.2:      # 對方就在河裡
+		return to
+	var far := 1.0 if b > 0.0 else -1.0
+	var here := me.pos - Forest.BR
+	var s := here.dot(Forest.BR_D) * far      # 沿著橋走了多遠，正的是快到對岸
+	if absf(s) < 4.6 and absf(here.x * Forest.BR_D.y - here.y * Forest.BR_D.x) < 1.45 and me.y > -0.1:      # 已經在橋上
+		return to if s > 3.0 else Forest.BR + Forest.BR_D * 5.6 * far
+	var a := (me.pos.y - Forest.river_z(me.pos.x)) * far
+	if a > -3.2 or minf(here.length(), to.distance_to(Forest.BR)) > 16.0:      # 同一岸、已經在河裡、或橋太遠
+		return to
+	var foot := Forest.BR - Forest.BR_D * 5.2 * far
+	return foot if me.pos.distance_to(foot) > 0.9 else Forest.BR + Forest.BR_D * 5.6 * far
+
+## 走不動或越走沒有越近：先試著跳，再往旁邊繞一段
 func _unstick(dt: float) -> void:
 	if input.move.length() <= 0.5 or not me.state in ["idle", "run"]:
 		return
-	if me.pos.distance_to(_last) < 1.2 * dt:
+	var to := _goal - me.pos
+	_detour -= dt
+	if _detour > 0.0:
+		_go(to.normalized().rotated(_side * 1.2))
+		return
+	var d := to.length()
+	if _goal.distance_to(_aim) > 1.5 or d < _best - 0.3:      # 換了目的地，或有在接近
+		_aim = _goal
+		_best = d
+		_stuck = 0.0
+	elif d > 2.5 or me.pos.distance_to(_last) < 1.2 * dt:
 		_stuck += dt
-		if _stuck > 0.35 and _stuck < 0.6:
-			input.jump = 0.1
-		elif _stuck > 0.6:
-			_side = -_side
-			_stuck = 0.0
-		_go((_goal - me.pos).normalized().rotated(_side * 1.2))
-	else:
-		_stuck = maxf(0.0, _stuck - dt * 2.0)
+	if _stuck > 0.35 and _stuck < 0.6:      # 只跳一次，跳不過就繞
+		input.jump = 0.1
+		_stuck = 0.6
+	elif _stuck > 0.9:
+		_side = -_side
+		_detour = 0.7
+		_stuck = 0.0
+		_best = 999.0
 
 func _pick_foe() -> void:
 	var was = _foe
@@ -211,18 +247,16 @@ func _follow(dt: float, gap: float, dy: float) -> void:
 		_flank = -_flank
 	var back := lead.pos + r * _flank * 1.7 + f * 0.7
 	_goal = back if gap < 6.0 else lead.pos
-	var d := _goal - me.pos
-	if gap > 3.0 or (me.state == "run" and d.length() > 0.7 and gap > 1.6):
-		_go(d.normalized() * clampf(gap / 4.0, 0.45, 1.0))
+	if gap > 3.0 or (me.state == "run" and me.pos.distance_to(_goal) > 0.7 and gap > 1.6):
+		_walk(_goal, clampf(gap / 4.0, 0.45, 1.0))
 	else:
 		_bandage(0.55)
 
 ## 守住：回到原本的位置站好
 func _guard() -> void:
-	_goal = post
-	var d := post - me.pos
-	if d.length() > (0.6 if me.state == "run" else 1.4):
-		_go(d.normalized() * clampf(d.length() / 3.0, 0.45, 1.0))
+	var d := post.distance_to(me.pos)
+	if d > (0.6 if me.state == "run" else 1.4):
+		_walk(post, clampf(d / 3.0, 0.45, 1.0))
 	else:
 		_bandage(0.55)
 
@@ -246,11 +280,11 @@ func _fallen():
 	return best
 
 func _rescue(p) -> void:
-	if _goal.distance_to(p.pos) > 0.5:
+	if _helping != p:
+		_helping = p
 		say("rescue")
-	_goal = p.pos
 	if me.pos.distance_to(p.pos) > 1.2:
-		_go((p.pos - me.pos).normalized())
+		_walk(p.pos)
 
 # ---------- 作戰 ----------
 ## 對方要出手而且會波及自己：往旁邊閃。回傳這一格是不是在閃
@@ -316,10 +350,11 @@ func _fight(_dt: float) -> void:
 		return
 	# 站到敵人背後或側面
 	var want: Vector2 = e.pos - e.facing() * (e.radius + 0.7) if e.target != me else e.pos - u * (e.radius + 0.75)
-	_goal = want
-	var g := want - me.pos
-	if d > e.radius + 1.05:
-		var mv := g.normalized()
+	if d > 7.0:
+		_walk(want)
+	elif d > e.radius + 1.05:
+		_goal = _route(want)
+		var mv := (_goal - me.pos).normalized()
 		if e.target != me and u.dot(e.facing()) < 0.0 and d < 3.5:      # 不從正面穿過去
 			mv = (mv + Vector2(u.y, -u.x) * _side * 1.2).normalized()
 		_go(mv)

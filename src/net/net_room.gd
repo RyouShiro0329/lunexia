@@ -3,7 +3,7 @@ extends Node
 ## 多人連線。原則：
 ## 1. 每個人只決定自己的角色；自己有沒有被打中由自己的畫面判斷，網路慢也不會覺得冤枉。
 ## 2. 敵人由房主推進，其他人播放收到的狀態。最早進房的人是房主，他離開就換下一位接手。
-## 3. 雇來的同伴由房主推進，跟著房主的狀態一起送，其他人只播放。
+## 3. 委託安排的 NPC 由房主推進，跟著房主的狀態一起送，其他人只播放。
 ## 4. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
 
 const RATE := 15.0
@@ -70,9 +70,11 @@ func _drop(k: String) -> void:
 		var a = peers[k].actor
 		if a != null:
 			world.remove_player(a)
-		for c in peers[k].crew.values():      # 他雇的人跟著他走
+		for c in peers[k].crew.values():
 			world.remove_player(c.actor)
 		peers.erase(k)
+		if _host and code != "":      # 空出位子，NPC 可以回來
+			world.sync_allies()
 
 func label() -> String:
 	match _status:
@@ -125,6 +127,7 @@ func _elect() -> void:
 			world.spawn_all()
 		_snap.clear()
 		main.hud.banner("你現在是房主", 2.0)
+		world.sync_allies()
 	elif was and not _host:
 		world.remove_buddies()
 		for e in world.enemies:
@@ -272,7 +275,7 @@ func _push(o: Dictionary, t: float, p: Array, a) -> void:
 	if o.buf.size() > 12:
 		o.buf.pop_front()
 
-## 房主雇的同伴：有新的就加，名單上沒有的就收掉
+## 房主那邊的 NPC：有新的就加，名單上沒有的就收掉
 func _sync_crew(o: Dictionary, l, t: float) -> void:
 	var seen := {}
 	if l is Array:

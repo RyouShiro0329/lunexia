@@ -440,8 +440,8 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	playing = true
 	_home = Village.inside(player.pos)
 	hud.zone("廢礦坑" if inside else ("獵場村" if _home else "針葉林獵場"))
-	if world.buddies.size() > 0 and saved.is_empty():
-		world.buddies[0].say("start")
+	if world.buddy_of("maggie") != null and saved.is_empty():
+		world.buddy_of("maggie").say("start")
 
 func _fullscreen() -> void:
 	var w := get_window()
@@ -461,11 +461,11 @@ func _open_menu() -> void:
 func _at_stall() -> bool:
 	return pack_page.visible or board_page.visible
 
-## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的
+## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
 func _spot() -> String:
 	if player.pos.distance_to(Village.COUNTER) < 2.2:
 		return "pack"
-	if player.pos.distance_to(Village.BOARD) < 2.6:
+	if world.net == null and player.pos.distance_to(Village.BOARD) < 2.6:
 		return "board"
 	return ""
 

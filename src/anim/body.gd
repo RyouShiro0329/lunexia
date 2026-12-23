@@ -20,8 +20,7 @@ var legs: Array = []
 var strands: Array = []
 var eyeo: Node3D
 var eyec: Node3D
-var eyeb: Node3D                 ## 戰鬥狀態的眼睛與耳尖，只有麥琪有
-var earb: Node3D
+var eyeb: Node3D                 ## 戰鬥狀態的眼睛，只有麥琪有
 var fierce := false              ## 戰鬥狀態（拿著武器）
 var tg := Pose.new()
 var cur := Pose.new()
@@ -68,9 +67,7 @@ func _init(prefix: String) -> void:
 	eyec.visible = false
 	if ModelLib.has_part(pre + "eyeb"):
 		eyeb = _node(head, "eyeb")
-		earb = _node(head, "earb")
 		eyeb.visible = false
-		earb.visible = false
 	_node(torso, "scarf")
 	for i in 2:
 		var s: String = "R" if i == 0 else "L"
@@ -108,7 +105,7 @@ func _node(parent: Node3D, name: String) -> Node3D:
 	var n := Node3D.new()
 	parent.add_child(n)
 	_reg[name] = n
-	if name in ["eyeo", "eyec", "eyeb", "earb"]:
+	if name in ["eyeo", "eyec", "eyeb"]:
 		n.position = Vector3.ZERO
 	elif name.begins_with("ear"):
 		n.position = ModelLib.pivot(pre + name) - ModelLib.pivot(pre + "head")
@@ -237,7 +234,6 @@ func apply(dt: float, clip: String, blend: float) -> void:
 	eyeo.visible = not eyec.visible and not (fierce and eyeb != null)
 	if eyeb != null:
 		eyeb.visible = fierce and not eyec.visible
-		earb.visible = fierce
 
 func step_strands(dt: float, time: float, wind: Vector3) -> void:
 	rig.sync(root.global_transform.affine_inverse())

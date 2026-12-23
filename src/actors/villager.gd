@@ -30,7 +30,7 @@ func reset() -> void:
 func step(dt: float) -> void:
 	var p = world.players[0]
 	var d: float = p.pos.distance_to(me.pos)
-	if d > 40.0 or world.hired(pre):      # 被雇走的人不會同時站在村裡
+	if d > 40.0 or world.with_us(pre):      # 跟著出門的人不會同時站在村裡
 		me.body.root.visible = false
 		return
 	me.body.root.visible = true
