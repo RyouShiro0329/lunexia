@@ -4,7 +4,7 @@
 
 1. **資料**（`src/data/`）：純資料表，不含邏輯。
 2. **規則**（`src/world/`、`src/actors/`、`src/combat/`）：`GameWorld.step(dt)` 推進一格，依序是同伴電腦、玩家、敵人、投射物、危險區、特效、委託。規則不讀鍵盤或觸控，也不碰介面。
-3. **輸入**（`src/core/player_input.gd`、`src/ui/touch_controls.gd`）：每名角色一個 `PlayerInput`，只記「按住了什麼」和短暫的按鍵緩衝。麥琪的電腦（`src/actors/buddy.gd`）也只是填這個物件，沒有特權。
+3. **輸入**（`src/core/player_input.gd`、`src/ui/touch_controls.gd`）：每名角色一個 `PlayerInput`，只記「按住了什麼」和短暫的按鍵緩衝。同伴的電腦（`src/actors/buddy.gd`）也只是填這個物件，沒有特權。
 4. **動作**（`src/anim/`）：只讀角色狀態來擺姿勢，不影響規則。
 5. **顯示**（`src/render/`、`src/ui/`、`shaders/`）：只讀規則層的狀態來畫。
 
@@ -30,7 +30,19 @@
 - 每個人只決定自己的角色。自己有沒有被打中，由自己的畫面判斷。
 - 敵人與委託由房主推進。最早進房的人是房主，他離開就由下一位接手。
 - 砍中敵人、完美格擋、頭目的地刺等事件放進狀態裡的短清單，用編號去重複。
+- 委託安排的 NPC 由房主推進，跟著房主的狀態送出（`b` 欄位），其他人只播放。人數上限只算真人：真人進來而位子不夠時，NPC 先讓位（`GameWorld.make_room`），有人離開再回來。房主離開就由接手的人推進。
 - 只有登入 claude.ai 並受邀的人能連線；公開連結的訪客連不上，單人模式不受影響。
+
+## 同伴
+
+- `src/data/companions.gd` 一列一名：造型、兩把武器、打法（`front` 貼上去繞背、`shoot` 保持距離射箭）、台詞。加人不用改別的程式。`folk` 填村民的模型前綴時，他出門後村裡就看不到他。
+- NPC 跟著委託走（作者指定，不是雇的）：`Contracts` 的 `with` 寫誰會加入。接下就來，交付或放棄就走，由 `GameWorld.sync_allies` 統一處理。目前「追查污染源」有老獵人。
+- 麥琪是單人遊玩的輔助夥伴，公告欄的「同伴」頁可以請她留在村裡。
+- 指令（`GameWorld.order`）：`follow` 只打靠近隊長的敵人；`attack` 主動打附近的敵人，清完 3 秒後自己回到 `follow`；`hold` 留在原地，隊長離開 45 公尺以上或換區才跟上。
+- 隊友倒下而且身邊沒有敵人時，同伴會過去扶。連線時只要還有人或同伴站著，就不算全隊倒下；單人時主角倒下就算。
+- 路上的提醒由 `Quest._chat` 決定時機，`GameWorld.remark` 找第一個有那句台詞的同伴說，每句一趟一次。
+- 同伴在村裡自己補滿箭與繃帶，不花玩家的錢，也不隨等級成長。
+- `Body.fierce` 是戰鬥狀態。造型有 `eyeb` 零件時（目前只有麥琪），拿出武器就換上。
 
 ## 次元斬
 
@@ -47,7 +59,9 @@
 
 戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）與 `mix_world.py`（腳步、野獸、弓槍、碰撞）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）與上弩弦（`xbow_load`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
 
-介面、魔法、環境音、配樂由 `tools/web/audio.js` 在瀏覽器裡即時合成。遊戲端只透過 `Sfx` 發號施令。桌面版執行時沒有聲音。
+介面、魔法、環境音、配樂由 `tools/web/audio.js` 在瀏覽器裡即時合成。遊戲端只透過 `Sfx` 發號施令。
+
+Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/audio/bank.*`。那是用 `tools/sfx/render_bank.js` 把同一套瀏覽器聲音離線算出來的，所以兩邊聽起來一樣。**改了 `audio.js`、`sfx.js` 或 `sfx/*.mp3` 之後要重跑一次**，否則 Android 版還是舊聲音。網頁版不打包這個檔案。
 
 次元斬連斬的 13 個聲音對準 `src/combat/rift.gd` 的彎月斬光；改 `LINES` 或出刀時間時，`mix.py` 的 `ARC` 要一起改。`IAI_SEAT` 是入鞘的「喀」，`IAI_CLICK` 才是碎裂與結算。
 
@@ -87,6 +101,14 @@
 - 單人遠征由 `Quest.save()` 在接委託、營火、擊倒、剝取、階段推進、開寶箱時記錄，標題畫面會出現「繼續冒險」。頭目戰中途不記，從戰前的營火重來。
 - 存檔裡的 `dead` 是這趟打倒的敵人編號，接續時不會又活過來。編號靠 `spawn_all()` 的順序，改順序會讓舊存檔對不上。
 - 0.8 以前的存檔：武器保留，戰利品換成錢，委託視為主線（`PlayerProfile.from_dict`、`Quest.from_dict`）。
+
+## 遊戲內更新（Android）
+- `Boot` 是第一個自動載入：在其他程式載入之前，把下載過的資料包 `user://update/game.pck` 蓋在內建內容上面，所以程式、模型、聲音都換得掉。
+- `Updater` 在標題畫面讀 `lunexia-play` 最新發行版的 `update.json`。有新版就由 `UpdateBar` 提示，按「更新」下載 `game.pck`，核對大小與 SHA-256 後重開。
+- 防呆：核對不過就不採用；新版連續兩次開不起來就退回內建版本；裝了更新的 APK 之後自動丟掉舊資料包；`SHELL` 不同時改請玩家重新下載 APK。
+- 版本編號由 `VERSION` 換算（第一位×10000＋第二位×100＋第三位），`tools/version.sh`、`Updater`、APK 的 versionCode 都用同一個算法，所以第二、三位不要超過 99。
+- 網站沒有資料包：`index.html` 開啟時比對 `version.json`，舊快取會自動換成新版，檔名後面帶 `?v=編號`。
+- 只有 claude.ai 上的頁面有「房間」功能。公開網站與 Android 版的連線鍵會顯示「這個版本不能連線」。
 
 ## 其他規則
 - 頭目每重來一次，起始生命少 12%，最低 64%。

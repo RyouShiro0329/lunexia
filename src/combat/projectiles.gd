@@ -80,7 +80,7 @@ func step(dt: float) -> void:
 			o.p += o.v * h
 			var p2 := Vector2(o.p.x, o.p.z)
 			for e in world.enemies:
-				if not e.alive() or o.hit.has(e):
+				if not e.alive() or o.hit.has(e) or (e.state == "sleep" and o.owner != null and o.owner.bot):      # 同伴的流箭不會吵醒頭目
 					continue
 				var gy: float = e.y + e.hover - 0.1
 				if p2.distance_to(e.pos) < e.radius + 0.2 and o.p.y > gy and o.p.y < gy + e.height + 0.2:

@@ -1,8 +1,9 @@
 extends Node
-## 音效與音樂（自動載入，名稱 Sfx）。聲音全部由瀏覽器端的 audio.js 即時合成（原始檔在 tools/web），這裡只負責發號施令。
-## 在桌面版測試時沒有聲音，只記錄播過哪些，方便檢查。
+## 音效與音樂（自動載入，名稱 Sfx）。這裡只負責發號施令，真正出聲的有兩種，函式名稱相同：
+## 網頁版是瀏覽器端的 audio.js（原始檔在 tools/web）；Android 版是 NativeAudio，播放事先算好的檔案。
+## 無畫面測試時沒有聲音，只記錄播過哪些，方便檢查。
 
-var _js = null
+var _out = null
 var _ear := Vector3.ZERO
 var _right := Vector3.RIGHT
 var log := {}                    ## 名稱 -> 播放次數（測試用）
@@ -15,7 +16,10 @@ func _t(a: Array) -> void:
 
 func _ready() -> void:
 	if OS.has_feature("web"):
-		_js = JavaScriptBridge.get_interface("LunAudio")
+		_out = JavaScriptBridge.get_interface("LunAudio")
+	elif DisplayServer.get_name() != "headless":
+		_out = NativeAudio.new()
+		add_child(_out)
 
 ## 每格更新耳朵的位置與右方向
 func ear(p: Vector3, right: Vector3) -> void:
@@ -26,14 +30,14 @@ func play(name: String, pitch: float = 1.0, db: float = 0.0, pan: float = 0.0) -
 	log[name] = log.get(name, 0) + 1
 	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
 	_t(["play", name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0])
-	if _js != null and not Game.settings.mute:
-		_js.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)
+	if _out != null and not Game.settings.mute:
+		_out.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)
 
 ## 中途收掉一個聲音，sec 秒內淡出
 func stop(name: String, sec := 0.05) -> void:
 	_t(["stop", name, sec])
-	if _js != null:
-		_js.stop(name, sec)
+	if _out != null:
+		_out.stop(name, sec)
 
 ## 在世界中的某一點發聲：越遠越小聲，左右會偏
 func at(name: String, p: Vector3, pitch: float = 1.0, db: float = 0.0) -> void:
@@ -53,21 +57,21 @@ func mood(m: String) -> void:
 	_mood = m
 	log["mood:" + m] = log.get("mood:" + m, 0) + 1
 	_t(["mood", m])
-	if _js != null:
-		_js.mood(m)
+	if _out != null:
+		_out.mood(m)
 
 ## 水聲與火聲的大小（0~1），由主程式依距離更新
 func near(water: float, fire: float) -> void:
 	_t(["near", water, fire])
-	if _js != null:
-		_js.near(water, fire)
+	if _out != null:
+		_out.near(water, fire)
 
 ## 壓低配樂與環境音，讓大招的聲音突出。1 是正常
 func duck(v: float) -> void:
 	_t(["duck", v])
-	if _js != null:
-		_js.duck(v)
+	if _out != null:
+		_out.duck(v)
 
 func refresh() -> void:
-	if _js != null:
-		_js.volume(0.0 if Game.settings.mute else 1.0, 0.0 if Game.settings.get("nomusic", false) else 1.0)
+	if _out != null:
+		_out.volume(0.0 if Game.settings.mute else 1.0, 0.0 if Game.settings.get("nomusic", false) else 1.0)

@@ -200,6 +200,13 @@ func _draw_stamina() -> void:
 	_pen.rect(Rect2(c + Vector2(0, h * (1.0 - k)), Vector2(w, h * k)), Color(col, _sta_a))
 	_pen.rect(Rect2(c + Vector2(0, h * (1.0 - k)), Vector2(w * 0.35, h * k)), Color(col.lightened(0.45), _sta_a))
 
+## 名字後面標出同伴正在進攻或守住
+func _order_of(p) -> String:
+	for b in world.buddies:
+		if b.me == p and b.order != "follow":
+			return "　" + TouchControls.ORDERS[b.order][0]
+	return ""
+
 func _draw_allies() -> void:
 	var u := fs / 12.0
 	for p in world.players:
@@ -211,7 +218,7 @@ func _draw_allies() -> void:
 		var c: Vector2 = pr[0]
 		if p.alive():
 			if p.pos.distance_to(player.pos) < 24.0:
-				_ink(c, p.tag, Color("9fd8ff"), 0, true, 0.9)
+				_ink(c, p.tag + _order_of(p), Color("9fd8ff"), 0, true, 0.9)
 				if p.hp < p.profile.max_hp():
 					_bar(Rect2(c + Vector2(-16 * u, 4 * u), Vector2(32 * u, 3 * u)), p.hp / p.profile.max_hp(), 0.0, Color("6cc26a"), 0.9, false)
 		else:

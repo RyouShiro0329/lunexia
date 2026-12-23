@@ -34,5 +34,6 @@ window.LunNet = (() => {
   (async () => { try { const ui = window.claude && window.claude.use ? await window.claude.use('ui') : null; if (ui) sh = await ui.share({ at: document.getElementById('share'), change: (s) => { shs = s; } }); } catch (e) { sh = null; } })();
   const canShare = () => !!(sh && shs && !shs.disabled && shs.action !== 'copy');
   const share = () => { if (sh) sh.set({ open: true }); };
-  return { canShare, share, open, close, send, read, me: () => { const p = room && room.peers().find((q) => q.sameTab); return p ? p.peer : ''; }, status: () => state, reason: () => why, now: () => Date.now() };
+  const usable = () => !!(window.claude && window.claude.use);      // 房間功能只有 claude.ai 的頁面有
+  return { usable, canShare, share, open, close, send, read, me: () => { const p = room && room.peers().find((q) => q.sameTab); return p ? p.peer : ''; }, status: () => state, reason: () => why, now: () => Date.now() };
 })();

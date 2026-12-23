@@ -23,7 +23,7 @@ var world
 var profile: PlayerProfile
 var input: PlayerInput
 var index := 0
-var who := "ryohaku"             ## 造型：ryohaku 了白、maggie 麥琪
+var who := "ryohaku"             ## 造型：ryohaku 了白、maggie 麥琪，其他是模型前綴（例如 o_ 老獵人）
 var body: Body
 var trail: Trail
 var pos := Vector2.ZERO          ## 世界座標的 (x, z)
@@ -71,6 +71,8 @@ var wall = null                  ## 正在攀爬的藤蔓牆
 var cu := 0.0
 var cph := 0.0
 var bot := false                 ## 由電腦操作的同伴
+var cid := ""                    ## 同伴在 Companions 的編號，真人是空的
+var mark = null                  ## 同伴鎖定的敵人，射箭時瞄牠
 var down_t := 0.0                ## 同伴倒地後自行爬起的倒數
 var aid := 0.0                   ## 有人蹲在旁邊扶起的進度 0~1
 var dodge_t := 0.0
@@ -797,6 +799,7 @@ func step(dt: float) -> void:
 
 ## 只更新外觀：姿勢、布料、刀光。連線的其他玩家也走這裡
 func present(dt: float) -> void:
+	body.fierce = armed
 	body.root.position = ground()
 	body.root.rotation.y = yaw + body.spin
 	HeroAnim.apply(self, dt)
@@ -923,6 +926,9 @@ func revive(k: float) -> void:
 	t = 0.55      # 從倒地的後半段接起身
 	Sfx.at("heal", ground())
 	_say("站起來了", "g")
+	for b in world.buddies:
+		if b.me == self:
+			b.say("up")
 
 ## 腳踩下去：腳步聲與揚塵
 func on_step(p: Vector3) -> void:
@@ -1115,6 +1121,8 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter})
 
 func _aim_target():
+	if bot and mark != null and mark.alive():
+		return mark
 	var f := Vector2(sin(input.cam_yaw), cos(input.cam_yaw))
 	return world.nearest_enemy(pos, 34.0, f, 0.72)
 

@@ -23,18 +23,21 @@ func _ready() -> void:
 	var g := Game
 	g.settings.mute = true
 	var W: Array = []
-	for i in 2:
+	var add := func(i: int) -> Dictionary:
 		var s := Stub.new()
 		var w := GameWorld.new()
 		add_child(w)
 		s.world = w
 		var pf := PlayerProfile.new()
-		pf.name = ["甲", "乙"][i]
-		var p := w.add_player(pf, PlayerInput.new(), ["ryohaku", "maggie"][i])
+		pf.name = ["甲", "乙", "丙", "丁"][i]
+		var p := w.add_player(pf, PlayerInput.new(), "maggie" if i == 1 else "ryohaku")
 		var n := NetRoom.new(s)
 		add_child(n)
 		w.net = n
 		W.append({"s": s, "w": w, "p": p, "n": n})
+		return W[-1]
+	add.call(0)
+	add.call(1)
 	var a: Dictionary = W[0]
 	var b: Dictionary = W[1]
 	var tick := func(k: int) -> void:
@@ -127,9 +130,79 @@ func _ready() -> void:
 	check("甲看到乙倒下", a.n.peers.values()[0].actor.state == "dead")
 	tick.call(70)
 	check("靠近能扶起乙", b.p.alive(), "乙 %d 血" % b.p.hp)
+	# 委託安排的 NPC：由房主那邊推進，兩邊都看得到
+	a.w.sync_allies()
+	b.w.sync_allies()
+	tick.call(40)
+	check("主線有老獵人，只有房主在推進", a.w.buddies.size() == 1 and b.w.buddies.is_empty())
+	var ha: PlayerActor = a.w.buddies[0].me
+	var crew := func(x: Dictionary) -> Array: return x.w.players.filter(func(q): return q.cid != "")
+	var l: Array = crew.call(b)
+	check("乙也看到老獵人", l.size() == 1 and l[0].who == "o_" and l[0].tag == "老獵人" and l[0].remote and l[0].pos.distance_to(ha.pos) < 0.5)
+	check("老獵人不算真人", b.n.count() == 2 and a.n.count() == 2)
+	# 敵人受到同伴的攻擊，兩邊一致
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	a.p.pos = at
+	b.p.pos = at + Vector2(2, -2)
+	a.p.warp()
+	b.p.warp()
+	for x in a.w.enemies:
+		if x.alive() and x.pos.x < Cave.X0:
+			x.pos = Vector2(60, -60)
+			x.home = x.pos
+	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 11), 0))
+	prey.max_hp = 900.0
+	prey.hp = 900.0
+	prey.target = a.p
+	prey.set_state("stalk")
+	a.w.buddies[0].follow_warp(at, 0.0)
+	var drew := false
+	for i in 300:
+		tick.call(1)
+		a.p.hp = 100.0
+		b.p.hp = 100.0
+		drew = drew or l[0].state == "draw"
+	var pb = b.w.enemy_by_id(prey.id)
+	check("乙看到老獵人拉弓", drew)
+	check("老獵人打到的傷兩邊一致", prey.hp < 900.0 and pb != null and absf(pb.hp - prey.hp) < 60.0, "%d / %d" % [prey.hp, pb.hp if pb != null else -1.0])
+	prey.hp = 0.0
+	prey.set_state("dead")
+	# 真人倒下，老獵人過去扶
+	b.p.pos = at + Vector2(6, -3)
+	b.p.warp()
+	tick.call(10)
+	b.p._damage(500.0, Vector2(0, 1), true)
+	a.p.pos = at + Vector2(-7, -5)
+	a.p.warp()
+	var up := -1
+	for i in 360:
+		tick.call(1)
+		if b.p.alive():
+			up = i
+			break
+	check("老獵人會去扶倒下的真人", up > 0 and b.p.pos.distance_to(at + Vector2(6, -3)) < 3.0, "%.1f 秒" % (up / 30.0))
+	size = JSON.stringify(a.n._state()).length()
+	check("加了 NPC 狀態仍不超過 4 KiB", size < 3600, "%d 位元組" % size)
+	# 真人坐滿就讓位
+	var c: Dictionary = add.call(2)
+	c.n.join("1234")
+	c.w.reset()
+	tick.call(40)
+	check("三個真人加老獵人剛好四人", a.w.players.size() == 4 and crew.call(a).size() == 1 and crew.call(c).size() == 1 and c.n.count() == 3)
+	var d: Dictionary = add.call(3)
+	d.n.join("1234")
+	d.w.reset()
+	tick.call(60)
+	check("第四個真人進來，老獵人讓位", crew.call(a).is_empty() and a.w.buddies.is_empty())
+	check("每個人看到的都是四個真人", W.all(func(x): return x.w.players.size() == 4 and x.n.count() == 4 and crew.call(x).is_empty()))
+	d.n.leave()
+	c.n.leave()
+	tick.call(40)
+	check("有人離開，老獵人就回來", crew.call(a).size() == 1 and crew.call(b).size() == 1)
 	# 房主離開，乙接手
 	a.n.leave()
 	tick.call(60)
 	check("房主離開後由乙接手", b.n.is_host() and b.n.count() == 1 and b.w.enemies.all(func(e): return not e.ghost))
+	check("老獵人改由乙推進，只有一個", b.w.buddies.size() == 1 and crew.call(b).size() == 1 and b.w.players.size() == 2)
 	print("RESULT 通過 %d 失敗 %d" % [ok, bad])
 	get_tree().quit(1 if bad else 0)

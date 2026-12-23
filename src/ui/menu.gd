@@ -6,6 +6,7 @@ signal closed
 signal request_fullscreen
 signal request_layout_edit
 signal request_title
+signal request_buddy(on: bool)
 
 var profile: PlayerProfile
 var tab := "bag"
@@ -163,13 +164,14 @@ func _settings() -> void:
 	_row([_button("方向：%s" % ("橫向" if s.landscape else "跟著手機"), func(): Game.set_setting("landscape", not s.landscape); _refresh()),
 		_button("全螢幕", func(): request_fullscreen.emit()),
 		_button("調整按鍵", func(): request_layout_edit.emit())])
-	_row([_button("單人時麥琪同行：%s" % ("是" if s.get("buddy", true) else "否"), func(): Game.set_setting("buddy", not s.get("buddy", true)); _refresh()),
+	_row([_button("單人時麥琪同行：%s" % ("是" if s.get("buddy", true) else "否"), func(): request_buddy.emit(not s.get("buddy", true)); _refresh()),
 		_button("回到標題", func(): request_title.emit())])
 	_body.add_child(_label("移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。", UiTheme.DIM))
 	_body.add_child(_label("戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。", UiTheme.DIM))
 	_body.add_child(_label("次元斬（了白）：按住專用鍵壓低身體蓄力，放開就斬開周圍整片範圍，收刀入鞘時一次結算傷害。蓄越久範圍越大。需要滿的劍勢，靠命中、完美格擋、看破與討伐累積；蓄力時翻滾可以取消。", UiTheme.DIM))
 	_body.add_child(_label("遠征：在公告欄接委託，到補給處買補給，出門後自己決定深入或折返。驗證部位要帶回守望屋才算數。武器、補給、戰利品都有重量，超過上限會跑得慢、翻滾更累。倒下會掉一半戰利品，用掉的補給不會補回來。", UiTheme.DIM))
+	_body.add_child(_label("同伴：按左側的指令鍵選一種。跟緊，只打靠近你的敵人；進攻，主動找附近的敵人，打完會自己回來；守住這裡，留在原地，你走太遠才會跟上。同伴倒下時靠過去就能扶起來。", UiTheme.DIM))
 	_body.add_child(_label("魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。", UiTheme.DIM))
-	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、E 魔眼、R 次元斬、H 繃帶、Q 換武器、Tab 背包。", UiTheme.DIM))
-	_body.add_child(_label("版本 %s" % Game.VERSION, UiTheme.DIM))
+	_body.add_child(_label("鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、E 魔眼、R 次元斬、H 繃帶、Q 換武器、1／2／3 指揮同伴、Tab 背包。", UiTheme.DIM))
+	_body.add_child(_label("版本 v%s" % Game.VERSION, UiTheme.DIM))
 	_row([_button("重置進度（等級、點數、技能、錢、裝備、委託歸零）", func(): Game.reset_progress(); _refresh())])

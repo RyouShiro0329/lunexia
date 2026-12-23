@@ -133,8 +133,9 @@ func think(dt: float) -> void:
 	poise = maxf(0.0, poise - dt * 9.0)
 	match state:
 		"sleep":
-			if has and d < 12.0:
-				_wake()
+			for p in world.players:      # 只有真人走近才會醒，免得同伴先跑進去，入口就封起來
+				if not p.bot and p.alive() and p.pos.distance_to(pos) < 12.0:
+					_wake()
 		"roar":
 			face(ty, 2.0, dt)
 			if t > 0.55 and not hit_done:

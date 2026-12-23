@@ -82,6 +82,7 @@ func accept(id: String) -> void:
 	world.renew()
 	world.banner("接下委託：" + def().name, 3.0)
 	Sfx.play("quest", 1.0, -3.0)
+	world.sync_allies()
 	save()
 
 ## 放棄目前的委託，沒有處罰
@@ -90,6 +91,7 @@ func abandon() -> void:
 	stage = 0
 	count = 0
 	world.renew()
+	world.sync_allies()
 	save()
 
 ## 交付：收走驗證部位、付報酬
@@ -113,6 +115,7 @@ func _turn_in() -> void:
 		stage = 0
 		count = 0
 		done = false
+		world.sync_allies()
 		save()
 	world.finished.emit(true)
 
@@ -353,37 +356,39 @@ func step(dt: float) -> void:
 		chest += dt
 		world.cave.open_chest(smoothstep(0.4, 1.1, chest))
 
-## 麥琪一路上的提醒，每句只說一次。台詞是暫定的，之後由作者改
+## 同伴一路上的提醒。什麼時候說寫在這裡，說什麼寫在 Companions
 func _chat(dt: float) -> void:
 	_warn_t -= dt
-	if world.buddies.is_empty() or not world.buddies[0].me.alive():
+	if world.buddies.is_empty():
 		return
-	var b = world.buddies[0]
 	var me = world.players[0]
 	var cave: bool = me.pos.x > Cave.X0
 	var out: bool = not Village.inside(me.pos, 1.0)
 	if stage == 0 and not cave and me.pos.y > Village.GATE_Z + 3.0:
-		b.say_once("boar", "味道不對。這裡的野豬，牙上都結了晶。")
+		world.remark("boar")
 	if contract != "" and out and Items.weight(me.profile.supplies()) == 0:
-		b.say_once("empty", "你什麼都沒帶。外面沒地方補，要不要先回去準備？")
+		world.remark("empty")
 	if contract != "" and not ready:
-		b.say_once("pack", "先去補給處。留點空位，不然東西搬不回來。")
+		world.remark("pack")
 	if me.state == "carve":
-		b.say_once("carve", "你剝，我看著四周。")
+		world.remark("carve")
 	if out and me.profile.over() > 0.0:
-		b.say_once("heavy", "你背太多了，跑不動。丟掉一些，或是回去賣。")
+		world.remark("heavy")
 	if contract != "source" and met() and out:
-		b.say_once("enough", "夠交差了。要再往裡面走，還是回去，你決定。")
+		world.remark("enough")
 	if not cave and me.pos.distance_to(Vector2(Forest.PX, Forest.PZ)) < 11.0 and me.y < 3.0:
-		b.say_once("wall", "藤蔓夠結實。推著牆走就能往上爬。")
+		world.remark("wall")
 	elif cave and me.pos.distance_to(Vector2(214, -6)) < 9.0:
-		b.say_once("crystal", "別碰那些石頭。粉塵吸多了，會變得跟牠們一樣。")
+		world.remark("crystal")
 	elif cave:
-		b.say_once("mine", "有風。裡面還有別的出口。")
+		world.remark("mine")
 	if world.boss != null and world.boss.phase == 2:
-		b.say_once("rain", "牠要叫了，看地上的圈！")
+		world.remark("rain")
 	if stage == 4:
-		b.say_once("dead", "……牠背上那些，原本也只是礦石。")
+		world.remark("dead")
 	if _warn_t <= 0.0 and me.alive() and me.hp < me.profile.max_hp() * 0.3 and me.profile.count("bandage") > 0:
 		_warn_t = 50.0
-		world.talk("麥琪", "退後，先包紮。")
+		for b in world.buddies:
+			if b.me.alive() and b.def.say.has("hurt"):
+				b.say("hurt")
+				break
