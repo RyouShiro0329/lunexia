@@ -42,4 +42,9 @@ mesh('crossbow',v,W,(0,0,0),(0,-.5,0)); thread('crossbow',(19,.4,.4),(.5,.8,8),(
 v=V(); v.box(-1,1,-1,1,-9,18,WD); v.box(-1,1,-4,-1,-10,-4,WD); v.box(-1,1,1,2,0,31,SD); v.box(-1,1,-1,1,2,6,BR); v.box(-1,1,2,3,6,9,c(0x6fe6ff,1)); v.box(-1,1,-1,2,14,15,BR); mesh('musket',v,W,(0,0,0),(0,-.5,0))
 v=V(); v.box(0,1,0,1,-10,8,WD); v.box(-1,2,0,1,-10,-7,c(0xe9e6de)); v.box(0,1,-1,2,-10,-7,c(0xa3283a)); v.box(0,1,0,1,8,11,ST); mesh('arrow',v,W,(0,0,0),(-.5,-.5,0))
 v=V(); v.box(0,1,0,1,-5,4,WD); v.box(-1,2,0,1,-5,-3,c(0x8d2033)); v.box(0,1,0,1,4,6,ST); mesh('bolt',v,W,(0,0,0),(-.5,-.5,0))
+v=V()                         # 長槍：握點在後手，前手沿著槍桿滑動
+v.box(0,1,0,1,-14,50,WD); v.box(-1,2,-1,2,-15,-13,SD); v.box(-1,2,-1,2,46,48,c(0xa3283a)); v.box(-1,2,-1,2,48,51,SD,1)
+for i,ww in enumerate([1,2,2,2,2,1,1,1,1,0,0]):
+    for x in range(-ww,ww+1): v.set(x,0,51+i,c(0xf4f7f9) if abs(x)==ww else (SD if x==0 else ST))
+mesh('spear',v,W,(0,0,0),(-.5,-.5,0))
 save('weapons.json'); print(len(P))

@@ -47,15 +47,15 @@ func _ready() -> void:
 	screen.add_child(ui)
 	view = PixelView.new()
 	ui.add_child(view)
-	world = GameWorld.new()
+	world = _make_world()
 	view.world.add_child(world)
 	player = world.add_player(Game.local_profile(), input)
-	hud = Hud.new()
+	hud = _make_hud()
 	hud.view = view
 	hud.world = world
 	hud.player = player
 	ui.add_child(hud)
-	touch = TouchControls.new()
+	touch = _make_touch()
 	touch.input = input
 	touch.cam = cam
 	touch.player = player
@@ -67,7 +67,7 @@ func _ready() -> void:
 	bag_btn.texture_pressed = Icons.get_icon("bag", UiTheme.YELLOW)
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
-	menu = Menu.new()
+	menu = _make_menu()
 	menu.closed.connect(_close_menu)
 	menu.request_fullscreen.connect(_fullscreen)
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
@@ -117,6 +117,19 @@ func _ready() -> void:
 			d.main = self
 			d.arg = a
 			add_child(d)
+
+# 招式試玩版（src/trial）換掉這四樣，其他沿用
+func _make_world() -> GameWorld:
+	return GameWorld.new()
+
+func _make_hud() -> Hud:
+	return Hud.new()
+
+func _make_touch() -> TouchControls:
+	return TouchControls.new()
+
+func _make_menu() -> Menu:
+	return Menu.new()
 
 ## 標題畫面真的畫出來幾格了，才算這份更新能用
 func _confirm_boot() -> void:

@@ -9,6 +9,7 @@
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
 - 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
+- 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
 - 改了 `tools/web/` 的聲音後，重算 Android 版的聲音檔：`node tools/sfx/render_bank.js`（需要 playwright 與 ffmpeg）。
 
 ## 發布
