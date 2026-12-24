@@ -202,7 +202,7 @@ func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 	if h.get("el", "") in ["fire", "gold"]:
 		world.fx.smoke(p, Vector3.UP, 6)
 	spray(p + Vector3(0, 0.3, 0), 18, 4.0, col)
-	world.add_shake(0.25 + 0.12 * h.r)
+	by.quake(0.25 + 0.12 * h.r)
 	Sfx.at("crash" if h.get("el", "") in ["earth", "water", "wind"] else "gun", p, 0.7, -3.0)
 	for e in world.enemies:
 		if e.alive() and e.pos.distance_to(Vector2(p.x, p.z)) < h.r + e.radius and absf(e.y - p.y) < 3.0:
@@ -751,12 +751,12 @@ func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> voi
 			world.fx.dust(g.x, g.z, 6 + int(4 * s), 0.6)
 			spray(g + Vector3(0, 0.2, 0), 6, 3.5, EL.earth, -9.0)
 			Sfx.at("crash", g, 1.2 - 0.25 * s, -4.0)
-			world.add_shake(0.2 + 0.2 * s)
+			o.by.quake(0.2 + 0.2 * s)
 		_:
 			world.fx.shock(g, o.h.get("hit_r", 1.0) * 1.1, vec(col[0]))
 			spray(g + Vector3(0, 0.3, 0), 8 + int(8 * s), 3.0 + s, col)
 			Sfx.at("gun", g, 1.1 - 0.2 * s, -9.0 + 3.0 * s)
-			world.add_shake(0.12 + 0.22 * s)
+			o.by.quake(0.12 + 0.22 * s)
 
 func _spikes() -> void:
 	var l: Array = _l.spike
@@ -777,7 +777,7 @@ func _spikes() -> void:
 			world.fx.dust(o.p.x, o.p.y, 4, 0.45)
 			spray(o.g + Vector3(0, 0.2, 0), 4, 3.0, col, -8.0)
 			Sfx.at("crash", o.g, 1.3, -8.0)
-			world.add_shake(0.18)
+			o.by.quake(0.18)
 			for e in world.enemies:
 				if e.alive() and e.pos.distance_to(o.p) < h.get("hit_r", 0.8) * o.s + e.radius and absf(e.y + e.hover * 0.6 - o.g.y) < 2.4 and not _shared(o, e):
 					_hurt(o, e, (e.pos - o.by.pos).normalized())
@@ -813,7 +813,7 @@ func _pillars(dt: float) -> void:
 		if not o.on:
 			o.on = true
 			world.fx.shock(o.g, h.r * 1.25, vec(col[0]))
-			world.add_shake(0.35)
+			o.by.quake(0.35)
 			Sfx.at("gun" if h.get("el", "fire") == "fire" else "crash", o.g, 0.75, -4.0)
 			spray(o.g + Vector3(0, 0.3, 0), 12, 5.0, col, -3.0)
 		if o.t > h.T:
@@ -938,7 +938,7 @@ func _walls(_dt: float) -> void:
 				o.rocks.append(r)
 				world.fx.dust(q.x, q.y, 5, 0.5)
 			Sfx.at("crash", Forest.ground(o.p.x, o.p.y), 0.9)
-			world.add_shake(0.35)
+			o.by.quake(0.35)
 		if o.t > h.T:
 			for r in o.rocks:
 				world.fx.dust(r.n.position.x, r.n.position.z, 5, 0.5)
@@ -1020,7 +1020,7 @@ func _rends(_dt: float) -> void:
 		if o.at > was:
 			world.fx.dust(tip.x, tip.y, 2, 0.5)
 			spray(Forest.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
-			world.add_shake(0.22)
+			o.by.quake(0.22)
 		for e in world.enemies:
 			if e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
 				o.hit.append(e)
