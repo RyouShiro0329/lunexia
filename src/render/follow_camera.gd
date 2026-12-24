@@ -2,9 +2,11 @@ class_name FollowCamera
 ## 第三人稱跟隨鏡頭。拖曳畫面轉向；移動時慢慢轉到行進方向；洞窟裡會避開岩壁與天花板。
 ## 手機上兩隻拇指常常都在忙，所以戰鬥時鏡頭會自己慢慢轉到看得見對手的方向（設定裡可以關）。
 
+const DIST := 5.6
+
 var yaw := 0.0
 var pitch := 0.28
-var dist := 5.6
+var dist := DIST
 var drag_t := 9.0
 var fov := 50.0
 var _target := Vector3.ZERO
@@ -13,9 +15,14 @@ var _cine := [1.18, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]      ## 大招運鏡：[注視
 var _foe = null                  ## 鏡頭正在照顧的敵人
 
 func drag(d: Vector2) -> void:
+	d *= Game.ratio("cam_speed")
 	yaw -= d.x * 0.011
-	pitch = clampf(pitch + d.y * 0.007, -0.30, 1.05)
+	pitch = clampf(pitch + d.y * (-0.007 if Game.settings.flip_y else 0.007), -0.30, 1.05)
 	drag_t = 0.0
+
+## 回到設定裡的遠近
+func refit() -> void:
+	dist = DIST * Game.ratio("cam_dist")
 
 func zoom(f: float) -> void:
 	dist = clampf(dist * f, 3.6, 9.5)
@@ -108,7 +115,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 	var cp := _target + dir * _d
 	if g.x <= Cave.X0:
 		cp.y = maxf(cp.y, Forest.height(cp.x, cp.z) + 0.4)
-	var sh := shake * shake * 0.85
+	var sh := shake * shake * 0.85 * Game.ratio("shake")
 	cam.position = cp + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), randf_range(-sh, sh))
 	cam.look_at(_target + Vector3(0, 0.12, 0) + Vector3(-cos(yw), 0, sin(yw)) * _cine[4])
 	cam.rotation.z += randf_range(-1.0, 1.0) * sh * 0.05 + deg_to_rad(_cine[6])

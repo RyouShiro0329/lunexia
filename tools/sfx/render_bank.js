@@ -39,7 +39,7 @@ const inPage = async ({ kind, name, RATE }) => {
     d.lp.fire.g.value = .22; const b = A._bus();
     for (let t = .1; t < len + x + 1; t += .04 + Math.random() * .35) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = d.buf.tick; s.playbackRate.value = 1.4 + Math.random() * 1.8; g.gain.value = .04 + .1 * Math.random(); s.connect(g); g.connect(b.amb); s.start(t); }
   } else {
-    A.volume(1, 0); A.mood(name); A._tick();
+    A.volume(1, 0, 1, 1); A.mood(name); A._tick();
     for (let t = .1; t < len + x + 1.8; t += .1) c.suspend(t).then(() => { A._tick(); c.resume(); });
   }
   const o = chans(await c.startRendering()), i0 = Math.round(1.5 * RATE), n = Math.round(len * RATE), m = Math.round(x * RATE);

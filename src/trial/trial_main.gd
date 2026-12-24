@@ -93,7 +93,7 @@ func _go(f: String) -> void:
 	view.fade(0.0)
 	cam.yaw = 0.0
 	cam.pitch = 0.26
-	cam.dist = 5.6
+	cam.refit()
 	cam.step(0.0, player, view.cam, 0.0, true)
 	touch.release_all()
 	touch.enabled = true

@@ -171,7 +171,7 @@ window.LunAudio = (() => {
   DEF.bow_draw = DEF.xbow_lock = DEF.xbow_load = DEF.tick; DEF.arrow_hit = DEF.thud;
 
   // ---------- 播放 ----------
-  let ctx = null, out, sfx, mus, amb, send, dryLP, noiseBuf, ready = false, rec = null;
+  let ctx = null, top, out, sfx, mus, amb, send, sfxS, musS, ambS, dryLP, noiseBuf, ready = false, rec = null;
   const buf = {}, raw = {};
   // 音效分批合成，不佔住載入畫面；真的來不及就在第一次出聲前補完
   const REC = typeof window !== 'undefined' && window.LunSfx || {}, recorded = new Set(Object.values(REC).flatMap((b) => Object.keys(b)));
@@ -221,9 +221,9 @@ window.LunAudio = (() => {
     for (const k in raw) toBuf(ctx, k);
     rec = loadRec(ctx);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .18;
-    out = gain(1, comp); comp.connect(ctx.destination);
+    top = gain(1, ctx.destination); out = gain(1, comp); comp.connect(top);
     sfx = gain(.8, out); mus = gain(0, out); amb = gain(.6, out);
-    const cv = ctx.createConvolver(); cv.buffer = impulse(2.4, 3200, .008); cv.connect(gain(.9, out)); send = gain(1, cv);
+    const cv = ctx.createConvolver(); cv.buffer = impulse(2.4, 3200, .008); cv.connect(gain(.9, out)); send = gain(1, cv); sfxS = gain(1, send); musS = gain(1, send); ambS = gain(1, send);      // 各類聲音送進殘響的量，跟著各自的音量
     const nb = ctx.createBuffer(2, SR * 4, SR); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = nz(); } noiseBuf = nb;
     makeInstruments(); makeAmbience(); ready = true;
   }
@@ -237,7 +237,7 @@ window.LunAudio = (() => {
     if (Array.isArray(b)) { let i = Math.random() * b.length | 0; if (b.length > 1 && i === turn[name]) i = (i + 1) % b.length; turn[name] = i; b = b[i]; }      // 同一種聲音輪流用不同的錄音
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(pitch, .3, 3);
     const g = gain(clamp(vol, 0, 2) * ((Array.isArray(buf[name]) ? REC_LV[name] : LEVEL[name]) || .75)), p = ctx.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1);
-    s.connect(g); g.connect(p); p.connect(sfx); const w = gain(Math.max(cave ? .30 : .05, (WET[name] || 0) * (Array.isArray(buf[name]) ? .35 : 1)), send); p.connect(w);
+    s.connect(g); g.connect(p); p.connect(sfx); const w = gain(Math.max(cave ? .30 : .05, (WET[name] || 0) * (Array.isArray(buf[name]) ? .35 : 1)), sfxS); p.connect(w);
     live[name] = { s, g };
     voices++; if (foot) feet++; s.onended = () => { voices--; if (foot) feet--; p.disconnect(); w.disconnect(); }; s.start();
   }
@@ -258,11 +258,11 @@ window.LunAudio = (() => {
     set(lp.wind.g, cave ? .10 : .16 + .14 * w, 1); set(lp.wind.f, cave ? 170 : 300 + 260 * w, 1); set(lp.leaves.g, cave ? 0 : .010 + .028 * w, 1); set(lp.drone.g, cave ? .55 : 0, 2);
     set(lp.water.g, near[0] * .34, .4); set(lp.wash.g, near[0] * .05, .4); set(lp.fire.g, near[1] * .22, .3);
     if (near[1] > .05 && t > crackT) { crackT = t + .04 + Math.random() * .35; const s = ctx.createBufferSource(); s.buffer = buf.tick; s.playbackRate.value = 1.4 + Math.random() * 1.8; s.connect(gain(near[1] * (.04 + .1 * Math.random()), amb)); s.start(); }
-    if (cave) { if (t > dripT) { dripT = t + 1.2 + Math.random() * 4; const o = ctx.createOscillator(), g = gain(0, null); const f = 900 + Math.random() * 1300; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + .05); g.gain.setValueAtTime(.05 + Math.random() * .05, t); g.gain.exponentialRampToValueAtTime(.0005, t + .09); const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - .8; o.connect(g); g.connect(p); p.connect(send); p.connect(amb); o.start(t); o.stop(t + .1); } }
+    if (cave) { if (t > dripT) { dripT = t + 1.2 + Math.random() * 4; const o = ctx.createOscillator(), g = gain(0, null); const f = 900 + Math.random() * 1300; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + .05); g.gain.setValueAtTime(.05 + Math.random() * .05, t); g.gain.exponentialRampToValueAtTime(.0005, t + .09); const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - .8; o.connect(g); g.connect(p); p.connect(ambS); p.connect(amb); o.start(t); o.stop(t + .1); } }
     else if (t > birdT && zone) { birdT = t + 2.5 + Math.random() * 7; bird(t); }
   }
   function bird(t) {
-    const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.8 - .9; const v = .012 + Math.random() * .02; p.connect(amb); p.connect(gain(.5, send));
+    const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.8 - .9; const v = .012 + Math.random() * .02; p.connect(amb); p.connect(gain(.5, ambS));
     const base = 2300 + Math.random() * 2200, n = 2 + (Math.random() * 5 | 0), kind = Math.random();
     for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), g = gain(0, p), a = t + i * (.09 + .07 * kind), d = .05 + .05 * kind; o.type = 'sine'; o.frequency.setValueAtTime(base * (1 + .12 * Math.sin(i * 2.1)), a); o.frequency.exponentialRampToValueAtTime(base * (kind > .5 ? 1.35 : .78), a + d); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v * 2, a + .012); g.gain.linearRampToValueAtTime(0, a + d); o.connect(g); o.start(a); o.stop(a + d + .02); }
   }
@@ -375,7 +375,7 @@ window.LunAudio = (() => {
     if (cur && cur.name === m) return;
     const now = ctx.currentTime, hot = m === 'battle' || m === 'boss';
     if (cur) { const o = cur; o.g.gain.cancelScheduledValues(now); o.g.gain.setTargetAtTime(0, now, hot ? .18 : .9); o.dead = now + (hot ? 1 : 4); setTimeout(() => o.g.disconnect(), hot ? 2500 : 6500); }
-    const S = SONG[m] || SONG.forest, g = gain(0, mus); g.gain.setTargetAtTime(S.vol, now, hot ? .05 : 1.0); g.connect(gain(hot ? .10 : .30, send));
+    const S = SONG[m] || SONG.forest, g = gain(0, mus); g.gain.setTargetAtTime(S.vol, now, hot ? .05 : 1.0); g.connect(gain(hot ? .10 : .30, musS));
     cur = { name: m, S, g, n: 0, t: now + (hot ? .05 : .3) };
   }
   function tick() {
@@ -383,12 +383,17 @@ window.LunAudio = (() => {
     const now = ctx.currentTime; if (cur && musicOn) { const s = 60 / cur.S.bpm / 4; if (cur.t < now - .4) cur.t = now + .05; while (cur.t < now + .28) { cur.S.step(cur.n % cur.S.len, cur.t, s, cur.g); cur.n++; cur.t += s; } }
     tickAmb();
   }
-  let pend = 'title', musicOn = true, vol = 1;
+  let pend = 'title', musicOn = true, vols = [1, 1, 1, 1], dk = 1;
   // 大招時壓低配樂與環境音
-  function duck(v) { if (!ready) return; const q = v < .05 ? .03 : v < 1 ? .15 : .5; set(mus.gain, musicOn ? Math.max(v, .0) : 0, q); set(amb.gain, .6 * Math.max(v, .05), q); }
-  function volume(v, m) { vol = v; musicOn = m > 0; if (ready) { set(out.gain, v, .05); set(mus.gain, m > 0 ? 1 : 0, .2); } }
+  function duck(v) { dk = v; if (!ready) return; level(v < .05 ? .03 : v < 1 ? .15 : .5); }
+  function level(q) { set(mus.gain, vols[1] * dk, q); set(amb.gain, .6 * vols[3] * Math.max(dk, .05), q); }
+  // 設定裡的音量：全部、配樂、音效、環境音
+  function volume(v, m, s, a) {
+    vols = [v, m, s, a]; musicOn = m > 0; if (!ready) return;
+    set(top.gain, v, .05); set(sfx.gain, .8 * s, .05); set(sfxS.gain, s, .05); set(musS.gain, m, .05); set(ambS.gain, a, .05); level(.05);
+  }
   function wake() {
-    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; init(new A({ latencyHint: 'interactive' })); volume(vol, musicOn ? 1 : 0); timer = setInterval(tick, 70); const p = pend; pend = null; mood(p); }
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; init(new A({ latencyHint: 'interactive' })); volume(...vols); timer = setInterval(tick, 70); const p = pend; pend = null; mood(p); }
     if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
   }
   if (typeof document !== 'undefined') {

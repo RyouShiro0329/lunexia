@@ -115,6 +115,8 @@
 
 Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/audio/bank.*`。那是用 `tools/sfx/render_bank.js` 把同一套瀏覽器聲音離線算出來的，所以兩邊聽起來一樣。**改了 `audio.js`、`sfx.js` 或 `sfx/*.mp3` 之後要重跑一次**，否則 Android 版還是舊聲音。網頁版不打包這個檔案。
 
+音量設定走 `Sfx.refresh()`，兩種輸出的 `volume(全部, 配樂, 音效, 環境音)` 參數相同，改一邊要改另一邊。殘響也照各自的音量送，不然配樂關掉了還聽得到餘音。
+
 次元斬連斬的 13 個聲音對準 `src/combat/rift.gd` 的彎月斬光；改 `LINES` 或出刀時間時，`mix.py` 的 `ARC` 要一起改。`IAI_SEAT` 是入鞘的「喀」，`IAI_CLICK` 才是碎裂與結算。
 
 ## 手機效能
@@ -149,6 +151,11 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 - 瓶頸通常是每格的 WebGL 呼叫數，不只是畫面大小。`tools/web/gl.js` 把引擎重複設定的狀態記下來，真正要畫時才送出差異，每格從約一萬次降到約兩千六百次。網址加 `?rawgl` 可以關掉比對。改這個檔案之後一定要重新驗證狀態是否與 GPU 一致。
 - 介面一律用 `UiPaint` 畫，不要用 `draw_circle`、`draw_arc`、`draw_colored_polygon`：那些會每格重建頂點緩衝區。
 - 觸控按鍵只有內容改變才重畫（`TouchControls._refresh`）。
+
+## 設定
+- 預設值、滑桿範圍都在 `Game.DEFAULTS` 與 `Game.RANGES`。開關類用 `Game.set_setting`（會重排版面）；滑桿用 `Game.tune`，只發 `tuned`，拖動時才不會每格重建選單。讀百分比一律用 `Game.ratio`，存檔裡超出範圍的值會收回來。
+- 鍵盤一律問 `KeyMap`，不要直接寫死 `KEY_*`。
+- 觸控按鍵的排法存在 `layout`，記的是畫面比例；`TouchControls._store_all` 負責不讓按鍵超出畫面。
 
 ## 存檔
 - `Game.save_all()` 寫兩份：引擎的 `user://save.json`，以及瀏覽器的 `LunSave`（立即寫入）。試玩頁與測試頁的紀錄名稱不同（`LunSave.slot()`），兩份都分開存。讀取時用 `at` 較新的那份。引擎那份要排隊幾秒才真正落地，手機把遊戲關掉時會來不及，所以不能只靠它。

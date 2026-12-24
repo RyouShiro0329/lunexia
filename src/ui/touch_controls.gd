@@ -37,7 +37,15 @@ var _touch := {}                 ## 觸控編號 -> 用途
 var _fs := 12
 var _area := Vector2.ZERO
 var _sel := ""
-var _bar: HBoxContainer
+var _bar: PanelContainer         ## 調整按鍵時上方那一排
+var _hint: Label
+var _size: HSlider
+var _swap_btn: Button
+var _quiet := false              ## 正在把滑桿擺到選到的鍵的大小，不是玩家在拖
+var _swap := false               ## 等玩家點要對調的另一顆
+var _grab := Vector2.ZERO        ## 手指按在鍵的哪裡，拖的時候不會跳一下
+var _undo := []                  ## 開始調整前的 [排法, 濃淡]，取消時放回去
+var _keys: Control               ## 所有按鍵畫在這一層，濃淡一起調
 var _pen: UiPaint
 var _over: Control
 var _top: UiPaint
@@ -48,15 +56,32 @@ var _open := 0.0                 ## 指令選單還開著幾秒
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pen = UiPaint.new(self)
+	_keys = Control.new()
+	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_keys)
+	_pen = UiPaint.new(_keys)
 	_over = Control.new()
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_over)
+	_keys.add_child(_over)
 	_top = UiPaint.new(_over)
+	_fade("key_alpha")
+	Game.tuned.connect(_fade)
+
+func _fade(k: String) -> void:
+	if k == "key_alpha":
+		_keys.modulate.a = Game.ratio(k)
 
 func layout(area: Vector2, fs: int) -> void:
 	_fs = fs
 	_area = area
+	_place()
+	if editing:
+		_build_bar()
+
+## 算出每顆鍵的位置：先照預設，再套用玩家自訂的
+func _place() -> void:
+	var area := _area
+	var fs := _fs
 	_a = minf(minf(area.x, area.y) / 420.0, maxf(area.x, area.y) / 746.0)      # 平板與摺疊機接近正方形，照短邊算會太大
 	_stick_c = Vector2(96 * _a, area.y - 96 * _a)
 	_stick_r = 62 * _a
@@ -68,7 +93,6 @@ func layout(area: Vector2, fs: int) -> void:
 			continue
 		var e: Array = TALL[k] if tall and TALL.has(k) else BASE[k]
 		_btn[k] = {"c": Vector2(area.x - e[0] * a if e[0] > 0 else -e[0] * a, area.y - e[1] * a), "r": BASE[k][2] * a}
-	# 套用玩家自訂的位置與大小
 	for k in ["stick"] + _btn.keys():
 		var v := _placed(k)
 		if v.is_empty():
@@ -76,36 +100,90 @@ func layout(area: Vector2, fs: int) -> void:
 		var c := Vector2(v[0] * area.x, v[1] * area.y)
 		if k == "stick":
 			_stick_c = c
-			_stick_r = 62 * _a * v[2]
+			_stick_r = 62 * _a * _scale_of(k)
 		else:
 			_btn[k].c = c
-			_btn[k].r *= v[2]
+			_btn[k].r *= _scale_of(k)
 	gap = area.x / 2
 	for b in _btn.keys().filter(func(k): return k != "use").map(func(k): return _btn[k]) + [{"c": _stick_c, "r": _stick_r}]:
 		if b.c.y + b.r > area.y - 95 * fs / 12.0:
 			gap = minf(gap, absf(b.c.x - area.x / 2) - b.r)
 	gap -= 12 * fs / 12.0
-	if editing:
-		_build_bar()
 	_sig = []
 
-# ---------- 調整按鍵位置 ----------
+# ---------- 調整按鍵 ----------
+const NAMES := {"stick": "搖桿", "attack": "攻擊", "block": "格擋", "roll": "翻滾", "jump": "跳躍", "s1": "招式一", "s2": "招式二", "s3": "招式三", "s4": "招式四",
+	"core": "核心技能", "off": "副手", "use": "剝取", "order": "指令", "item": "繃帶", "eye": "魔眼"}
+const SMALL := 0.6               ## 按鍵大小可以調的倍率
+const LARGE := 1.8
+
 func start_edit() -> void:
 	editing = true
 	_sel = "attack"
+	_swap = false
+	_undo = [Game.settings.layout.duplicate(true), int(Game.settings.key_alpha)]
 	release_all()
 	_build_bar()
 
 func _build_bar() -> void:
 	if _bar != null:
 		_bar.queue_free()
-	_bar = HBoxContainer.new()
-	_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_bar.position.y = 8 * _fs / 12.0
-	for e in [["縮小", func(): _scale_sel(0.9)], ["放大", func(): _scale_sel(1.1)], ["全部重設", _reset_layout], ["完成", _finish_edit]]:
-		_bar.add_child(UiTheme.button(e[0], _fs, e[1], true, 5.0))
+	var tall := _area.x < _area.y
+	var u := _fs / 12.0
+	_bar = PanelContainer.new()
+	_bar.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.BG, 0.92), UiTheme.FINE, int(u), int(5 * u)))
+	var v := VBoxContainer.new()
+	_bar.add_child(v)
+	_hint = UiTheme.label("", UiTheme.LIT, false)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_hint)
+	var g := GridContainer.new()
+	g.columns = 1 if tall else 2
+	g.add_theme_constant_override("h_separation", int(14 * u))
+	v.add_child(g)
+	_size = UiTheme.slider(_fs, SMALL * 100, LARGE * 100, 100, _resize)
+	g.add_child(UiTheme.slide_row("大小", _fs, _size, 3.0))
+	g.add_child(UiTheme.slide_row("濃淡", _fs, UiTheme.slider(_fs, Game.RANGES.key_alpha[0], Game.RANGES.key_alpha[1], Game.settings.key_alpha, func(n): Game.tune("key_alpha", n)), 3.0))
+	var b := GridContainer.new()
+	b.columns = 3 if tall else 6
+	v.add_child(b)
+	_swap_btn = UiTheme.choice("對調", _fs, _swap, _ask_swap)
+	b.add_child(_swap_btn)
+	for e in [["左右相反", _mirror], ["還原這顆", _reset_one], ["全部重設", _reset_layout], ["取消", _cancel_edit], ["完成", _finish_edit]]:
+		b.add_child(UiTheme.button(e[0], _fs, e[1]))
+	for k in b.get_children():
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_bar)
+	var w := minf(_area.x - 16 * u, 44.0 * _fs)
+	_bar.custom_minimum_size.x = w
+	_bar.reset_size()
+	_bar.position = Vector2((_area.x - w) / 2, 6 * u)
+	_show_sel()
+
+## 選到的鍵變了、或位置變了：更新說明和大小滑桿
+func _show_sel() -> void:
+	if _bar == null:
+		return
+	_quiet = true
+	_size.value = _scale_of(_sel) * 100.0
+	_quiet = false
+	_swap_btn.button_pressed = _swap
+	var say := "選到：%s。拖曳可以移動" % NAMES[_sel]
+	if _swap:
+		say = "點另一顆鍵，和「%s」交換位置" % NAMES[_sel]
+	elif not _clash().is_empty():
+		say = "紅圈的鍵疊在一起，會按錯"
+	_hint.text = say
+
+## 疊在一起的鍵
+func _clash() -> Array:
+	var l: Array = []
+	var all: Array = ["stick"] + _btn.keys()
+	for i in all.size():
+		for j in i:
+			if _center_of(all[i]).distance_to(_center_of(all[j])) < (_radius_of(all[i]) + _radius_of(all[j])) * 0.94:
+				l.append_array([all[i], all[j]])
+	return l
 
 ## 直拿和橫拿的按鍵分開記，不然轉個方向會互相壓到
 func _side(k: String) -> String:
@@ -117,28 +195,76 @@ func _placed(k: String) -> Array:
 	return v if v is Array and v.size() == 3 and v.all(func(n): return n is float or n is int) else []
 
 func _store(k: String, c: Vector2, scale: float) -> void:
+	_store_all({k: [c, scale]})
+
+## 名稱 -> [圓心, 倍率]。整顆都要留在畫面裡，也不能躲到上方那排按鈕底下
+func _store_all(to: Dictionary) -> void:
 	var d: Dictionary = Game.settings.layout.duplicate(true)
-	d[_side(k)] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
+	for k in to:
+		var f := clampf(to[k][1], SMALL, LARGE)
+		var edge := Vector2.ONE * _radius_of(k) / _scale_of(k) * f
+		var c: Vector2 = to[k][0].clamp(edge, _area - edge)
+		if _bar != null and _bar.get_rect().grow(edge.x).has_point(c):
+			c.y = _bar.get_rect().end.y + edge.x
+		d[_side(k)] = [c.x / _area.x, c.y / _area.y, f]
 	Game.settings.layout = d
-	layout(_area, _fs)
+	_place()
+	_show_sel()
 
 func _scale_of(k: String) -> float:
 	var v := _placed(k)
-	return 1.0 if v.is_empty() else float(v[2])
+	return 1.0 if v.is_empty() else clampf(v[2], SMALL, LARGE)
 
 func _center_of(k: String) -> Vector2:
 	return _stick_c if k == "stick" else _btn[k].c
 
-func _scale_sel(f: float) -> void:
-	if _sel != "":
-		_store(_sel, _center_of(_sel), _scale_of(_sel) * f)
+func _radius_of(k: String) -> float:
+	return _stick_r if k == "stick" else _btn[k].r
 
-func _reset_layout() -> void:
-	var d: Dictionary = Game.settings.layout.duplicate(true)
+func _resize(n: int) -> void:
+	if not _quiet:
+		_store(_sel, _center_of(_sel), n / 100.0)
+
+func _ask_swap() -> void:
+	_swap = not _swap and _sel != "stick"      # 搖桿比按鍵大得多，換過去一定會疊到
+	_show_sel()
+
+## 兩顆鍵交換位置，大小也跟著位置走，整體的排法不變
+func _swap_with(k: String) -> void:
+	var a := _sel
+	var ra := _radius_of(a)
+	var rb := _radius_of(k)
+	_swap = false
+	_store_all({a: [_center_of(k), rb / (ra / _scale_of(a))], k: [_center_of(a), ra / (rb / _scale_of(k))]})
+
+## 左右對翻，給慣用左手的人
+func _mirror() -> void:
+	var to := {}
 	for k in ["stick"] + _btn.keys():
+		var c := _center_of(k)
+		to[k] = [Vector2(_area.x - c.x, c.y), _scale_of(k)]
+	_store_all(to)
+
+func _forget(keys: Array) -> void:
+	var d: Dictionary = Game.settings.layout.duplicate(true)
+	for k in keys:
 		d.erase(_side(k))
 	Game.settings.layout = d
-	layout(_area, _fs)
+	_swap = false
+	_place()
+	_show_sel()
+
+func _reset_one() -> void:
+	_forget([_sel])
+
+func _reset_layout() -> void:
+	_forget(["stick"] + _btn.keys())
+
+func _cancel_edit() -> void:
+	Game.settings.layout = _undo[0]
+	Game.tune("key_alpha", _undo[1])
+	_place()
+	_finish_edit()
 
 func _finish_edit() -> void:
 	editing = false
@@ -152,19 +278,25 @@ func _edit_pointer(id: int, pressed: bool, p: Vector2) -> void:
 	if not pressed:
 		_touch.erase(id)
 		return
-	if p.y < _fs * 4.0:      # 上方那排按鈕交給按鈕自己處理
+	if _bar.get_rect().has_point(p) or not _touch.is_empty():      # 上方的按鈕自己處理；一次只拖一顆
 		return
 	var best := ""
 	var bd := 1e9
 	for k in ["stick"] + _btn.keys():
 		var d := p.distance_to(_center_of(k))
-		var r: float = _stick_r if k == "stick" else _btn[k].r
-		if d < r * 1.3 and d < bd:
+		if d < _radius_of(k) * 1.3 and d < bd:
 			bd = d
 			best = k
-	if best != "":
-		_sel = best
-		_touch[id] = "edit"
+	if best == "":
+		return
+	if _swap:
+		if best != "stick" and best != _sel:
+			_swap_with(best)
+		return
+	_sel = best
+	_grab = _center_of(best) - p
+	_touch[id] = "edit"
+	_show_sel()
 
 # ---------- 輸入 ----------
 func _input(ev: InputEvent) -> void:
@@ -174,11 +306,11 @@ func _input(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch:
 			_edit_pointer(ev.index, ev.pressed, _local(ev.position))
 		elif ev is InputEventScreenDrag and _touch.get(ev.index, "") == "edit":
-			_store(_sel, _local(ev.position), _scale_of(_sel))
+			_store(_sel, _local(ev.position) + _grab, _scale_of(_sel))
 		elif ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION and ev.button_index == MOUSE_BUTTON_LEFT:
 			_edit_pointer(MOUSE_ID, ev.pressed, _local(ev.position))
 		elif ev is InputEventMouseMotion and ev.device != InputEvent.DEVICE_ID_EMULATION and _touch.get(MOUSE_ID, "") == "edit":
-			_store(_sel, _local(ev.position), _scale_of(_sel))
+			_store(_sel, _local(ev.position) + _grab, _scale_of(_sel))
 		return
 	if ev is InputEventScreenTouch:
 		_pointer(ev.index, ev.pressed, _local(ev.position))
@@ -199,15 +331,12 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventKey and not ev.echo:
 		_key(ev.keycode, ev.pressed)
 
-const KEYS := {KEY_J: "attack", KEY_K: "block", KEY_R: "core", KEY_SPACE: "jump", KEY_SHIFT: "roll", KEY_E: "eye", KEY_H: "item", KEY_F: "use", KEY_Q: "off",
-	KEY_1: "s1", KEY_2: "s2", KEY_3: "s3", KEY_4: "s4"}
-
 func _key(code: int, pressed: bool) -> void:
-	var at := [KEY_Z, KEY_X, KEY_C].find(code)
+	var k := KeyMap.find(code)
+	var at := ["follow", "advance", "hold"].find(k)
 	if at >= 0 and pressed and _crew():
 		ordered.emit(ORDERS.keys()[at])
-	var k: String = KEYS.get(code, "")
-	if k == "" or k in skip:
+	if not BASE.has(k) or k in skip:
 		return
 	if pressed:
 		_press(k)
@@ -323,7 +452,8 @@ func _process(dt: float) -> void:
 	if input == null:
 		return
 	_open = maxf(0.0, _open - dt) if _crew() else 0.0
-	var kb := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_W)) - float(Input.is_key_pressed(KEY_S)))
+	var held := func(id: String) -> float: return float(Input.is_key_pressed(KeyMap.code(id)))
+	var kb := Vector2(held.call("right") - held.call("left"), held.call("up") - held.call("down"))
 	var v := Vector2(_stick_v.x, -_stick_v.y)
 	if kb != Vector2.ZERO:
 		v = kb.normalized()
@@ -367,10 +497,8 @@ func _paint() -> void:
 	if editing:
 		if _sel == "stick":
 			pen.ring(_stick_c, _stick_r + 4 * a, 2 * a, UiTheme.LIT)
-		var hint := "拖曳按鍵調整位置，點選後可放大縮小"
-		var hw := UiPaint.width(hint, _fs)
-		pen.rect(Rect2(_area.x / 2 - hw / 2 - _fs * 0.4, _fs * 4.3, hw + _fs * 0.8, _fs * 1.5), Color(DARK, 0.9))
-		pen.text(Vector2(_area.x / 2 - hw / 2, _fs * 5.4), hint, _fs, UiTheme.LIT, false, 1.0, Color.TRANSPARENT)
+		for k in _clash():
+			pen.ring(_center_of(k), _radius_of(k) + 7 * a, 2.5 * a, UiTheme.RED)
 	var wave := fmod(Time.get_ticks_msec() * 0.001, 1.2) / 1.2
 	for k in marks:
 		if k == "stick" or _btn.has(k):
