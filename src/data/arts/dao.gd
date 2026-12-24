@@ -61,7 +61,7 @@ const ARTS := {
 		{"anim": "up", "dur": 0.62, "a0": 0.2, "a1": 0.34, "dmg": 34, "reach": 2.2, "arc": 1.0, "lunge": 4.0, "lift": 6.2, "x3": {"arc": 2.6, "reach": 2.8}}]},
 	"step": {"cd": 4.0, "st": 10, "tag": "dash", "t3": "衝得更遠：六公尺半", "seq": [
 		{"pose": "dash", "dur": 0.24, "cancel": 0.15, "through": true, "inv": [0.0, 0.26], "ev": [
-			[0.0, "dash", {"d": 4.6, "T": 0.14, "to": "stick", "x3": {"d": 6.6}, "xx": {"cut": {"dmg": 34}, "el": "moon"}}], [0.06, "slash", {"r": 2.2}, "x"], [0.06, "sfx", ["cut", 1.3, -4.0], "x"]]}]},
+			[0.0, "dash", {"d": 4.6, "T": 0.14, "to": "stick", "x3": {"d": 6.6}, "xx": {"cut": {"dmg": 34}, "el": "steel"}}], [0.06, "slash", {"r": 2.2}, "x"], [0.06, "sfx", ["cut", 1.3, -4.0], "x"]]}]},
 	"hard": {"cd": 12.0, "st": 8, "tag": "", "t3": "延長到四秒", "seq": [
 		{"pose": "tense", "dur": 0.34, "cancel": 0.2, "ev": [[0.1, "buff", {"k": "hard", "T": 2.6, "x3": {"T": 4.2}}], [0.1, "shock", {"r": 1.4}], [0.1, "sfx", ["block", 0.7]]]}]},
 	# ---------- 居合士 ----------
@@ -78,8 +78,8 @@ const ARTS := {
 		{"pose": "noto", "dur": 1.2, "cancel": 0.85, "gloom": 0.6, "inv": [0.0, 0.8], "ev": [[0.05, "sfx", ["iai_slide"]], [0.55, "sfx", ["iai_click"]], [0.62, "line", {"w": 2.0, "dmg": 330, "heavy": true, "stun": 2.2}], [0.62, "sfx", ["iai_break", 1.0, -3.0]], [0.62, "shake", {"k": 0.9}]]}]},
 	"d-ring": {"cd": 8.0, "st": 16, "tag": "iai spin", "t3": "圈更大，並讓敵人流血", "seq": [
 		{"pose": "stance", "sheathed": true, "dur": 0.24, "ev": [[0.0, "sfx", ["iai_slide", 1.2, -7.0]]]},
-		{"anim": "l3", "dur": 0.72, "a0": 0.1, "a1": 0.28, "dmg": 68, "reach": 3.0, "arc": 3.2, "lunge": 1.0, "heavy": true, "glow": "moon", "x3": {"reach": 4.0, "bleed": 4.0},
-			"ev": [[0.1, "slash", {"r": 3.0, "tilt": 0.05, "a": 0.6, "el": "moon"}], [0.14, "slash", {"r": 3.0, "tilt": 0.05, "a": 2.7, "el": "moon"}], [0.18, "slash", {"r": 3.0, "tilt": 0.05, "a": 4.8, "el": "moon"}], [0.12, "sfx", ["iai_go", 1.3, -6.0]]]}]},
+		{"anim": "l3", "dur": 0.72, "a0": 0.1, "a1": 0.28, "dmg": 68, "reach": 3.0, "arc": 3.2, "lunge": 1.0, "heavy": true, "glow": "steel", "x3": {"reach": 4.0, "bleed": 4.0},
+			"ev": [[0.1, "slash", {"r": 3.0, "tilt": 0.05, "a": 0.6, "el": "steel"}], [0.14, "slash", {"r": 3.0, "tilt": 0.05, "a": 2.7, "el": "steel"}], [0.18, "slash", {"r": 3.0, "tilt": 0.05, "a": 4.8, "el": "steel"}], [0.12, "sfx", ["iai_go", 1.3, -6.0]]]}]},
 	"tendon": {"cd": 9.0, "st": 12, "tag": "", "t3": "緩慢延長到七秒", "seq": [
 		{"anim": "sweep", "low": true, "dur": 0.72, "a0": 0.26, "a1": 0.4, "dmg": 58, "reach": 2.4, "arc": 1.6, "lunge": 3.5, "slow": 4.0, "skull": 1.0, "x3": {"slow": 7.0, "reach": 2.9}}]},
 	"d-swallow": {"cd": 7.0, "st": 16, "tag": "iai", "t3": "再接第三刀橫斬", "seq": [

@@ -44,6 +44,7 @@
 - 特效與命中判定（`src/combat/art_fx.gd`）由 `world.fxs` 推進。連線時每個人只有自己放的招會造成傷害，別人的招只播畫面。
 - 異常狀態（`src/combat/ailments.gd`）：緩慢、定身、燃燒、流血、破甲、標記、浮空、暈眩、擊退。連線時由房主生效。
 - 斬擊的氣流與爆焰另外畫（`src/combat/brush_mesh.gd` 只排帶子的形狀，圖案由 `slash.gdshader`、`blaze.gdshader` 即時算），邊緣是柔的，不用網點。
+- 命中、火花、火焰、震波與焦痕（`src/combat/flare.gd`）全部併成一個網格；刀光（`trail.gd`）、月牙與月亮（`ArtFx.pm`）用同一個 `flare.gdshader`，以 `UV2.y` 的整數分種類。月色的層次在 `shaders/moonlight.gdshaderinc`，只對 `Reap.GLOW` 這個顏色生效，兩邊要一起改。命中光會往鏡頭拉近並等比縮小，才不會被主角擋住。
 - 發光的圖形用 `glow.gdshader`：比玩家更靠近鏡頭的部分會淡掉，大招才不會蓋住自己。
 - 副手（`Arts.OFFS`）：盾、單手劍、短劍，或什麼都不拿。副手鍵做一個動作就回到主武器，`Arts.BUTT` 是沒拿副手時的動作。雙手武器不能帶副手。換副手時格子裡的招留著，和副手合不來的變暗、按了會說原因（`Growth.clash`）。
 - 被動的效果寫成 `["vs", "slow|root", 2.5]` 這種格式，直線是「或」：兩種狀態都中也只加一次。

@@ -10,7 +10,7 @@ extends RefCounted
 const RIM := 0.05                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
 const HIGH := 0.9                ## 斬在離地多高的地方
 const BLAZE := [Color("ff9d3a"), Color("ffe79a")]      ## 光刃剛炸起來的顏色：火光、刃緣
-const GLOW := Color("46c4f4")    ## 月色的氣流
+const GLOW := Color("66bcfa")    ## 月色的氣流。刀光的層次在 shaders/moonlight.gdshaderinc，改這裡要一起改
 const EDDY := Color("ffe28a")    ## 腳邊跟著捲起來的氣流
 
 var fx: ArtFx

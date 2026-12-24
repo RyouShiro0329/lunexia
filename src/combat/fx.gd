@@ -15,19 +15,13 @@ var _p: Array = []
 var _mm := MultiMesh.new()
 var _dm := MultiMesh.new()
 var _dn := 0
-var _bursts: Array = []
-var _bi := 0
-var _rings: Array = []           ## 震波圈
-var _ri := 0
 var _after: Array = []           ## 殘影
 var _amb := 0.0
-const SILVER := Vector3(0.52, 0.55, 0.61)
-var _cool := 0.0
-var _tone := SILVER              ## 星芒與刀痕改成什麼顏色（_cool 是 1 時）
 var _torches: Array = []
-var _stars := [ModelLib.tex("star0"), ModelLib.tex("star1"), ModelLib.tex("star2")]
+var flare := Flare.new(self)     ## 命中、火花、火焰、震波
 
 func _init() -> void:
+	add_child(flare)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/particle.gdshader")
 	for i in 2:
@@ -47,71 +41,17 @@ func _init() -> void:
 		n.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400))
 		add_child(n)
 
-	for i in 16:      # 打擊特效池：前 6 個星芒，其餘是刀痕
-		var b := MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = Vector2.ONE
-		b.mesh = qm
-		var bm := ShaderMaterial.new()
-		bm.shader = preload("res://shaders/burst.gdshader")
-		bm.set_shader_parameter("slash", i >= 6)
-		bm.render_priority = 2 if i >= 6 else 1
-		b.material_override = bm
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b.visible = false
-		add_child(b)
-		_bursts.append({"n": b, "m": bm, "t": 9.0, "s": 1.0, "r": 0.0, "p": Vector3.ZERO})
-
-	for i in 5:
-		var m := GroundRing.new()
-		add_child(m)
-		_rings.append({"n": m, "t": 9.0})
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cave_props.json"))
 	for q in d.torches:
 		_torches.append(Vector3(q[0], q[1], q[2]))
 
-## 命中瞬間的星芒與刀痕
-func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false, el: String = "") -> void:      ## cool：次元斬用的銀白色；el 是 moon 時用月光的藍
-	_cool = 1.0 if cool or el == "moon" else 0.0
-	_tone = Vector3(0.34, 0.52, 0.95) if el == "moon" else SILVER
-	_bi += 1
-	_fire(_bi % 6, p, 2.6 if heavy else 1.7, randf() * TAU)
-	if slash:
-		var a := randf_range(0.7, 1.2) * (1.0 if randf() < 0.5 else -1.0)
-		for j in (3 if heavy else 2):
-			_fire(6 + (_bi * 3 + j) % 10, p + cam_basis.x * (j - 0.5) * 0.35, randf_range(2.2, 2.8) * (1.25 if heavy else 1.0), a)
+## 命中瞬間的閃光、切口與火花。cool：次元斬用的銀白色；el：招式的屬性，決定顏色
+func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false, el: String = "") -> void:
+	flare.impact(p, heavy, slash, cool, el)
 
 ## 刀鐔的一點寒光
 func gleam(p: Vector3) -> void:
-	_cool = 1.0
-	_tone = SILVER
-	_bi += 1
-	_fire(_bi % 6, p, 0.9, 0.4)
-
-func _fire(i: int, p: Vector3, s: float, r: float) -> void:
-	var o: Dictionary = _bursts[i]
-	o.m.set_shader_parameter("cool", _cool)
-	o.m.set_shader_parameter("tone", _tone)
-	o.t = 0.0
-	o.p = p
-	o.s = s
-	o.r = r
-
-func step_bursts(dt: float) -> void:
-	for i in _bursts.size():
-		var o: Dictionary = _bursts[i]
-		var life := 0.2 if i < 6 else 0.17
-		o.t += dt
-		o.n.visible = o.t < life
-		if o.t >= life:
-			continue
-		var u: float = o.t / life
-		if i < 6:
-			o.m.set_shader_parameter("tex", _stars[mini(2, int(u * 3.0))])
-		else:
-			o.m.set_shader_parameter("u", u)
-		var sz := Vector3(o.s, o.s if i < 6 else 0.34, 1.0)
-		o.n.global_transform = Transform3D(cam_basis * Basis(Vector3.BACK, o.r) * Basis.from_scale(sz), o.p)
+	flare.puff(p + cam_basis.z * 0.3, Vector3.ZERO, 0.5, 0.95, 0.24, 0.0, 1.0, 3, Flare.SILVER)
 
 ## 礦坑裡的塵土要跟著環境變暗
 static func lit(col: Color, x: float, z: float) -> Color:
@@ -123,14 +63,7 @@ static func lit(col: Color, x: float, z: float) -> Color:
 
 ## 貼地往外擴的震波圈
 func shock(p: Vector3, radius: float, col: Vector3 = Vector3(1.0, 0.93, 0.78)) -> void:
-	_ri = (_ri + 1) % _rings.size()
-	var r: Dictionary = _rings[_ri]
-	r.t = 0.0
-	r.n.show_at(Vector3(p.x, Forest.height(p.x, p.z), p.z), radius, 1, col)
-	for i in int(6 + radius * 2.0):
-		var a := randf() * TAU
-		var s := randf_range(0.6, 1.0) * radius
-		add(p + Vector3(cos(a) * 0.3, 0.15, sin(a) * 0.3), Vector3(cos(a) * s * 2.4, randf_range(0.6, 2.0), sin(a) * s * 2.4), randf_range(0.18, 0.4), randf_range(0.35, 0.7), lit(Color(DUST, 0.8), p.x, p.z), 0.0, 3.4, 1.4)
+	flare.ring(p, radius, Color(col.x, col.y, col.z))
 
 func leaf_puff(p: Vector3, n: int) -> void:
 	for i in n:
@@ -197,6 +130,7 @@ func clear() -> void:
 		o.n.queue_free()
 	_after.clear()
 	_p.clear()
+	flare.clear()
 	_dn = 0
 	_mm.visible_instance_count = 0
 	_dm.visible_instance_count = 0
@@ -243,13 +177,7 @@ func sparks(pos: Vector3, n: int) -> void:
 		add(pos, Vector3(randf_range(-4, 4), randf_range(0, 5), randf_range(-4, 4)), randf_range(0.05, 0.09), randf_range(0.15, 0.35), SPARK, -12.0, 0.0, 0.0, false)
 
 func step(dt: float) -> void:
-	step_bursts(dt)
-	for r in _rings:
-		r.t += dt
-		var u: float = r.t / 0.42
-		r.n.visible = u < 1.0
-		if u < 1.0:
-			r.n.progress(1.0 - pow(1.0 - u, 2.0))
+	flare.step(dt)
 	for i in range(_after.size() - 1, -1, -1):
 		var o: Dictionary = _after[i]
 		o.t += dt

@@ -5,8 +5,6 @@ extends PlayerActor
 ## 每個動作裡的事件（放特效、位移、抓人…）在 ArtEvents；放出去的東西由 ArtFx 推進，打到人時回來呼叫 hurt()。
 
 const MAGIC := ["wave", "fire", "water", "wind", "earth", "moon", "ice", "chant", "qi"]      ## 有這些標籤就算法術，看精神
-const EDGE := Color(0.86, 0.16, 0.12)
-const CORE := Color(1.0, 0.98, 0.93)
 const OFF := {      # 副手鍵的動作：做完就回到主武器，不能強化
 	"shield": {"seq": [{"anim": "bash", "dur": 0.5, "a0": 0.12, "a1": 0.26, "dmg": 18, "blunt": true, "stun": 1.7, "reach": 2.0, "arc": 1.2, "lunge": 6.0}]},
 	"sword": {"seq": [{"anim": "l1", "left": true, "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 42, "reach": 2.0, "arc": 1.2, "lunge": 4.5}]},
@@ -336,8 +334,7 @@ func _enter() -> void:
 
 ## 刀光的顏色
 func _tint(e: String) -> void:
-	trail.edge = ArtFx.EL[e][0] if e != "" else EDGE
-	trail.core = ArtFx.EL[e][1] if e != "" else CORE
+	trail.tint = ArtFx.tone(ArtFx.EL[e][0]) if e != "" else Color.TRANSPARENT
 
 ## 武器上附著什麼屬性
 func _blade() -> String:
@@ -867,7 +864,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
-		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "el": h.get("el", h.get("glow", ""))}
+		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
 	for k in ["stop", "gash"]:
 		if h.has(k):
 			info[k] = h[k]
