@@ -18,7 +18,8 @@ copy() {
 	sed -i "s/^const VERSION := .*/const VERSION := \"$3\"/" "$W/$1/src/core/game.gd"
 	sed -i 's/^\tupdate_page.check()/\tprint("［測試］執行 ", Game.VERSION, " 內建 ", Boot.builtin_code)\n&/' "$W/$1/src/core/main.gd"
 }
-build() { "$GODOT" --headless --path "$W/$1" --import >/dev/null 2>&1; GODOT="$GODOT" "$W/$1/tools/build_update.sh" "$W/$1/out" >/dev/null || { cat "$W/$1/out/export-pack.log"; exit 1; }; }
+# 新舊兩版同時打包。Godot 打包時會寫 /tmp/tmpproject.binary，檔名固定、位置改不掉，所以匯入並行、打包輪流（flock），不然會互相蓋掉
+build() { "$GODOT" --headless --path "$W/$1" --import >/dev/null 2>&1; GODOT="$GODOT" flock "$W/pack.lock" "$W/$1/tools/build_update.sh" "$W/$1/out" >/dev/null || { cat "$W/$1/out/export-pack.log"; exit 1; }; }
 run() { OUT=$(cd "$W" && timeout 90 "$GODOT" --headless --main-pack "$W/app.pck" --quit-after "$1" -- "${@:2}" 2>&1); }
 get() { run 600 --updateurl=http://127.0.0.1:$PORT/ --autoupdate; }
 clean() { ! grep -qE "SCRIPT ERROR|Parse Error" <<< "$OUT"; }

@@ -619,6 +619,59 @@ def bust():
         lathe([(0.02, 0.30), (0.20, 0.27), (0.5, 0.12), (0.76, -0.2), (0.86, -0.7), (0.88, -1.0), (0.84, -1.06)], g, at=(x, y, -0.02)).scale = (s, s, s)
 
 
+def figure(limbs, head):
+    """做動作的人，側面朝右，給 pics.js 的 shine() 畫成發光的人影，所以只有白色、不分衣服。
+    limbs 是軀幹、腿、手，每條是 [(x, y, z, 粗細), …] 的折線，用黏土球融成一體；head 是頭"""
+    mb = bpy.data.metaballs.new('fig')
+    mb.resolution = mb.render_resolution = 0.025
+    mb.threshold = 0.25
+    o = bpy.data.objects.new('fig', mb)
+    bpy.context.scene.collection.objects.link(o)
+    pts = [head]
+    for limb in limbs:
+        for a, b in zip(limb, limb[1:]):
+            pts += [tuple(a[k] + (b[k] - a[k]) * i / 10 for k in range(4)) for i in range(11)]
+    for x, y, z, r in pts:
+        e = mb.elements.new()
+        e.co = (x, y, z)
+        e.radius = r * 1.5
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(o)
+    me.materials.clear()
+    me.materials.append(mat('body', (0.8, 0.8, 0.8), 0.6, 0, 0, 9, 0))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('body', me))
+    for q in me.polygons:
+        q.use_smooth = True
+
+
+def leap():
+    """跳躍：一腳收起、一腳往後蹬，一手往上伸"""
+    figure(
+        [
+            [(0.22, 0, 1.00, 0.24), (0.10, 0, 0.62, 0.19), (0.00, 0, 0.24, 0.19)],
+            [(0.06, -0.16, 0.20, 0.18), (0.76, -0.20, 0.44, 0.14), (0.66, -0.20, -0.26, 0.10), (0.94, -0.20, -0.32, 0.085)],
+            [(-0.04, 0.16, 0.16, 0.18), (-0.50, 0.18, -0.46, 0.13), (-1.14, 0.18, -0.82, 0.10), (-1.30, 0.18, -1.04, 0.085)],
+            [(0.32, -0.20, 1.12, 0.11), (0.90, -0.24, 1.12, 0.09), (1.14, -0.24, 1.70, 0.085)],
+            [(0.12, 0.20, 1.12, 0.11), (-0.44, 0.24, 0.86, 0.09), (-0.90, 0.24, 1.22, 0.085)],
+        ],
+        (0.42, 0, 1.66, 0.27),
+    )
+
+
+def tumble():
+    """翻滾：前滾翻，背弓著、兩腳還在空中。膝蓋和手臂都和身體留縫，縮小後才看得出是人"""
+    figure(
+        [
+            [(0.30, 0, -0.62, 0.22), (-0.10, 0, -0.52, 0.20), (-0.44, 0, -0.18, 0.19), (-0.48, 0, 0.26, 0.20)],
+            [(-0.46, -0.18, 0.30, 0.18), (0.20, -0.20, 0.66, 0.14), (-0.10, -0.20, 1.24, 0.10), (0.16, -0.20, 1.40, 0.085)],
+            [(-0.46, 0.18, 0.30, 0.18), (0.44, 0.20, 0.32, 0.13), (0.78, 0.20, 0.92, 0.10), (1.06, 0.20, 0.90, 0.085)],
+            [(0.30, -0.20, -0.56, 0.11), (0.80, -0.24, -0.34, 0.09), (1.14, -0.24, -0.86, 0.085)],
+        ],
+        (0.62, 0, -0.98, 0.27),
+    )
+
+
 def ring(core=False):
     g = brass()
     w = 0.17 if core else 0.13
@@ -1337,6 +1390,8 @@ JOB = {
     'eye': (eye, (0, 0, 0)),
     'moon': (moon, (0, 0, 0)),
     'bust': (bust, (6, 0, 0)),
+    'leap': (leap, (4, 0, -16)),
+    'tumble': (tumble, (4, 0, -16)),
     'ring': (ring, (0, 0, 0)),
     'ringc': (lambda: ring(True), (0, 0, 0)),
 }
