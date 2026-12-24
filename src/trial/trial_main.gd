@@ -6,7 +6,8 @@ const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
 const TrialMenu := preload("res://src/trial/menu.gd")
 
-var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
+var quick := HBoxContainer.new()     ## 右上角：弦月特效、武器、技能、試招場
+var _look: Button                    ## 換弦月的特效畫法，按一下換下一種
 
 func _ready() -> void:
 	var p := Game.local_profile()
@@ -24,6 +25,9 @@ func _ready() -> void:
 	for e in [["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
+	_look = _btn("", func(): Reap.look = (Reap.look + 1) % Reap.LOOKS.size())
+	quick.add_child(_look)
+	quick.move_child(_look, 0)
 	menu.go.connect(_go)
 	_layout()
 	for a in OS.get_cmdline_user_args():
@@ -48,7 +52,7 @@ func _layout() -> void:
 	super()
 	var u := _fs / 12.0
 	for b in quick.get_children():
-		b.custom_minimum_size = Vector2(_fs * 4.0, _fs * 2.5)
+		b.custom_minimum_size = Vector2(_fs * 3.5, _fs * 2.5)
 	quick.reset_size()
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
@@ -125,5 +129,6 @@ func _process(delta: float) -> void:
 	coach.reset()
 	super(delta)
 	bag_btn.visible = false
+	_look.text = Reap.LOOKS[Reap.look].name
 	quick.modulate.a = 1.0 - world.rift.bars
 	quick.visible = playing and not menu.visible and not touch.editing

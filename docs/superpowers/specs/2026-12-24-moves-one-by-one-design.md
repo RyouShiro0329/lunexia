@@ -69,20 +69,32 @@
 
 我們的弦月照這個節奏做：
 
-- 原地蹲低蓄力 0.68 秒，腳邊氣焰一陣比一陣高；接著轉身奮力橫掃，由左到右。**沒有東西飛出去**。（主）
+- 原地蹲低蓄力 0.68 秒，腳邊氣焰一陣比一陣高；接著扭腰一刀甩過去，光從身後捲出來、由左到右掃過眼前，全程約 0.13 秒，斬完停一瞬。**沒有東西飛出去**。（主）
+- 斬擊要俐落。前一版人會轉一圈，還有一根從手連到外緣的長光刃，主人說「很像揮著什麼東西轉」，兩樣都拿掉了；也不再每砍到一個就頓一下，改成整刀砍完才頓。（主）
+- 主人接著說「斬擊特效跟龍之谷差太多了」。逐格放大看，差在畫法：原作是一整片邊緣柔、有刷痕的寬氣流，我們是一條硬邊的細線。改成專用的著色器來畫。（主）
+- 主人要求照業界成熟的做法多做幾種來比較。同一刀有四種畫法，打的範圍、傷害、節奏完全一樣，試玩頁右上角第一顆按鈕可以切換，**挑定之後只留一種**：（主）
+
+| 畫法 | 長相 | 適合 |
+|---|---|---|
+| 甲 氣流 | 外緣燒白、往內轉青再退成藍，裡面有順著刀勢的刷痕；接橘白色的爆焰 | 最接近主人給的影片 |
+| 乙 銳月 | 一輪乾淨的月牙，分成白、淺藍、藍、深藍四階，邊界俐落 | 動畫風 |
+| 丙 重鋼 | 只有刃口的白線與鋼鐵反光的殘影，地上掀起的是土石 | 寫實、重兵器 |
+| 丁 月焰 | 斬過的地方立起一道青紫色的焰幕 | 魔法味最重 |
+
 - 斬一下、光刃再炸一下，共兩段傷害；斬的那一下比較痛。掃到誰就打誰，所以一整排敵人是一個接一個被斬開、再一個接一個被炸到。（露）
-- 前方約一百九十度，外緣 6 公尺，貼身也打得到。轉身那一圈會掃到背後貼著的敵人，背後遠一點的打不到。（露）
+- 前方約一百九十度，外緣 6 公尺，貼身也打得到，背後打不到（身後那一段光只有畫面）。（露）
 - 第 5 級外緣加大到 7.8 公尺；第 10 級反方向再斬回來一次；第 15 級最後一排光刃竄得更高，把敵人整排掀上半空。（露）
 - 二選一：「雙交」兩刀斜著交叉，連天上的也打得到，第二刀才有光刃；「滿月」整個人掄滿一圈，光刃也炸滿一圈。學了之後也能切回原本的打法。（露）
 - 被動也跟著算：長鋒加大範圍、穿月愈斬愈痛、聚魔每斬到一個回魔力、極意多一道影子。（露）
 - 名稱、模型與特效都是自己的，畫面全部由程式即時畫，沒有搬原作的素材。公尺數從影片量不出來，是估的。（露）
 - 刀與單手劍的魔劍士也有弦月，還是會飛出去的舊版，等雙手劍這一把定案再一起換。（露）
 
-程式：斬擊的範圍、先後與畫面在 `src/combat/reap.gd`，招式資料用 `reap` 事件；揮法是 `src/anim/swings.gd` 的 `crest`、`crestback`。
+程式：斬擊的範圍、先後與四種畫法的設定在 `src/combat/reap.gd`（`LOOKS`），圖案在 `shaders/slash.gdshader` 與 `shaders/blaze.gdshader`，招式資料用 `reap` 事件；揮法是 `src/anim/swings.gd` 的 `crest`、`crestback`。
 
 ## 五、資料來源
 
-- 半月斬 EX 的節奏：主人提供的手機錄影（沒有放進倉庫）
+- 半月斬 EX 的節奏與長相：主人提供的手機錄影（沒有放進倉庫）
+- 斬擊特效的做法（弧形網格、沿著刀勢拉長的雜訊、侵蝕消散、由亮到深的色階）：[Venom Slash 拆解](https://realtimevfx.com/t/venom-slash-breakdown-of-the-effect-included/18903)、[Procedural Cyclic Slash](https://godotshaders.com/shader/procedural-cyclic-slash/)、[Godot 著色器文件](https://docs.godotengine.org/en/4.6/tutorials/shaders/shader_reference/spatial_shader.html)（只讀到搜尋摘要，著色器是自己寫的）
 - 半月斬：[Dragon Nest Wiki](https://dragonnest.fandom.com/wiki/Halfmoon_Slash)、[東南亞版 Wiki](https://dnsea.fandom.com/wiki/Halfmoon_Slash)與[加強版](https://dnsea.fandom.com/wiki/Halfmoon_Slash_EX)（這三頁只讀到搜尋摘要）、[Wikidot 劍聖頁](https://dnest.wikidot.com/sword-master)、[玩家攻略](http://dnultimateguide.blogspot.com/2013/11/the-fancy-moonlord-has-finally-arrived.html)
 - 月之領主各招：[Moonlord 技能說明](https://yhangame.blogspot.com/2015/09/dragon-nest-moonlordlunar-knight.html)、[配點攻略](https://dragonnest-vault.blogspot.com/2012/01/moonlord-skill-build.html)、[60 級版本整理](https://indo-webster-gamers.blogspot.com/2013/07/dragon-nest-level-60-gladiator-moonlord.html)、[手機版資料](https://dnmdb.blogspot.com/2019/07/moonlord.html)
 - 戰士共通招式：[Wikidot 戰士頁](https://dnest.wikidot.com/warrior)

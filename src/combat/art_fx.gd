@@ -25,7 +25,8 @@ const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      
 
 var world
 var gm := GlowMesh.new()
-var gn := GlowMesh.new()         ## 擋在主角前面也不用變淡的光（只在轉身斬那一瞬間用）
+var sm := BrushMesh.new(preload("res://shaders/slash.gdshader"), 9)       ## 斬擊甩過去的氣流
+var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從地面炸起來的爆焰（蓋在地上的斬痕上面）
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
@@ -41,8 +42,8 @@ var _ghost := Node3D.new()       ## 岩石被別的招式搶走時，原本的�
 func _init(w) -> void:
 	world = w
 	add_child(gm)
-	add_child(gn)
-	gn.material_override.set_shader_parameter("veil", 0.80)
+	add_child(sm)
+	add_child(bm)
 	add_child(_ghost)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -328,40 +329,21 @@ func _charges() -> void:
 		gm.spindle(a, b, 0.07 + 0.09 * u, col[0], 0.9 * u)
 		gm.spindle(a + near, b + near, 0.02 + 0.045 * u, Color.WHITE, 1.4 * u - 0.2)
 
-## 蓄力時腳邊炸開的氣焰：一陣一陣往外掀，一陣比一陣大
+## 蓄力時腳邊炸開的氣焰：一陣一陣往外掀，一陣比一陣大，左右兩側最高
 func _crown(p, u: float) -> void:
 	var g: Vector3 = p.ground()
+	var side := Vector3(-p.dir.y, 0, p.dir.x)
 	for i in 4:
-		var z: float = (p.t - 0.10 - 0.16 * i) / 0.30
-		if z <= 0.0 or z >= 1.0:
+		var z: float = p.t - 0.10 - 0.16 * i
+		if z <= 0.0 or z >= 0.5:
 			continue
-		var k := 0.62 + 0.20 * i
-		var r := k * (0.50 + 0.70 * sqrt(z))
-		var up := sin(PI * pow(z, 0.45))
-		var l := []
-		for j in 9 * Reap.PEAK.size() + 1:
-			var m := j / Reap.PEAK.size() % 9
-			var c: Array = Reap.PEAK[j % Reap.PEAK.size()]
-			var seed := fposmod(sin(m * 12.9898 + i * 78.233) * 43758.5, 1.0)
-			var an: float = (j / Reap.PEAK.size() + c[0]) * TAU / 9.0 + i * 0.4
+		var k := 0.70 + 0.22 * i
+		var r := k * (0.45 + 0.9 * sqrt(z))
+		for j in 37:
+			var an := j * TAU / 36.0 + i * 0.7
 			var d := Vector3(cos(an), 0, sin(an))
-			var tall: float = 1.35 * k * up * c[1] * (0.65 + 0.6 * seed)
-			l.append([Forest.ground(g.x + d.x * r, g.z + d.z * r) - Vector3(0, 0.06, 0), Vector3(0, tall, 0) + d * tall * (0.35 + 0.55 * c[1]), 1.0 - z * z, z])
-		flames(l, 1.0, Reap.BLAZE[1], Reap.BLAZE[1], 1.1, 9.0)
-		flames(l, 0.72, Color.WHITE, Color.WHITE, 1.3, 9.0)
-
-## 連成一片、頂端尖尖的光焰。l 的每一格是 [底, 往上到頂的向量, 濃淡, 冒出來幾秒]，null 是還沒冒出來；
-## k 高度倍率、到 T 秒時顏色從 c0 退成 c1（兩個一樣就是到時候散掉）
-func flames(l: Array, k: float, c0: Color, c1: Color, a: float, T: float) -> void:
-	for i in l.size() - 1:
-		if l[i] == null or l[i + 1] == null or absf(l[i][0].y - l[i + 1][0].y) > 0.8:
-			continue
-		var p: Array = l[i]
-		var q: Array = l[i + 1]
-		var x := smoothstep(T * 0.5, T, p[3])
-		var b := a * minf(p[2], q[2]) * (1.0 - x if c0 == c1 else 1.0)
-		var c := c0.lerp(c1, x)
-		gm.quad(p[0], q[0], q[0] + q[1] * k, p[0] + p[1] * k, Color(c, b), Color(c, b * 0.9))
+			var q := Forest.ground(g.x + d.x * r, g.z + d.z * r) - Vector3(0, 0.05, 0)
+			bm.rung(q, q + (Vector3.UP + d * 0.75) * 1.25 * k, j * 0.36 + i * 13.0, Vector2(z, 0.10), Color(Reap.BLAZE[1], 0.45 + 0.55 * absf(d.dot(side))), j > 0)
 
 func trace(a: Vector3, b: Vector3) -> void:
 	_mark({"k": "line", "t": 0.0, "T": 1.1, "a": a, "b": b, "w": 0.035, "col": EL.moon[1]})
@@ -481,8 +463,9 @@ func _free_rock(r) -> void:
 func step(dt: float) -> void:
 	gm.cam = world.fx.cam_basis
 	gm.begin()
-	gn.cam = gm.cam
-	gn.begin()
+	for m in [sm, bm]:
+		m.begin()
+		m.material_override.set_shader_parameter("style", Reap.look)
 	for k in KINDS:
 		for o in _l[k]:
 			o.t += dt
@@ -510,14 +493,14 @@ func step(dt: float) -> void:
 	_strikes()
 	_rings()
 	_marks()
-	reaps.blades()
 	_charges()
 	_step_gust(dt)
 	_step_moon(dt)
 	_signs()
 	gm.commit()
-	gn.commit()
-	rush = maxf(0.0, rush - dt * 4.5)
+	sm.commit()
+	bm.commit()
+	rush = maxf(0.0, rush - dt * 8.0)
 	var me = world.players[0]
 	gloom = move_toward(gloom, me.gloom if me.get("art") else 0.0, dt * 3.4)
 	_dark.visible = gloom > 0.01

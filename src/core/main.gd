@@ -140,7 +140,7 @@ func _confirm_boot() -> void:
 ## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
 func _warm_up() -> void:
 	var i := 0
-	for s in ["ring", "blob", "ghost", "after", "burst", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom", "glow"]:
+	for s in ["ring", "blob", "ghost", "after", "burst", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom", "glow", "slash", "blaze"]:
 		var m := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * 0.003

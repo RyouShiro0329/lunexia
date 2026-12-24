@@ -1,17 +1,25 @@
 class_name Reap
 extends RefCounted
-## 原地的大範圍斬擊：光從劍身伸出去，跟著劍掃過去，在眼前留下一輪半月，不會往前飛。斬過的地方再炸起一整排光刃。
+## 原地的大範圍斬擊：一刀甩過去，光從身後捲出來、橫掃眼前一大片，不會往前飛。斬過的地方再炸起一整排光刃。
 ## 光掃到誰就打誰，所以整排敵人是一個接一個被斬開的。
 ## 參數：r 多遠、w 左右各張開幾弧度、T 幾秒掃完、hang 光在原地留多久、roll 斜幾弧度、turn 1 從右往左／-1 從左往右、high 上下打得到多高、
-##   spin 整個人先轉幾圈（要和動作的 spin 一樣，光才會跟著劍）：光先貼著身體繞，繞到背後才愈甩愈開；full 從頭到尾都是最大的一圈、
-##   stop 每打中一個頓幾秒、hold 有砍到人的話整刀砍完再頓幾秒、
+##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、
 ##   wall 沿著斬痕一根接一根炸起來的光刃 {T 斬完幾秒開始, run 幾秒炸完一排, stay 每根站多久, tall 看起來多高, high 打得到多高（沒寫就和斬擊一樣）, 其他是命中欄位}
 
-const RIM := 0.08                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
+const RIM := 0.05                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
 const HIGH := 0.9                ## 斬在離地多高的地方
-const NEAR := 1.7                ## 轉身那一圈，光一開始離身體多遠
 const BLAZE := [Color("ff9d3a"), Color("ffe79a")]      ## 光刃剛炸起來的顏色：火光、刃緣
-const PEAK := [[0.0, 0.40], [0.22, 0.47], [0.42, 0.68], [0.60, 1.0], [0.70, 0.66], [0.86, 0.44]]      ## 一個尖的輪廓：在這一段的哪裡、多高
+## 同一刀的四種畫法，只差在特效，打的範圍、傷害、節奏都一樣。主人挑定之後只留一種。
+## in、out 光帶的內外緣（相對於 r）、lift 外緣抬高多少、hang 沒有光刃接手時留多久、col 主色、fade 不等光刃、自己先散、curtain 立起來的焰幕
+const LOOKS := [
+	{"name": "甲 氣流", "in": 0.54, "out": 1.04, "lift": 0.10, "hang": 0.34, "col": Color("46c4f4")},
+	{"name": "乙 銳月", "in": 0.66, "out": 1.03, "lift": 0.08, "hang": 0.26, "col": Color("3f9cf2"), "fade": true},
+	{"name": "丙 重鋼", "in": 0.30, "out": 1.02, "lift": 0.03, "hang": 0.22, "col": Color("a9c4e4"), "fade": true},
+	{"name": "丁 月焰", "in": 0.98, "out": 1.04, "lift": 0.40, "hang": 0.40, "col": Color("52b4ff"), "curtain": true},
+]
+static var look := 0
+
+const EDDY := Color("ffe28a")    ## 腳邊跟著捲起來的氣流
 
 var fx: ArtFx
 var l: Array = []
@@ -31,21 +39,14 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 		q.roll = h.get("roll", 0.0) - 0.42
 		l.append(o.merged({"h": q, "hit": [], "t": -ArtFx.ECHO, "n": -1, "dim": true}, true))
 
-## 真正斬在眼前之前，先轉了幾弧度
-static func lead(h: Dictionary) -> float:
-	return 0.0 if h.get("full", false) else TAU * absf(h.get("spin", 0.0))
-
-## 掃到第幾弧度了（從起點算起）。整個人在轉的時候，光要跟著身體轉的快慢走
+## 掃到第幾弧度了（從斬擊的起點算起，還在身後捲的時候是負的）
 static func swept(h: Dictionary, u: float) -> float:
-	var s: float = absf(h.get("spin", 0.0))
-	return 2.0 * h.w * u + TAU * s * (smoothstep(0.8, 2.1, 1.0 + u) - smoothstep(0.8, 2.1, 1.0)) / (smoothstep(0.8, 2.1, 2.0) - smoothstep(0.8, 2.1, 1.0))
-
-## 掃到第 x 弧度時，光伸得多遠
-static func reach(h: Dictionary, x: float) -> float:
-	var a := lead(h)
-	return h.r if x >= a else lerpf(minf(NEAR, h.r), h.r, pow(maxf(0.0, x / a), 5.0))
+	var p: float = h.get("pre", 0.0)
+	return (p + _span(h)) * u - p
 
 func step(dt: float) -> void:
+	if not l.is_empty():      # 重擊的色散會把這麼亮的光染成彩虹，斬的時候壓低
+		fx.world.punch = minf(fx.world.punch, 0.15)
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		if o.by.serial == o.n and o.by.state == "atk" and o.u < 1.0:      # 還在揮：直接看動作做到哪裡，光才會黏著劍
@@ -62,9 +63,8 @@ func step(dt: float) -> void:
 			_debris(o, was)
 		if o.u >= 1.0 and not o.end:
 			o.end = true
-			_billow(o)
 			if not o.hit.is_empty() and not o.by.remote and not o.has("dim"):      # 整刀砍完那一瞬間再頓一下；揮空就不頓
-				fx.world.hitstop(h.get("hold", 0.08))
+				fx.world.hitstop(h.get("hold", 0.06))
 		var hang: float = h.get("hang", 0.34)
 		if o.t > h.T + hang * 0.45 and not o.broke:
 			o.broke = true
@@ -72,7 +72,7 @@ func step(dt: float) -> void:
 		var life: float = h.T + hang
 		var q: Dictionary = h.get("wall", {})
 		if not q.is_empty():
-			life = maxf(life, h.T + q.T + q.run + q.stay + 0.32)
+			life = maxf(life, h.T + q.T + q.run + q.stay + 0.6)
 			if o.t > h.T + q.T:
 				_erupt(o, (o.t - h.T - q.T) / q.run)
 		if o.t > life:
@@ -86,6 +86,7 @@ func _cut(o: Dictionary) -> void:
 	var by = o.by
 	var turn: float = h.get("turn", 1.0)
 	var now := swept(h, o.u)
+	var got := []
 	for e in fx.world.enemies:
 		if not e.alive() or o.hit.has(e):
 			continue
@@ -95,24 +96,25 @@ func _cut(o: Dictionary) -> void:
 			continue
 		if far - e.radius > h.r:
 			continue
+		var at := -1.0
 		if far > 0.7:
 			var wide := asin(clampf(e.radius / far, 0.0, 1.0))
-			var before := lead(h)
-			var at: float = h.w - turn * o.d.angle_to(v)      # 從斬擊的起點算起，敵人在第幾弧度
+			at = h.w - turn * o.d.angle_to(v)      # 從斬擊的起點算起，敵人在第幾弧度
 			if h.get("full", false):
 				at = fposmod(at, TAU)
-			var on := false
-			for x in [before + at, before + at - TAU] if before > 0.0 and at > 2.0 * h.w else [before + at]:      # 背後的在轉身那一圈就掃到
-				on = on or x + wide >= 0.0 and x - wide <= now and x - wide <= swept(h, 1.0) and far - e.radius <= reach(h, x)
-			if not on:
+			if at + wide < 0.0 or at - wide > now or _walled(o, e.pos):
 				continue
-			if _walled(o, e.pos):
-				continue
+		got.append([at, e, v, far])
+	got.sort_custom(func(a, b): return a[0] < b[0])      # 一格就掃到好幾隻的時候，照刀經過的先後算
+	for g in got:
+		var e = g[1]
+		var v: Vector2 = g[2]
+		var far: float = g[3]
 		var n: int = o.hit.size()
 		o.hit.append(e)
 		var out: Vector2 = v / far if far > 0.05 else o.d
 		var along := Vector2(out.y, -out.x) * turn      # 劍走的方向
-		var q := {"stop": h.get("stop", 0.05), "gash": Vector3(along.x, 0.12 * turn, along.y)}
+		var q := {"stop": h.get("stop", 0.0), "gash": Vector3(along.x, 0.12 * turn, along.y)}
 		if not by.remote:
 			var more: float = by.perk("pierce") * mini(n, 3 + int(by.perk("piercen")))      # 穿月：愈砍愈痛
 			q.dmg = h.dmg * (1.0 + more / 100.0)
@@ -135,12 +137,11 @@ func _erupt(o: Dictionary, f: float) -> void:
 	var by = o.by
 	var span := _span(h)
 	while o.beat < 4 and f >= o.beat / 4.0:
-		var d: Vector2 = o.d.rotated(_angle(o, lead(h) + span * (o.beat + 0.5) / 4.0))
+		var d: Vector2 = o.d.rotated(_angle(o, span * (o.beat + 0.5) / 4.0))
 		var c: Vector2 = o.p + d * h.r * 0.9
 		by.snd("crash", 0.62 + 0.09 * o.beat, -5.0)
-		fx.world.fx.dust(c.x, c.y, 5, 0.6)
 		for i in 7:      # 往上噴的碎光
-			var w: Vector2 = o.p + o.d.rotated(_angle(o, lead(h) + span * (o.beat + randf()) / 4.0)) * h.r * 0.92
+			var w: Vector2 = o.p + o.d.rotated(_angle(o, span * (o.beat + randf()) / 4.0)) * h.r * 0.92
 			fx.world.fx.add(Forest.ground(w.x, w.y) + Vector3(0, 0.3, 0), Vector3(d.x * randf_range(0, 3), randf_range(3.5, 9.0), d.y * randf_range(0, 3)), randf_range(0.06, 0.15), randf_range(0.4, 0.9), Color.WHITE if randf() < 0.5 else BLAZE[randi() % 2], -9.0, 0.6)
 		by.quake(0.4)
 		o.beat += 1
@@ -156,7 +157,7 @@ func _erupt(o: Dictionary, f: float) -> void:
 		if v.length() - e.radius > h.r + 1.0 or v.length() > 0.7 and (at < 0.0 or at > span) or at / span > f or _walled(o, e.pos):
 			continue
 		o.up.append(e)
-		by.hurt(e, h.wall.merged({"stop": 0.03, "gash": Vector3(0, 1, 0)}), v.normalized() if v.length() > 0.05 else o.d, o.c, true)
+		by.hurt(e, h.wall.merged({"stop": 0.0, "gash": Vector3(0, 1, 0)}), v.normalized() if v.length() > 0.05 else o.d, o.c, true)
 
 # ---------- 畫面 ----------
 ## 這一斬的平面：[圓心, 往前, 往右, 厚度方向]
@@ -170,7 +171,9 @@ func _plane(o: Dictionary) -> Array:
 ## 平面上角度 a（正的在右邊）、離圓心 r 的點。地勢高起來的地方跟著抬高，才不會埋進土裡
 func _at(b: Array, a: float, r: float) -> Vector3:
 	var q: Vector3 = b[0] + (b[1] * cos(a) + b[2] * sin(a)) * r
-	q.y = maxf(q.y, Forest.height(q.x, q.z) + 0.25)
+	var g := Forest.height(q.x, q.z) + 0.25      # 慢慢貼上地面，不要折一個角
+	var k := clampf(0.5 + 0.5 * (q.y - g) / 1.8, 0.0, 1.0)
+	q.y = lerpf(g, q.y, k) + 1.8 * k * (1.0 - k)
 	return q
 
 func _angle(o: Dictionary, x: float) -> float:
@@ -193,35 +196,22 @@ func _debris(o: Dictionary, was: float) -> void:
 		var x := lerpf(w0, w1, (i + randf()) / n)
 		var d: Vector2 = o.d.rotated(_angle(o, x))
 		var along := Vector2(d.y, -d.x) * turn
-		var r: float = reach(h, x) * sqrt(randf_range(0.06, 1.0))
+		var r: float = h.r * sqrt(randf_range(0.06, 1.0))
 		var q: Vector2 = o.p + d * r
 		var y := Forest.height(q.x, q.y)
 		if y > o.y + 1.6:
 			continue
 		var v := along * randf_range(3.0, 8.0) + d * randf_range(1.5, 5.0)
 		fx.world.fx.add(Vector3(q.x, y + 0.15, q.y), Vector3(v.x, randf_range(1.5, 4.5), v.y), randf_range(0.05, 0.13), randf_range(0.5, 1.0), bit if randf() < 0.75 else col[1], -7.0, 1.3)
-		if i % 3 == 0:
-			fx.world.fx.dust(q.x, q.y, 1, 0.55)
-
-## 斬完那一下，身體兩側的塵土被風壓掀起來
-func _billow(o: Dictionary) -> void:
-	if o.has("dim") or lead(o.h) <= 0.0 and not o.h.get("full", false):
-		return
-	for i in 12:
-		var d := Vector2.from_angle(i * TAU / 12.0)
-		var q: Vector2 = o.p + d * randf_range(1.3, 2.2)
-		var g := Forest.ground(q.x, q.y)
-		fx.world.fx.add(g + Vector3(0, 0.2, 0), Vector3(d.x * 2.4, randf_range(0.4, 1.3), d.y * 2.4), randf_range(0.14, 0.28), randf_range(0.45, 0.8), Fx.lit(Color(0.72, 0.66, 0.48, 0.7), q.x, q.y), 0.0, 2.6, 1.2)
 
 ## 半月撐不住了，沿著外緣碎成一片一片
 func _shatter(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var b := _plane(o)
 	var col := ArtFx.el(h)
-	var full := swept(h, 1.0)
 	var span := _span(h)
 	for i in 10 if o.has("dim") else 26:
-		var a := _angle(o, full - span * randf_range(0.06, 0.94))
+		var a := _angle(o, span * randf_range(0.06, 0.94))
 		var q := _at(b, a, h.r * randf_range(0.78, 1.0))
 		var out: Vector3 = (q - b[0]).normalized()
 		fx.world.fx.add(q, out * randf_range(0.6, 2.6) + Vector3(0, randf_range(-0.2, 1.4), 0), randf_range(0.05, 0.13), randf_range(0.35, 0.8), col[1] if randf() < 0.5 else col[0], -1.2, 1.6)
@@ -229,173 +219,78 @@ func _shatter(o: Dictionary) -> void:
 func _draw(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var b := _plane(o)
-	var un: Vector3 = b[3]
-	var col := ArtFx.el(h)
 	var dim: bool = o.has("dim")
+	var k: Dictionary = LOOKS[look]
+	var col: Color = k.col if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
+	var up: Vector3 = b[3]
+	# 外緣一大道、劍身旁邊再一小道
+	_sweep(o, col, 0.0, k.hang, 0.55 if dim else 1.0, func(an: float, x: float):
+		var R: float = h.r * lerpf(0.52, 1.0, smoothstep(-1.6, 0.3, x))      # 身後繞得近，甩到眼前才放到最遠
+		return [_at(b, an, R * k.in) - up * (0.45 if k.has("curtain") else 0.0), _at(b, an, R * k.out) + up * R * k.lift * smoothstep(-1.2, 0.6, x)])
 	if dim:
-		col = [col[0].darkened(0.28), col[0]]
-	var deep: Color = col[0].darkened(0.18)
-	deep.s = minf(1.0, deep.s * 1.4)
-	var hot: Color = col[1] if dim else Color.WHITE
-	var u: float = o.u
-	var v := clampf((o.t - h.T) / h.get("hang", 0.34), 0.0, 1.0)      # 掃完之後，光慢慢散掉
-	var whole: bool = h.get("full", false)
-	var before := lead(h)
-	var head := swept(h, u)
-	if before > 0.0 and not dim:
-		_eddy(o, head, v)
-	if v < 1.0:
-		var a := (1.0 - v * v * v) * (0.75 if dim else 1.0)
-		var tail := maxf(0.0, head - TAU * 0.86)
-		if not whole:      # 轉身那一圈先收掉，只留眼前的半月
-			tail = lerpf(tail, before, smoothstep(0.0, 0.22, v)) if before > 0.0 else 0.0
-		tail = lerpf(tail, head, 0.6 * v * v * v)
-		var R: float = h.r * (0.95 + 0.05 * u + 0.05 * sqrt(v))
-		var set := smoothstep(0.55, 1.0, u) if before <= 0.0 else smoothstep(0.0, 0.22, v)
-		var n := maxi(4, ceili((head - tail) / 0.13))
-		var p := []
-		for i in n + 1:
-			var x := lerpf(tail, head, float(i) / n)
-			var k0 := 1.0 if whole else pow(maxf(0.0, cos(clampf((x - before) / h.w - 1.0, -1.0, 1.0) * PI * 0.47)), 0.6)
-			var k1 := pow(clampf((x - tail) / maxf(0.3, head - tail), 0.0, 1.0), 0.75)      # 還在掃：頭粗尾細
-			var k := lerpf(k1, k0 * (k1 if whole else 1.0), set)
-			var an := _angle(o, x)
-			var rr: float = reach(h, x) / h.r * R
-			var th: float = rr * (0.62 if x >= before else 0.52) * (1.0 - smoothstep(0.10, 1.0, v))      # 裡面先散，最後只剩外緣一道
-			var lick := 0.72 + 0.22 * sin(x * 9.0 + o.t * 38.0) + 0.14 * sin(x * 17.0 - o.t * 51.0)
-			var q0 := _at(b, an, rr)
-			p.append([q0, _at(b, an, rr - th * k * 0.36) + un * rr * 0.030 * k, _at(b, an, rr - th * k * 0.36) - un * rr * 0.030 * k, _at(b, an, rr - th * k), _at(b, an, maxf(rr * 0.10, rr - th * k * 1.7)),
-				q0 + Vector3(0, rr * 0.10 * k * lick * (1.0 - 0.6 * v), 0) + (q0 - b[0]).normalized() * rr * 0.05 * k, fx.gm if x >= before else fx.gn])
-		var e0 := Color(col[0], 0.0)
-		for i in n:      # 由裡到外疊：淡淡一整片、往上竄的光幕、藍的刃身、白的刃口
-			var q: Array = p[i]
-			var r: Array = p[i + 1]
-			var gm: GlowMesh = q[6]
-			gm.quad(q[3], r[3], r[4], q[4], Color(deep, 0.24 * a * (1.0 - v)), Color(deep, 0.0))
-			if not dim:
-				gm.quad(q[0], r[0], r[5], q[5], Color(col[0].lerp(col[1], 0.35), 0.62 * a), e0)
-			for m in [1, 2]:
-				gm.quad(q[m], r[m], r[3], q[3], Color(col[0], 1.05 * a), Color(deep, 0.24 * a))
-		for i in n:
-			var q: Array = p[i]
-			var r: Array = p[i + 1]
-			for m in [1, 2]:
-				q[6].quad(q[0], r[0], r[m], q[m], Color(hot, 1.35 * a), Color(col[1].lerp(col[0], 0.3), 1.15 * a))
-		for k in 3 if dim else 6:      # 刃身裡一道一道被拉長的流光
-			var s0 := fposmod(sin((k + 1) * 12.9898) * 43758.5, 1.0)
-			var far: float = (0.52 + 0.44 * s0) / h.r * R
-			var x1 := head - (0.05 + 0.35 * fposmod(s0 * 7.7, 1.0)) * (0.4 + 0.6 * u)
-			var x0 := maxf(tail, x1 - 0.5 - 0.9 * fposmod(s0 * 3.3, 1.0))
-			var last := _at(b, _angle(o, x0), far * reach(h, x0))
-			for j in 6:
-				var x := lerpf(x0, x1, (j + 1) / 6.0)
-				var q := _at(b, _angle(o, x), far * reach(h, x))
-				var w := R * 0.007 * (j + 1) / 6.0 + 0.006
-				fx.gm.quad(last - un * w, last + un * w, q + un * w * 1.2, q - un * w * 1.2, Color(col[1], 0.9 * a * j / 6.0), Color(hot, 1.1 * a * (j + 1) / 6.0))
-				last = q
-		if u < 1.0 or v < 0.16:      # 從劍身伸出去的那一大把光刃
-			_long(o, b, _angle(o, head), reach(h, head) / h.r * R, col, hot, (1.0 - v / 0.16) * (0.6 if dim else 1.0))
-
-## 轉身那一圈在地上捲起的亮痕，斬完還留一下子
-func _eddy(o: Dictionary, head: float, v: float) -> void:
-	var a := 1.0 - smoothstep(0.35, 1.0, v)
-	if a <= 0.0:
 		return
+	_sweep(o, col, 0.01, 0.24, 0.9, func(an: float, x: float):
+		if k.has("curtain"):
+			return [_at(b, an, h.r * 0.42) - up * 0.3, _at(b, an, h.r * 0.45) + up * h.r * 0.12]
+		return [_at(b, an, h.r * lerpf(0.47, 0.26, (1.0 - k.in) / 0.46)), _at(b, an, h.r * 0.47)])
+	_eddy(o, b)
+	if not h.get("wall", {}).is_empty():
+		_blades(o, col)
+
+## 沿著刀勢拖出一條氣流：at 傳回 [內緣, 外緣]，late 慢幾秒、hang 每一段留多久。身後那一段一閃就沒，不會賴在鏡頭前面
+func _sweep(o: Dictionary, col: Color, late: float, hang: float, a: float, at: Callable) -> void:
 	var h: Dictionary = o.h
-	var before := lead(h)
-	for k in 2:
-		var x0: float = before * [0.10, 0.52][k]
-		var x1 := minf(head, before * [0.62, 0.96][k])
-		if x1 <= x0:
-			continue
-		var n := maxi(3, ceili((x1 - x0) / 0.22))
-		var last := []
-		for i in n + 1:
-			var f := float(i) / n
-			var x := lerpf(x0, x1, f)
-			var d: Vector2 = o.d.rotated(_angle(o, x))
-			var r: float = reach(h, x) * [0.86, 0.72][k] + 0.25 * v
-			var w: float = [0.62, 0.48][k] * sin(PI * pow(f, 0.7) * 0.94 + 0.06)
-			var p: Vector2 = o.p + d * r
-			var q: Vector2 = o.p + d * (r - w)
-			var g := Forest.ground(p.x, p.y) + Vector3(0, 0.10 + 0.32 * w, 0)
-			var now := [g, Forest.ground(q.x, q.y) + Vector3(0, 0.08, 0), g.lerp(Forest.ground(q.x, q.y) + Vector3(0, 0.1, 0), 0.4)]
-			if not last.is_empty() and absf(now[0].y - last[0].y) < 0.8:
-				fx.gn.quad(last[0], now[0], now[1], last[1], Color(BLAZE[1], 0.95 * a), Color(BLAZE[1], 0.10 * a))
-				fx.gn.quad(last[0], now[0], now[2], last[2], Color(Color.WHITE, a), Color(BLAZE[1], 0.7 * a))
-			last = now
+	var t: float = o.t - late
+	if t <= 0.0:
+		return
+	var x0: float = -h.get("pre", 0.0)
+	var x1 := swept(h, minf(1.0, t / h.T))
+	var q: Dictionary = h.get("wall", {})
+	var l := []
+	for i in maxi(5, ceili((x1 - x0) / 0.10)) + 1:
+		var x := lerpf(x0, x1, float(i) / maxi(5, ceili((x1 - x0) / 0.10)))
+		var was: float = h.T * (x - x0) / (_span(h) - x0)      # 刀經過這裡的時間
+		var stay: float = hang if q.is_empty() or LOOKS[look].has("fade") else h.T + q.T + q.run * clampf(x / _span(h), 0.0, 1.0) + 0.09 - was      # 光一直亮著，等光刃炸到這裡才被吞掉
+		var gone: float = (t - was) / lerpf(0.11, stay, smoothstep(-0.9, 0.1, x))
+		if gone < 1.0:
+			l.append([x, gone])
+	for i in l.size():
+		var x: float = l[i][0]
+		var w: Array = at.call(_angle(o, x), x)
+		fx.sm.rung(w[0], w[1], x + o.d.x * 7.0 + late * 90.0, Vector2(maxf(0.0, l[i][1] - 0.45) / 0.55, minf(x1 - x, x - l[0][0]) / 0.75), Color(col, a), i > 0)
 
-## 光刃：根部接著手上的劍，愈往外愈寬，到刃尖收掉
-func _long(o: Dictionary, b: Array, an: float, R: float, col: Array, hot: Color, a: float) -> void:
-	var gm := fx.gm
-	var from: Vector3 = o.by.blade() * Vector3(0, 0, 0.25)
-	if from.distance_to(b[0]) > 2.2:
-		from = b[0]
-	var side: Vector3 = (b[2] * cos(an) - b[1] * sin(an)).normalized()
-	for lay in [[1.0, col[0], 0.75], [0.46, hot, 1.4]]:
-		for ax in [side, b[3]]:
-			var last := from
-			var w0: float = 0.05 * lay[0]
-			for j in 5:
-				var x := (j + 1) / 5.0
-				var q := from.lerp(_at(b, an, R * 1.03), x)
-				var w1: float = R * 0.052 * lay[0] * [0.55, 0.85, 1.0, 0.8, 0.0][j]
-				gm.quad(last - ax * w0, last + ax * w0, q + ax * w1, q - ax * w1, Color(lay[1], lay[2] * a), Color(lay[1], lay[2] * a))
-				last = q
-				w0 = w1
+## 刀風把腳邊的氣焰也帶著捲出去：貼著地面、慢半拍跟在刀後面
+func _eddy(o: Dictionary, b: Array) -> void:
+	var h: Dictionary = o.h
+	var x0: float = -h.get("pre", 0.0)
+	for i in 47:
+		var f := i / 46.0
+		var x := lerpf(x0, _span(h), f)
+		var a := _angle(o, x)
+		var d: Vector3 = b[1] * cos(a) + b[2] * sin(a)
+		var p := Forest.ground(o.p.x + d.x * 0.8, o.p.y + d.z * 0.8) + Vector3(0, 0.12, 0)
+		var q := Forest.ground(o.p.x + d.x * 3.6, o.p.y + d.z * 3.6)
+		fx.bm.rung(p, q + Vector3(0, 1.0, 0), f * 11.0 + 50.0, Vector2(o.t - 0.03 - h.T * f, 0.16), Color(EDDY, 0.35 + 0.65 * sin(PI * f)), i > 0)
 
-## 光刃畫在地上的斬痕後面，斬痕才不會蓋在光上面
-func blades() -> void:
-	for o in l:
-		if not o.h.get("wall", {}).is_empty():
-			_blades(o, ArtFx.el(o.h))
-
-## 沿著斬痕炸起來的光刃：外面一道又高又尖，裡面一道矮的，底下連成一整片。剛炸開時帶火光，要散的時候退成月色
-func _blades(o: Dictionary, col: Array) -> void:
+## 沿著斬痕炸起來的光刃：外面一道又高又尖，裡面一道矮的。剛炸開時帶火光，要散的時候退成月色
+func _blades(o: Dictionary, col: Color) -> void:
 	var h: Dictionary = o.h
 	var q: Dictionary = h.wall
 	var t: float = o.t - h.T - q.T
 	if t <= 0.0:
 		return
 	var span := _span(h)
-	var turn: float = h.get("turn", 1.0)
-	for i in 7:      # 夾在光刃裡的爆光
-		var z: float = (t - q.run * (i + 0.5) / 7.0 - 0.03) / 0.26
-		if z <= 0.0 or z >= 1.0:
-			continue
-		var d: Vector2 = o.d.rotated(_angle(o, lead(h) + span * (i + 0.5) / 7.0))
-		var c := Forest.ground(o.p.x + d.x * h.r * 0.95, o.p.y + d.y * h.r * 0.95)
-		if c.y > o.y + 1.6:
-			continue
-		var big: float = q.tall * [0.62, 0.44, 0.70, 0.50, 0.72, 0.44, 0.58][i] * (0.35 + 0.65 * sqrt(z))
-		c.y += q.tall * 0.22
-		for lay in [[1.0, BLAZE[0], 0.9], [0.62, BLAZE[1], 1.1]]:
-			for j in 9:      # 往外迸的尖芒，長短不一
-				var an := i * 1.7 + j * TAU / 9.0
-				var far: float = big * lay[0] * (0.62 + 0.38 * sin(j * 2.6 + i * 1.3))
-				var out: Vector3 = (fx.gm.cam.x * cos(an) + fx.gm.cam.y * sin(an) * 0.8) * far
-				fx.gm.spindle(c - out * 0.35, c + out, big * 0.16 * lay[0] * (1.0 - z), lay[1], lay[2] * (1.0 - z * z))
-	for row in [[0.50, 0.30, 7.0], [0.92, 1.0, 9.0]]:      # 離多遠、多高、半圈有幾個尖
-		var n := ceili(span / PI * row[2])
-		var l := []
-		for i in n * PEAK.size() + 1:
-			var m: int = i / PEAK.size()
-			var c: Array = PEAK[i % PEAK.size()]
-			var f: float = (m + c[0]) / n
+	for row in [[0.48, 0.34, 7.0], [0.93, 1.25, 5.0]]:      # 離多遠、多高、半圈有幾根刺
+		var n := ceili(span / 0.09)
+		var link := false
+		for i in n + 1:
+			var f := float(i) / n
 			var z: float = t - q.run * f
-			var a := 1.0 - smoothstep(q.stay, q.stay + 0.30, z)
-			var d: Vector2 = o.d.rotated(_angle(o, lead(h) + span * f))
-			var at: Vector2 = o.p + d * h.r * row[0]
-			var g := Forest.ground(at.x, at.y)
-			if z <= 0.0 or a <= 0.0 or g.y > o.y + 1.6 or f > 1.0:
-				l.append(null)
+			var d: Vector2 = o.d.rotated(_angle(o, span * f))
+			var g := Forest.ground(o.p.x + d.x * h.r * row[0], o.p.y + d.y * h.r * row[0])
+			if z <= -0.03 or z > q.stay + 0.6 or g.y > o.y + 1.6:
+				link = false
 				continue
-			var seed := fposmod(sin(m * 12.9898 + row[0] * 78.233) * 43758.5, 1.0)
-			var big: float = ([1.0, 0.58, 0.84, 0.50][m % 4] + 0.16 * seed) * (1.0 if h.get("full", false) else 0.58 + 0.42 * sin(PI * f))
-			var tall: float = q.tall * row[1] * (c[1] * big if c[1] > 0.6 else c[1] * (0.35 + 0.55 * big))
-			tall *= (1.0 - pow(1.0 - minf(1.0, z / 0.11), 3.0)) * (1.0 + 0.12 * z / q.stay) * (0.94 + 0.06 * sin(o.t * 34.0 + i * 1.7))
-			var bend: Vector3 = (Vector3(d.y, 0, -d.x) * turn * (0.30 + 0.25 * seed) + Vector3(d.x, 0, d.y) * 0.20) * tall * c[1]
-			l.append([g - Vector3(0, 0.1, 0), Vector3(0, tall, 0) + bend, a, z])
-		fx.flames(l, 1.16, BLAZE[0], BLAZE[0], 0.9, 0.30)
-		fx.flames(l, 1.0, BLAZE[1], col[0], 1.15, q.stay)
-		fx.flames(l, 0.80, Color.WHITE, col[1], 1.3, q.stay + 0.2)
+			var top: Vector3 = (Vector3.UP + Vector3(d.x, 0, d.y) * 0.18) * q.tall * row[1]
+			fx.bm.rung(g - Vector3(0, 0.12, 0), g + top, span * f / PI * row[2] + row[0] * 31.0, Vector2(z, q.stay), Color(col, 1.0 if h.get("full", false) else 0.15 + 0.85 * pow(sin(PI * f), 0.6)), link)
+			link = true

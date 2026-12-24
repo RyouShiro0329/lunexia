@@ -8,7 +8,7 @@ extends Node
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
-##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
+##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、LOOK 弦月用第幾種畫法（0～3）、APEX=1 極意也打開
 ##   --trial=pages         每一頁在各種手機尺寸都放得下
 ##   --trial=ui            介面截圖
 
@@ -1018,9 +1018,10 @@ func _case_half() -> void:
 	ok(cut.call(l1) == [2, 2, 2, 2, 2, 2, 0, 0], "弦月第 1 級該斬一下、光刃再炸一下，實際各打中 %s" % [cut.call(l1)])
 	ok(l1[4].first < l1[2].first and l1[2].first < l1[0].first, "弦月沒有從左掃到右：%s" % [l1.map(func(o): return o.first)])
 	ok(l1.slice(0, 5).all(func(o): return o.each[0] > o.each[1] * 1.5), "弦月該是斬的那一下比光刃痛：%s" % [l1.map(func(o): return o.each)])
-	# 轉身那一圈貼著身體，背後近的也掃得到（光刃只在眼前，不會炸到背後）；遠的掃不到
+	# 只斬眼前，貼在背後的打不到；整刀要在六格（0.2 秒）以內從頭掃到尾，中途不能頓
+	ok(l1[0].first - l1[4].first <= 6, "弦月從左掃到右花了 %d 格，太慢" % (l1[0].first - l1[4].first))
 	var rear: Array = run.call(1, {}, -1, [[180, 1.6], [150, 1.6], [-150, 1.6], [0, 5.5]])
-	ok(cut.call(rear) == [1, 1, 1, 2] and rear[0].first <= rear[3].first, "弦月轉身掃到背後的：%s、先後 %s" % [cut.call(rear), rear.map(func(o): return o.first)])
+	ok(cut.call(rear) == [0, 0, 0, 2], "弦月不該打到背後：%s" % [cut.call(rear)])
 	ok(cut.call(run.call(5, {}, -1, [[0, 8.2], [180, 5.2]])) == [2, 0] and cut.call(run.call(1, {}, -1, [[0, 8.2]])) == [0], "弦月第 5 級的範圍沒有變大")
 	var l3: Array = run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])
 	ok(cut.call(l3) == [4, 4, 0] and l3[1].first < l3[0].first, "弦月第 10 級該反方向再斬一次、再炸一次：%s" % [cut.call(l3)])
@@ -1041,6 +1042,7 @@ func _case_half() -> void:
 			elif o == null and after < 99.0:
 				break
 			e.pos = p.pos + p.dir * (5.0 if after < 99.0 and after >= q[0] + 0.1 else 20.0)
+			e.y = Forest.height(e.pos.x, e.pos.y)
 			tick()
 		ok((e.hp < h0) == q[1], "弦月的光刃炸起 %.2f 秒後才走進去，該%s被打到" % [q[0] + 0.1, "" if q[1] else "不"])
 	only("m-half", 1, {})
@@ -1054,15 +1056,29 @@ func _case_half() -> void:
 	ok(p.world.shake == 0.0, "別人放弦月，自己的畫面晃了 %.2f" % p.world.shake)
 	p.remote = false
 	f.clear()
+	# 四種畫法只差在特效：打到誰、打幾下都要一樣，而且真的有畫出東西
+	for i in Reap.LOOKS.size():
+		Reap.look = i
+		ok(cut.call(run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])) == [4, 4, 0], "%s：打中的次數和別種畫法不一樣" % Reap.LOOKS[i].name)
+		only("m-half", 1, {})
+		f.clear()
+		foe("boar", 4.0)
+		cast("m-half")
+		var most := 0
+		for k in 60:
+			tick()
+			most = maxi(most, mini(f.sm.V.size(), f.bm.V.size()))
+		ok(most > 40, "%s：斬擊或爆焰沒有畫出來" % Reap.LOOKS[i].name)
+	Reap.look = 0
 	# 雙交打得到天上的（在 _case_moon）；滿月前後左右都打得到，而且只斬一次
 	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "雙交該斬兩刀，第二刀帶光刃")
 	var lb: Array = run.call(10, {}, 1, [[90, 4.0], [0, 4.0], [-90, 4.0], [180, 4.0]])
 	ok(cut.call(lb) == [2, 2, 2, 2], "滿月該前後左右各斬一下、炸一下：%s" % [cut.call(lb)])
 	# 長鋒範圍變大、穿月愈砍愈痛、極意多一道四成的影子、聚魔打中一個回 1 點
 	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 7.9]])) == [2] and cut.call(run.call(1, {}, -1, [[0, 7.9]]))[0] < 2, "長鋒沒有把弦月的範圍變大")
-	var row := [[-60, 4.0], [-20, 4.0], [20, 4.0], [60, 4.0]]
+	var row := [[60, 4.0], [20, 4.0], [-60, 4.0], [-20, 4.0]]      # 故意不照順序排：一格掃到好幾隻的時候，也要照刀掃過的先後
 	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.each[0])
-	ok(lt[1] > lt[0] and lt[2] > lt[1] and lt[3] > lt[2], "穿月：每砍過一個要更痛，實際 %s" % [lt])
+	ok(lt[1] > lt[2] and lt[0] > lt[3], "穿月：每砍過一個要更痛，由左到右是 %s" % [[lt[2], lt[3], lt[1], lt[0]]])      # 傷害有 ±8% 的亂數，隔一個比才準
 	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [3], "月牙極意：弦月該多一道影子")
 	only("m-half", 1, {"m-apex": 1})      # 重擊會讓對方露出破綻、第二下更痛，所以用輕的比倍率
 	var es = foe("boar", 3.0)
@@ -1635,6 +1651,7 @@ func _film(id: String, lv: int) -> void:
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
+	Reap.look = int(env.call("LOOK", "0"))
 	if env.call("APEX", "") != "":
 		apex()
 	main.world.go(env.call("FOE", "dummy"))
