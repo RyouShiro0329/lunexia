@@ -77,6 +77,32 @@ static func words(main) -> Array:
 			once.append(t)
 	return once
 
+## 按鍵下面的字：招式名最長四個字，不能壓到別的鍵、別的字，也不能超出畫面
+static func labels(main) -> Array:
+	var t: TouchControls = main.touch
+	var fs: float = main._fs
+	var say := {"off": "槍尾掃", "order": "進攻", "item": "繃帶 8", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
+	var l: Array = []
+	var r := {}
+	for k in t._btn:
+		if k in ["s1", "s2", "s3", "s4", "core"] or say.has(k):
+			var w := UiPaint.width(say.get(k, "盾牆反擊"), main._fs)
+			var b: Dictionary = t._btn[k]
+			r[k] = Rect2(b.c.x - w / 2, b.c.y + b.r + fs * 0.1, w, fs)
+	for k in r:
+		if not Rect2(Vector2.ZERO, main._area).encloses(r[k]):
+			l.append("鍵 %s 的字超出畫面" % k)
+		if t._stick_r * 0.95 > t._stick_c.distance_to(t._stick_c.clamp(r[k].position, r[k].end)):
+			l.append("鍵 %s 的字壓到搖桿" % k)
+		for j in t._btn:
+			var b: Dictionary = t._btn[j]
+			var deep: float = b.r - b.c.distance_to(b.c.clamp(r[k].position, r[k].end))
+			if j != k and deep > fs * 0.3:
+				l.append("鍵 %s 的字壓到鍵 %s，%.1f 字" % [k, j, deep / fs])
+			if r.has(j) and j < k and r[k].intersects(r[j].grow(-fs * 0.1)):
+				l.append("鍵 %s 和 %s 的字重疊" % [k, j])
+	return l
+
 ## room 是現在可以用的範圍；free 是在可以上下捲動的東西裡面，高度不用管
 static func _walk(c: Control, room: Rect2, free: bool, l: Array) -> void:
 	if not c.visible or c.is_queued_for_deletion():

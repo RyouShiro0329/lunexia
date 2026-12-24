@@ -1673,6 +1673,7 @@ func _pages() -> void:
 			if not Rect2(Vector2.ZERO, main._area).grow(-b.r).has_point(b.c):
 				no.append("按鍵 %s 超出畫面" % k)
 		no.append_array(FitCheck.words(main))
+		no.append_array(FitCheck.labels(main))
 		if pics:      # 戰鬥畫面上的字：提示加台詞、公告、地名
 			for i in 3:
 				main.hud.hint = Coach.TIPS.point[0] if i == 0 else ""
