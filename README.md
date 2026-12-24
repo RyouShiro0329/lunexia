@@ -29,6 +29,7 @@
 
 | 指令 | 用途 |
 |---|---|
+| `tools/verify.py` | 改完之後跑這個：建置、用瀏覽器進遊戲、跑完下面大部分項目，總表在 `export/verify/result.md` |
 | `tools/check.sh` | 檢查腳本能否編譯 |
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |

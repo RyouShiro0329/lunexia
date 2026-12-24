@@ -2,6 +2,7 @@
 # 檢查所有腳本能不能通過編譯，招式的姿勢與事件有沒有取到重複的名字（後面的會被前面的蓋掉，引擎不會說）。用法：tools/check.sh
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
+command -v "$GODOT" >/dev/null || { echo "找不到 Godot，沒有檢查（tools/verify.py 會自動下載）"; exit 1; }
 OUT=$(timeout 120 "$GODOT" --headless --quit 2>&1 | grep -E -A1 "SCRIPT ERROR|Parse Error|Compile Error" | grep -vE "^--$")
 if [ -n "$OUT" ]; then echo "$OUT" | head -40; exit 1; fi
 DUP=$(awk 'FNR == 1 || /^(static )?func / { split("", seen) }
