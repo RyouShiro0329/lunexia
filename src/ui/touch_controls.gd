@@ -17,7 +17,7 @@ const BASE := {
 	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
-
+const TALL := {"use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
 const BUTT_ICON := {"dao": "w-katana", "sword": "w-sword", "greatsword": "w-great", "spear": "w-spear", "dagger": "w-fist", "bow": "foot", "fist": "foot", "staff": "w-staff"}      ## 沒拿副手時那顆鍵的圖
 
 var input: PlayerInput
@@ -50,7 +50,6 @@ func _init() -> void:
 	_pen = UiPaint.new(self)
 	_over = Control.new()
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_over.z_index = 1
 	add_child(_over)
 	_top = UiPaint.new(_over)
 
@@ -61,11 +60,13 @@ func layout(area: Vector2, fs: int) -> void:
 	_stick_c = Vector2(96 * _a, area.y - 96 * _a)
 	_stick_r = 62 * _a
 	_btn = {}
+	var tall := area.x < area.y
+	var a := _a * (0.86 if tall else 1.0)
 	for k in BASE:
 		if k in skip:
 			continue
-		var e: Array = BASE[k]
-		_btn[k] = {"c": Vector2(area.x - e[0] * _a if e[0] > 0 else -e[0] * _a, area.y - e[1] * _a), "r": e[2] * _a}
+		var e: Array = TALL[k] if tall and TALL.has(k) else BASE[k]
+		_btn[k] = {"c": Vector2(area.x - e[0] * a if e[0] > 0 else -e[0] * a, area.y - e[1] * a), "r": BASE[k][2] * a}
 	# 套用玩家自訂的位置與大小
 	var custom: Dictionary = Game.settings.get("layout", {})
 	for k in custom:
@@ -97,7 +98,6 @@ func _build_bar() -> void:
 	_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bar.position.y = 8 * _fs / 12.0
-	_bar.z_index = 2
 	for e in [["縮小", func(): _scale_sel(0.9)], ["放大", func(): _scale_sel(1.1)], ["全部重設", _reset_layout], ["完成", _finish_edit]]:
 		_bar.add_child(UiTheme.button(e[0], _fs, e[1], true, 5.0))
 	add_child(_bar)

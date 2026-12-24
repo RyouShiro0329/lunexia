@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -30,7 +30,7 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fx.dust(c.x, c.y, 12, 0.8)
 			if o.has("el"):
 				w.fxs.spray(at + Vector3(0, 0.3, 0), 14, 4.0, col)
-			w.add_shake(o.get("shake", 0.6))
+			p.quake(o.get("shake", 0.6))
 			p.snd("crash", o.get("pitch", 1.0), -3.0)
 			p.around(c, o)
 		"dust":
@@ -88,7 +88,7 @@ static func run(p: Hero, what: String, a) -> void:
 			var from := g + f3 * 0.8 + Vector3(0, 1.05, 0)
 			w.fxs.beam(from, from + f3 * o.d, o.w, ArtFx.EL[o.get("el", "gold")][0])
 			w.rift.flash = maxf(w.rift.flash, o.get("flash", 0.4))
-			w.add_shake(0.6)
+			p.quake(0.6)
 			p.since_fire = 0.0
 			p.snd("gun", 0.6, -2.0)
 			for e in w.enemies:
@@ -343,7 +343,7 @@ static func toss(p: Hero, o: Dictionary) -> void:
 	if o.get("r", 0.0) > 0.0:
 		p.world.fx.shock(Forest.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
 		p.world.fx.dust(c.x, c.y, 12, 0.7)
-		p.world.add_shake(0.6)
+		p.quake(0.6)
 		p.snd("crash", 1.0, -2.0)
 		p.around(c, {"dmg": o.dmg * 0.6, "blunt": true, "heavy": true, "knock": 4.0, "stun": o.get("stun", 0.0) * 0.6, "r": o.r}, e)
 

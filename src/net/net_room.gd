@@ -9,20 +9,22 @@ extends Node
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
 const EVENT_KEEP := 1.6
-const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve"]
+const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve", "art"]
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
+const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0}      ## 收得下的異常狀態與上限
 
 var main
 var world
 var link := NetTransport.new()
 var code := ""
 var joined := 0.0                ## 進房時間，用來決定誰是房主
-var peers := {}                  ## 對方 -> {j, actor, buf, ev, name, off, slots, crew：同伴編號 -> {actor, buf, slots}}
+var peers := {}                  ## 對方 -> {j, actor, buf, ev, name, off, gear, crew：同伴編號 -> {actor, buf}}
 var clock := 0.0
 var _send := 0.0
 var _ev: Array = []              ## 自己最近的事件：[編號, 時刻, 內容…]
 var _en := 0
+var _sent := 0                   ## 送出過的最後一個事件編號，還沒送的傷害可以併成一筆
 var _host := true
 var _qdirty := false
 var _snap := {}                  ## 房主送來的敵人：編號 -> [{t, d}]
@@ -135,16 +137,20 @@ func _elect() -> void:
 
 # ---------- 送出 ----------
 func _state() -> Dictionary:
-	var p: PlayerActor = world.players[0]
+	var p: Hero = world.players[0]
+	var g := p.profile.growth
 	while _ev.size() > 0 and clock - _ev[0][1] > EVENT_KEEP:
 		_ev.pop_front()
 	var d := {
 		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
 		"p": _pose(p),
-		"s": [p.profile.slots[0], p.profile.slots[1], p.profile.active],
+		"s": [g.main, g.off(), g.job()],
 		"v": _ev.map(func(e): return [e[0]] + e.slice(2)),
 	}
-	if p.state == "atk":
+	_sent = _en
+	if p.art != "":      # 招式的動作與特效兩邊都有資料，只要說是哪一招的第幾個動作
+		d["r"] = [p.art, p._i, p.serial, p.tier, p.adv]
+	elif p.state == "atk":
 		d["a"] = _swing(p)
 	if _host:
 		if not world.buddies.is_empty():
@@ -160,7 +166,7 @@ func _state() -> Dictionary:
 	return d
 
 func _pose(p: PlayerActor) -> Array:
-	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.profile.shield_on) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
 
 func _swing(p: PlayerActor) -> Array:
 	var a := p.atk
@@ -193,9 +199,20 @@ func _event(a: Array) -> void:
 	if _ev.size() > 14:
 		_ev.pop_front()
 
-## 自己砍中房主管的敵人
+## 自己砍中房主管的敵人。旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
 func send_hit(e, info: Dictionary) -> void:
-	_event(["h", e.id, int(info.dmg), snappedf(info.dir.x, 0.01), snappedf(info.dir.y, 0.01), int(info.get("heavy", false)), snappedf(info.get("stun", 0.0), 0.1)])
+	var ail := {}
+	for k in info.get("ail", {}):
+		ail[k] = snappedf(info.ail[k], 0.1)
+	for v in _ev:
+		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
+			v[4] += int(info.dmg)
+			v[7] = maxi(v[7], int(info.get("heavy", false)))
+			v[8] = maxf(v[8], snappedf(info.get("stun", 0.0), 0.1))
+			v[9].merge(ail, true)
+			v[10] = mini(v[10], int(info.get("soft", false)))
+			return
+	_event(["h", e.id, int(info.dmg), snappedf(info.dir.x, 0.01), snappedf(info.dir.y, 0.01), int(info.get("heavy", false)), snappedf(info.get("stun", 0.0), 0.1), ail, int(info.get("soft", false))])
 
 ## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
 func send_react(e, what: String) -> void:
@@ -216,12 +233,12 @@ func _receive(k: String, d: Dictionary) -> void:
 		if peers.size() + 1 >= Game.MAX_PLAYERS:
 			return
 		world.make_room()
-		var pf := PlayerProfile.new()
+		var pf := PlayerProfile.hero()
 		pf.name = str(d.get("n", "旅人")).left(12)
 		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
 		a.remote = true
 		a.tag = pf.name
-		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "slots": "", "crew": {}}
+		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "gear": "", "crew": {}}
 		main.hud.banner("%s 加入了" % pf.name, 2.0)
 	var o: Dictionary = peers[k]
 	o.j = float(d.get("j", 0.0))
@@ -230,15 +247,12 @@ func _receive(k: String, d: Dictionary) -> void:
 	var off := clock - c
 	o.off = off if fresh or absf(off - o.off) > 1.0 else (off if off < o.off else lerpf(o.off, off, 0.02))
 	if d.get("p") is Array and d.p.size() >= 16:
-		_push(o, c + o.off, d.p, d.get("a"))
+		_push(o, c + o.off, d.p, d.get("a"), d.get("r"))
 	_sync_crew(o, d.get("b", []) if _is_host_peer(k) else [], c + o.off)
 	var sl := JSON.stringify(d.get("s", []))
-	if sl != o.slots and d.get("s") is Array and d.s.size() == 3 and Weapons.DEFS.has(d.s[0]) and Weapons.DEFS.has(d.s[1]):
-		o.slots = sl
-		var pf: PlayerProfile = o.actor.profile
-		pf.slots = [d.s[0], d.s[1]]
-		pf.active = clampi(int(d.s[2]), 0, 1)
-		pf.changed.emit()
+	if sl != o.gear and d.get("s") is Array and d.s.size() == 3 and Arts.W.has(d.s[0]) and Arts.OFFS.has(d.s[1]):
+		o.gear = sl
+		o.actor.profile.growth.puppet(d.s[0], d.s[1], int(d.s[2]))
 	if d.get("v") is Array:
 		for e in d.v:
 			if e is Array and e.size() > 1 and int(e[0]) > o.ev:
@@ -267,11 +281,11 @@ func _receive(k: String, d: Dictionary) -> void:
 			_sync_quest(d.q)
 
 ## 收下一筆姿勢。第一筆直接站到那裡
-func _push(o: Dictionary, t: float, p: Array, a) -> void:
+func _push(o: Dictionary, t: float, p: Array, a, r = null) -> void:
 	if o.buf.is_empty():
 		o.actor.pos = Vector2(p[0], p[1]) * 0.01
 		o.actor.warp()
-	o.buf.append({"t": t, "p": p, "a": a})
+	o.buf.append({"t": t, "p": p, "a": a, "r": r})
 	if o.buf.size() > 12:
 		o.buf.pop_front()
 
@@ -310,7 +324,15 @@ func _handle(o: Dictionary, e: Array) -> void:
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
 				if x != null and x.alive():
-					x.apply_hit(clampi(int(e[3]), 1, 9999), {"dir": Vector2(e[4], e[5]), "heavy": int(e[6]) == 1, "stun": float(e[7]), "src": o.actor, "dmg": float(e[3]), "remote": true})
+					var info := {"dir": Vector2(e[4], e[5]), "heavy": int(e[6]) == 1, "stun": float(e[7]), "src": o.actor, "dmg": float(e[3]), "remote": true}
+					if e.size() >= 10 and e[8] is Dictionary:
+						info.soft = int(e[9]) == 1
+						if not e[8].is_empty():
+							info.ail = {}
+							for k in AIL:
+								if e[8].has(k):
+									info.ail[k] = clampf(float(e[8][k]), -AIL[k], AIL[k])
+					x.apply_hit(clampi(int(e[3]), 1, 9999), info)
 		"r":
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
@@ -363,8 +385,17 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.y = lerpf(a[2], c[2], u) * 0.01
 	p.yaw = lerp_angle(a[3] * 0.01, c[3] * 0.01, u)
 	p.dir = p.facing()
-	var n: Array = c if u > 0.5 else a
+	var now: Dictionary = s1 if u > 0.5 else s0
+	var n: Array = now.p
+	var h: Hero = p as Hero
+	if h != null:
+		if now.r is Array and now.r.size() >= 5:
+			h.mimic(str(now.r[0]), int(now.r[1]), int(now.r[2]), int(now.r[3]), int(now.r[4]))
+		elif h.art != "":
+			h._clean()
 	var st: String = PST[clampi(int(n[4]), 0, PST.size() - 1)]
+	if st == "art" and (h == null or h.art == ""):
+		st = "idle"
 	var tt: float = n[5] * 0.01
 	if st != p.state or int(n[10]) != p.combo_n:
 		p.state = st
@@ -378,17 +409,18 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.spd = p.vnow.length()
 	p.on_ground = not st in ["air", "climb", "mantle"]
 	var fl := int(n[11])
-	if (fl & 1 == 1) != p.armed or (fl & 2 == 2) != p.profile.shield_on:
+	if (fl & 1 == 1) != p.armed:
 		p.armed = fl & 1 == 1
-		p.profile.shield_on = fl & 2 == 2
 		p._place_weapons()
 	p.eye_on = fl & 4 == 4
 	p.charge_stage = int(n[12])
 	p.draw_t = n[13] * 0.01
 	p.aid = n[14] * 0.01
 	p.cph = n[15] * 0.01
-	var at2 = (s1 if u > 0.5 else s0).a
-	if at2 is Array and at2.size() >= 6:
+	var at2 = now.a
+	if h != null and h.art != "":
+		h.mimic_step(dt)
+	elif at2 is Array and at2.size() >= 6:
 		p.atk = {"anim": str(at2[0]), "dur": at2[1], "a0": at2[2], "a1": at2[3], "heavy": int(at2[4]) == 1, "blunt": int(at2[5]) == 1}
 	elif st == "atk" and p.atk.is_empty():
 		p.state = "idle"
@@ -434,7 +466,7 @@ func _play_enemies(dt: float) -> void:
 		if st == "dead":
 			e.hp = 0.0
 			e.die({"dir": -e.facing()})
-			world.on_enemy_killed(e, null)
+			world.on_enemy_killed(e, e.last_by if world.time - e.last_at < 1.5 else null)      # 剛剛是自己打的就算自己收掉的
 		elif st != e.state or tt < e.t - 0.3:
 			e.set_state(st)
 			e.t = tt

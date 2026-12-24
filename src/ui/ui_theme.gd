@@ -100,12 +100,9 @@ static func make(fs: int) -> Theme:
 	return t
 
 static func label(text: String, col: Color = BODY, wrap: bool = true) -> Label:
-	var l := Label.new()
+	var l := WrapLabel.new(text) if wrap else Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", col)
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 ## 大一級的標題
@@ -145,6 +142,10 @@ static func picture(id: String, size: float, col: Color) -> TextureRect:
 	t.custom_minimum_size = Vector2.ONE * size
 	t.modulate = col
 	return t
+
+## 直向拿手機時一欄放不下兩邊，要改成上下排
+static func narrow(wide: float, fs: int) -> bool:
+	return wide < fs * 50
 
 ## 裡面可以上下捲動的一欄。w 是 0 就吃掉剩下的寬度
 static func column(parent: Control, w: float = 0.0) -> VBoxContainer:

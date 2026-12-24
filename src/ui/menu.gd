@@ -66,15 +66,16 @@ func _build() -> void:
 	panel.add_child(v)
 	_tabs = HBoxContainer.new()
 	v.add_child(_tabs)
+	var tight := UiTheme.narrow(wide(), _fs)
 	for e in tabs:
-		var b := UiTheme.choice(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), 5.0)
+		var b := UiTheme.choice(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), 4.0 if tight else 5.0)
 		b.set_meta("tab", e[0])
 		_tabs.add_child(b)
-	var l := UiTheme.label(note, UiTheme.DIM, false)
+	var l := UiTheme.label("" if tight else note, UiTheme.DIM, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tabs.add_child(l)
-	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 5.0))
+	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 4.0 if tight else 5.0))
 	_body = VBoxContainer.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_body)

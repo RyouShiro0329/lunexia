@@ -31,6 +31,8 @@ var wander := Vector2.ZERO
 var wander_t := 0.0
 var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
+var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
+var last_at := -9.0
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
@@ -225,6 +227,10 @@ func take_hit(info: Dictionary) -> void:
 		var i := info.duplicate()
 		i.dmg = dmg
 		world.net_hit(self, i)
+		last_by = info.get("src")
+		last_at = world.time
+		if last_by != null and not info.get("rift", false):
+			last_by.gain_ult(minf(dmg, hp) * 0.09)
 		impact(info)
 		if info.has("ail"):
 			world.ails.afflict(self, info.ail, info.dir, info.get("src"))

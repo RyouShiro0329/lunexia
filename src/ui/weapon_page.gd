@@ -1,5 +1,5 @@
 class_name WeaponPage
-extends HBoxContainer
+extends BoxContainer
 ## 武器頁：左邊八種武器，右邊是主武器的說明、副手與目前帶的招。正式版選單與招式試玩版共用。
 
 signal to_skills                 ## 按了「技能與職業」
@@ -14,6 +14,7 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 	_fs = fs
 	_w = wide
 	home = at_home
+	vertical = UiTheme.narrow(wide, fs)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", fs)
 	refresh()
@@ -21,7 +22,7 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 func refresh() -> void:
 	UiTheme.empty(self)
 	var g := profile.growth
-	var left := UiTheme.column(self, _w * 0.46)
+	var left := UiTheme.column(self, _w if vertical else _w * 0.46)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	left.add_child(grid)
@@ -29,7 +30,7 @@ func refresh() -> void:
 		var own: bool = profile.owns(w)
 		var line: String = "熟練 %d　%s" % [g.of(w).lv, g.title(w)] if own else "還沒有"
 		if g.free:
-			line = g.title(w)
+			line = g.title(w) if g.job(w) >= 0 else "三個職業"
 		var b := UiTheme.choice("%s\n%s" % [Arts.W[w].name, line], _fs, g.main == w, func(): profile.equip(w); refresh())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(_fs * 8, _fs * 3.9)

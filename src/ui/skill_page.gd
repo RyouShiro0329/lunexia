@@ -1,6 +1,7 @@
 class_name SkillPage
-extends HBoxContainer
+extends BoxContainer
 ## 技能頁：左邊是通用／職業兩頁的技能樹（還沒選職業時是三張職業卡），右邊是說明、加點與四招＋核心的配置。
+## 直向拿手機時改成上下排。
 ## 正式版選單與招式試玩版共用；試玩版的 growth.free 開著時，每招直接選強化到第幾級。
 
 var profile: PlayerProfile
@@ -22,8 +23,9 @@ func setup(p: PlayerProfile, fs: int, wide: float) -> void:
 	growth = p.growth
 	_fs = fs
 	_w = wide
+	vertical = UiTheme.narrow(wide, fs)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", fs)
+	add_theme_constant_override("separation", fs / 2 if vertical else fs)
 	refresh()
 
 func _go(f: Callable) -> void:
@@ -55,7 +57,10 @@ func refresh() -> void:
 	UiTheme.empty(self)
 	var picking: bool = tab == "job" and (_job() < 0 or cards)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = _w if picking else _w * 0.57
+	var wide := _w if picking or vertical else _w * 0.57
+	left.custom_minimum_size.x = wide
+	if vertical:
+		left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(left)
 	_head(left, picking)
 	if picking:
@@ -71,7 +76,7 @@ func refresh() -> void:
 	_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(_sc)
-	tree.setup(growth, growth.main, j, _w * 0.57 - _fs, _fs)
+	tree.setup(growth, growth.main, j, wide - _fs, _fs)
 	tree.sel = _sel[_key]
 	tree.picked.connect(func(id): _sel[_key] = id; refresh())
 	_sc.add_child(tree)
@@ -79,6 +84,8 @@ func refresh() -> void:
 	_jumps(left.get_child(0), tree)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if vertical:
+		right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(right)
 	_info(UiTheme.column(right), _sel[_key])
 	loadout(right)
@@ -93,7 +100,7 @@ func _restore(sc: ScrollContainer, tree: SkillTree) -> void:
 		sc.scroll_vertical = at
 
 func _head(to: Control, picking: bool) -> void:
-	var row := HBoxContainer.new()
+	var row: Container = HFlowContainer.new() if vertical else HBoxContainer.new()
 	to.add_child(row)
 	var name: String = Arts.job_name(growth.main, growth.job(), growth.lv())
 	row.add_child(UiTheme.choice("通用", _fs, tab == "common", func(): _go(func(): tab = "common"; cards = false; peek = -1; ask = "")))
@@ -101,6 +108,7 @@ func _head(to: Control, picking: bool) -> void:
 	var t := "全部學會" if growth.free else "剩 %d 點" % growth.left()
 	var l := UiTheme.label(t, UiTheme.DIM if growth.free or growth.left() <= 0 else UiTheme.LIT, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(l)
 	if tab == "job" and not picking:
@@ -117,7 +125,7 @@ func _jumps(row: Control, tree: SkillTree) -> void:
 		return
 	var sc := _sc
 	for s in tree.tops:
-		var b := UiTheme.button(["", "職", "一", "二", "三"][s], _fs, func(): sc.scroll_vertical = int(tree.tops[s]), true, 2.5)
+		var b := UiTheme.button(["", "職", "一", "二", "三"][s], _fs, func(): sc.scroll_vertical = int(tree.tops[s]), true, 2.2)
 		b.add_theme_color_override("font_color", Arts.COL[s].lightened(0.2))
 		row.add_child(b)
 
@@ -137,7 +145,8 @@ func _cards(to: Control) -> void:
 		to.add_child(UiTheme.label("熟練度 %d 可以選職業，現在是 %d。先看看各條路有什麼招。" % [Arts.GATE[1], growth.lv()], UiTheme.DIM))
 	else:
 		to.add_child(UiTheme.label("選一條路。之後可以換，熟練度會保留。", UiTheme.DIM))
-	var row := HBoxContainer.new()
+	var row := BoxContainer.new()
+	row.vertical = vertical
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", _fs * 2 / 3)
 	to.add_child(row)
@@ -146,6 +155,7 @@ func _cards(to: Control) -> void:
 		var on: bool = growth.job() == j
 		var p := PanelContainer.new()
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.SEL if on else UiTheme.PANEL, UiTheme.GOLD if on else UiTheme.FINE, maxi(1, _fs / 12), _fs * 2 / 3))
 		row.add_child(p)
 		var box := VBoxContainer.new()
@@ -155,7 +165,7 @@ func _cards(to: Control) -> void:
 		v.add_child(h)
 		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
 		h.add_child(UiTheme.head(d.names[0], _fs))
-		v.add_child(UiTheme.label("→ ".join(d.names.slice(1)).insert(0, "→ "), UiTheme.GOLD))
+		v.add_child(UiTheme.label("→ " + " → ".join(d.names.slice(1)), UiTheme.GOLD))
 		v.add_child(UiTheme.label(d.say, UiTheme.BODY))
 		var core: String = Growth.gift(w, j)
 		v.add_child(UiTheme.label("選了就送核心「%s」：%s" % [Arts.name_of(w, core), Arts.node(w, core).say], UiTheme.DIM))

@@ -29,7 +29,7 @@ func _init(host: CanvasItem) -> void:
 func _item(host: CanvasItem, order: int) -> RID:
 	var r := RenderingServer.canvas_item_create()
 	RenderingServer.canvas_item_set_parent(r, host.get_canvas_item())
-	RenderingServer.canvas_item_set_draw_index(r, order)
+	RenderingServer.canvas_item_set_draw_index(r, order - 8)      # 子節點從 0 開始排，永遠蓋在這幾層上面
 	RenderingServer.canvas_item_set_default_texture_filter(r, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_NEAREST)
 	return r
 

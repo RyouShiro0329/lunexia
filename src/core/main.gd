@@ -243,14 +243,12 @@ func _btn(text: String, cb: Callable) -> Button:
 	return btn
 
 func _line(v: Control, s: String, z: int, col: Color, outline: int) -> Label:
-	var l := Label.new()
-	l.text = s
+	var l := WrapLabel.new(s)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", z)
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_color_override("font_outline_color", Hud.FRAME)
 	l.add_theme_constant_override("outline_size", int(outline * _fs / 12.0))
-	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	l.custom_minimum_size.x = minf(_area.x * 0.8, _fs * 34)
 	v.add_child(l)
 	return l

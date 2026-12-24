@@ -1,5 +1,6 @@
 extends Node
 ## 連線規則測試：同一個程式裡開兩個世界，用假房間互通。用法：godot --headless --fixed-fps 30 res://tools/net_test.tscn
+## 後面加 -- arts 只測招式同步，-- base 只測其他規則，兩份可以同時跑
 
 class Stub:
 	class H:
@@ -10,6 +11,7 @@ class Stub:
 
 var ok := 0
 var bad := 0
+var part := "" if OS.get_cmdline_user_args().is_empty() else str(OS.get_cmdline_user_args()[0])
 
 func check(name: String, v: bool, extra: String = "") -> void:
 	if v:
@@ -17,6 +19,108 @@ func check(name: String, v: bool, extra: String = "") -> void:
 	else:
 		bad += 1
 	print(("  通過 " if v else "  失敗 ") + name + ("  " + extra if extra != "" else ""))
+
+## 乙換裝，甲看到的要一樣
+func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
+	var g: Growth = b.p.profile.growth
+	var ra = a.n.peers.values()[0].actor
+	var good := true
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["greatsword", "", 0], ["dao", "", -1]]:
+		g.main = q[0]
+		g.of().lv = 40
+		g.of().job = q[2]
+		g.set_off(q[1])
+		tick.call(12)
+		good = good and ra.weapon_id() == q[0] and ra.off_id() == q[1] and ra.profile.growth.job() == q[2] and ra.has_shield() == (q[1] == "shield")
+	return good
+
+func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
+	check("主武器、副手與職業同步", _gear(a, b, tick))
+	var ra = a.n.peers.values()[0].actor
+	var g: Growth = b.p.profile.growth
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	for x in a.w.enemies:      # 其他敵人移走，只留一隻站著不動的
+		if x.alive() and x.pos.x < Cave.X0:
+			x.pos = Vector2(60, -60)
+			x.home = x.pos
+	a.p.pos = at + Vector2(9, 0)
+	a.p.warp()
+	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 2.2), 0))
+	prey.max_hp = 90000.0
+	prey.hp = 90000.0
+	b.w.sandbox.nocd = true
+	b.w.sandbox.core = true
+	g.free = true
+	var seen := 0
+	var all := 0
+	var lost: Array = []
+	var big := 0
+	var hp0 := prey.hp
+	var told := [0, 0]      # 乙畫面上跳出的傷害、甲那邊燃燒與流血跳的
+	var num := func(t: String, i: int) -> void:
+		var s := t.get_slice(" ", t.get_slice_count(" ") - 1)
+		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
+			told[i] += int(s)
+	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
+	a.w.float_text.connect(func(_p, t, _k): num.call(t, 1))
+	for w in Arts.ORDER:
+		for j in 3:
+			g.main = w
+			g.choose(j)
+			g.set_off("shield" if w == "sword" and j == 1 else "")
+			var l: Array = Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
+			for id in l:
+				b.p.profile.bag.arrow = 60
+				b.p.pos = at
+				b.p.dir = Vector2(0, 1)
+				b.p.yaw = 0.0
+				b.p.warp()
+				prey.pos = at + Vector2(0, 2.2)
+				prey.home = prey.pos
+				prey.state = "roam"
+				a.w.ails.clear()
+				b.w.ails.clear()
+				tick.call(6)
+				b.p.press(id)
+				var saw := false
+				all += 1
+				for i in 75:
+					tick.call(1)
+					prey.pos = at + Vector2(0, 2.2)
+					a.p.hp = 100.0
+					b.p.hp = 100.0
+					b.p.mp = 100.0
+					saw = saw or ra.art == id
+					big = maxi(big, JSON.stringify(b.n._state()).length())
+				seen += int(saw)
+				if not saw:
+					lost.append(id)
+	check("甲看得到乙放的每一招", lost.is_empty(), "%d／%d %s" % [seen, all, lost])
+	tick.call(60)
+	var lose: float = hp0 - prey.hp - told[1]
+	check("招式傷害兩邊一致", lose > 10000.0 and absf(lose - told[0]) < lose * 0.01, "乙看到 %d、房主扣 %d，另外燃燒流血 %d" % [told[0], lose, told[1]])
+	check("放招時狀態不超過 4 KiB", big < 3600, "最大 %d 位元組" % big)
+	# 異常狀態由房主生效：定身
+	g.main = "bow"
+	g.choose(1)
+	a.w.ails.clear()
+	tick.call(60)
+	var pb = b.w.enemy_by_id(prey.id)
+	b.p.hurt(pb, {"dmg": 5.0, "root": 3.0, "burn": 3.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
+	tick.call(15)
+	check("乙的定身與燃燒在房主那邊生效", a.w.ails.has(prey, "root") and a.w.ails.has(prey, "burn"))
+	var core0: float = b.p.ult
+	b.w.sandbox.core = false
+	b.p.ult = 0.0
+	b.p.hurt(pb, {"dmg": 60.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
+	check("乙打別人房裡的敵人也會集核心", b.p.ult > 1.0, "%.1f（原本 %.0f）" % [b.p.ult, core0])
+	prey.hp = 0.0
+	prey.set_state("dead")
+	b.w.sandbox.nocd = false
+	g.free = false
+	g.pick("dao")
+	b.p.set_state("idle")
+	tick.call(10)
 
 func _ready() -> void:
 	NetTransport.fake = true
@@ -28,7 +132,7 @@ func _ready() -> void:
 		var w := GameWorld.new()
 		add_child(w)
 		s.world = w
-		var pf := PlayerProfile.new()
+		var pf := PlayerProfile.hero()
 		pf.name = ["甲", "乙", "丙", "丁"][i]
 		var p := w.add_player(pf, PlayerInput.new(), "maggie" if i == 1 else "ryohaku")
 		var n := NetRoom.new(s)
@@ -120,6 +224,11 @@ func _ready() -> void:
 	check("危險區同步到乙", haz > 0, "最多同時 %d 個" % haz)
 	var size := JSON.stringify(a.n._state()).length()
 	check("狀態不超過 4 KiB", size < 3600, "%d 位元組" % size)
+	# 招式：乙換遍八種武器、二十四個職業，甲看得到同一招，傷害只算乙的那一份
+	if part != "base":
+		_arts(a, b, tick)
+	if part == "arts":
+		return _done()
 	# 倒地與扶起
 	b.p.pos = Vector2(0, -30)
 	a.p.pos = Vector2(0.8, -30)
@@ -204,5 +313,8 @@ func _ready() -> void:
 	tick.call(60)
 	check("房主離開後由乙接手", b.n.is_host() and b.n.count() == 1 and b.w.enemies.all(func(e): return not e.ghost))
 	check("老獵人改由乙推進，只有一個", b.w.buddies.size() == 1 and crew.call(b).size() == 1 and b.w.players.size() == 2)
+	_done()
+
+func _done() -> void:
 	print("RESULT 通過 %d 失敗 %d" % [ok, bad])
 	get_tree().quit(1 if bad else 0)

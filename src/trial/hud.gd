@@ -17,4 +17,4 @@ func _draw_status() -> void:
 
 func _draw_compass() -> void:
 	if _boss_a <= 0.0:
-		_ink(Vector2(size.x / 2, 20 * fs / 12.0), world.quest.title(), Color(UiTheme.INK, 0.85), 0, true)
+		_ink(Vector2(size.x / 2, (20 if size.x > size.y else 66) * fs / 12.0), world.quest.title(), Color(UiTheme.INK, 0.85), 0, true)

@@ -174,6 +174,13 @@ func spent_on_job() -> int:
 			n += d.got[id]
 	return maxi(0, n - 1)
 
+## 連線時別人的角色：只要知道拿什麼、是什麼職業，數值由他自己算
+func puppet(w: String, o: String, j: int) -> void:
+	main = w
+	of().off = o
+	of().job = clampi(j, -1, Arts.W[w].jobs.size() - 1)
+	touch()
+
 # ---------- 帶哪幾招 ----------
 func slots() -> Array:
 	return of().slots

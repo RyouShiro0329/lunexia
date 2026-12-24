@@ -899,6 +899,11 @@ func let_go() -> void:
 		held = null
 
 # ---------- 聲音、刀光與姿勢 ----------
+## 搖畫面：別人放的招不搖自己的
+func quake(k: float) -> void:
+	if not remote:
+		world.add_shake(k)
+
 func snd(n: String, pitch: float = 1.0, db: float = 0.0) -> void:
 	if remote:
 		Sfx.at(n, ground(), pitch, db - 3.0)
@@ -930,13 +935,13 @@ func art_pose(b: Body, g: Pose, sty: String, vf: float, vs: float, time: float, 
 # ---------- 連線 ----------
 ## 播放別人的招式：只有姿勢與畫面，傷害由出招的人自己算
 func mimic(id: String, i: int, n: int, tr: int, ad: int) -> void:
-	if n == serial:
+	if n == serial or id.begins_with("off:") and not Arts.OFFS.has(id.substr(4)):
 		return
-	tier = tr
-	adv = ad
 	var a := def_of(id)
 	if a.is_empty():
 		return
+	tier = clampi(tr, 1, 3)
+	adv = clampi(ad, 0, 5)
 	art = id
 	seq = a.seq.filter(_uses)
 	_i = clampi(i, 0, seq.size() - 1)

@@ -50,7 +50,7 @@ func grow() -> Growth:
 
 func weapon_of(id: String) -> String:
 	for w in Arts.ORDER:
-		if Arts.has_art(w, id) and (not id.begins_with("m-") or w == "greatsword"):      # 共用的魔劍士招用雙手劍看
+		if Arts.has_art(w, id) and (w == "greatsword" or not Arts.has_art("greatsword", id)):      # 共用的魔劍士招用雙手劍看
 			return w
 	return ""
 
@@ -514,6 +514,9 @@ func _ui() -> void:
 	main.menu.skill.show_node(Arts.moves(g.main, g.job())[-1])
 	await wait(0.3)
 	await _shot("ui_job2")
+	main.menu.skill._sc.scroll_vertical = 9999
+	await wait(0.3)
+	await _shot("ui_job3")
 	main.menu.skill.tab = "job"
 	main.menu.skill.cards = true
 	main.menu.skill.refresh()
