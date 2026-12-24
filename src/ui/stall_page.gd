@@ -24,24 +24,16 @@ func refit(fs: int) -> void:
 func _build() -> void:
 	pass
 
-## 清掉舊內容，放一個置中的面板。wide 是最多幾個字寬，key 是哪一個分頁
-func _frame(wide: float, key: String) -> void:
+## 清掉舊內容，鋪滿整個畫面。key 是哪一個分頁
+func _frame(key: String) -> void:
 	if _sc != null and is_instance_valid(_sc):
 		_at[_key] = _sc.scroll_vertical
 	_key = key
 	UiTheme.empty(self)
 	var u := _fs / 12.0
-	var dim := ColorRect.new()
-	dim.color = Color(UiTheme.BG, 0.42)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(cc)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = minf(size.x - 16 * u, wide * _fs)
-	tight = panel.custom_minimum_size.x < _fs * 40
-	cc.add_child(panel)
+	tight = size.x - 2 * UiTheme.SIDE * u < _fs * 40
+	var panel := UiTheme.full_page(_fs)
+	add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(5 * u))
 	panel.add_child(v)
@@ -53,15 +45,7 @@ func _frame(wide: float, key: String) -> void:
 	foot = HFlowContainer.new()
 	foot.alignment = FlowContainer.ALIGNMENT_END
 	v.add_child(foot)
-	for c in [head, body, foot]:
-		c.minimum_size_changed.connect(_fit)
 	_restore(_sc, _at.get(key, 0))
-
-## 中間那一欄照內容多高就多高，最多到畫面放得下為止
-func _fit() -> void:
-	var u := _fs / 12.0
-	var room := size.y - 12 * u - 18 * u - 10 * u - head.get_combined_minimum_size().y - foot.get_combined_minimum_size().y
-	_sc.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, room)
 
 func _restore(sc: ScrollContainer, at: int) -> void:
 	await get_tree().process_frame
@@ -76,7 +60,7 @@ func _tabs(l: Array, now: String, pick: Callable) -> void:
 
 ## 一列：左邊兩段文字，右邊放按鈕。a_w 是第一段在寬畫面佔幾個字；窄畫面兩段疊起來。pic 是最左邊的圖示
 func _line(a: String, a_w: float, col: Color, b: String, b_col: Color, right: Array, stack: bool = false, pic: String = "") -> void:
-	var h := HBoxContainer.new()
+	var h := UiTheme.card(body, _fs)
 	if pic != "":
 		h.add_child(UiTheme.picture(pic, _fs * 2.6, Color.WHITE))
 	var t := BoxContainer.new()
@@ -94,7 +78,6 @@ func _line(a: String, a_w: float, col: Color, b: String, b_col: Color, right: Ar
 	h.add_child(t)
 	for c in right:
 		h.add_child(c)
-	body.add_child(h)
 
 func _button(text: String, cb: Callable, w: float, on: bool = true) -> Button:
 	var b := UiTheme.button(text, _fs, cb, on, w)

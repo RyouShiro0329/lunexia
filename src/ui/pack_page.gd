@@ -36,9 +36,8 @@ func _load() -> int:
 
 func _build() -> void:
 	_rows.clear()
-	_frame(48, tab)
-	_head = UiTheme.label("", UiTheme.LIT)
-	head.add_child(_head)
+	_frame(tab)
+	_head = UiTheme.title_bar(head, "補給處", "", _fs, [_button("關閉", func(): _close(false), 5.0)])
 	var back := ColorRect.new()
 	back.color = Color(0.05, 0.045, 0.04, 0.9)
 	back.custom_minimum_size.y = 4 * _fs / 12.0
@@ -75,8 +74,7 @@ func _tab_pack() -> void:
 	var kit: Dictionary = Game.settings.get("pack", {})
 	if not kit.is_empty():
 		foot.add_child(_button("和上次一樣", func(): _load_kit(kit), 6.4))
-	foot.add_child(_button("離開", func(): _close(false), 4.0))
-	foot.add_child(_button("付錢帶走", func(): _close(true), 6.0))
+	foot.add_child(UiTheme.primary(_button("付錢帶走", func(): _close(true), 6.0), _fs))
 
 func _tab_gear() -> void:
 	var g := GridContainer.new()
@@ -86,18 +84,15 @@ func _tab_gear() -> void:
 		var k: String = id
 		var e: Dictionary = Items.GEAR[k]
 		var own := profile.count(k) > 0
-		var h := HBoxContainer.new()
-		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := UiTheme.card(g, _fs)
 		var name := UiTheme.label(Items.name_of(k), UiTheme.INK, false)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(UiTheme.picture(Items.icon_of(k), _fs * 2.6, Color.WHITE))
 		h.add_child(name)
 		h.add_child(UiTheme.label("重 %d" % e.w, UiTheme.DIM, false))
 		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
-		g.add_child(h)
 	body.add_child(g)
 	body.add_child(UiTheme.label("買了之後打開選單的武器頁換上。主武器帶一把，單手武器可以再配副手，帶在身上的才算重量。", UiTheme.DIM))
-	foot.add_child(_button("離開", func(): _close(false), 5.0))
 
 func _tab_sell() -> void:
 	var l := profile.loot()
@@ -113,7 +108,6 @@ func _tab_sell() -> void:
 	for k in l:
 		spare += maxi(0, l[k] - _reserved(k)) * Items.LOOT[k].sell
 	foot.add_child(_button("委託用不到的都賣掉　%s" % Contracts.coin(spare), _sell_spare, 18.0, spare > 0))
-	foot.add_child(_button("離開", func(): _close(false), 5.0))
 
 var quest: Quest                 ## 由主程式給，用來知道委託還要交幾個
 
@@ -169,7 +163,7 @@ func _step(k: String, s: int) -> void:
 
 func _show() -> void:
 	var w := _load()
-	_head.tell("補給處　　錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
+	_head.tell("錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
 	_bar.anchor_right = clampf(float(w) / Items.CAP, 0.0, 1.0)
 	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.LIT
 	if tab != "pack":

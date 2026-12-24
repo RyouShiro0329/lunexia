@@ -31,16 +31,16 @@ func _close() -> void:
 	closed.emit()
 
 func _build() -> void:
-	_frame(52, tab)
+	_frame(tab)
+	UiTheme.title_bar(head, "公告欄", "冒險者公會委託所", _fs, [_button("關閉", _close, 5.0)])
 	_tabs([["work", "委託"], ["crew", "同伴"]], tab, func(t): tab = t; _build())
 	if tab == "work":
 		_tab_work()
 	else:
 		_tab_crew()
-	foot.add_child(_button("離開", _close, 6.0))
 
 func _tab_work() -> void:
-	head.add_child(UiTheme.label("冒險者公會委託所　　帶回驗證部位才算數" if _now == "" else "冒險者公會委託所　　一次只能接一件", UiTheme.LIT))
+	head.add_child(UiTheme.label("帶回驗證部位才算數" if _now == "" else "一次只能接一件", UiTheme.DIM))
 	for id in Contracts.DEFS:
 		var k: String = id
 		var d: Dictionary = Contracts.DEFS[k]

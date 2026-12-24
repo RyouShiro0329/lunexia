@@ -3,8 +3,10 @@ class_name UiTheme
 ## 圖示有兩張圖集：彩色的由 tools/art/pics.sh 產生，還沒畫彩色版的用線條的（tools/art/icons.js）；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
 
 const BG := Color(0.040, 0.038, 0.034)
-const GLASS := Color(0.040, 0.038, 0.034, 0.80)      ## 整頁面板的底
-const PANEL := Color(0.060, 0.056, 0.048, 0.62)
+const GLASS := Color(0.040, 0.038, 0.034, 0.76)      ## 整頁與視窗的底：半透明，看得到後面的場景（主人 2026-12-24）
+const PANEL := Color(0.060, 0.056, 0.048, 0.45)
+const BOX := Color(0.094, 0.098, 0.082, 0.72)       ## 按鈕的底：比面板實一點，字才清楚
+const BOX_LINE := Color("534d3e")
 const SEL := Color(0.196, 0.173, 0.118, 0.86)
 const LINE := Color("8d7a51")
 const FINE := Color(0.553, 0.478, 0.318, 0.42)
@@ -19,6 +21,7 @@ const BLUE := Color("8fc3dd")
 const IDS := preload("res://src/ui/icon_ids.gd").IDS
 const ICONS := preload("res://assets/ui/arts.png")
 const COLS := 12
+const SIDE := 19                 ## 整頁左右的留白
 const CELL := 64
 const Pic := preload("res://src/ui/pic_ids.gd")
 const PICS := preload("res://assets/ui/pics.png")
@@ -100,8 +103,8 @@ static func make(fs: int) -> Theme:
 	t.default_font_size = fs
 	var u: int = max(1, fs / 12)
 	var p := 5 * u
-	t.set_stylebox("normal", "Button", box(PANEL, FINE, u, p))
-	t.set_stylebox("hover", "Button", box(PANEL, LINE, u, p))
+	t.set_stylebox("normal", "Button", box(BOX, BOX_LINE, u, p))
+	t.set_stylebox("hover", "Button", box(BOX, LINE, u, p))
 	t.set_stylebox("pressed", "Button", box(SEL, GOLD, u, p))
 	t.set_stylebox("hover_pressed", "Button", box(SEL, GOLD, u, p))
 	t.set_stylebox("disabled", "Button", box(Color(PANEL, 0.35), Color(FINE, 0.2), u, p))
@@ -190,6 +193,67 @@ static func slide_row(text: String, fs: int, s: HSlider, wide: float) -> HBoxCon
 		h.add_child(k)
 	return h
 
+## 一頁裡最主要的那一顆：深金底、金框。一頁只放一顆
+static func primary(b: Button, fs: int) -> Button:
+	var u := maxi(1, fs / 12)
+	for k in ["normal", "hover"]:
+		b.add_theme_stylebox_override(k, box(SEL, GOLD, u, 5 * u))
+	for k in ["font_color", "font_hover_color"]:
+		b.add_theme_color_override(k, LIT)
+	return b
+
+## 鋪滿整個畫面的半透明底，左右留得比上下多，字才不會貼到螢幕邊
+static func full_page(fs: int) -> PanelContainer:
+	var u := maxi(1, fs / 12)
+	var s := box(GLASS, GLASS, 0, 9 * u)
+	s.content_margin_left = SIDE * u
+	s.content_margin_right = SIDE * u
+	var p := PanelContainer.new()
+	p.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+## 細橫線
+static func rule(fs: int) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = FINE
+	r.custom_minimum_size.y = maxi(1, fs / 12)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+## 標題列：左邊頁名與補充，右邊放按鈕（關閉一律在最右邊），底下一條細線
+static func title_bar(to: Control, text: String, note: String, fs: int, right: Array = []) -> WrapLabel:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", fs)
+	h.add_child(head(text, fs, GOLD))
+	var n := label(note, BODY) as WrapLabel
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(n)
+	for b in right:
+		h.add_child(b)
+	to.add_child(h)
+	to.add_child(rule(fs))
+	return n
+
+## 段落的小標題：金字，底下一條細線
+static func section(to: Control, text: String, fs: int) -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", maxi(1, fs / 6))
+	v.add_child(label(text, GOLD))
+	v.add_child(rule(fs))
+	to.add_child(v)
+
+## 清單的一列：細框，裡面橫排
+static func card(to: Control, fs: int) -> HBoxContainer:
+	var u := maxi(1, fs / 12)
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", box(PANEL, FINE, u, 4 * u))
+	var h := HBoxContainer.new()
+	p.add_child(h)
+	to.add_child(p)
+	return h
+
 ## 選中會亮著的按鈕
 static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float = 4.0) -> Button:
 	var b := button(text, fs, cb, true, wide)
@@ -200,7 +264,7 @@ static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float =
 ## 左右內距縮到最小的按鈕，給很窄的格子用
 static func slim(b: Button, fs: int) -> Button:
 	var u: int = maxi(1, fs / 12)
-	for e in [["normal", PANEL, FINE], ["hover", PANEL, LINE], ["pressed", SEL, GOLD], ["disabled", Color(PANEL, 0.35), Color(FINE, 0.2)]]:
+	for e in [["normal", BOX, BOX_LINE], ["hover", BOX, LINE], ["pressed", SEL, GOLD], ["disabled", Color(PANEL, 0.35), Color(FINE, 0.2)]]:
 		var s := box(e[1], e[2], u, 5 * u)
 		s.content_margin_left = u
 		s.content_margin_right = u

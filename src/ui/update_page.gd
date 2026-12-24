@@ -30,7 +30,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP      # 後面的「開始冒險」按不到
 	add_child(updater)
 	var dim := ColorRect.new()
-	dim.color = Color(UiTheme.BG, 0.72)
+	dim.color = Color(UiTheme.BG, 0.45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -67,7 +67,7 @@ func check() -> void:
 func layout(area: Vector2, fs: int) -> void:
 	var u := fs / 12.0
 	var w := minf(area.x * 0.86, fs * 34.0)
-	_panel.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.BG, 0.96), UiTheme.LINE, int(maxf(1.0, u)), int(16 * u)))
+	_panel.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.LINE, int(maxf(1.0, u)), int(16 * u)))
 	_box.add_theme_constant_override("separation", int(9 * u))
 	_head.add_theme_font_size_override("font_size", fs * 2)
 	for l in [_head, _text]:
