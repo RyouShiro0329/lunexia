@@ -39,6 +39,8 @@
 - 測試用的截圖和暫存檔不放進倉庫。
 
 ## 四、測試
+改完先跑 `tools/verify.py`：建置網頁版、用瀏覽器實際進遊戲、跑完 `check.yml` 的每一項，約 4 分鐘。怎麼選截圖、怎麼回報寫在 `.claude/skills/verify/SKILL.md`。以下是各項單獨執行的方式。
+
 1. `tools/check.sh`：腳本能否編譯。
 2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=dao`，另有 sword、greatsword、spear、dagger、bow、fist、staff。
 3. 招式與職業：`godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves`（每一招放一遍）與 `--trial=rules`（熟練度、點數、轉職、副手的規則）。改到打斷、場地或平衡時另外跑 `cut`、`fields`、`bear`。
