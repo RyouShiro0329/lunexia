@@ -33,9 +33,10 @@
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
 | `godot --headless --fixed-fps 30 -- --dev=crew` | 逐條檢查同伴、指令與委託 NPC |
+| `godot --headless --fixed-fps 30 -- --dev=pages` | 每一頁在 17 種手機、摺疊機、平板尺寸都放得下、按得到；另外檢查升級訊息、重置確認、回標題 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、spear、dagger、bow、fist、staff） |
-| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 八種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cut` 放到一半被打、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
+| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 八種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
 | `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |

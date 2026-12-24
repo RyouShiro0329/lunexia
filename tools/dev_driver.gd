@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
+## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
 
 var main
 var arg := ""
