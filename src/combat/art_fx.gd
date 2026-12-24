@@ -1,7 +1,7 @@
 class_name ArtFx
 extends Node3D
 ## 招式放出來的東西：劍氣、旋風、飛行物、落下物、地刺、火柱、地面區域、土牆、環繞的刃、裂地、殘影、陷阱、法陣、月亮、暗幕。
-## 平面的光全部畫在同一個 GlowMesh；岩石用幾個共用的模型輪流擺。
+## 平面的光全部畫在同一個 GlowMesh；岩石用幾個共用的模型輪流擺；箭、短劍、盾這些有形體的飛行物，同一種合成一批畫。
 ## 每樣東西都記著 by（誰放的）與 c（出招那一刻的倍率，見 Hero.context），之後打到人用 by.hurt() 結算。
 
 const EL := {      # 屬性 -> [邊, 芯]
@@ -18,6 +18,7 @@ const EL := {      # 屬性 -> [邊, 芯]
 	"bolt": [Color(0.55, 0.78, 1.0), Color(0.96, 1.0, 1.0)],
 }
 const ROCKS := 18                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
+const SOLID := ["arrow", "dagger", "shield", "rock"]      ## 有模型的飛行物，其餘用光畫
 const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark"]
 
 var world
@@ -28,6 +29,7 @@ var _dark_m := ShaderMaterial.new()
 var _l := {}                     ## 種類 -> 正在飛的東西
 var _moon := {}
 var _rocks: Array = []           ## 岩石模型池：{n 節點, kind, mats, t}
+var _packs := {}                 ## 有形體的飛行物：種類 -> {mm 一整批的位置, n 本體與外框, mats}
 var _ghost := Node3D.new()       ## 岩石被別的招式搶走時，原本的主人改拿這個看不見的空節點
 
 func _init(w) -> void:
@@ -48,11 +50,9 @@ func _init(w) -> void:
 		_l[k] = []
 
 func clear() -> void:
-	for o in _l.shot:
-		if o.node != null:
-			o.node.queue_free()
 	for k in KINDS:
 		_l[k].clear()
+	_draw_packs()
 	for r in _rocks:
 		r.n.visible = false
 		r.t = -1.0
@@ -108,12 +108,7 @@ func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> 
 		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else 0.0})
 
 func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
-	var n = null
-	if proj in ["arrow", "dagger", "shield", "rock"]:
-		n = Node3D.new()
-		ModelLib.add_part(n, proj, ModelLib.make_mats())
-		add_child(n)
-	_add("shot", {"by": by, "c": c, "node": n, "proj": proj, "p": from, "v": v, "h": h, "g": grav, "stuck": 0.0, "hit": [], "left": int(h.get("pierce", 0)), "hop": int(h.get("bounce", 0)), "tail": [from], "back": false})
+	_add("shot", {"by": by, "c": c, "x": Transform3D(Basis(), from), "proj": proj, "p": from, "v": v, "h": h, "g": grav, "stuck": 0.0, "hit": [], "left": int(h.get("pierce", 0)), "hop": int(h.get("bounce", 0)), "tail": [from], "back": false})
 
 ## 地刺：l 是 [位置, 等幾秒] 的清單
 func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
@@ -472,7 +467,6 @@ func _shots(dt: float) -> void:
 		if o.stuck > 0.0:
 			o.stuck -= dt
 			if o.stuck <= 0.0:
-				o.node.queue_free()
 				l.remove_at(i)
 			continue
 		var done := false
@@ -531,7 +525,7 @@ func _shots(dt: float) -> void:
 						o.back = true
 					else:
 						done = true
-					if o.node == null:
+					if o.proj not in SOLID:
 						spray(o.p, 6, 2.5, el(h))
 					break
 			if done or o.back:
@@ -544,7 +538,7 @@ func _shots(dt: float) -> void:
 					done = true
 				elif h.get("back", false):
 					o.back = true
-				elif o.node == null:
+				elif o.proj not in SOLID:
 					spray(o.p, 8, 2.5, el(h))
 					done = true
 				else:
@@ -553,9 +547,51 @@ func _shots(dt: float) -> void:
 				break
 		_draw_shot(o, dt)
 		if done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
-			if o.node != null:
-				o.node.queue_free()
 			l.remove_at(i)
+	_draw_packs()
+
+## 有形體的飛行物，同一種一次畫完：射一把和插了滿地，都只畫本體與外框兩次
+func _draw_packs() -> void:
+	var at := {}
+	for o in _l.shot:
+		if o.proj in SOLID:
+			at.get_or_add(o.proj, []).append(o.x)
+	for k in at:
+		if not _packs.has(k):
+			_packs[k] = _new_pack(k)
+	for k in _packs:
+		var q: Dictionary = _packs[k]
+		var l: Array = at.get(k, [])
+		q.n[0].visible = not l.is_empty()
+		q.n[1].visible = not l.is_empty()
+		if l.is_empty():
+			continue
+		if q.mm.instance_count < l.size():
+			q.mm.instance_count = maxi(l.size(), q.mm.instance_count * 2)
+		q.mm.visible_instance_count = l.size()
+		var box := AABB(l[0].origin, Vector3.ZERO)
+		for i in l.size():
+			q.mm.set_instance_transform(i, l[i])
+			box = box.expand(l[i].origin)
+		for n in q.n:
+			n.custom_aabb = box.grow(1.5)
+		world.light_actor([q.mats[0]], Vector2(l[-1].origin.x, l[-1].origin.z))
+
+func _new_pack(kind: String) -> Dictionary:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = ModelLib.mesh(kind)
+	mm.instance_count = 16
+	var mats := ModelLib.make_mats()
+	var l: Array = []
+	for m in mats:
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		add_child(n)
+		l.append(n)
+	l[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return {"mm": mm, "n": l, "mats": mats}
 
 func _chase(o: Dictionary):
 	var best = null
@@ -584,17 +620,12 @@ func _draw_shot(o: Dictionary, dt: float) -> void:
 	var h: Dictionary = o.h
 	var col := el(h, "steel")
 	var s: float = h.get("size", 1.0)
-	if o.node != null:
-		o.node.position = o.p
-		if o.v.length() > 0.1:
-			o.node.look_at(o.p - o.v.normalized(), Vector3.UP)
-			if o.proj == "dagger":
-				o.node.rotate_object_local(Vector3.RIGHT, o.t * 26.0)
-			elif o.proj == "shield":
-				o.node.rotation = Vector3(0, o.t * 22.0, PI / 2.0)
-			elif o.proj == "rock":
-				o.node.rotate_object_local(Vector3.RIGHT, o.t * 7.0)
-		o.node.scale = Vector3.ONE * s
+	if o.proj in SOLID:
+		var b := Basis.from_euler(Vector3(0, o.t * 22.0, PI / 2.0))      # 盾：平著轉
+		if o.proj != "shield":
+			var f: Vector3 = -o.v.normalized() if o.v.length() > 0.1 else Vector3.FORWARD      # 模型的尖端朝 +z
+			b = Basis.looking_at(f, Vector3.UP if absf(f.y) < 0.999 else Vector3.RIGHT) * Basis(Vector3.RIGHT, o.t * {"dagger": 26.0, "rock": 7.0}.get(o.proj, 0.0))
+		o.x = Transform3D(b.scaled(Vector3.ONE * s), o.p)
 	else:
 		var r := 0.17 * s
 		match o.proj:

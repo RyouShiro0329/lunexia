@@ -503,8 +503,11 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 		if ":" in span:
 			tick(roundi(float(span.get_slice(":", 0)) * 30.0))
 			gap = maxi(1, roundi((float(span.get_slice(":", 1)) - float(span.get_slice(":", 0))) * 30.0 / n))
+		var peak := [0, 0, 0.0]      # 最重的那一格：三角形、繪製呼叫、每步的邏輯毫秒
 		for i in n:
+			var t0 := Time.get_ticks_usec()
 			tick(gap)
+			peak[2] = maxf(peak[2], (Time.get_ticks_usec() - t0) / 1000.0 / gap)
 			if p.cur.has("guard") and i >= 1:
 				p.take_hit({"dmg": 20.0, "dir": -p.dir, "src": main.world.enemies[0], "heavy": false})
 			var f: Vector2 = p.facing()
@@ -519,6 +522,9 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 			main.world.fxs.step(0.0)
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
+			var v: RID = main.view.world_vp.get_viewport_rid()
+			peak[0] = maxi(peak[0], RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+			peak[1] = maxi(peak[1], RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 			var im := get_viewport().get_texture().get_image()
 			if OS.get_environment("CAM") == "1":
 				im = im.get_region(Rect2i(im.get_width() / 2 - 266, 0, 532, 420))
@@ -529,7 +535,7 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 				sheet = Image.create(380 * 5, 300 * 2, false, im.get_format())
 			sheet.blit_rect(im, Rect2i(0, 0, 380, 300), Vector2i(i % 5 * 380, i / 5 * 300))
 		sheet.save_png(out + "/m_" + id + ".png")
-		print("拍好 ", id)
+		print("拍好 %s　最重的一格：三角形 %d、繪製呼叫 %d、邏輯 %.2f 毫秒" % ([id] + peak))
 
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
