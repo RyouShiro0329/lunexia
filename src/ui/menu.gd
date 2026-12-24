@@ -185,9 +185,9 @@ func _bag(v: VBoxContainer) -> void:
 		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:
 			continue
 		if Items.LOOT.has(id):
-			_row(v, [_label("%s ×%d（一個重 %d）　%s" % [d.name, p.count(id), Items.LOOT[id].w, d.get("desc", "")]), _button("丟掉一個", func(): p.add(id, -1))])
+			_row(v, [UiTheme.picture(Items.icon_of(id), _fs * 2.6, Color.WHITE), _label("%s ×%d（一個重 %d）　%s" % [d.name, p.count(id), Items.LOOT[id].w, d.get("desc", "")]), _button("丟掉一個", func(): p.add(id, -1))])
 		else:
-			v.add_child(_label("%s ×%d　%s" % [d.name, p.count(id), d.get("desc", "")]))
+			_row(v, [UiTheme.picture(Items.icon_of(id), _fs * 2.6, Color.WHITE), _label("%s ×%d　%s" % [d.name, p.count(id), d.get("desc", "")])])
 
 func _attr(v: VBoxContainer) -> void:
 	var p := profile

@@ -1,6 +1,6 @@
 class_name UiPaint
 extends RefCounted
-## 介面專用的畫筆。形狀共用一個著色器，圖示共用一張圖集，文字分成黑邊、字面兩層，
+## 介面專用的畫筆。形狀共用一個著色器，圖示共用兩張圖集（彩色、線條），文字分成黑邊、字面兩層，
 ## 所以整個介面只要幾次繪製呼叫，也不會每格重建多邊形（手機瀏覽器對這兩件事特別慢）。
 ## 用法：begin() 之後依序呼叫 rect、disc、ring、diamond、icon、text。由下往上固定是形狀、圖示、文字。
 
@@ -66,7 +66,7 @@ func diamond(c: Vector2, half: Vector2, col: Color) -> void:
 
 ## 圖示，r 是半徑
 func icon(id: String, c: Vector2, r: float, col: Color) -> void:
-	RenderingServer.canvas_item_add_texture_rect_region(_pics, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), UiTheme.ICONS.get_rid(), UiTheme.region(id), col, false, true)
+	RenderingServer.canvas_item_add_texture_rect_region(_pics, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), UiTheme.sheet(id).get_rid(), UiTheme.region(id), col, false, true)
 
 static var seen = null           ## 自動檢查用：放一個陣列進來，之後寫的每段字都記下 [範圍, 內容]
 

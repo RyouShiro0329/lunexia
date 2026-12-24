@@ -18,7 +18,7 @@ const BASE := {
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
-const BUTT_ICON := {"dao": "w-katana", "sword": "w-sword", "greatsword": "w-great", "spear": "w-spear", "dagger": "w-fist", "bow": "foot", "fist": "foot", "staff": "w-staff"}      ## 沒拿副手時那顆鍵的圖
+const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff"}      ## 沒拿副手時那顆鍵的圖
 
 var input: PlayerInput
 var cam: FollowCamera
@@ -384,12 +384,15 @@ func _paint() -> void:
 			var id: String = ORDERS.keys()[i]
 			_disc(_order_c(i), _btn.order.r, ORDERS[id][1], ORDERS[id][0], id == now, UiTheme.LIT if id == now else UiTheme.INK)
 
-## 一顆圓鍵：底、細圈、圖示、下面的字
-func _disc(c: Vector2, r: float, pic: String, name: String, on: bool, col: Color, big: float = 0.72) -> void:
-	_pen.disc(c, r, Color(UiTheme.SEL if on else DARK, 0.82 if on else 0.60))
-	_pen.ring(c, r - 0.6 * _a, 1.2 * _a, Color(UiTheme.GOLD, 0.95 if on else 0.62))
-	if pic != "":
-		_pen.icon(pic, c, r * big, col)
+## 一顆圓鍵：底、圖示、金屬框、下面的字。weak 是現在不能用，core 是核心技能的粗框
+func _disc(c: Vector2, r: float, pic: String, name: String, on: bool, col: Color, weak: bool = false, core: bool = false) -> void:
+	var gray := Color(0.46, 0.46, 0.48, 0.80)
+	_pen.icon("_plate", c, r, Color(1, 1, 1, 0.45 if pic == "" else 0.92))
+	if UiTheme.has_pic(pic):
+		_pen.icon(pic, c, r, gray if weak else Color.WHITE)
+	elif pic != "":
+		_pen.icon(pic, c, r * 0.66, col)
+	_pen.icon("_ringc" if core else "_ring", c, r * 1.05, gray if weak else (Color(1.25, 1.2, 1.05) if on else Color.WHITE))
 	if name != "":
 		_top.text(c + Vector2(0, r + _fs * 0.95), name, _fs, col, true)
 
@@ -408,8 +411,8 @@ func _button(k: String, wave: float) -> void:
 	var fill := -1.0
 	match k:
 		"attack":
+			pic = "atk-" + p.profile.growth.main
 			if not melee:
-				pic = "aim"
 				name = "%d 支" % p.ammo()
 				weak = p.ammo() <= 0
 		"block":
@@ -446,15 +449,14 @@ func _button(k: String, wave: float) -> void:
 	if hot:
 		weak = false
 	var col := Color(UiTheme.DIM, 0.5) if weak else (UiTheme.LIT if k == "core" or on else UiTheme.INK)
-	_disc(c, r, pic, name, on, col, 0.66 if k == "attack" else 0.72)
+	_disc(c, r, pic, name, on, col, weak, k == "core")
 	if k == "core":
-		pen.ring(c, r - 4.5 * a, 1.0 * a, Color(UiTheme.GOLD, 0.45))
 		if fill < 0.0 and id != "" and not weak:      # 集滿了，一圈一圈發光
 			pen.ring(c, r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
 	if fill >= 0.0:
-		pen.ring(c, r - 2.4 * a, 2.5 * a, UiTheme.LIT if k != "eye" else UiTheme.BLUE, fill)
+		_top.ring(c, r - 2.4 * a, 2.5 * a, UiTheme.LIT if k != "eye" else UiTheme.BLUE, fill)
 	if k == "attack" and p.state != "carve" and (p.charge > 0.0 or p.charge_stage > 0):
-		pen.ring(c, r - 4 * a, 3 * a, UiTheme.LIT, p.charge)
+		_top.ring(c, r - 4 * a, 3 * a, UiTheme.LIT, p.charge)
 		for i in p.charge_max:      # 蓄力段數：每段一格，蓄滿的點亮
 			var pc := c + Vector2((i - (p.charge_max - 1) / 2.0) * 15 * a, -r - 10 * a)
 			pen.diamond(pc, Vector2(5, 5) * a, DARK)
