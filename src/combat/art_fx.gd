@@ -108,19 +108,19 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 	return l
 
 # ---------- 放出來 ----------
-## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；back 折返；wheel 平轉的輪；
+## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；wheel 平轉的輪；
 ## stay [飛幾秒, 停幾秒] 停在定點轉；gap 每隔幾秒可以再割同一個敵人；pull 往中間拖、shove 往前推（公尺／秒）；
 ## roll 只寫 1.57（直立）或不寫（全平）：往前直飛的斜著一片很怪；
-## boom 盡頭炸開（pop 是打到就炸）；coil 折返回來之後在身邊再轉一圈
+## boom 盡頭炸開（pop 是打到就炸）。放出去就是放出去，飛到盡頭散掉，不會折返（主人 2026-12-24）
 func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
-	var o := {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "met": [], "turned": false, "drop": 0.0}
+	var o := {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "met": [], "drop": 0.0}
 	_add("wave", o)
 	if by.apex() & 1 == 1:      # 月牙極意：每一道劍氣都有一道影子慢半拍跟著，角度和本體一樣
 		var q := h.duplicate()
-		for k in ["back", "boom", "drop", "coil", "pull", "shove", "knock", "stun", "stop"]:
+		for k in ["boom", "drop", "pull", "shove", "knock", "stun", "stop"]:
 			q.erase(k)
 		q.dmg = h.get("dmg", 0.0) * 0.4
-		_add("wave", {"by": by, "c": c, "p": o.p, "d": d, "h": q, "hit": [], "met": [], "turned": false, "drop": 0.0, "t": -ECHO, "dim": true})
+		_add("wave", {"by": by, "c": c, "p": o.p, "d": d, "h": q, "hit": [], "met": [], "drop": 0.0, "t": -ECHO, "dim": true})
 
 func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("gale", {"by": by, "c": c, "p": p, "d": d, "h": h, "tick": 0.0})
@@ -531,23 +531,14 @@ func _waves(dt: float) -> void:
 		var h: Dictionary = o.h
 		var life: float = h.life
 		var v: float = h.v
-		if h.has("stay") and not o.turned:      # 飛到定點停下來轉，轉夠了才回來
+		if h.has("stay"):      # 飛到定點停下來轉
 			life = h.stay[0] + h.stay[1]
 			v *= 1.0 - smoothstep(h.stay[0] * 0.5, h.stay[0], o.t)
-		if h.get("back", false) and not o.turned and o.t > life:
-			o.turned = true
-			o.hit.clear()
-			o.t = 0.0
-			o.d = -o.d
-		if o.t > life or o.turned and Vector2(o.p.x, o.p.z).distance_to(o.by.pos) < 0.8:
-			if h.has("boom") and not o.turned:
+		if o.t > life:
+			if h.has("boom"):
 				boom(o.by, o.c, o.p, h.boom)
-			if h.has("coil") and o.turned:
-				orbit(o.by, o.c, h.coil)
 			l.remove_at(i)
 			continue
-		if o.turned:
-			o.d = (o.by.pos - Vector2(o.p.x, o.p.z)).normalized()
 		var d: Vector2 = o.d
 		o.p += Vector3(d.x, 0, d.y) * v * dt
 		if h.has("gap"):
@@ -580,7 +571,7 @@ func _waves(dt: float) -> void:
 				_drag(e, e.pos - q.normalized() * h.pull * dt)
 			if not (wheel and q.length() < h.size + e.radius or absf(q.dot(d)) < 0.6 + e.radius and absf(q.dot(side)) < hw + e.radius):
 				continue
-			if h.has("shove") and light and not o.turned:
+			if h.has("shove") and light:
 				_drag(e, e.pos + d * h.shove * dt)
 			if not o.hit.has(e):
 				o.hit.append(e)
@@ -594,7 +585,7 @@ func _waves(dt: float) -> void:
 					world.hitstop(h.stop)
 				if h.has("boom") and h.get("pop", false):
 					boom(o.by, o.c, o.p, h.boom)
-		var a := clampf((life - o.t) / 0.14, 0.0, 1.0) * clampf(o.t / 0.04 + 0.3, 0.0, 1.0) if not o.turned else 1.0
+		var a := clampf((life - o.t) / 0.14, 0.0, 1.0) * clampf(o.t / 0.04 + 0.3, 0.0, 1.0)
 		var col := el(h)
 		var f := Vector3(d.x, 0, d.y)
 		if o.has("dim"):
@@ -622,7 +613,7 @@ func _moonblade(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -
 	var big: bool = h.size >= 3.0
 	var tip: float = absf(s.y) * h.size * 0.62 - 0.5      # 斜著飛的，低的那一端離中心多遠
 	var c: Vector3 = o.p + Vector3(0, maxf(0.12 * h.size - 0.2, tip), 0) if big else o.p + Vector3(0, clampf(tip, 0.0, 0.7), 0)      # 抬高一點，尖端才不會埋進土裡
-	var r: float = h.size * (0.72 + 0.28 * smoothstep(0.0, 0.10, o.t)) if not o.turned else h.size
+	var r: float = h.size * (0.72 + 0.28 * smoothstep(0.0, 0.10, o.t))
 	var t := (f + u * 0.34 * u.y).normalized()
 	var un := s.cross(t)
 	var n := 18 if big else 10
@@ -676,7 +667,7 @@ func _curtain(o: Dictionary, at: Vector3, a: float, col: Array, t: Vector3, s: V
 
 ## 月輪：三片月刃繞著一圈光轉。盤面朝鏡頭立起來一些，從背後看也是一個輪子，不會只剩一條線
 func _wheel(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> void:
-	var r: float = h.size * (0.55 + 0.45 * smoothstep(0.0, 0.16, o.t) if not o.turned else 1.0)
+	var r: float = h.size * (0.55 + 0.45 * smoothstep(0.0, 0.16, o.t))
 	var lean := 0.86
 	var x := Vector3(-gm.cam.z.z, 0, gm.cam.z.x).normalized()
 	var y := x.cross(Vector3.UP) * cos(lean) * -1.0
@@ -685,7 +676,7 @@ func _wheel(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> vo
 	y = (y + Vector3.UP * sin(lean)).normalized()
 	var un := x.cross(y)
 	var c: Vector3 = o.p + Vector3(0, r * sin(lean) * 0.72 - 0.45, 0)
-	var spin: float = o.get("spin", 0.0) + dt * (15.0 if not h.has("stay") or o.t < h.stay[0] or o.turned else 21.0)
+	var spin: float = o.get("spin", 0.0) + dt * (15.0 if not h.has("stay") or o.t < h.stay[0] else 21.0)
 	o.spin = spin
 	for k in 3:      # 每一片刃後面拖著的殘光，一圈比一圈小，看得出轉得多快
 		var an := -spin + k * TAU / 3.0 + 1.15

@@ -998,7 +998,7 @@ func _case_claw() -> void:
 					o.when.append(k)
 					o.each.append(o.last - o.e.hp)
 				o.last = o.e.hp
-				if k == 50:      # 剛拖完，敵人還沒開始自己走過來
+				if k == 45:      # 剛刨完，敵人還沒開始自己走過來
 					o.far = (o.e.pos - from).dot(face)
 			w.ails.clear()      # 流血另外算，不混進次數裡
 		ok(most == 3, "爪月第 %d 級該只有三道，實際 %d 道" % [lv, most])
@@ -1015,19 +1015,18 @@ func _case_claw() -> void:
 	# 站在中間和外側交界的，只算最深的那一爪
 	var l0: Array = run.call(1, {}, -1, [[0.6, 5.0], [0, 8.0]])
 	ok(cut.call(l0) == [1, 1] and l0[0].each[0] < l0[1].each[0] * 1.3, "爪月站偏半公尺反而更痛：%s" % [l0.map(func(o): return o.each)])
-	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級再往回抓
+	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級往同一個方向再刨一次
 	var l5: Array = run.call(5, {}, -1, [[0, 14.5], [0, 18.5]])
 	ok(cut.call(l5) == [1, 0] and not l5[0].bled, "爪月第 5 級該刨得更遠：%s" % [cut.call(l5)])
 	var l10: Array = run.call(10, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
 	ok(cut.call(l10) == [2, 2, 0] and l10[0].bled and l10[1].bled, "爪月第 10 級該刨一下、炸一下，還會流血：%s" % [cut.call(l10)])
 	var l15: Array = run.call(15, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
-	ok(cut.call(l15) == [3, 3, 0] and l15[1].when[1] < l15[0].when[1], "爪月第 15 級該往前、往回各抓一下，再炸一下，而且回來時先抓到遠的：%s" % [l15.map(func(o): return o.when)])
-	# 往回抓：遠的拖近，近的不會拖過頭
-	var free: Array = run.call(15, {}, -1, [[0, 9.0]], false)
-	ok(free[0].far < 6.5 and free[0].far > 1.0, "爪月第 15 級把 9 公尺外的敵人拖到 %.1f 公尺" % free[0].far)
-	var close: Array = run.call(15, {}, -1, [[0, 2.6]], false)
-	ok(close[0].far > 1.6, "爪月第 15 級把貼身的敵人拖過頭，剩 %.1f 公尺" % close[0].far)
-	print("爪月往回抓：9 公尺 → %.1f 公尺，2.6 公尺 → %.1f 公尺" % [free[0].far, close[0].far])
+	ok(cut.call(l15) == [3, 3, 0], "爪月第 15 級該刨兩下、炸一下：%s" % [cut.call(l15)])
+	if cut.call(l15) == [3, 3, 0]:
+		for k in 3:
+			ok(l15[0].when[k] < l15[1].when[k], "爪月第 15 級的第 %d 下沒有由近到遠，折返了：%s" % [k + 1, l15.map(func(o): return o.when)])
+	var free: Array = run.call(15, {}, -1, [[0, 6.0]], false)
+	ok(free[0].far > 6.0, "爪月第 15 級把 6 公尺外的敵人往回拉到 %.1f 公尺" % free[0].far)
 	# 張爪抓得到兩側，但是比較近；合爪只有一條線、最後一道抓暈。還沒練到 10 級時照原本的打法
 	var wide: Array = run.call(10, {}, 0, [[1.9, 6.0], [-1.9, 6.0], [0, 6.0], [0, 11.5]])
 	ok(cut.call(wide).slice(0, 3).min() >= 2 and wide[3].each.is_empty(), "張爪該抓得到兩側、抓不到遠的：%s" % [cut.call(wide)])
@@ -1064,6 +1063,41 @@ func _case_claw() -> void:
 		flew = maxi(flew, f._l.wave.size())
 		ok(not f._l.wave.any(func(o): return tilt.call(o.h)), "月牙極意的影子歪一邊")
 	ok(flew > 2, "躍月沒有放出劍氣")
+	# 劍氣放出去就不折返（主人 2026-12-24）：會放劍氣的招式每一招都放一次，從出手到散掉只能往前。會回到手上的只有丟出去的短劍與盾
+	foe("boar", 30.0)
+	tick(60)
+	var sent := 0
+	for m in Arts.ORDER:
+		for id in Arts.W[m].arts:
+			var d := str(Arts.art(m, id))
+			if d.contains('"proj"') and d.contains('"back": true'):
+				ok(id in ["k-boom", "s-disc"], "%s %s 丟出去會飛回來" % [m, id])
+			if not d.contains('"wave", {'):
+				continue
+			for alt in ([-1, 0, 1] if id in ["g-wheel", "m-leap"] else [-1]):
+				if m == "greatsword":
+					only(id, 15, {}, alt)
+				else:
+					use(m, id, 10)
+				f.clear()
+				foe("boar", 6.0)
+				var seen := {}      # 每一道劍氣走到哪裡：[出手的地方, 往哪裡飛, 走了多遠]
+				cast(id)
+				for k in 130:
+					tick()
+					for o in f._l.wave:
+						var at := Vector2(o.p.x, o.p.z)
+						var key: int = o.get("no", 0)
+						if key == 0:
+							sent += 1
+							o.no = sent
+							key = sent
+							seen[key] = [at, o.d, 0.0]
+						var go: float = (at - seen[key][0]).dot(seen[key][1])
+						ok(go >= seen[key][2] - 0.02, "%s %s 的劍氣折返了" % [m, id])
+						seen[key][2] = go
+	ok(sent > 60, "只看到 %d 道劍氣，檢查不夠" % sent)
+	print("劍氣不折返：看了 %d 道" % sent)
 	# 代價：從蓄力到劈完都不能走、不能翻滾、不能轉向
 	foe("boar", 30.0)
 	tick(60)

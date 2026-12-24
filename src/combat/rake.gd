@@ -5,11 +5,11 @@ extends RefCounted
 ## 參數：d 刨多遠、v 每秒幾公尺、n 幾道、mid 中間那一爪的傷害是外側的幾倍、gap 兩道隔多寬、fan 往兩側張開幾弧度、late 一道比一道慢幾秒、w 每一道的半寬、tall 爪子多高、high 打得到多高、
 ##   hold 抓到第一個敵人時頓幾秒、last 最後一道換掉的命中欄位、其他是命中欄位
 ##   after 爪痕沿路炸開 {T 刨完幾秒開始, run 幾秒炸到盡頭, stay 站多久, tall 多高, 其他是命中欄位}
-##   drag 刨到盡頭再往回抓 {T 停幾秒, v 每秒幾公尺, pull 最多把人拖回幾公尺, 其他是命中欄位}。有 drag 的話，after 跟著抓回來的爪子一路炸
+##   again 沿著同樣的溝、往同一個方向再刨一次 {T 出手後幾秒, v 每秒幾公尺, tall 多高, 其他是命中欄位}。有 again 的話，after 跟在第二次的爪子後面一路炸
+## 爪子放出去就不會回頭（主人 2026-12-24）
 
 const STEP := 0.4                ## 每一節多長
 const FROM := 0.9                ## 從身前多遠開始刨
-const NEAR := 1.4                ## 往回抓到離起點多近就停
 const CUT := 0.17                ## 地上的溝半寬
 const HANG := 0.26               ## 光在原地留多久
 
@@ -29,7 +29,7 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 	l.append(o)
 	if by.apex() & 1 == 1:      # 月牙極意：慢半拍再刨一次
 		var q := h.duplicate()
-		for k in ["after", "drag", "last", "knock", "stun", "hold"]:
+		for k in ["after", "again", "last", "knock", "stun", "hold"]:
 			q.erase(k)
 		q.dmg = h.dmg * 0.4
 		q.tall = h.tall * 0.8
@@ -65,18 +65,18 @@ func step(dt: float) -> void:
 		if o.t < 0.0:
 			continue
 		var h: Dictionary = o.h
-		var drag: Dictionary = h.get("drag", {})
+		var again: Dictionary = h.get("again", {})
 		for q in o.lanes:
 			var s: float = clampf((o.t - q.late) * h.v, 0.0, q.len)
 			if s > q.s and o.t >= q.late:
-				_bite(o, q, q.s, s, h.merged(h.get("last", {}), true) if q.last else h, q.hit, 1.0)
+				_bite(o, q, q.s, s, h.merged(h.get("last", {}), true) if q.last else h, q.hit)
 				_dirt(o, q, maxf(q.s, 0.0), s)
 				q.s = s
-			if not drag.is_empty():
-				var b := clampf((o.t - o.out - drag.T) * drag.v, 0.0, maxf(0.0, q.len - NEAR))
+			if not again.is_empty():
+				var b := clampf((o.t - again.T) * again.v, 0.0, q.len)
 				if b > q.b:
-					_bite(o, q, q.len - b, q.len - q.b, drag.merged({"el": h.get("el", "moon")}), q.got, -1.0)
-					_dirt(o, q, q.len - b, q.len - q.b)
+					_bite(o, q, q.b, b, again.merged({"el": h.get("el", "moon")}), q.got)
+					_dirt(o, q, q.b, b)
 					q.b = b
 		if h.has("after"):
 			_erupt(o)
@@ -93,12 +93,12 @@ func _life(o: Dictionary) -> float:
 ## 爪痕上第 f 成的地方幾秒時炸開
 func _when(o: Dictionary, f: float) -> float:
 	var h: Dictionary = o.h
-	if h.has("drag"):
-		return o.out + h.drag.T + (1.0 - f) * o.lanes.map(func(q): return q.len).max() / h.drag.v + h.after.T
+	if h.has("again"):
+		return h.again.T + f * o.lanes.map(func(q): return q.len).max() / h.again.v + h.after.T
 	return o.out + h.after.T + h.after.run * f
 
-## 爪子剛刨過 a 到 b 這一段：way 1 往前、-1 往回抓
-func _bite(o: Dictionary, q: Dictionary, a: float, b: float, h: Dictionary, hit: Array, way: float) -> void:
+## 爪子剛刨過 a 到 b 這一段
+func _bite(o: Dictionary, q: Dictionary, a: float, b: float, h: Dictionary, hit: Array) -> void:
 	var by = o.by
 	var deep: float = o.h.get("mid", 1.0)
 	var core: Array = _near(o, o.lanes[o.lanes.size() / 2]) if deep > 1.0 and q.x != 0.0 else []      # 被中間那爪掃到的，外側不再刮一次，才不會站偏反而更痛
@@ -115,10 +115,8 @@ func _bite(o: Dictionary, q: Dictionary, a: float, b: float, h: Dictionary, hit:
 			o.met.append(e)
 			if not by.remote and not o.has("dim"):
 				by.mp = minf(100.0, by.mp + by.perk("wavemp"))
-		var k := {"dmg": h.dmg * (deep if q.x == 0.0 else 1.0) * (1.0 + more / 100.0), "stop": 0.0, "gash": Vector3(q.d.x, 0.7, q.d.y) * way}
-		if way < 0.0:      # 拖回來，但是不會拖過頭
-			k.knock = clampf(8.0 * minf(h.pull, s + FROM - 1.8) - (5.0 if h.get("heavy", false) else 2.0), 0.0, 30.0)
-		by.hurt(e, h.merged(k, true), q.d * way, o.c, true)
+		var k := {"dmg": h.dmg * (deep if q.x == 0.0 else 1.0) * (1.0 + more / 100.0), "stop": 0.0, "gash": Vector3(q.d.x, 0.7, q.d.y)}
+		by.hurt(e, h.merged(k, true), q.d, o.c, true)
 		if not o.held and h.has("hold") and not by.remote:
 			o.held = true
 			fx.world.hitstop(h.hold)
@@ -143,7 +141,7 @@ func _erupt(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var by = o.by
 	var a: Dictionary = h.after
-	while o.beat < 4 and o.t >= _when(o, (3 - o.beat if h.has("drag") else o.beat) / 3.0):
+	while o.beat < 4 and o.t >= _when(o, o.beat / 3.0):
 		by.snd("crash", 0.75 + 0.08 * o.beat, -7.0)
 		by.quake(0.35)
 		o.beat += 1
@@ -176,9 +174,9 @@ func _draw(o: Dictionary, q: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var col: Color = Reap.GLOW if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
 	var a := 0.55 if o.has("dim") else 1.0
-	_claw(o, q, o.t - q.late, h.v, 1.0, col, a)
+	_claw(o, q, o.t - q.late, h.v, h.tall, col, a)
 	if q.b > 0.0:
-		_claw(o, q, o.t - o.out - h.drag.T, h.drag.v, -1.0, col, a)
+		_claw(o, q, o.t - h.again.T, h.again.v, h.again.tall, col, a)
 	if o.has("dim"):
 		return
 	_ditch(o, q, clampf((_life(o) - o.t) / 0.6, 0.0, 1.0))
@@ -188,10 +186,10 @@ func _draw(o: Dictionary, q: Dictionary) -> void:
 		_fire(q, z, (o.t - _when(o, 1.0) - z) / maxf(q.len, 0.1), h.after.stay, h.after.tall)
 
 ## 一道爪子：直立的一彎月牙，貼著地面往前刨。後面拖兩道殘影和一線貼地的光；刨到盡頭往天空撕開才散
-func _claw(o: Dictionary, q: Dictionary, t: float, v: float, way: float, col: Color, a: float) -> void:
-	if t <= 0.0 or q.len <= 0.0:
+func _claw(o: Dictionary, q: Dictionary, t: float, v: float, tall: float, col: Color, a: float) -> void:
+	var end: float = q.len
+	if t <= 0.0 or end <= 0.0:
 		return
-	var end: float = q.len if way > 0.0 else maxf(0.0, q.len - NEAR)
 	for k in 3:
 		var s := v * (t - 0.045 * k)
 		if s <= 0.0:
@@ -199,23 +197,22 @@ func _claw(o: Dictionary, q: Dictionary, t: float, v: float, way: float, col: Co
 		var over := maxf(0.0, s - end) / v      # 到盡頭之後過了幾秒
 		if over < 0.24 and (k == 0 or over <= 0.0):
 			var u := over / 0.24
-			_talon(o, q, minf(s, end), way, (0.75 + 0.25 * minf(1.0, s / 1.5) + 0.35 * u * way) * (1.0 + 0.025 * (minf(s, end) if way > 0.0 else q.len - minf(s, end))), maxf(0.42 * k, u), Color(col, a * (1.0 - 0.35 * k)), k == 0)
+			_talon(q, minf(s, end), tall * (0.75 + 0.25 * minf(1.0, s / 1.5) + 0.35 * u) * (1.0 + 0.025 * minf(s, end)), maxf(0.42 * k, u), Color(col, a * (1.0 - 0.35 * k)), k == 0)
 	var far := minf(t * v, end)
-	var f := Vector3(q.d.x, 0, q.d.y) * way
+	var f := Vector3(q.d.x, 0, q.d.y)
 	var side := Vector3(-q.d.y, 0, q.d.x)
 	var c := Color(col, a)
 	var j0 := maxi(0, ceili((t - HANG) * v / STEP))      # 更後面的已經散了
 	for j in range(j0, ceili(far / STEP) + 1):      # 貼地的那一線光
 		var s := minf(j * STEP, far)
-		var g := _on(q, s if way > 0.0 else q.len - s) + Vector3(0, 0.08, 0)
+		var g := _on(q, s) + Vector3(0, 0.08, 0)
 		fx.sm.rung(g - side * 0.34, g + side * 0.30 + Vector3(0, 0.22, 0) + f * 0.2, s * 0.8 + q.x * 13.0, Vector2((t - s / v) / HANG, minf(far - s + 0.05, s + 0.2)), c, j > j0)
 
-## 離起點 s 公尺的地方立著一彎爪子：size 多大、old 散掉幾成、edge 中間要不要再燒一道白。筆直立著、順著前進的方向，不歪一邊
-func _talon(o: Dictionary, q: Dictionary, s: float, way: float, size: float, old: float, col: Color, edge: bool) -> void:
+## 離起點 s 公尺的地方立著一彎爪子：r 多高、old 散掉幾成、edge 中間要不要再燒一道白。筆直立著、順著前進的方向，不歪一邊
+func _talon(q: Dictionary, s: float, r: float, old: float, col: Color, edge: bool) -> void:
 	if HOOK.is_empty():
 		_hook()
-	var r: float = o.h.tall * size
-	var x := Transform3D(Basis(Vector3(-q.d.y, 0, q.d.x) * way * r, Vector3.UP * r, Vector3(q.d.x, 0, q.d.y) * way * r), _on(q, s if way > 0.0 else q.len - s))
+	var x := Transform3D(Basis(Vector3(-q.d.y, 0, q.d.x) * r, Vector3.UP * r, Vector3(q.d.x, 0, q.d.y) * r), _on(q, s))
 	for i in HOOK.size() if edge else 3:
 		var white: bool = i >= 3
 		fx.sm.strip(x * HOOK[i], UVS, TIPS, Vector2(q.x * 13.0 + i * 5.0, 0), Vector2(old * (1.2 if white else 1.0), 0), Color(col.lerp(Color.WHITE, 0.75), col.a) if white else col)
@@ -267,8 +264,10 @@ func _ditch(o: Dictionary, q: Dictionary, k: float) -> void:
 	for lay in 2:
 		fx.gm.quads(q.rim[lay].slice(0, n * 4), Color(0.34, 0.27, 0.19, 0.85 * k) if lay == 0 else Color(0.12, 0.09, 0.08, k))
 	var l: PackedVector3Array = q.rim[2]
-	for j in range(maxi(0, floori((o.t - q.late - 0.55) * o.h.v / STEP)), n):
-		var z: float = o.t - q.late - j * STEP / o.h.v
+	for j in n:      # 剛刨過的還燒著；再刨一次就再燒一次
+		var z: float = o.t - o.h.again.T - j * STEP / o.h.again.v if j * STEP < q.b else o.t - q.late - j * STEP / o.h.v
+		if z > 0.55:
+			continue
 		var c := Color(Color.WHITE.lerp(Reap.GLOW, smoothstep(0.0, 0.3, z)), 1.0 - smoothstep(0.05, 0.55, z))
 		fx.gm.quad(l[j * 4], l[j * 4 + 1], l[j * 4 + 2], l[j * 4 + 3], c, c)
 
