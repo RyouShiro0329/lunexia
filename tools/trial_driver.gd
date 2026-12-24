@@ -4,6 +4,7 @@ extends Node
 ##   --trial=solo[:武器]   同上，但場上只有一個靶子，比較打頭目時的傷害
 ##   --trial=cut[:武器]    每一招放到一半被打，要能復原
 ##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
+##   --trial=grit          只測硬直三級
 ##   --trial=cases         以前出過的毛病，確認沒有再犯
 ##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
@@ -34,6 +35,7 @@ func _ready() -> void:
 		"cut": _cut(ws)
 		"rules": _rules()
 		"cases": _cases()
+		"grit": _case_grit()
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -208,6 +210,10 @@ func _cut(ws: Array) -> void:
 				tick(cut)
 				p.inv = 0.0
 				p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "heavy": true})
+				if p.art == "":      # 真的被打斷了：劍上的光、頂著敵人走的力道都要跟著停
+					tick()
+					var f = w.fxs
+					ok(not f.lunges.l.any(func(o): return o.on) and not f.wakes.l.any(func(o): return o.on) and not f.hurls.pools.any(func(o): return o.gone < 0.0) and f.rubble.carry.is_empty(), "%s 第 %d 格被打斷，招式的力道沒有停" % [id, cut])
 				var n := 0
 				while (p.art != "" or not p.state in ["idle", "run"]) and n < 480:
 					tick()
@@ -505,6 +511,7 @@ func _rules() -> void:
 
 # ---------- 以前出過的毛病 ----------
 func _cases() -> void:
+	_case_grit()
 	main.world.sandbox.god = true
 	_case_grab()
 	_case_tired()
@@ -524,6 +531,157 @@ func _cases() -> void:
 	_case_lunge()
 	_case_traps()
 	_edge(["dao", "sword", "greatsword", "dagger"])
+
+## 硬直三級：打斷比得上抵抗就打斷，抵抗三級什麼都打不斷，撐住照樣扣血
+func _case_grit() -> void:
+	var p = main.player
+	var w = main.world
+	w.sandbox.god = false
+	for q in [[1, 1, true], [2, 1, true], [3, 1, true], [1, 2, false], [2, 2, true], [3, 2, true], [1, 3, false], [2, 3, false], [3, 3, false]]:
+		ok(Grit.breaks(q[0], q[1]) == q[2], "打斷 %d 對抵抗 %d 應該是 %s" % q)
+
+	# 每一種敵人的每一招是幾級
+	for q in [["wolf", "bite", 0.4, 1], ["wolf", "leap", 0.3, 2], ["bat", "dive", 0.3, 1], ["boar", "gore", 0.5, 1], ["boar", "charge", 0.5, 3], ["bear", "swipe", 0.65, 2], ["bear", "slam", 1.0, 3], ["bear", "charge", 0.5, 3]]:
+		var e = foe(q[0], 6.0)
+		e.state = q[1]
+		e.t = q[2]
+		var b: Array = e.blow()
+		ok(b.size() == 6 and b[3] is int and b[3] == q[3], "%s 的 %s 打斷等級不對：%s" % [q[0], q[1], b])
+
+	# 我們挨打。回傳 [狀態, 還在不在出招, 扣了多少血]
+	var hit := func(lv: int) -> Array:
+		p.hp = p.profile.max_hp()
+		p.inv = 0.0
+		p.take_hit({"dmg": 10.0, "dir": -p.facing(), "lv": lv, "src": w.enemies[0], "kind": "bite"})
+		return [p.state, p.art, p.profile.max_hp() - p.hp]
+	var fresh := func(id: String, m: String) -> void:
+		use(m, id, 5)
+		foe("boar", 3.0)
+		w.enemies[0].max_hp = 99999.0
+		w.enemies[0].hp = 99999.0
+		p.buffs.clear()
+		go()
+		tick(3)
+	for m in Arts.ORDER:
+		fresh.call(Growth.first(m), m)
+		ok(p.resist() == 1, "%s 站著的抵抗應該是一級，實際 %d" % [m, p.resist()])
+		for lv in [1, 2, 3]:
+			go()
+			tick(2)
+			var r: Array = hit.call(lv)
+			ok(r[0] == ("down" if lv == 3 else "hurt") and r[2] > 0.0, "%s 站著挨 %d 級：%s" % [m, lv, r])
+			var n := 0
+			while p.state in ["hurt", "down"] and n < 90:
+				tick()
+				n += 1
+			ok(absf(n / 30.0 - Grit.HURT[lv]) < 0.08, "%s 挨 %d 級停了 %.2f 秒" % [m, lv, n / 30.0])
+	# 每一招出手途中：抵抗要跟說明頁寫的一樣；一級打不斷二級，三級打得斷二級，什麼都打不斷三級
+	var held := {1: 0, 2: 0, 3: 0}
+	var tried := {2: 0, 3: 0}
+	for m in Arts.ORDER:
+		for id in Arts.W[m].arts:
+			var kind: String = Arts.node(m, id).get("kind", "")
+			if kind != "a" and kind != "c":
+				continue
+			fresh.call(id, m)
+			if id == "rift":      # 次元斬是按住蓄力，不走一般招式的流程
+				main.input.ult = true
+				tick(6)
+				ok(p.state == "iai" and p.resist() == 3, "次元斬蓄力時的抵抗：%s、%d" % [p.state, p.resist()])
+				ok(hit.call(3)[0] == "iai", "次元斬蓄力時被三級打斷：%s" % p.state)
+				main.input.ult = false
+				held[3] += 1
+				tried[3] += 1
+				continue
+			cast(id)
+			for k in 8:
+				if p.art == "":
+					tick()
+			var top := 0
+			for k in 240:
+				if p.art != id:
+					break
+				top = maxi(top, p.resist() if p.buffs.is_empty() else 0)
+				if top == Arts.hold(m, id) and top > 1 and not p.cur.has("guard"):
+					break
+				tick()
+			var want: int = Arts.hold(m, id)
+			var later: bool = Arts.art(m, id).seq[0].has("guard") or Arts.art(m, id).tag.has("grab")      # 要先擋到、抓到才有後半段
+			ok(top == want or later and want == 2, "%s %s 的抵抗最高 %d，說明頁寫 %d" % [m, id, top, want])
+			held[want] += 1
+			if want == 1 or p.art != id or p.resist() != want:
+				continue
+			tried[want] += 1
+			for lv in [1, 2, 3]:
+				if p.art != id:
+					break
+				var keep: bool = want == 3 or lv < want
+				var r: Array = hit.call(lv)
+				ok((r[1] == id and r[0] != "hurt" and r[0] != "down") == keep and r[2] > 0.0, "%s %s（抵抗 %d）挨 %d 級：%s" % [m, id, want, lv, r])
+	for m in ["dao", "dagger", "bow"]:
+		for id in Arts.W[m].arts:
+			ok(Arts.hold(m, id) == (3 if Arts.node(m, id).get("kind", "") == "c" else 1), "%s %s 不該有抵抗：刀、短劍、弓靠躲不靠撐" % [m, id])
+
+	# 增益：戰吼三級、耐力不回；岩鎧二級
+	fresh.call("g-half" if Arts.has_art("greatsword", "g-half") else Growth.first("greatsword"), "greatsword")
+	for q in [["cry", 3], ["rock", 2], ["iron", 2], ["hard", 2]]:
+		p.buffs.clear()
+		p.buffs[q[0]] = 9.0
+		ok(p.resist() == q[1], "%s 的抵抗應該是 %d，實際 %d" % [q[0], q[1], p.resist()])
+	for q in [["cry", false], ["rock", true]]:
+		go()
+		p.buffs.clear()
+		p.buffs[q[0]] = 9.0
+		p.st = 10.0
+		p.st_t = 0.0
+		tick(30)
+		ok((p.st > 10.5) == q[1], "%s 期間耐力 %s 回來" % [q[0], "應該會" if q[1] else "不該"])
+	p.buffs.clear()
+
+	# 會倒的還是會倒：撐得住動作，撐不住生命
+	go()
+	p.buffs["cry"] = 9.0
+	p.hp = 5.0
+	p.inv = 0.0
+	p.take_hit({"dmg": 30.0, "dir": -p.facing(), "lv": 1, "src": w.enemies[0], "kind": "bite"})
+	ok(p.state == "dead", "抵抗三級不是無敵，生命歸零要倒下：%s" % p.state)
+	p.buffs.clear()
+	p.revive(1.0)
+	tick(40)
+
+	# 打敵人：普攻一級、重擊與招式二級、核心三級
+	for q in [["light", {"tags": ["light"], "core": false, "id": ""}, {}, 1], ["重擊", {"tags": ["heavy"], "core": false, "id": ""}, {"heavy": true}, 2], ["招式", {"tags": [], "core": false, "id": "g-sweep"}, {}, 2], ["核心", {"tags": [], "core": true, "id": "g-whirl"}, {}, 3], ["招式自己寫的", {"tags": [], "core": false, "id": "x"}, {"lv": 1}, 1]]:
+		var c: Dictionary = {"pw": 1.0, "soak": 0.0, "crit": 0.0, "hid": false}.merged(q[1])
+		var i: Dictionary = p._reckon(w.enemies[0], {"dmg": 1.0}.merged(q[2]), Vector2(0, 1), c)
+		ok(Grit.of(i) == q[3], "%s 應該打斷 %d 級，實際 %d" % [q[0], q[3], Grit.of(i)])
+	ok(Grit.of(p._reckon(w.enemies[0], {"dmg": 1.0}, Vector2(0, 1), {"pw": 1.0, "soak": 0.0, "crit": 0.0, "hid": false, "tags": [], "core": false, "id": "g-sweep"}, false, true)) == 1, "連續的小傷害應該是一級")
+
+	# 敵人撐不撐得住：[哪一種, 狀態, 第幾秒, 打斷幾級, 會不會被打斷]
+	for q in [["wolf", "circle", 0.2, 1, true], ["wolf", "leap", 0.2, 1, false], ["wolf", "leap", 0.2, 2, true], ["bat", "dive", 0.05, 1, true],
+			["boar", "stalk", 0.2, 1, false], ["boar", "stalk", 0.2, 2, true], ["boar", "tele", 0.2, 1, true], ["boar", "charge", 0.2, 1, false], ["boar", "charge", 0.2, 2, true],
+			["bear", "swipe", 0.1, 1, false], ["bear", "swipe", 0.1, 2, true], ["bear", "slam", 0.3, 3, false], ["bear", "charge", 0.3, 3, false], ["bear", "tele", 0.3, 3, false]]:
+		var e = foe(q[0], 6.0)
+		if q[0] == "bear":
+			e.woke = true
+		e.state = q[1]
+		e.t = q[2]
+		e.apply_hit(1, {"dir": Vector2(0, 1), "lv": q[3], "src": p, "dmg": 1})
+		var cut: bool = e.state != q[1]
+		ok(cut == q[4], "%s 在 %s 挨 %d 級：變成 %s" % [q[0], q[1], q[3], e.state])
+	# 巨熊被打斷一次之後，十秒內打不斷
+	var b2 = foe("bear", 6.0)
+	b2.woke = true
+	for k in [0, 1, 2]:
+		b2.state = "swipe"
+		b2.t = 0.1
+		b2.apply_hit(1, {"dir": Vector2(0, 1), "lv": 3, "src": p, "dmg": 1})
+		ok((b2.state != "swipe") == (k != 1), "巨熊第 %d 次揮爪：%s" % [k + 1, b2.state])
+		if k == 1:
+			b2._alert = 0.0
+	print("硬直：招式抵抗一級 %d 招、二級 %d 招、三級 %d 招；出手途中真的挨打驗過：二級 %d 招、三級 %d 招" % [held[1], held[2], held[3], tried[2], tried[3]])
+	foe("boar", 6.0)
+	go()
+	tick(30)
 
 ## 月輪：重劍往左、往右各掃一次，掄滿一圈再從頭頂砸下去。原地出招、打身邊一圈，每一下都砸進土裡
 func _case_wheel() -> void:

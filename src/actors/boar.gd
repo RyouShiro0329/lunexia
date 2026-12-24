@@ -38,20 +38,20 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [m, "顱骨" if m < 1.0 else "", "d"]
 	return super(info, front)
 
-func on_hurt(heavy: bool, info: Dictionary) -> void:
-	if state == "stun":
-		return
-	if heavy or state == "tele" or state == "gore":
-		set_state("flinch")
-	elif state == "roam" or state == "stalk":
+func resist() -> int:      # 皮厚，普攻打不斷；刨地準備衝、甩頭的那一刻最脆弱
+	return 1 if state == "tele" or state == "gore" else 2
+
+func on_hurt(lv: int, info: Dictionary) -> void:
+	super(lv, info)
+	if state == "roam" or state == "stalk":
 		set_state("stalk")
 		cd = minf(cd, 0.5)
 
 func blow() -> Array:
 	if state == "charge" and t > 0.12:
-		return [36.0, 0.75, 0.1, true, 0.9, false]
+		return [36.0, 0.75, 0.1, 3, 0.9, false]
 	if state == "gore" and t > 0.44 and t < 0.58:
-		return [18.0, 1.5, 0.35, false, 1.1, false]
+		return [18.0, 1.5, 0.35, 1, 1.1, false]
 	return []
 
 func react(what: String) -> void:

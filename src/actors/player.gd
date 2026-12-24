@@ -41,6 +41,7 @@ var move_dir := Vector2(0, 1)
 var hp := 100.0
 var st := 100.0
 var st_t := 0.0
+var hurt_lv := 1                 ## 這次是被幾級的攻擊打斷的
 var mp := 100.0                  ## 魔力，魔眼用
 var state := "idle"
 var t := 0.0
@@ -475,7 +476,7 @@ func iai_range() -> float:
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
-	return {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
+	return {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true, "lv": 3}
 
 ## 收刀那一聲：範圍內同時結算
 func _iai_hit() -> void:
@@ -601,7 +602,7 @@ func step(dt: float) -> void:
 	var m := minf(1.0, input.move.length())
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
-	if st_t <= 0.0 and st < profile.max_st() and alive():
+	if st_t <= 0.0 and st < profile.max_st() and alive() and not numb():
 		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0) * dt)
 	combo_t -= dt
 	if combo_t <= 0.0:
@@ -791,7 +792,7 @@ func step(dt: float) -> void:
 				y = Forest.height(pos.x, pos.y)
 				set_state("idle")
 		"hurt":
-			if t > 0.42:
+			if t > Grit.HURT[hurt_lv]:
 				set_state("idle")
 		"down":
 			if t > 1.05:
@@ -1175,7 +1176,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 		_hitset.append(e)
 		var counter: bool = a.get("auto", false) and not a.get("blunt", false)
 		e.take_hit({"dmg": a.dmg * profile.melee_mul(), "dir": ev / maxf(d, 0.001), "heavy": a.get("heavy", false) or counter, "src": self,
-			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter})
+			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1})
 
 func _aim_target():
 	if bot and mark != null and mark.alive():
@@ -1227,7 +1228,26 @@ func _loose(w: Dictionary, from: Vector3, v: Vector3, dmg: float, grav: float, _
 	world.projectiles.fire(self, w, from, v, dmg, grav)
 
 # ---------- 受擊 ----------
-## info：dmg、dir（攻擊行進方向）、down 是否擊倒、src 攻擊者、kind。回傳 miss / hit / block / parry
+## 耐力是不是暫時不會自己回來
+func numb() -> bool:
+	return false
+
+## 現在的抵抗是幾級（見 Grit）
+func resist() -> int:
+	return 2 if state == "block" and has_shield() else 1
+
+## 挨了這一下但沒有被打斷：扣血、頓一下，動作照做
+func _endure(info: Dictionary) -> String:
+	hp -= info.dmg
+	rig_flash = 0.8
+	vel = info.dir * 1.5
+	inv = 0.3
+	Sfx.play("block", 0.8)
+	world.add_shake(0.2)
+	_say("撐住", "y")
+	return "hit"
+
+## info：dmg、dir（攻擊行進方向）、lv 打斷幾級（三級會倒地）、src 攻擊者、kind。回傳 miss / hit / block / parry
 func take_hit(info: Dictionary) -> String:
 	if state == "dead" or inv > 0.0 or state == "mantle":
 		if state == "roll" and t < 0.26 and not info.get("area", false):
@@ -1235,7 +1255,8 @@ func take_hit(info: Dictionary) -> String:
 		return "miss"
 	var d: Vector2 = info.dir
 	var src = info.src
-	var down: bool = info.get("down", false)
+	var lv := Grit.of(info)
+	var down := lv >= 3
 	var w := wdef()
 	if state == "block" and facing().dot((src.pos - pos).normalized()) > 0.2:
 		var shield := has_shield()
@@ -1268,7 +1289,7 @@ func take_hit(info: Dictionary) -> String:
 		if st <= 0.0:
 			st = 0.0
 			_say("破防", "d")
-			return _damage(info.dmg * 0.6, d, false)
+			return _damage(info.dmg * 0.6, d, 2)
 		hp -= info.dmg * (1.0 - red)
 		vel = d * (6.0 if down else 2.5)
 		recoil = 1.0
@@ -1278,17 +1299,20 @@ func take_hit(info: Dictionary) -> String:
 		world.fx.sparks(ground() + Vector3(dir.x * 0.6, 1.2, dir.y * 0.6), 4)
 		_say("格擋")
 		if hp <= 0.0:
-			return _damage(0.0, d, false)
+			return _damage(0.0, d, 1)
 		return "block"
-	return _damage(info.dmg, d, down)
+	if hp > info.dmg and not Grit.breaks(lv, resist()):
+		return _endure(info)
+	return _damage(info.dmg, d, lv)
 
-func _damage(dmg: float, d: Vector2, down: bool) -> String:
+func _damage(dmg: float, d: Vector2, lv: int) -> String:
+	var down := lv >= 3
 	hp -= dmg
 	if state == "climb":
 		wall = null
 		on_ground = false
 		vy = 2.0
-	vel = d * (9.0 if down else 5.0)
+	vel = d * Grit.BACK[lv]
 	body.hit_impulse(_local(d), 1.4 if down else 1.0)
 	rig_flash = 1.0
 	world.add_shake(0.5 if down else 0.3)
@@ -1301,8 +1325,9 @@ func _damage(dmg: float, d: Vector2, down: bool) -> String:
 		set_state("dead")
 		world.on_player_dead(self)
 	else:
+		hurt_lv = lv
 		set_state("down" if down else "hurt")
-		inv = 1.3 if down else 0.5
+		inv = 1.3 if down else Grit.HURT[lv] + 0.2
 	return "hit"
 
 func _local(d: Vector2) -> Vector2:

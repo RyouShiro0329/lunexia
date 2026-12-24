@@ -16,7 +16,7 @@ class_name Arts
 ##   t2、t3、t4 第 5、10、15 級多了什麼（給人看的說明；沒寫 t2 的，第 5 級是冷卻縮短 15%、核心量表 85% 就能放）、
 ##   loop 整串重複 [平常幾次, 第 10 級幾次]、read 剛格擋或看破時不管冷卻，傷害乘上這個倍率
 ## 動作有 anim 就是揮砍（欄位同 Weapons，拳腳的動作在 Fists），有 pose 就是擺姿勢（ArtPoses）。共同欄位：
-##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 挨打不中斷、through 穿過敵人、sheathed 刀在鞘裡、
+##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
 ##   left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
 ##   guard 架式（counter 反擊、wall 擋、soak 吸收、spear 架槍）、hit_to 被打中跳到第幾個、miss_to 沒事發生跳到第幾個、calm 沒被打到也不算露出破綻、end 做完就結束、
 ##   release 再按一次提早放、walk 可以走多快、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
@@ -39,14 +39,14 @@ class_name Arts
 ## 空中的重劈 dive：從最高點連人帶劍掉下來的初速（公尺／秒），sink 是停在最高點時每秒最多沉多少；事件寫在 a1，因為落地那一瞬間劍剛好砸進土裡。fly 揮砍時也帶著起跳往前的力道
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、
 ##   high 打得到天上、gap 隔幾秒再割一次。放出去就不折返；會回到手上的只有丟出去的短劍與盾（shot 的 back）
-## 命中欄位：slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
+## 命中欄位：lv 打斷幾級（沒寫的：核心三級，招式與重擊二級，連續的小傷害一級）、slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
 ##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
 ##   dmg 傷害、crit 會心率、vs 對某種狀態的敵人（stun lift slow root bleed crack burn mark back boss）、rage 每打中一下疊一層（最多十層）、
 ##   far 八公尺外、near 貼身、still 站定、dodge 看破後三秒內、read 格擋或看破後的下一招、flow 完美格擋或看破後的下一次拔刀（而且免蓄勢）、
 ##   cd 冷卻縮短、st 耐力消耗減少、mpc 魔力消耗減少、mp 魔力回復、regen 耐力回復、core 核心集氣、cast 詠唱速度、draw 拉弓速度、run 跑速、reach 普攻距離、
-##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時不會被打斷（有就算）、
+##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時抵抗升到二級（有就算）、
 ##   stun 暈眩時間、skull 打頭骨的折減減少、bleed 與 burn 命中時附加的機率、buff_t 增益時間、combo 輕擊多一下而且那一下傷害、
 ##   kill 擊殺回復耐力（點）、hp 擊殺回復生命（點）、thorn 擋下時反傷（點）、
 ##   affinity 普通的箭輪流帶上火、風、冰而且傷害增加、brawl 法杖的輕擊改成拿杖打人（有就算）、
@@ -101,24 +101,24 @@ const BUTT := {
 	"spear": ["槍尾掃", "倒轉槍桿，掃開貼上來的敵人。"], "dagger": ["肘擊", "貼上去補一肘。"], "bow": ["踢開", "一腳踢開貼上來的敵人。"],
 	"fist": ["蹬腿", "一腳蹬開眼前的敵人。"], "staff": ["杖尾戳", "用杖尾戳開貼上來的敵人。"],
 }
-## 增益：name 顯示的名稱、dmg 傷害 +%、spd 速度 +%、draw 拉弓速度 +%、cut 受傷 -%、tough 挨打不中斷、
+## 增益：name 顯示的名稱、dmg 傷害 +%、spd 速度 +%、draw 拉弓速度 +%、cut 受傷 -%、tough 這段時間抵抗幾級、numb 這段時間耐力不會自己回來、
 ##   blade 武器附上的屬性（連段最後一下放出劍氣）、el 身上冒什麼顏色的粒子
 const BUFF := {
-	"hard": {"name": "強體", "cut": 50, "tough": true, "el": "gold"},
+	"hard": {"name": "強體", "cut": 50, "tough": 2, "el": "gold"},
 	"flow": {"name": "借勢：拔刀免蓄勢"},
 	"read": {"name": "看穿：下一招加成"},
 	"edge": {"name": "附刃", "blade": "moon"},
 	"gust": {"name": "風刃", "blade": "wind"},
 	"flame": {"name": "炎刃", "blade": "fire"},
 	"breeze": {"name": "乘風", "spd": 25, "dmg": 12, "el": "wind"},
-	"rock": {"name": "岩鎧", "cut": 45, "tough": true, "el": "earth"},
+	"rock": {"name": "岩鎧", "cut": 45, "tough": 2, "el": "earth"},
 	"hide": {"name": "潛影"},
-	"cry": {"name": "戰吼", "dmg": 25, "tough": true, "el": "fire"},
+	"cry": {"name": "戰吼", "dmg": 25, "tough": 3, "numb": true, "el": "fire"},
 	"hunt": {"name": "狩獵時刻", "dmg": 30, "spd": 25, "draw": 60, "el": "gold"},
 	"focus": {"name": "凝神", "dmg": 40, "draw": 30, "el": "gold"},
 	"shade": {"name": "影舞：影子跟著出手", "el": "dark"},
 	"wrap": {"name": "風鎧", "cut": 25, "spd": 15, "el": "wind"},
-	"iron": {"name": "鐵身", "cut": 35, "tough": true, "el": "gold"},
+	"iron": {"name": "鐵身", "cut": 35, "tough": 2, "el": "gold"},
 	"veil": {"name": "水幕", "cut": 35, "el": "water"},
 	"halo": {"name": "月暈", "el": "moon"},
 }
@@ -238,6 +238,12 @@ static func has_art(w: String, id: String) -> bool:
 
 static func art(w: String, id: String) -> Dictionary:
 	return W[w].arts.get(id, {})
+
+## 放這一招的時候抵抗幾級（見 Grit），取整串動作裡最高的
+static func hold(w: String, id: String) -> int:
+	if node(w, id).get("kind", "") == "c":
+		return 3
+	return art(w, id).get("seq", []).reduce(func(m, a): return maxi(m, int(a.get("armor", 1))), 1)
 
 static func node(w: String, id: String) -> Dictionary:
 	return W[w].nodes.get(id, {})

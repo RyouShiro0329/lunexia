@@ -48,7 +48,7 @@ const JOBS := [
 		["f-palm", "推山掌", "a", "雙掌推出一面氣牆，把整排敵人推開。"],
 		["f-rise", "昇風腿", "a", "往上踢，腿風捲成一道旋風，把敵人捲上半空。"],
 		["f-cycle", "行氣", "p", "魔力少耗 {0}%，跑速 +{1}%。", [["mpc", "", 2], ["run", "", 0.8]]],
-		["f-guard", "罡氣", "a", "氣裹住身體八秒：受傷少 35%，挨打不會被打斷，靠近的敵人被彈開。"],
+		["f-guard", "罡氣", "a", "氣裹住身體八秒：受傷少 35%，抵抗升到二級，靠近的敵人被彈開。"],
 		["f-ballx", "氣彈・連", "x", "連續推出三顆。", "f-ball"],
 		["f-inner", "內勁", "p", "氣功招式會心率 +{0}%，增益時間 +{1}%。", [["crit", "qi", 1.2], ["buff_t", "", 4]]],
 		["f-spinx", "旋風腿・龍捲", "x", "轉完留下一道旋風，繼續往前捲。", "f-spin"],
@@ -98,13 +98,13 @@ const ARTS := {
 	# ---------- 擒拿手 ----------
 	"f-throw": {"cd": 7.0, "st": 16, "tag": "grab", "t3": "砸出的震波更大", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.3, "inv": [0.1, 0.4], "ev": [[0.0, "dash", {"d": 3.5, "T": 0.14, "to": "foe", "stop": 0.5}], [0.18, "seize", {"r": 2.4}]]},
-		{"pose": "hoist", "hold": [0.4, 1.6], "dur": 0.36, "armor": true, "inv": [0.0, 0.4]},
+		{"pose": "hoist", "hold": [0.4, 1.6], "dur": 0.36, "armor": 2, "inv": [0.0, 0.4]},
 		{"pose": "slam", "hold": [1.3, 0.0], "dur": 0.52, "cancel": 0.38, "inv": [0.0, 0.3], "ev": [[0.13, "throw", {"dmg": 72, "r": 2.4, "stun": 2.0, "blunt": true, "heavy": true, "skull": 1.0, "x3": {"r": 3.6}, "xx": {"more": true}}]]},
-		{"pose": "hoist", "only": "x", "hold": [0.2, 1.7], "dur": 0.34, "armor": true, "inv": [0.0, 0.4], "ev": [[0.0, "turn"]]},
+		{"pose": "hoist", "only": "x", "hold": [0.2, 1.7], "dur": 0.34, "armor": 2, "inv": [0.0, 0.4], "ev": [[0.0, "turn"]]},
 		{"pose": "slam", "only": "x", "hold": [1.3, 0.0], "dur": 0.52, "cancel": 0.38, "inv": [0.0, 0.3], "ev": [[0.13, "throw", {"dmg": 66, "r": 2.6, "stun": 2.4, "blunt": true, "heavy": true, "skull": 1.0}]]}]},
 	"f-catch": {"cd": 9.0, "st": 8, "tag": "grab", "t3": "等得更久：兩秒", "seq": [
 		{"pose": "grab", "dur": 1.2, "guard": "counter", "cry": "接住了", "round": true, "hit_to": 1, "end": true, "x3": {"dur": 2.0}},
-		{"pose": "hoist", "hold": [0.4, 1.7], "dur": 0.34, "armor": true, "inv": [0.0, 0.5], "ev": [[0.0, "seize", {"r": 4.5}]]},
+		{"pose": "hoist", "hold": [0.4, 1.7], "dur": 0.34, "armor": 2, "inv": [0.0, 0.5], "ev": [[0.0, "seize", {"r": 4.5}]]},
 		{"pose": "slam", "hold": [1.3, 0.0], "dur": 0.6, "cancel": 0.44, "inv": [0.0, 0.5], "ev": [[0.13, "throw", {"dmg": 118, "r": 2.6, "stun": 2.4, "blunt": true, "heavy": true, "skull": 1.0, "xx": {"dmg": 135}}], [0.14, "burst", {"r": 5.0, "f": 1.0, "dmg": 60, "blunt": true, "stun": 2.0, "heavy": true}, "x"]]}]},
 	"f-drop": {"tag": "grab air", "t3": "落地震波更大", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.34, "gloom": 0.4, "inv": [0.0, 0.5], "ev": [[0.0, "sfx", ["iai_charge", 1.4, -6.0]], [0.0, "dash", {"d": 8.0, "T": 0.18, "to": "foe", "stop": 0.4}], [0.22, "seize", {"r": 3.0}]]},
@@ -114,14 +114,14 @@ const ARTS := {
 			["burst", {"r": 3.0, "dmg": 60, "blunt": true, "stun": 2.0, "heavy": true}], ["sfx", ["crash", 0.6, 4.0]], ["shake", {"k": 1.2}]]}]},
 	"f-swing": {"cd": 9.0, "st": 20, "tag": "grab spin", "t3": "多轉兩圈", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.28, "inv": [0.1, 0.4], "ev": [[0.0, "dash", {"d": 3.5, "T": 0.14, "to": "foe", "stop": 0.5}], [0.18, "seize", {"r": 2.4}]]},
-		{"pose": "hoist", "spin": 3.0, "hold": [1.5, 0.5], "dur": 1.0, "armor": true, "inv": [0.0, 1.0], "x3": {"spin": 5.0, "dur": 1.5}, "tick": [0.17, "hit", {"r": 2.7, "dmg": 13, "blunt": true, "knock": 5.0}], "tick2": [0.17, "sfx", ["swing", 0.7]]},
+		{"pose": "hoist", "spin": 3.0, "hold": [1.5, 0.5], "dur": 1.0, "armor": 2, "inv": [0.0, 1.0], "x3": {"spin": 5.0, "dur": 1.5}, "tick": [0.17, "hit", {"r": 2.7, "dmg": 13, "blunt": true, "knock": 5.0}], "tick2": [0.17, "sfx", ["swing", 0.7]]},
 		{"anim": "palm", "dur": 0.55, "a0": 0.06, "a1": 0.14, "dmg": 0, "reach": 0.0, "arc": 0.1, "lunge": 0.0, "hold": [1.6, 0.6], "ev": [[0.07, "throw", {"dmg": 56, "land": 3.5, "r": 2.6, "knock": 16.0, "stun": 2.0, "blunt": true, "heavy": true}]]}]},
 	"f-tackle": {"cd": 8.0, "st": 18, "tag": "grab dash", "t3": "錘下去時四周一起震", "seq": [
-		{"pose": "grab", "aim": "foe", "dur": 0.34, "armor": true, "trail": true, "ev": [[0.0, "dash", {"d": 7.0, "T": 0.24, "to": "foe", "stop": 0.4, "cut": {"dmg": 26, "blunt": true, "knock": 3.0}}], [0.26, "seize", {"r": 2.4}]]},
-		{"anim": "hammer", "hold": [1.1, 0.0], "dur": 0.75, "a0": 0.26, "a1": 0.38, "dmg": 0, "reach": 0.0, "arc": 0.1, "lunge": 0.0, "armor": true, "ev": [[0.3, "throw", {"dmg": 64, "r": 1.4, "stun": 2.4, "blunt": true, "heavy": true, "skull": 1.0, "x3": {"r": 3.2}}]]}]},
+		{"pose": "grab", "aim": "foe", "dur": 0.34, "armor": 2, "trail": true, "ev": [[0.0, "dash", {"d": 7.0, "T": 0.24, "to": "foe", "stop": 0.4, "cut": {"dmg": 26, "blunt": true, "knock": 3.0}}], [0.26, "seize", {"r": 2.4}]]},
+		{"anim": "hammer", "hold": [1.1, 0.0], "dur": 0.75, "a0": 0.26, "a1": 0.38, "dmg": 0, "reach": 0.0, "arc": 0.1, "lunge": 0.0, "armor": 2, "ev": [[0.3, "throw", {"dmg": 64, "r": 1.4, "stun": 2.4, "blunt": true, "heavy": true, "skull": 1.0, "x3": {"r": 3.2}}]]}]},
 	"f-lock": {"cd": 10.0, "st": 16, "tag": "grab", "t3": "多扭兩下", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.28, "inv": [0.1, 0.4], "ev": [[0.0, "dash", {"d": 3.5, "T": 0.14, "to": "foe", "stop": 0.5}], [0.18, "seize", {"r": 2.4}]]},
-		{"pose": "hoist", "hold": [0.95, 0.15], "dur": 0.24, "armor": true, "inv": [0.0, 0.3], "rep": [3, 5], "ev": [[0.08, "throw", {"dmg": 26, "more": true, "blunt": true, "skull": 1.0}], [0.08, "sfx", ["parry", 0.6, -6.0]]]},
+		{"pose": "hoist", "hold": [0.95, 0.15], "dur": 0.24, "armor": 2, "inv": [0.0, 0.3], "rep": [3, 5], "ev": [[0.08, "throw", {"dmg": 26, "more": true, "blunt": true, "skull": 1.0}], [0.08, "sfx", ["parry", 0.6, -6.0]]]},
 		{"pose": "slam", "hold": [1.2, 0.0], "dur": 0.5, "cancel": 0.36, "ev": [[0.13, "throw", {"dmg": 34, "slow": 6.0, "crack": 6.0, "stun": 1.4, "blunt": true, "heavy": true}]]}]},
 	"f-forge": {"tag": "grab air", "t3": "多摔兩次", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.34, "gloom": 0.5, "inv": [0.0, 0.5], "ev": [[0.0, "sfx", ["iai_charge", 1.1]], [0.0, "dash", {"d": 9.0, "T": 0.18, "to": "foe", "stop": 0.4}], [0.22, "seize", {"r": 3.4}]]},
@@ -136,7 +136,7 @@ const ARTS := {
 			[0.17, "fire", {"proj": "orb", "dmg": 30, "speed": 24.0, "size": 1.5, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 34, "blunt": true, "el": "gold"}, "x3": {"boom": {"r": 3.2, "dmg": 42, "blunt": true, "knock": 7.0, "el": "gold"}}}],
 			[0.32, "fire", {"proj": "orb", "dmg": 16, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 18, "blunt": true, "el": "gold"}}, "x"], [0.47, "fire", {"proj": "orb", "dmg": 16, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 18, "blunt": true, "el": "gold"}}, "x"]]}]},
 	"f-spin": {"cd": 8.0, "st": 12, "mp": 8, "tag": "qi kick spin", "t3": "多轉兩圈", "seq": [
-		{"anim": "spin", "dur": 0.3, "a0": 0.05, "a1": 0.26, "dmg": 26, "blunt": true, "reach": 2.3, "arc": 3.2, "lunge": 5.0, "knock": -3.0, "glow": "wind", "armor": true, "rep": [3, 5], "ev": [[0.05, "sfx", ["swing", 0.8]]]},
+		{"anim": "spin", "dur": 0.3, "a0": 0.05, "a1": 0.26, "dmg": 26, "blunt": true, "reach": 2.3, "arc": 3.2, "lunge": 5.0, "knock": -3.0, "glow": "wind", "armor": 2, "rep": [3, 5], "ev": [[0.05, "sfx", ["swing", 0.8]]]},
 		{"anim": "round", "dur": 0.55, "a0": 0.12, "a1": 0.24, "dmg": 36, "blunt": true, "reach": 2.3, "arc": 2.2, "lunge": 3.0, "knock": 8.0, "heavy": true, "glow": "wind", "ev": [[0.18, "gale", {"dmg": 9, "T": 3.0, "r": 1.8, "v": 5.0, "el": "wind"}, "x"]]}]},
 	"f-kame": {"mp": 20, "tag": "qi", "t3": "氣柱更粗", "seq": [
 		{"pose": "kame", "go": 0.75, "aim": "foe", "dur": 0.75, "gloom": 0.55, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 1.0]], [0.15, "glow", {"f": -0.2, "n": 12, "v": 1.6}], [0.4, "glow", {"f": -0.2, "n": 16, "v": 2.0}], [0.62, "gleam"]]},

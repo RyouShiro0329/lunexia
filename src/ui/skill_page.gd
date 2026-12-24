@@ -300,6 +300,9 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 		cost.append("魔力 %d" % a.mp)
 	if n.kind == "c":
 		cost.append("核心量表 %d%%" % (85 if lv >= 5 and not own else 100))
+	var hold := Arts.hold(growth.main, id)
+	if hold > 1:
+		cost.append("抵抗%s" % Grit.WORD[hold])
 	match a.get("need", ""):
 		"shield": cost.append("副手要拿盾")
 		"arrow": cost.append("用一支箭")

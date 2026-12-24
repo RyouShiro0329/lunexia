@@ -8,7 +8,8 @@ func _init() -> void:
 		"- 被動、招式、核心最高 10 級，進階最高 5 級。招式每級傷害 +6%；第 5 級冷卻縮短 15%；第 10 級多一個效果，寫在表格最後一欄。",
 		"- 被動的數字是「第 1 級～第 10 級」。進階是把前面學過的某一招改掉，不佔招式格。",
 		"- 上面三條是舊版技能樹。雙手劍的通用頁和魔劍士已經換成新版：每個職業兩條路線，照熟練度一排一排開；招式最高 %d 級（通用頁 10 級），每 5 級多一個變化；被動 5 級，點滿再多一項；上一格練到 %d 級才能學下一格；二選一要原本那一招 %d 級；極意要在同一條路線投 %d 點，滿級只有 %d 點，所以只拿得到一個。" % [Arts.GRID_TOP.a, Arts.LINK, Arts.SPLIT, Arts.ESSENCE, Arts.MAX_LV - 1],
-		"- 消耗：耐＝耐力，魔＝魔力。核心技能不看冷卻，要靠命中、格擋、看破集滿。", ""]
+		"- 消耗：耐＝耐力，魔＝魔力。核心技能不看冷卻，要靠命中、格擋、看破集滿。",
+		"- 硬直分三級：攻擊的「打斷」比得上對方的「抵抗」就打斷動作，抵抗三級什麼都打不斷。招式的打斷是二級、核心技能三級、普攻一級；抵抗沒寫的是一級。", ""]
 	for w in Arts.ORDER:
 		var d: Dictionary = Arts.W[w]
 		l += ["## " + d.name, "", d.say, "", "### 通用", ""]
@@ -34,10 +35,10 @@ func _table(w: String, job: int) -> Array:
 			say = say.replace("{%d}" % i, "%s～%s" % [Arts.num(n.fx[i][2]), Arts.num(n.fx[i][2] * Arts.TOP.p)])
 		if n.kind == "x":
 			say = "改良「%s」：%s" % [Arts.name_of(w, n.of), say]
-		l.append("| %s | %s | %s | %s | %s | %s |" % [Arts.STAGE[n.stage], n.name, Arts.KIND[n.kind], say, _cost(a), a.get("t3", "")])
+		l.append("| %s | %s | %s | %s | %s | %s |" % [Arts.STAGE[n.stage], n.name, Arts.KIND[n.kind], say, _cost(a, Arts.hold(w, id)), a.get("t3", "")])
 	return l + [""]
 
-func _cost(a: Dictionary) -> String:
+func _cost(a: Dictionary, hold: int) -> String:
 	var cost: Array = []
 	if a.has("cd"):
 		cost.append("%s 秒" % Arts.num(a.cd))
@@ -47,6 +48,8 @@ func _cost(a: Dictionary) -> String:
 		cost.append("魔 %s" % Arts.num(a.mp))
 	if a.get("need", "") == "shield":
 		cost.append("要拿盾")
+	if hold > 1:
+		cost.append("抵抗%s" % Grit.WORD[hold])
 	return "、".join(cost)
 
 ## 新版：照路線分兩張表，一排一排往下
@@ -72,6 +75,6 @@ func _grid(w: String, job: int) -> Array:
 				more.append("點滿：" + n.full.say)
 			elif n.kind == "s":
 				more = n.alts.map(func(q): return "「%s」%s" % q)
-			l.append("| %d | %s | %s | %s | %s | %s |" % [n.gate, n.name, Arts.KIND[n.kind], say, _cost(a), "<br>".join(more)])
+			l.append("| %d | %s | %s | %s | %s | %s |" % [n.gate, n.name, Arts.KIND[n.kind], say, _cost(a, Arts.hold(w, id)), "<br>".join(more)])
 		l.append("")
 	return l

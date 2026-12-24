@@ -244,7 +244,7 @@ func _event(a: Array) -> void:
 	_en += 1
 	_ev.append([_en, clock] + a)
 
-## 自己砍中房主管的敵人：[h, 編號, 傷害, 方向幾度, 1 重擊＋2 不是連續的小傷害, 異常狀態]。
+## 自己砍中房主管的敵人：[h, 編號, 傷害, 方向幾度, 1 重擊＋2 不是連續的小傷害, 異常狀態, 打斷幾級]。
 ## 旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
 func send_hit(e, info: Dictionary) -> void:
 	var how := int(info.get("heavy", false)) + 2 * int(not info.get("soft", false))
@@ -257,11 +257,12 @@ func send_hit(e, info: Dictionary) -> void:
 		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
 			v[4] += int(info.dmg)
 			v[6] |= how
+			v[8] = maxi(v[8], Grit.of(info))
 			for k in ail:      # 短的不能蓋掉長的
 				if absf(ail[k]) > absf(v[7].get(k, 0.0)):
 					v[7][k] = ail[k]
 			return
-	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail])
+	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail, Grit.of(info)])
 
 ## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
 func send_react(e, what: String) -> void:
@@ -374,6 +375,8 @@ func _handle(o: Dictionary, e: Array) -> void:
 						if e[6].has(k):
 							ail[k] = clampf(float(e[6][k]), -AIL[k], AIL[k])
 					var info := {"dir": Vector2.from_angle(deg_to_rad(float(e[4]))), "heavy": how & 1 == 1, "soft": how & 2 == 0, "stun": ail.get("stun", 0.0), "src": o.actor, "dmg": float(e[3]), "remote": true}
+					if e.size() > 7:
+						info.lv = int(e[7])
 					if not ail.is_empty():
 						info.ail = ail
 					x.apply_hit(clampi(int(e[3]), 1, 9999), info)

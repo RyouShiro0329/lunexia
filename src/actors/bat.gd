@@ -110,11 +110,8 @@ func rig_mesh() -> RigMesh:
 func warning() -> bool:
 	return state == "screech" or state == "dive"
 
-func on_hurt(_heavy: bool, _info: Dictionary) -> void:
-	set_state("flinch")
-
 func blow() -> Array:
-	return [11.0, 0.55, -1.0, false, 1.7, false] if state == "dive" and t > 0.13 else []
+	return [11.0, 0.55, -1.0, 1, 1.7, false] if state == "dive" and t > 0.13 else []
 
 func on_ghost_state() -> void:
 	if state == "screech":

@@ -120,7 +120,7 @@ func step(dt: float) -> void:
 	for i in range(carry.size() - 1, -1, -1):
 		var q: Dictionary = carry[i]
 		q.T -= dt
-		if q.T <= 0.0 or not q.e.alive() or not fx.world.players.has(q.by):
+		if q.T <= 0.0 or not q.e.alive() or not fx.world.players.has(q.by) or q.by.art == "":      # 被打斷就放開
 			carry.remove_at(i)
 			continue
 		var to: Vector2 = q.by.pos + q.by.dir * 1.35      # 掛在劍上帶到面前，落地時剛好在劍刃底下

@@ -169,7 +169,7 @@ func _charged(o: Dictionary, k: float) -> void:
 func _still(o: Dictionary, dt: float) -> bool:
 	var by = o.by
 	o.t += dt
-	if o.gone < 0.0 and (not fx.world.players.has(by) or by.serial != o.n or o.t > o.h.T):
+	if o.gone < 0.0 and (not fx.world.players.has(by) or not by.doing(o.n) or o.t > o.h.T):
 		o.gone = 0.0
 		o.in = fx.world.players.has(by) and by.serial != o.n and by.cur.has("shove")      # 被打中了：整輪吸進劍裡
 		if o.in:

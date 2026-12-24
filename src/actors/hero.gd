@@ -290,6 +290,10 @@ func _grown(d: Dictionary) -> Dictionary:
 func _times(l: Array) -> int:
 	return l[tier - 1] if l.size() == 4 else l[1 if tier >= 3 else 0]
 
+## 第 n 個動作還在做嗎。被打斷的時候編號不會變，跟著動作走的特效要用這個問，不能只比編號
+func doing(n: int) -> bool:
+	return serial == n and art != ""
+
 func _enter() -> void:
 	serial += 1
 	cur = res(seq[_i]).duplicate()
@@ -864,7 +868,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
-		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
+		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "lv": _force(h, c, soft), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
 	for k in ["stop", "gash"]:
 		if h.has(k):
 			info[k] = h[k]
@@ -880,6 +884,12 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	if ail.size() > 2 or info.stun > 0.0:
 		info.ail = ail
 	return info
+
+## 這一擊打斷幾級：核心三級，招式與重擊二級，普攻、箭與連續的小傷害一級
+func _force(h: Dictionary, c: Dictionary, soft: bool) -> int:
+	if c.core:
+		return 3
+	return h.get("lv", 2 if h.get("heavy", false) or c.get("id", "") != "" and not soft else 1)
 
 ## 對手現在的狀態讓傷害加多少 %。"slow|root" 是緩慢或定身，兩種都中也只加一次
 func _on(e, d: Vector2) -> float:
@@ -931,7 +941,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			hurt(e, a, to)
 		else:
 			var counter: bool = a.get("auto", false) and not a.get("blunt", false)
-			hurt(e, {"dmg": a.dmg + (7.0 if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0)}, to)
+			hurt(e, {"dmg": a.dmg + (7.0 if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0), "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1}, to)
 		if _blade() != "":
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 
@@ -943,24 +953,30 @@ func killed(_e) -> void:
 		_say("+%d" % int(perk("hp")), "g")
 
 # ---------- 挨打 ----------
+## 手上正在做的事有哪些標籤
+func _doing() -> Array:
+	return ["heavy"] if state == "ready" else (ctx.get("tags", []) if art != "" or state == "atk" else [])
+
+func numb() -> bool:
+	return buffs.keys().any(func(b): return Arts.BUFF[b].has("numb"))
+
+## 抵抗幾級：核心技能三級，招式與增益照資料寫的，其他時候一級
+func resist() -> int:
+	if state == "iai" or art != "" and is_core(art):
+		return 3
+	var v := maxi(super(), int(cur.get("armor", 1)) if art != "" else 1)
+	for b in buffs:
+		v = maxi(v, int(Arts.BUFF[b].get("tough", 1)))
+	return maxi(v, 2 if _sum("tough", _doing()) > 0.0 else 1)
+
 func take_hit(info: Dictionary) -> String:
 	if state != "dead" and inv <= 0.0 and art != "" and cur.has("guard"):
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
 			return _guarded(info)
-	var tags: Array = ["heavy"] if state == "ready" else (ctx.get("tags", []) if art != "" or state == "atk" else [])
+	var tags := _doing()
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
 	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
-	var tough: bool = buffs.keys().any(func(b): return Arts.BUFF[b].get("tough", false)) or art != "" and cur.get("armor", false) or _sum("tough", tags) > 0.0
-	if tough and state != "dead" and inv <= 0.0 and state != "block" and hp > info.dmg:
-		hp -= info.dmg
-		rig_flash = 0.8
-		vel = info.dir * 1.5
-		inv = 0.3
-		Sfx.play("block", 0.8)
-		world.add_shake(0.2)
-		_say("撐住", "y")
-		return "hit"
 	var r := super(info)
 	if r in ["parry", "block"]:
 		if perk("read") > 0.0 or _has_read():

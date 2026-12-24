@@ -16,8 +16,8 @@ func warning() -> bool:
 func cry() -> void:
 	pass
 
-func on_hurt(heavy: bool, _info: Dictionary) -> void:
-	if heavy and state != "stun":
+func on_hurt(lv: int, _info: Dictionary) -> void:
+	if state != "stun" and Grit.breaks(lv, resist()):
 		set_state("flinch")
 
 func apply_hit(dmg: int, info: Dictionary) -> void:

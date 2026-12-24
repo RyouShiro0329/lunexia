@@ -96,7 +96,7 @@ func rubble(p: Vector2, src) -> void:
 	for i in 4:
 		drop(p + Vector2.from_angle(randf() * TAU) * randf_range(0.6, 3.0), 0.9, randf_range(0.6, 1.2), 14.0, src)
 
-func _hurt(h: Dictionary, r0: float, r1: float, top: float, down: bool) -> void:
+func _hurt(h: Dictionary, r0: float, r1: float, top: float, lv: int) -> void:
 	for p in world.players:
 		if not p.alive() or h.hit.has(p) or not world.is_local(p):
 			continue
@@ -105,7 +105,7 @@ func _hurt(h: Dictionary, r0: float, r1: float, top: float, down: bool) -> void:
 		if d < r0 or d > r1 or p.y - h.c.y > top or h.c.y - p.y > 1.8:
 			continue
 		h.hit.append(p)
-		p.take_hit({"dmg": h.dmg, "dir": dv / maxf(d, 0.01), "down": down, "src": h.src, "kind": h.k, "area": true})
+		p.take_hit({"dmg": h.dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": h.src, "kind": h.k, "area": true})
 
 func step(dt: float) -> void:
 	if _batch.size() > 0:
@@ -121,7 +121,7 @@ func step(dt: float) -> void:
 				var u: float = h.t / 0.85
 				var r: float = h.r * u
 				h.ring.progress(u)
-				_hurt(h, r - 0.9, r + 0.25, 0.45, true)
+				_hurt(h, r - 0.9, r + 0.25, 0.45, 3)
 				if u < 0.95 and randf() < 0.8:
 					var a := randf() * TAU
 					world.fx.dust(h.c.x + cos(a) * r, h.c.z + sin(a) * r, 1, 0.35)
@@ -142,7 +142,7 @@ func step(dt: float) -> void:
 					var dn := smoothstep(0.55, 0.85, u)
 					h.node.scale = Vector3(h.s, h.s * maxf(0.02, (1.15 - 0.15 * smoothstep(0.08, 0.2, u)) * e * (1.0 - dn)), h.s)
 					if u < 0.2:
-						_hurt(h, 0.0, h.r + 0.25, 1.2, false)
+						_hurt(h, 0.0, h.r + 0.25, 1.2, 2)
 					done = u > 0.85
 			"drop":
 				if h.t < h.d:
@@ -159,7 +159,7 @@ func step(dt: float) -> void:
 					Sfx.at("shatter", h.c, 0.85, -2.0)
 					if world.local_dist(h.c) < 9.0:
 						world.add_shake(0.22)
-					_hurt(h, 0.0, h.r + 0.2, 1.6, false)
+					_hurt(h, 0.0, h.r + 0.2, 1.6, 2)
 					done = true
 		if done:
 			_free(h)

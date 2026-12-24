@@ -33,6 +33,7 @@ var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
 var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
 var last_at := -9.0
+var _held_at := -9.0
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
@@ -103,11 +104,20 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [b, "背刺" if b >= 2.0 else "", "y" if b >= 2.0 else ""]
 	return [1.0, "", ""]
 
-func on_hurt(heavy: bool, _info: Dictionary) -> void:
-	if state == "stun":
-		return
-	if heavy:
+## lv 是這一擊的打斷等級
+func on_hurt(lv: int, _info: Dictionary) -> void:
+	if state != "stun" and Grit.breaks(lv, resist()):
 		set_state("flinch")
+
+## 現在的抵抗是幾級（見 Grit）
+func resist() -> int:
+	return 1
+
+## 二級以上的攻擊也沒打斷牠：頭上跳「撐住」，連打時不要一直跳
+func _held(lv: int) -> void:
+	if lv >= 2 and state != "stun" and not Grit.breaks(lv, resist()) and warning() and world.time - _held_at > 1.5:
+		_held_at = world.time
+		world.say(at() + Vector3(0, height + 0.5, 0), "撐住", "d")
 
 func cry() -> void:
 	pass
@@ -214,8 +224,8 @@ func roam(dt: float, sp: float, turn: float, sight: float) -> bool:
 		go(facing(), sp, dt)
 	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp)
 
-## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度
-func strike(dmg: float, r: float, cone: float, down: bool, top: float = 1.1, area: bool = false) -> String:
+## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度；lv 打斷幾級
+func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: bool = false) -> String:
 	var res := "miss"
 	for p in world.players:
 		if not p.alive() or not world.is_local(p):
@@ -226,7 +236,7 @@ func strike(dmg: float, r: float, cone: float, down: bool, top: float = 1.1, are
 			continue
 		if cone > -1.0 and d > 0.5 and dv.dot(facing()) / d < cone:
 			continue
-		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "down": down, "src": self, "kind": state, "area": area})
+		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "area": area})
 		if k != "miss":
 			res = k
 	return res
@@ -247,6 +257,7 @@ func take_hit(info: Dictionary) -> void:
 		if last_by != null and not info.get("rift", false):
 			last_by.gain_ult(minf(dmg, hp) * 0.09)
 		impact(info)
+		_held(Grit.of(info))
 		if info.has("ail"):
 			world.ails.afflict(self, info.ail, info.dir, info.get("src"))
 		return
@@ -291,9 +302,9 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
 		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
-	var heavy: bool = info.get("heavy", false)
 	hp -= dmg
 	impact(info)
+	_held(Grit.of(info))
 	if randf() < 0.6:
 		cry()
 	if hp <= 0.0:
@@ -304,7 +315,7 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		set_state("stun")
 		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
 	else:
-		on_hurt(heavy, info)
+		on_hurt(Grit.of(info), info)
 	if alive() and info.has("ail"):
 		world.ails.afflict(self, info.ail, info.dir, by)
 
@@ -327,7 +338,7 @@ func react(what: String) -> void:
 	elif what == "reel":
 		reel()
 
-## 這一刻有沒有殺傷力：回傳 strike() 的參數，沒有就回空陣列。房主與其他玩家都用這個判斷
+## 這一刻有沒有殺傷力：回傳 strike() 的參數 [傷害, 距離, 夾角餘弦, 打斷幾級, 可跳過的高度, 是不是整片]，沒有就回空陣列。房主與其他玩家都用這個判斷
 func blow() -> Array:
 	return []
 

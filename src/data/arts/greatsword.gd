@@ -12,7 +12,7 @@ const COMMON := [
 		["g-shed", "卸力", "p", "格擋少耗 {0}% 耐力，完美格擋的時間多 {1} 毫秒。", [["guard", "", 8], ["parry", "", 8]], "用防禦鍵擋下或看破之後五秒內，下一招傷害 +25%。", [["read", "", 25]]],
 		["g-chain", "連翻", "b", "翻滾快結束時再按一次翻滾，馬上接第二次，第二次只耗一半耐力。", [["chain", "", 1]]]],
 	[["g-grip", "長柄握法", "p", "普攻與重擊傷害 +{0}%。", [["dmg", "light", 4], ["dmg", "heavy", 4]], "輕擊連段多一下。", [["combo", "", 1]]],
-		["g-mass", "沉腰", "p", "重擊傷害 +{0}%，蓄力與重擊途中受傷減少 {1}%。", [["dmg", "heavy", 4], ["armor", "heavy", 6]], "蓄力與重擊途中挨打不會被打斷。", [["tough", "heavy", 1]]],
+		["g-mass", "沉腰", "p", "重擊傷害 +{0}%，蓄力與重擊途中受傷減少 {1}%。", [["dmg", "heavy", 4], ["armor", "heavy", 6]], "蓄力與重擊途中，抵抗升到二級。", [["tough", "heavy", 1]]],
 		["g-tech", "受身", "b", "被打倒的瞬間按翻滾，順勢滾起來。", [["tech", "", 1]]],
 		["g-foot", "步法", "p", "跑步快 {0}%，翻滾少耗 {1}% 耐力。", [["run", "", 2], ["roll", "", 5]], "看破之後三秒內傷害 +12%。", [["dodge", "", 12]]]],
 	[["g-chase", "追斬", "p", "對暈眩、浮空、緩慢的敵人傷害 +{0}%。", [["vs", "stun|lift|slow", 4]], "敵人暈眩的時間延長 20%。", [["stun", "", 20]]],
@@ -24,7 +24,7 @@ const JOBS := [
 	{"names": ["傭兵", "劍鬥士", "劍豪", "劍聖"], "say": "純粹的力量。大開大闔，一劍掃倒一片。", "nodes": [
 		["g-mom", "慣勢", "p", "打中一下疊一層，每層傷害 +{0}%，最多十層。", [["rage", "", 0.2]]],
 		["g-quake", "踏地劈", "a", "踏步劈進地面，震暈四周。"],
-		["g-cry", "戰吼", "a", "吼出氣勢：八秒內傷害 +25%，挨打不會被打斷。貼近的敵人被吼聲震退。"],
+		["g-cry", "戰吼", "a", "吼出氣勢：八秒內傷害 +25%，抵抗升到三級，什麼都打不斷；但是這段時間耐力不會自己回來。貼近的敵人被吼聲震退。"],
 		["g-whirl", "旋風斬", "c", "帶著劍轉三秒，邊轉邊走。"],
 		["g-leap", "躍斬", "a", "跳起來，連人帶劍劈進敵人堆裡。"],
 		["g-air", "斷空", "a", "用力橫揮，劍壓飛出去推開一整排。"],
@@ -128,10 +128,10 @@ const ARTS := {
 		{"anim": "hv", "dur": 1.1, "a0": 0.46, "a1": 0.62, "dmg": 88, "reach": 2.9, "arc": 1.9, "lunge": 4.5, "heavy": true, "stun": 1.8, "quake": true, "x3": {"stun": 3.0, "reach": 3.8, "arc": 3.2}, "ev": [
 			[0.5, "shock", {"r": 3.4}], [0.52, "rend", {"d": 9.0, "w": 1.1, "T": 1.1, "v": 24.0, "dmg": 58, "knock": 6.0, "lift": 5.0, "heavy": true, "el": "gold"}, "x"]]}]},
 	"g-cry": {"cd": 20.0, "st": 10, "tag": "", "t3": "延長到十二秒", "seq": [
-		{"pose": "roar", "dur": 0.75, "cancel": 0.55, "armor": true, "ev": [[0.22, "sfx", ["roar", 1.5, -2.0]], [0.24, "buff", {"k": "cry", "T": 8.0, "x3": {"T": 12.0}}], [0.24, "shock", {"r": 4.0, "el": "fire"}], [0.36, "shock", {"r": 5.5, "el": "fire"}],
+		{"pose": "roar", "dur": 0.75, "cancel": 0.55, "armor": 2, "ev": [[0.22, "sfx", ["roar", 1.5, -2.0]], [0.24, "buff", {"k": "cry", "T": 8.0, "x3": {"T": 12.0}}], [0.24, "shock", {"r": 4.0, "el": "fire"}], [0.36, "shock", {"r": 5.5, "el": "fire"}],
 			[0.24, "hit", {"r": 4.5, "dmg": 12, "blunt": true, "stun": 1.0, "knock": 8.0}], [0.24, "shake", {"k": 0.6}]]}]},
 	"g-whirl": {"tag": "spin smash", "t3": "會把敵人往裡面吸", "seq": [
-		{"pose": "whirl", "dur": 3.2, "walk": 4.4, "armor": true, "tick": [0.2, "hit", {"r": 3.2, "dmg": 26, "x3": {"knock": -4.0, "dmg": 19}}], "tick2": [0.24, "sfx", ["swing", 0.7]], "ev": [
+		{"pose": "whirl", "dur": 3.2, "walk": 4.4, "armor": 3, "tick": [0.2, "hit", {"r": 3.2, "dmg": 26, "x3": {"knock": -4.0, "dmg": 19}}], "tick2": [0.24, "sfx", ["swing", 0.7]], "ev": [
 			[0.5, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "el": "steel"}, "x"], [1.2, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "el": "steel"}, "x"],
 			[1.9, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "el": "steel"}, "x"], [2.6, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "el": "steel"}, "x"]]}]},
 	"g-leap": {"cd": 9.0, "st": 22, "tag": "air smash", "t3": "落地震波更大，敵人會暈", "seq": [
@@ -141,9 +141,9 @@ const ARTS := {
 		{"anim": "sweep", "dur": 0.85, "a0": 0.3, "a1": 0.46, "dmg": 40, "reach": 3.0, "arc": 1.7, "lunge": 3.0, "heavy": true, "ev": [
 			[0.36, "wave", {"dmg": 48, "size": 2.3, "v": 15.0, "life": 0.7, "knock": 9.0, "heavy": true, "el": "steel"}], [0.5, "wave", {"dmg": 48, "size": 2.3, "v": 15.0, "life": 0.7, "knock": 9.0, "heavy": true, "el": "steel"}, 3], [0.36, "sfx", ["swing", 0.5]]]}]},
 	"g-three": {"cd": 10.0, "st": 26, "tag": "smash", "t3": "最後一劍裂開地面", "seq": [
-		{"anim": "l1", "dur": 0.5, "a0": 0.2, "a1": 0.34, "dmg": 36, "reach": 2.8, "arc": 1.5, "lunge": 4.0, "armor": true},
-		{"anim": "up", "dur": 0.55, "a0": 0.18, "a1": 0.32, "dmg": 46, "reach": 2.9, "arc": 1.2, "lunge": 4.0, "lift": 5.4, "armor": true},
-		{"anim": "hv", "dur": 0.95, "a0": 0.26, "a1": 0.42, "dmg": 78, "reach": 3.0, "arc": 1.1, "lunge": 5.0, "heavy": true, "stun": 1.6, "quake": true, "armor": true, "ev": [[0.36, "rend", {"d": 5.0, "w": 1.0, "dmg": 34, "heavy": true, "el": "gold"}, 3]]}]},
+		{"anim": "l1", "dur": 0.5, "a0": 0.2, "a1": 0.34, "dmg": 36, "reach": 2.8, "arc": 1.5, "lunge": 4.0, "armor": 2},
+		{"anim": "up", "dur": 0.55, "a0": 0.18, "a1": 0.32, "dmg": 46, "reach": 2.9, "arc": 1.2, "lunge": 4.0, "lift": 5.4, "armor": 2},
+		{"anim": "hv", "dur": 0.95, "a0": 0.26, "a1": 0.42, "dmg": 78, "reach": 3.0, "arc": 1.1, "lunge": 5.0, "heavy": true, "stun": 1.6, "quake": true, "armor": 2, "ev": [[0.36, "rend", {"d": 5.0, "w": 1.0, "dmg": 34, "heavy": true, "el": "gold"}, 3]]}]},
 	"g-cleave": {"tag": "smash", "t3": "裂縫兩側再炸開一次", "seq": [
 		{"pose": "wind", "of": "hv", "k": 0.85, "aim": "foe", "dur": 1.0, "gloom": 0.6, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.2, "glow", {"n": 14, "v": 2.5}], [0.45, "glow", {"n": 16, "v": 3.0}], [0.7, "glow", {"n": 20, "v": 3.5}], [0.8, "gleam"]]},
 		{"anim": "hv", "dur": 1.5, "a0": 0.1, "a1": 0.24, "dmg": 180, "reach": 3.6, "arc": 1.0, "lunge": 6.0, "heavy": true, "stun": 2.8, "quake": true, "glow": "gold", "gloom": 0.6, "inv": [0.0, 1.1], "ev": [
@@ -176,31 +176,31 @@ const ARTS := {
 			[0.55, "burst", {"r": 5.0, "dmg": 240, "stun": 2.6, "lift": 7.0, "skull": 1.4, "heavy": true, "el": "gold", "x3": {"r": 7.5}}], [0.55, "spike", {"shape": "ring", "out": true, "n": 8, "r": 2.8, "gap": 0.0, "size": 1.2, "T": 0.6, "show": true, "el": "earth"}], [0.55, "sfx", ["iai_break", 0.8]], [0.55, "shake", {"k": 1.3}]]}]},
 	# ---------- 魔劍士・月牙 ----------
 	"m-half": {"cd": 8.0, "mp": 16, "tag": "wave moon", "t2": "範圍大三成", "t3": "反方向再斬回來一次", "t4": "最後那一排光刃竄得更高，把敵人整排掀上半空", "seq": [
-		{"pose": "charge", "of": "crestback", "still": 0.08, "coil": true, "blaze": true, "aim": "foe", "track": true, "dur": 0.68, "armor": true, "gloom": 0.30, "glow": "moon", "cam": [1.0, 0.10, 0.9, -3.0, 5.0], "xb": {"of": "crest"}, "tick": [0.035, "gather", {"n": 2, "el": "moon"}], "ev": [
+		{"pose": "charge", "of": "crestback", "still": 0.08, "coil": true, "blaze": true, "aim": "foe", "track": true, "dur": 0.68, "armor": 2, "gloom": 0.30, "glow": "moon", "cam": [1.0, 0.10, 0.9, -3.0, 5.0], "xb": {"of": "crest"}, "tick": [0.035, "gather", {"n": 2, "el": "moon"}], "ev": [
 			[0.0, "sfx", ["iai_charge", 0.9, -2.0]], [0.10, "sfx", ["crash", 0.5, -7.0]], [0.10, "dust", {"n": 7}], [0.10, "shake", {"k": 0.35}], [0.26, "dust", {"n": 4}], [0.42, "dust", {"n": 5}], [0.42, "shake", {"k": 0.3}], [0.56, "gleam"]]},
-		{"anim": "crestback", "only": "-b", "keep": 2.70, "dur": 1.12, "a0": 0.07, "a1": 0.17, "heavy": true, "armor": true, "cancel": 0.56, "x3": {"dur": 0.72, "keep": 3.0}, "xa": {"dur": 0.34}, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.20, 1.7, 9.0, 18.0, 0.0, 3.5, 13.0], "ev": [
+		{"anim": "crestback", "only": "-b", "keep": 2.70, "dur": 1.12, "a0": 0.07, "a1": 0.17, "heavy": true, "armor": 2, "cancel": 0.56, "x3": {"dur": 0.72, "keep": 3.0}, "xa": {"dur": 0.34}, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.20, 1.7, 9.0, 18.0, 0.0, 3.5, 13.0], "ev": [
 			[0.0, "sfx", ["swing", 0.62, 4.0]], [0.05, "sfx", ["iai_go", 0.85, 2.0]], [0.07, "gust", {"k": 1.5, "n": 6}],
 			[0.07, "reap", {"dmg": 140, "r": 6.0, "w": 1.66, "pre": 2.0, "T": 0.13, "turn": -1.0, "roll": -0.10, "heavy": true, "knock": 7.0, "el": "moon",
 				"wall": {"T": 0.03, "run": 0.15, "stay": 0.34, "tall": 3.9, "dmg": 25, "heavy": true, "knock": 5.0, "el": "moon"}, "x2": {"r": 7.8}, "xa": {"roll": -0.56, "high": 5.0, "wall": {}}}],
 			[0.13, "flash", {"k": 0.16, "rush": 0.7}], [0.17, "shake", {"k": 0.75}], [0.17, "sfx", ["crash", 0.6, 0.0], "-a"],
 			[0.16, "scar", {"crack": 11, "arc": [[5.6, 1.5, 0.20]], "x2": {"arc": [[7.2, 1.5, 0.24]]}}, "-a"]]},
-		{"anim": "crest", "only": [3, "-b"], "aim": "keep", "keep": 2.70, "dur": 1.12, "a0": 0.10, "a1": 0.20, "heavy": true, "armor": true, "cancel": 0.58, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.20, 1.7, 9.0, 18.0, 0.0, -3.5, 13.0], "ev": [
+		{"anim": "crest", "only": [3, "-b"], "aim": "keep", "keep": 2.70, "dur": 1.12, "a0": 0.10, "a1": 0.20, "heavy": true, "armor": 2, "cancel": 0.58, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.20, 1.7, 9.0, 18.0, 0.0, -3.5, 13.0], "ev": [
 			[0.03, "sfx", ["swing", 0.68, 4.0]], [0.08, "sfx", ["iai_go", 0.95, 1.0]], [0.10, "gust", {"k": 1.5, "n": 6}],
 			[0.10, "reap", {"dmg": 90, "r": 7.8, "w": 1.66, "pre": 2.0, "T": 0.13, "roll": 0.10, "heavy": true, "knock": 7.0, "el": "moon",
 				"wall": {"T": 0.03, "run": 0.15, "stay": 0.36, "tall": 4.1, "dmg": 20, "heavy": true, "knock": 5.0, "el": "moon"}, "x4": {"wall": {"T": 0.03, "run": 0.15, "stay": 0.40, "tall": 5.4, "high": 4.0, "dmg": 70, "heavy": true, "lift": 4.6, "el": "moon"}},
 				"xa": {"dmg": 120, "roll": 0.56, "high": 5.0}}],
 			[0.16, "flash", {"k": 0.16, "rush": 0.7}], [0.20, "shake", {"k": 0.75}], [0.20, "sfx", ["crash", 0.65, 0.0]],
 			[0.19, "scar", {"crack": 11, "arc": [[7.0, 1.5, 0.24]]}]]},
-		{"anim": "crest", "only": "b", "keep": 2.70, "dur": 1.24, "a0": 0.08, "a1": 0.24, "spin": 1, "heavy": true, "armor": true, "cancel": 0.64, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.32, 3.4, 9.0, 18.0, 0.0, -3.0, 14.0], "ev": [
+		{"anim": "crest", "only": "b", "keep": 2.70, "dur": 1.24, "a0": 0.08, "a1": 0.24, "spin": 1, "heavy": true, "armor": 2, "cancel": 0.64, "glow": "moon", "gloom": 0.10, "cam": [1.25, 0.32, 3.4, 9.0, 18.0, 0.0, -3.0, 14.0], "ev": [
 			[0.0, "sfx", ["swing", 0.55, 4.0]], [0.06, "sfx", ["iai_go", 0.75, 2.0]], [0.08, "gust", {"k": 1.5, "n": 8}],
 			[0.08, "reap", {"dmg": 250, "r": 6.8, "w": 1.66, "pre": 1.2, "T": 0.17, "full": true, "heavy": true, "knock": 7.0, "el": "moon",
 				"wall": {"T": 0.03, "run": 0.20, "stay": 0.34, "tall": 3.9, "dmg": 35, "heavy": true, "knock": 5.0, "el": "moon"}, "x4": {"wall": {"T": 0.03, "run": 0.20, "stay": 0.38, "tall": 5.0, "high": 4.0, "dmg": 90, "heavy": true, "lift": 4.6, "el": "moon"}}}],
 			[0.18, "flash", {"k": 0.16, "rush": 0.7}], [0.24, "shake", {"k": 0.8}], [0.24, "sfx", ["crash", 0.55, 0.0]],
 			[0.22, "scar", {"crack": 18, "arc": [[6.4, 3.1, 0.14]]}]]}]},
 	"m-claw": {"cd": 6.0, "mp": 15, "tag": "wave moon", "t2": "多刨四公尺遠", "t3": "爪痕慢一拍沿路炸開，炸到的敵人流血五秒", "t4": "第二波兩道從三道的縫隙補上，五道溝一起炸到盡頭", "seq": [
-		{"pose": "charge", "of": "rake", "still": 0.05, "aim": "foe", "track": true, "dur": 0.36, "armor": true, "gloom": 0.25, "glow": "moon", "cam": [1.0, 0.04, 0.4, -2.0, 7.0], "tick": [0.04, "gather", {"n": 2, "el": "moon"}], "ev": [
+		{"pose": "charge", "of": "rake", "still": 0.05, "aim": "foe", "track": true, "dur": 0.36, "armor": 2, "gloom": 0.25, "glow": "moon", "cam": [1.0, 0.04, 0.4, -2.0, 7.0], "tick": [0.04, "gather", {"n": 2, "el": "moon"}], "ev": [
 			[0.0, "sfx", ["iai_charge", 1.3, -5.0]], [0.08, "dust", {"n": 4}], [0.29, "gleam"]]},
-		{"anim": "rake", "keep": 2.70, "dur": 0.96, "a0": 0.06, "a1": 0.17, "heavy": true, "armor": true, "cancel": 0.52, "glow": "moon", "gloom": 0.10, "cam": [1.5, 0.26, 1.7, 8.0, 16.0, 0.0, -2.0, 12.0], "ev": [
+		{"anim": "rake", "keep": 2.70, "dur": 0.96, "a0": 0.06, "a1": 0.17, "heavy": true, "armor": 2, "cancel": 0.52, "glow": "moon", "gloom": 0.10, "cam": [1.5, 0.26, 1.7, 8.0, 16.0, 0.0, -2.0, 12.0], "ev": [
 			[0.0, "sfx", ["swing", 0.7, 3.0]], [0.04, "sfx", ["iai_go", 1.0, 0.0]],
 			[0.09, "rake", {"dmg": 105, "n": 3, "gap": 0.45, "fan": 0.30, "w": 0.45, "d": 11.0, "v": 26.0, "tall": 3.4, "heavy": true, "knock": 2.0, "hold": 0.05, "el": "moon",
 				"x2": {"d": 15.0}, "x3": {"after": {"T": 0.14, "run": 0.22, "stay": 0.30, "tall": 2.4, "dmg": 48, "bleed": 5.0, "el": "moon"}},
@@ -226,21 +226,21 @@ const ARTS := {
 			[0.06, "gust", {"k": 1.3, "n": 20}], [0.08, "scar", {"arc": [[3.2, 1.15, 0.24], [5.2, 0.85, 0.17], [7.6, 0.60, 0.11], [10.0, 0.42, 0.07]]}], [0.06, "dust", {"n": 16, "f": 1.6}]]}]},
 	# ---------- 魔劍士・月輪 ----------
 	"g-wheel": {"cd": 9.0, "mp": 22, "tag": "wave moon spin", "t2": "每一下都掃得更遠，範圍大兩成五", "t3": "劍砸進兩側的土裡時，那裡的地面跟著炸開", "t4": "最後一砸把敵人震上半空，裂縫裡再竄出月光炸一次", "seq": [
-		{"pose": "charge", "of": "haul", "still": 0.08, "aim": "foe", "track": true, "dur": 0.40, "armor": true, "gloom": 0.24, "glow": "moon", "xa": {"dur": 0.78, "gloom": 0.36}, "cam": [1.0, 0.10, 0.6, -2.0, 7.0], "tick": [0.05, "gather", {"n": 2, "el": "moon"}], "ev": [
+		{"pose": "charge", "of": "haul", "still": 0.08, "aim": "foe", "track": true, "dur": 0.40, "armor": 2, "gloom": 0.24, "glow": "moon", "xa": {"dur": 0.78, "gloom": 0.36}, "cam": [1.0, 0.10, 0.6, -2.0, 7.0], "tick": [0.05, "gather", {"n": 2, "el": "moon"}], "ev": [
 			[0.0, "sfx", ["iai_charge", 0.8, -5.0]], [0.10, "rubble", {"k": "plow", "T": 0.36, "xa": {"T": 0.72}}], [0.12, "dust", {"n": 4}], [0.40, "dust", {"n": 5}, "a"], [0.40, "shake", {"k": 0.3}, "a"]]},
-		{"anim": "haul", "keep": 2.95, "dur": 0.50, "a0": 0.10, "a1": 0.31, "ease": 2.0, "heavy": true, "armor": true, "glow": "moon", "gloom": 0.10, "cam": [1.2, 0.16, 1.0, 5.0, 14.0, 0.0, -3.0, 9.0], "ev": [
+		{"anim": "haul", "keep": 2.95, "dur": 0.50, "a0": 0.10, "a1": 0.31, "ease": 2.0, "heavy": true, "armor": 2, "glow": "moon", "gloom": 0.10, "cam": [1.2, 0.16, 1.0, 5.0, 14.0, 0.0, -3.0, 9.0], "ev": [
 			[0.0, "rubble", {"k": "plow", "T": 0.5}], [0.12, "sfx", ["swing", 0.45, 5.0]], [0.14, "gust", {"k": 1.0, "n": 5}], [0.20, "rubble", {"k": "tug", "r": 4.6, "f": 2.0, "m": 1.0, "side": 0.5, "xa": {"r": 7.0, "m": 2.2}}],
 			[0.10, "reap", {"dmg": 60, "r": 3.6, "w": 1.62, "pre": 0.65, "T": 0.21, "ease": 2.0, "roll": 0.10, "hang": 0.24, "near": true, "heavy": true, "el": "moon", "x2": {"r": 4.5}, "xa": {"r": 5.8}}],
 			[0.33, "rubble", {"k": "bite", "w": 1.2, "n": 3, "x3": BITE}], [0.37, "flash", {"hold": 0.09}]]},
-		{"anim": "haulback", "aim": "keep", "keep": 2.95, "dur": 0.62, "a0": 0.22, "a1": 0.42, "ease": 2.0, "heavy": true, "armor": true, "glow": "moon", "gloom": 0.10, "cam": [1.2, 0.16, 1.0, 5.0, 14.0, 0.0, 3.0, 9.0], "ev": [
+		{"anim": "haulback", "aim": "keep", "keep": 2.95, "dur": 0.62, "a0": 0.22, "a1": 0.42, "ease": 2.0, "heavy": true, "armor": 2, "glow": "moon", "gloom": 0.10, "cam": [1.2, 0.16, 1.0, 5.0, 14.0, 0.0, 3.0, 9.0], "ev": [
 			[0.04, "shake", {"k": 0.18}], [0.12, "shake", {"k": 0.25}], [0.18, "rubble", {"k": "plow", "T": 0.5}], [0.20, "rubble", {"k": "bite", "w": 0.7}], [0.24, "sfx", ["swing", 0.42, 5.0]], [0.26, "gust", {"k": 1.0, "n": 5}],
 			[0.32, "rubble", {"k": "tug", "r": 4.6, "f": 1.7, "m": 1.0, "side": -0.5, "xa": {"r": 7.0, "m": 2.2}}],
 			[0.22, "reap", {"dmg": 70, "r": 3.6, "w": 1.62, "pre": 0.65, "T": 0.20, "ease": 2.0, "turn": -1.0, "roll": -0.10, "hang": 0.24, "near": true, "heavy": true, "el": "moon", "x2": {"r": 4.5}, "xa": {"r": 5.8}}],
 			[0.44, "rubble", {"k": "bite", "w": 1.4, "n": 4, "x3": BITE}], [0.48, "flash", {"hold": 0.09}]]},
-		{"anim": "haul", "aim": "keep", "spin": 1, "keep": 2.95, "dur": 0.44, "a0": 0.18, "a1": 0.40, "ease": 1.6, "heavy": true, "armor": true, "glow": "moon", "gloom": 0.18, "cam": [1.3, 0.22, 1.8, 6.0, 14.0, 0.0, -2.0, 9.0], "ev": [
+		{"anim": "haul", "aim": "keep", "spin": 1, "keep": 2.95, "dur": 0.44, "a0": 0.18, "a1": 0.40, "ease": 1.6, "heavy": true, "armor": 2, "glow": "moon", "gloom": 0.18, "cam": [1.3, 0.22, 1.8, 6.0, 14.0, 0.0, -2.0, 9.0], "ev": [
 			[0.04, "shake", {"k": 0.2}], [0.16, "rubble", {"k": "bite", "w": 0.7}], [0.16, "rubble", {"k": "plow", "T": 0.3}], [0.18, "sfx", ["swing", 0.38, 5.0]], [0.20, "gust", {"k": 1.4, "n": 8}],
 			[0.18, "reap", {"dmg": 70, "r": 3.9, "w": 1.62, "pre": 0.5, "T": 0.21, "ease": 1.6, "full": true, "hang": 0.24, "near": true, "heavy": true, "el": "moon", "x2": {"r": 4.9}, "xa": {"r": 6.2}}]]},
-		{"anim": "heave", "aim": "keep", "keep": 2.90, "dur": 1.20, "a0": 0.30, "a1": 0.40, "ease": 1.7, "heavy": true, "armor": true, "cancel": 0.78, "glow": "moon", "gloom": 0.22, "x4": {"cancel": 0.96, "dur": 1.36}, "cam": [1.4, 0.24, 2.2, 8.0, 12.0, 0.0, 0.0, 10.0], "ev": [
+		{"anim": "heave", "aim": "keep", "keep": 2.90, "dur": 1.20, "a0": 0.30, "a1": 0.40, "ease": 1.7, "heavy": true, "armor": 2, "cancel": 0.78, "glow": "moon", "gloom": 0.22, "x4": {"cancel": 0.96, "dur": 1.36}, "cam": [1.4, 0.24, 2.2, 8.0, 12.0, 0.0, 0.0, 10.0], "ev": [
 			[0.0, "sfx", ["iai_charge", 1.1, -5.0]], [0.28, "sfx", ["swing", 0.36, 6.0]],
 			[0.42, "rubble", {"k": "crater", "f": 1.15, "s": -0.95, "w": 2.6, "n": 9, "ring": 1.15}],
 			[0.42, "rubble", {"k": "boom", "r": 4.0, "blaze": 2.4, "dmg": 150, "heavy": true, "knock": 8.0, "el": "moon", "x2": {"r": 5.0}, "x4": {"knock": 0.0, "lift": 7.5}, "xa": {"r": 6.4}}, "-b"],
@@ -281,11 +281,11 @@ const ARTS := {
 	"m-ring": {"cd": 9.0, "mp": 20, "tag": "wave moon thrust", "t2": "衝得更遠，捅得也更深", "t3": "衝刺時每撞上一隻，捅穿的那一劍就多痛兩成，最多六成；頂到頭目或岩壁直接算滿", "t4": "捅穿之後，地上那條溝沿路炸開，把敵人掀上半空", "seq": [
 		{"pose": "couch", "from": 0.0, "to": 1.0, "T": 0.30, "aim": "foe", "dur": 0.40, "coil": true, "glow": "moon", "gloom": 0.22, "cam": [0.85, -0.05, 0.0, 0.0, 9.0, 0.5, 0.0, 5.0, 1.0], "ev": [
 			[0.0, "sfx", ["iai_charge", 0.9, -6.0]], [0.04, "gather", {"n": 6, "el": "moon"}], [0.14, "gather", {"n": 6, "el": "moon"}], [0.30, "gleam"]]},
-		{"pose": "couch", "from": 1.0, "to": 2.0, "T": 0.10, "aim": "keep", "run": true, "through": true, "dur": 0.58, "armor": true, "inv": [0.0, 0.58], "glow": "moon", "gloom": 0.22, "cam": [0.85, -0.05, 0.6, 7.0, 9.0, 0.7, 0.0, 5.0, 1.0], "x2": {"dur": 0.66, "inv": [0.0, 0.66]}, "ev": [
+		{"pose": "couch", "from": 1.0, "to": 2.0, "T": 0.10, "aim": "keep", "run": true, "through": true, "dur": 0.58, "armor": 2, "inv": [0.0, 0.58], "glow": "moon", "gloom": 0.22, "cam": [0.85, -0.05, 0.6, 7.0, 9.0, 0.7, 0.0, 5.0, 1.0], "x2": {"dur": 0.66, "inv": [0.0, 0.66]}, "ev": [
 			[0.0, "sfx", ["iai_go", 0.6, 2.0]], [0.0, "sfx", ["stomp", 0.7, 2.0]], [0.0, "gust", {"k": 1.0}], [0.10, "flash", {"k": 0.0, "rush": 0.25}],
 			[0.0, "dash", {"d": 8.5, "T": 0.44, "ease": 1.5, "plain": true, "x2": {"d": 11.0, "T": 0.52}}],
 			[0.0, "lunge", {"k": "run", "T": 0.60, "reach": 1.75, "w": 1.1, "dmg": 40, "heavy": true, "el": "moon", "x2": {"T": 0.68}}]]},
-		{"anim": "drive", "aim": "keep", "dur": 1.02, "a0": 0.10, "a1": 0.19, "ease": 1.6, "keep": 2.3, "cancel": 0.62, "heavy": true, "plain": true, "armor": true, "lunge": 7.0, "glow": "moon", "gloom": 0.22, "cam": [0.85, -0.05, 0.2, 2.0, 12.0, 0.9, 2.0, 5.0, 1.0], "ev": [
+		{"anim": "drive", "aim": "keep", "dur": 1.02, "a0": 0.10, "a1": 0.19, "ease": 1.6, "keep": 2.3, "cancel": 0.62, "heavy": true, "plain": true, "armor": 2, "lunge": 7.0, "glow": "moon", "gloom": 0.22, "cam": [0.85, -0.05, 0.2, 2.0, 12.0, 0.9, 2.0, 5.0, 1.0], "ev": [
 			[0.06, "sfx", ["swing", 0.45, 5.0]],
 			[0.17, "lunge", {"k": "thrust", "r": 5.0, "w": 0.9, "dmg": 150, "heavy": true, "knock": 13.0, "stun": 1.4, "el": "moon", "x2": {"r": 6.2}, "x3": {"load": 0.2}, "x4": {"erupt": {"dmg": 120, "heavy": true, "lift": 6.0, "el": "moon"}}}],
 			[0.17, "flash", {"k": 0.12, "rush": 0.4}], [0.22, "flash", {"hold": 0.13}]]}]},

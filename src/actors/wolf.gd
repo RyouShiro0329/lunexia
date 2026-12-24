@@ -41,16 +41,14 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [bk, "背刺" if bk >= 2.0 else "", "y"]
 	return [1.0, "", ""]
 
-func on_hurt(heavy: bool, _info: Dictionary) -> void:
-	if state == "stun" or (state == "leap" and not heavy):
-		return
-	set_state("flinch")
+func resist() -> int:      # 撲到半空中收不住，普攻打不下來
+	return 2 if state == "leap" else 1
 
 func blow() -> Array:
 	if state == "leap" and t > LEAP_T * 0.25:
-		return [20.0, 0.75, -0.2, false, 1.5, false]
+		return [20.0, 0.75, -0.2, 2, 1.5, false]
 	if state == "bite" and t > 0.32 and t < 0.48:
-		return [12.0, 1.0, 0.2, false, 1.1, false]
+		return [12.0, 1.0, 0.2, 1, 1.1, false]
 	return []
 
 func on_ghost_state() -> void:

@@ -93,7 +93,7 @@ const ARTS := {
 			[0.4, "trap", {"what": "jaw", "f": 2.8, "r": 0.7, "dmg": 40, "root": 3.0, "stun": 1.6, "heavy": true, "x3": {"root": 5.0, "stun": 2.4, "bleed": 6.0}, "boom": {"r": 2.4, "dmg": 26, "stun": 1.4, "heavy": true, "el": "fire"}}, "x"],
 			[0.44, "trap", {"what": "jaw", "f": 4.2, "r": 0.7, "dmg": 40, "root": 3.0, "stun": 1.6, "heavy": true, "x3": {"root": 5.0, "stun": 2.4, "bleed": 6.0}, "boom": {"r": 2.4, "dmg": 26, "stun": 1.4, "heavy": true, "el": "fire"}}, "x"]]}]},
 	"b-rain": {"need": "arrow", "tag": "shot", "t3": "射得更久：三秒", "seq": [
-		{"pose": "bow", "draw": 0.08, "dur": 2.1, "walk": 2.6, "armor": true, "x3": {"dur": 3.1}, "tick": [0.135, "fire", {"dmg": 20, "speed": 48.0, "jit": 0.035, "el": "gold"}]}]},
+		{"pose": "bow", "draw": 0.08, "dur": 2.1, "walk": 2.6, "armor": 3, "x3": {"dur": 3.1}, "tick": [0.135, "fire", {"dmg": 20, "speed": 48.0, "jit": 0.035, "el": "gold"}]}]},
 	"b-slide": {"cd": 7.0, "st": 14, "need": "arrow", "tag": "shot dash", "t3": "滑得更遠，途中打不到", "seq": [
 		{"pose": "slide", "draw": 0.1, "dur": 0.62, "cancel": 0.5, "inv": [0.0, 0.3], "x3": {"inv": [0.0, 0.62]}, "ev": [[0.0, "dash", {"d": 5.0, "T": 0.5, "to": "stick", "el": "steel", "x3": {"d": 7.0}}], [0.0, "dust", {"n": 8}],
 			[0.14, "fire", {"dmg": 38, "speed": 46.0}], [0.28, "fire", {"dmg": 38, "speed": 46.0}], [0.42, "fire", {"dmg": 38, "speed": 46.0}, "-x"],

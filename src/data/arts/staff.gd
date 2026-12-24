@@ -1,6 +1,6 @@
 extends RefCounted
 ## 法杖：炎術士（火）、陣術士（水與土）、戰法師（杖法配短咒）
-## 詠唱長短：小型半秒、中型一秒、大型一秒半（不能走）、儀式級三秒（不能動，但不會被打斷）。
+## 詠唱長短：小型半秒、中型一秒、大型一秒半（不能走）、儀式級三秒（不能動，核心技能抵抗三級，打不斷）。
 
 const INFO := {"name": "法杖", "icon": "w-staff", "say": "先唸咒再出手，唸到一半被打中就會中斷。副手拿劍可以自保，拿盾就站得穩。"}
 const COMMON := [
@@ -93,7 +93,7 @@ const ARTS := {
 		{"pose": "chant", "chant": "火之精靈啊／化為長蛇／噬敵之影！", "el": "fire", "aim": "foe", "dur": 0.8, "walk": 1.4, "r": 1.3},
 		{"pose": "point", "aim": "foe", "dur": 0.45, "cancel": 0.28, "ev": [[0.08, "gale", {"snake": true, "hunt": true, "dmg": 17, "gap": 0.25, "T": 5.0, "r": 1.2, "v": 6.0, "pull": 0.0, "burn": 3.0, "el": "fire", "drop": {"gap": 0.28, "r": 0.9, "T": 2.2, "tick": 0.5, "dmg": 6, "burn": 1.0, "el": "fire"}, "x3": {"T": 7.5, "v": 7.5, "dmg": 20}}], [0.08, "sfx", ["gun", 1.4, -6.0]]]}]},
 	"w-judge": {"mp": 45, "tag": "chant fire", "t3": "多一圈，最後再落一顆隕火", "seq": [
-		{"pose": "invoke", "chant": "火之精靈啊／聽吾之名／以吾之血為約／以此地為爐／善惡在此分明／燃盡罪業／焰之審判！", "el": "fire", "aim": "foe", "dur": 2.8, "armor": true, "gloom": 0.72, "r": 3.4, "ev": [[0.0, "sfx", ["iai_charge", 0.6]], [1.4, "sfx", ["iai_charge", 0.8]], [2.4, "gleam"]]},
+		{"pose": "invoke", "chant": "火之精靈啊／聽吾之名／以吾之血為約／以此地為爐／善惡在此分明／燃盡罪業／焰之審判！", "el": "fire", "aim": "foe", "dur": 2.8, "armor": 3, "gloom": 0.72, "r": 3.4, "ev": [[0.0, "sfx", ["iai_charge", 0.6]], [1.4, "sfx", ["iai_charge", 0.8]], [2.4, "gleam"]]},
 		{"pose": "stake", "go": 0.12, "aim": "foe", "dur": 2.2, "cancel": 1.6, "gloom": 0.7, "inv": [0.0, 1.6], "ev": [[0.16, "sfx", ["crash", 0.5, 5.0]], [0.16, "shake", {"k": 1.3}], [0.16, "field", {"at": "foe", "f": 6.0, "r": 7.0, "T": 5.0, "tick": 0.4, "dmg": 8, "burn": 2.0, "el": "fire"}],
 			[0.2, "pillar", {"at": "foe", "f": 6.0, "n": 1, "r": 2.6, "T": 1.4, "tick": 0.5, "warn": 0.2, "dmg": 80, "lift": 6.0, "stun": 2.0, "burn": 6.0, "heavy": true, "tall": 7.0, "el": "fire"}],
 			[0.2, "pillar", {"at": "ring", "c": "foe", "f": 6.0, "n": 6, "rings": 2, "more": 5, "ring": 3.2, "step": 2.6, "gap": 0.3, "r": 1.4, "T": 1.1, "tick": 0.6, "warn": 0.25, "delay": 0.3, "dmg": 66, "lift": 5.0, "burn": 5.0, "heavy": true, "tall": 5.5, "el": "fire", "x3": {"rings": 3}}],
@@ -121,7 +121,7 @@ const ARTS := {
 		{"pose": "chant", "chant": "土之精靈啊／借汝之重／壓於此地／不得動彈／重壓！", "el": "dark", "aim": "foe", "dur": 1.0, "walk": 1.0, "r": 1.5},
 		{"pose": "stake", "go": 0.12, "aim": "foe", "dur": 0.55, "cancel": 0.36, "ev": [[0.16, "sfx", ["crash", 0.5, -1.0]], [0.16, "field", {"at": "foe", "f": 6.0, "r": 4.0, "T": 4.0, "tick": 0.4, "dmg": 16, "slow": 1.4, "pull": 4.4, "air": true, "blunt": true, "el": "dark", "x3": {"boom": {"r": 4.2, "dmg": 80, "blunt": true, "stun": 2.0, "heavy": true, "el": "dark"}}}]]}]},
 	"w-quake": {"mp": 45, "tag": "chant earth", "t3": "塌陷的範圍更大", "seq": [
-		{"pose": "invoke", "chant": "土之精靈啊／沉睡於地底者／聽吾之令／翻覆山川／撕裂大地／令萬物歸於塵／地崩！", "el": "earth", "aim": "foe", "dur": 2.8, "armor": true, "gloom": 0.65, "r": 3.4, "ev": [[0.0, "sfx", ["iai_charge", 0.5]], [1.2, "shake", {"k": 0.4}], [1.8, "shake", {"k": 0.5}], [2.4, "gleam"]]},
+		{"pose": "invoke", "chant": "土之精靈啊／沉睡於地底者／聽吾之令／翻覆山川／撕裂大地／令萬物歸於塵／地崩！", "el": "earth", "aim": "foe", "dur": 2.8, "armor": 3, "gloom": 0.65, "r": 3.4, "ev": [[0.0, "sfx", ["iai_charge", 0.5]], [1.2, "shake", {"k": 0.4}], [1.8, "shake", {"k": 0.5}], [2.4, "gleam"]]},
 		{"pose": "stake", "go": 0.12, "aim": "foe", "dur": 2.6, "cancel": 2.0, "gloom": 0.62, "inv": [0.0, 2.0], "ev": [[0.16, "sfx", ["crash", 0.4, 6.0]], [0.16, "shake", {"k": 1.4}], [0.16, "rend", {"n": 5, "fan": 0.36, "d": 14.0, "w": 1.3, "T": 2.0, "v": 26.0, "tall": 2.4, "dmg": 120, "lift": 6.0, "heavy": true, "most": 2, "el": "earth"}],
 			[0.4, "spike", {"shape": "foe", "n": 10, "r": 3.0, "gap": 0.05, "size": 1.6, "T": 1.4, "hit_r": 1.0, "dmg": 45, "stun": 1.6, "heavy": true, "most": 2, "el": "earth"}], [0.6, "rain", {"at": "foe", "f": 6.0, "r": 6.0, "n": 9, "T": 1.1, "aim": 0.6, "what": "rock", "size": 1.4, "hit_r": 1.8, "dmg": 32, "blunt": true, "heavy": true, "el": "earth"}],
 			[1.8, "pillar", {"at": "foe", "f": 6.0, "n": 1, "r": 6.0, "T": 0.6, "tick": 0.7, "warn": 0.3, "dmg": 170, "blunt": true, "stun": 3.0, "heavy": true, "tall": 3.0, "el": "earth", "x3": {"r": 8.5}}], [1.8, "sfx", ["iai_break", 0.6]], [1.8, "shake", {"k": 1.5}]]}]},
@@ -137,7 +137,7 @@ const ARTS := {
 		{"pose": "dash", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.34], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.17, "to": "stick", "el": "wind", "x3": {"d": 8.5}}], [0.0, "sfx", ["swing", 1.2]]]},
 		{"pose": "stake", "go": 0.05, "dur": 0.34, "cancel": 0.16, "ev": [[0.07, "burst", {"r": 2.8, "dmg": 40, "blunt": true, "knock": 6.0, "heavy": true, "el": "wind", "shake": 0.3, "x3": {"lift": 6.0}}]]}]},
 	"w-burst": {"mp": 15, "tag": "moon smash", "t3": "爆炸波及旁邊的敵人", "seq": [
-		{"pose": "invoke", "chant": "以吾之杖／刻汝之名／解！", "el": "moon", "dur": 0.75, "armor": true, "gloom": 0.5, "r": 2.6, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 1.1]], [0.1, "tag", {"r": 9.0, "dmg": 12, "mark": 4.0, "el": "moon"}], [0.6, "gleam"]]},
+		{"pose": "invoke", "chant": "以吾之杖／刻汝之名／解！", "el": "moon", "dur": 0.75, "armor": 3, "gloom": 0.5, "r": 2.6, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 1.1]], [0.1, "tag", {"r": 9.0, "dmg": 12, "mark": 4.0, "el": "moon"}], [0.6, "gleam"]]},
 		{"pose": "stake", "go": 0.1, "dur": 1.0, "cancel": 0.7, "gloom": 0.5, "inv": [0.0, 0.8], "ev": [[0.13, "burst", {"r": 4.0, "dmg": 60, "blunt": true, "stun": 1.6, "heavy": true, "el": "moon"}], [0.16, "detonate", {"range": 12.0, "dmg": 170, "stun": 2.4, "lift": 5.0, "heavy": true, "el": "moon", "x3": {"r": 3.0}}], [0.16, "sfx", ["iai_break", 1.0, -1.0]], [0.16, "shake", {"k": 1.0}]]}]},
 	"w-spin": {"cd": 9.0, "st": 12, "tag": "spin", "t3": "轉得更久，最後放出一圈魔力", "seq": [
 		{"pose": "twirl", "dur": 1.6, "cancel": 0.4, "guard": "wall", "release": true, "walk": 2.4, "end": true, "x3": {"dur": 2.4}, "tick": [0.22, "hit", {"r": 2.4, "arc": 1.4, "dmg": 13, "blunt": true, "knock": 2.5}], "tick2": [0.2, "sfx", ["swing", 1.2, -6.0]], "ev": [[2.2, "burst", {"r": 3.6, "dmg": 48, "knock": 6.0, "stun": 1.2, "heavy": true, "el": "moon"}, 3]]}]},
@@ -149,7 +149,7 @@ const ARTS := {
 		{"pose": "point", "aim": "foe", "dur": 0.62, "cancel": 0.46, "ev": [[0.06, "fire", {"proj": "fireball", "dmg": 30, "speed": 26.0, "size": 1.3, "home": 3.0, "burn": 4.0, "el": "fire", "boom": {"r": 2.4, "dmg": 34, "burn": 4.0, "heavy": true, "el": "fire"}}],
 			[0.26, "gale", {"dmg": 12, "T": 2.6, "r": 1.9, "v": 6.5, "burn": 3.0, "hunt": true, "el": "fire", "x3": {"n": 3, "fan": 0.6, "dmg": 7}}], [0.26, "sfx", ["swing", 0.5]]]}]},
 	"w-four": {"mp": 35, "tag": "chant fire water wind earth smash", "t3": "最後一擊範圍更大", "seq": [
-		{"pose": "invoke", "chant": "四方之靈／聽吾調遣！", "el": "gold", "aim": "foe", "dur": 0.8, "armor": true, "gloom": 0.55, "r": 2.8, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 1.0]]]},
+		{"pose": "invoke", "chant": "四方之靈／聽吾調遣！", "el": "gold", "aim": "foe", "dur": 0.8, "armor": 3, "gloom": 0.55, "r": 2.8, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 1.0]]]},
 		{"anim": "l1", "aim": "foe", "dur": 0.34, "a0": 0.1, "a1": 0.22, "dmg": 26, "blunt": true, "reach": 2.4, "arc": 1.4, "lunge": 5.0, "glow": "fire", "gloom": 0.5, "inv": [0.0, 0.4], "ev": [[0.12, "pillar", {"at": "line", "n": 3, "step": 1.8, "gap": 0.06, "r": 1.1, "T": 0.6, "tick": 0.7, "warn": 0.0, "dmg": 46, "burn": 4.0, "heavy": true, "el": "fire"}]]},
 		{"anim": "l2", "aim": "foe", "dur": 0.34, "a0": 0.1, "a1": 0.22, "dmg": 26, "blunt": true, "reach": 2.4, "arc": 1.4, "lunge": 4.0, "glow": "water", "gloom": 0.5, "inv": [0.0, 0.4], "ev": [[0.12, "wave", {"n": 3, "fan": 0.35, "dmg": 44, "size": 1.8, "v": 18.0, "life": 0.6, "slow": 3.0, "el": "water"}]]},
 		{"anim": "up", "aim": "foe", "dur": 0.36, "a0": 0.1, "a1": 0.22, "dmg": 26, "blunt": true, "lift": 7.0, "reach": 2.4, "arc": 1.8, "lunge": 3.0, "glow": "wind", "gloom": 0.5, "inv": [0.0, 0.4], "ev": [[0.12, "pillar", {"at": "foe", "n": 1, "r": 2.2, "T": 1.2, "tick": 0.25, "warn": 0.0, "dmg": 14, "lift": 4.0, "tall": 5.0, "el": "wind"}]]},

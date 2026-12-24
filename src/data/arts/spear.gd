@@ -43,7 +43,7 @@ const JOBS := [
 	{"names": ["術戰士", "岩槍士", "地脈槍士", "裂地槍聖"], "say": "槍尾頓地，大地跟著動。石筍、岩鎧、裂地，越打越站得穩。", "nodes": [
 		["p-vein", "地脈感應", "p", "土屬性傷害 +{0}%，魔力恢復快 {1}%。", [["dmg", "earth", 2], ["mp", "", 4]]],
 		["p-spike", "石筍", "a", "槍尾頓地，一排石筍往前竄出。"],
-		["p-rock", "岩鎧", "a", "石片裹住身體八秒：受傷少 45%，挨打不會被打斷。"],
+		["p-rock", "岩鎧", "a", "石片裹住身體八秒：受傷少 45%，抵抗升到二級。"],
 		["p-rend", "裂地", "c", "一槍插進地面，大地裂開三道，敵人全被震上半空。"],
 		["p-stone", "岩矛", "a", "挑起一塊石頭，用槍打出去，砸中就碎開。"],
 		["p-bog", "陷地", "a", "把敵人腳下變成泥沼，走不快也追不上來。"],
@@ -69,9 +69,9 @@ const ARTS := {
 		{"anim": "up", "dur": 0.7, "a0": 0.22, "a1": 0.36, "dmg": 42, "reach": 3.4, "arc": 0.7, "lunge": 4.0, "lift": 6.8, "x3": {"arc": 1.8, "lift": 7.6}}]},
 	# ---------- 突擊兵 ----------
 	"p-dash": {"cd": 7.0, "st": 16, "tag": "dash thrust", "t3": "衝得更遠：十公尺", "seq": [
-		{"pose": "lance", "aim": "foe", "dur": 0.32, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "sfx", ["iai_go", 1.1, -6.0]], [0.0, "dash", {"d": 7.0, "T": 0.24, "el": "steel", "x3": {"d": 10.0}, "cut": {"dmg": 66, "heavy": true, "skull": 0.9}}]]},
-		{"pose": "lance", "only": "-x", "dur": 0.14, "cancel": 0.04},
-		{"anim": "stab", "only": "x", "dur": 0.6, "a0": 0.1, "a1": 0.22, "dmg": 34, "reach": 3.6, "arc": 0.6, "lunge": 3.0, "heavy": true, "glow": "gold", "ev": [[0.12, "beam", {"d": 7.0, "w": 0.8, "dmg": 44, "skull": 1.0, "el": "gold", "flash": 0.15}]]}]},
+		{"pose": "lance", "armor": 2, "aim": "foe", "dur": 0.32, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "sfx", ["iai_go", 1.1, -6.0]], [0.0, "dash", {"d": 7.0, "T": 0.24, "el": "steel", "x3": {"d": 10.0}, "cut": {"dmg": 66, "heavy": true, "skull": 0.9}}]]},
+		{"pose": "lance", "armor": 2, "only": "-x", "dur": 0.14, "cancel": 0.04},
+		{"anim": "stab", "armor": 2, "only": "x", "dur": 0.6, "a0": 0.1, "a1": 0.22, "dmg": 34, "reach": 3.6, "arc": 0.6, "lunge": 3.0, "heavy": true, "glow": "gold", "ev": [[0.12, "beam", {"d": 7.0, "w": 0.8, "dmg": 44, "skull": 1.0, "el": "gold", "flash": 0.15}]]}]},
 	"p-jump": {"cd": 9.0, "st": 18, "tag": "air thrust", "t3": "跳得更高更遠", "seq": [
 		{"pose": "vault", "aim": "foe", "dur": 0.78, "inv": [0.1, 0.8], "ev": [[0.0, "sfx", ["jump", 0.7]], [0.0, "leap", {"v": 12.5, "d": 9.0, "T": 0.8, "x3": {"v": 14.5, "d": 13.0, "T": 0.9}}]], "x3": {"dur": 0.92}},
 		{"anim": "plunge", "dur": 0.72, "a0": 0.08, "a1": 0.3, "dmg": 98, "reach": 2.4, "arc": 3.2, "heavy": true, "skull": 1.0, "ev": [], "onland": [["shock", {"r": 2.4}], ["burst", {"r": 4.0, "dmg": 44, "lift": 6.0, "heavy": true, "el": "gold"}, "x"]]}]},
@@ -85,8 +85,8 @@ const ARTS := {
 	"p-trip": {"cd": 7.0, "st": 12, "tag": "", "t3": "倒地時間加倍", "seq": [
 		{"anim": "sweep", "low": true, "dur": 0.74, "a0": 0.24, "a1": 0.4, "dmg": 48, "blunt": true, "stun": 1.6, "reach": 3.4, "arc": 1.7, "lunge": 2.0, "x3": {"stun": 3.2}, "ev": [[0.28, "dust", {"n": 8, "f": 1.8}]]}]},
 	"p-three": {"cd": 11.0, "st": 24, "tag": "dash thrust", "t3": "五連突", "seq": [
-		{"pose": "lance", "aim": "next", "dur": 0.24, "through": true, "inv": [0.0, 0.3], "rep": [3, 5], "ev": [[0.0, "sfx", ["iai_go", 1.3, -8.0]], [0.0, "dash", {"d": 8.0, "T": 0.16, "to": "behind", "el": "steel", "cut": {"dmg": 46, "heavy": true, "skull": 0.9}}]]},
-		{"pose": "lance", "dur": 0.16, "cancel": 0.04}]},
+		{"pose": "lance", "armor": 2, "aim": "next", "dur": 0.24, "through": true, "inv": [0.0, 0.3], "rep": [3, 5], "ev": [[0.0, "sfx", ["iai_go", 1.3, -8.0]], [0.0, "dash", {"d": 8.0, "T": 0.16, "to": "behind", "el": "steel", "cut": {"dmg": 46, "heavy": true, "skull": 0.9}}]]},
+		{"pose": "lance", "armor": 2, "dur": 0.16, "cancel": 0.04}]},
 	"p-heaven": {"tag": "air thrust", "t3": "餘波再震一次", "seq": [
 		{"pose": "vault", "aim": "foe", "dur": 1.15, "gloom": 0.55, "inv": [0.0, 1.3], "ev": [[0.0, "sfx", ["jump", 0.5]], [0.0, "sfx", ["iai_charge", 1.1]], [0.0, "leap", {"v": 17.0, "d": 10.0, "T": 1.1}], [0.0, "burst", {"r": 3.0, "dmg": 30, "knock": 5.0}], [0.85, "gleam"]]},
 		{"anim": "plunge", "dur": 1.4, "a0": 0.05, "a1": 0.4, "dmg": 190, "reach": 3.0, "arc": 3.2, "heavy": true, "skull": 1.3, "gloom": 0.5, "glow": "gold", "trail": true, "inv": [0.0, 1.2], "onland": [

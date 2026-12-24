@@ -27,11 +27,11 @@ const JOBS := [
 		["s-calm", "從容", "p", "耐力少耗 {0}%，核心技能集得快 {1}%。", [["st", "", 1.5], ["core", "", 3]]],
 		["s-thousand", "劍舞千刺", "c", "踩著舞步在敵人之間穿梭，一步一刺。行禮的瞬間，所有傷口同時裂開。"]]},
 	{"names": ["盾劍士", "重盾士", "壁壘士", "不落城壁"], "say": "拿盾站在最前面，撞、擋、砸。打不倒的那一個。", "nodes": [
-		["s-hold", "穩盾", "p", "盾的招式傷害 +{0}%，用的時候不會被打斷。格擋少耗 {2}% 耐力。", [["dmg", "shield", 3], ["tough", "shield", 1], ["guard", "", 3]]],
+		["s-hold", "穩盾", "p", "盾的招式傷害 +{0}%，用的時候抵抗升到二級。格擋少耗 {2}% 耐力。", [["dmg", "shield", 3], ["tough", "shield", 1], ["guard", "", 3]]],
 		["s-bash", "盾擊", "a", "用盾面猛撞，把敵人撞暈。鈍擊，頭骨再硬也沒用。剛擋下攻擊時不管冷卻都能用，傷害 +50%。"],
 		["s-wall", "盾牆", "a", "蹲穩立盾，三秒內正面的攻擊全部擋下。再按一次提早收。"],
 		["s-ultl", "盾牆反擊", "c", "硬吃一輪攻擊，再把力道全部還回去。挨得越多，還得越重。"],
-		["s-charge", "盾衝", "a", "舉著盾往前衝，撞開擋路的敵人，途中不會被打斷。"],
+		["s-charge", "盾衝", "a", "舉著盾往前衝，撞開擋路的敵人，途中抵抗二級。"],
 		["s-edge", "盾緣下砸", "a", "用盾的邊緣砸下去，打倒地或暈眩的敵人更痛。"],
 		["s-cover", "厚甲", "p", "受到的傷害減少 {0}%。", [["cut", "", 2]]],
 		["s-disc", "擲盾", "a", "把盾擲出去，在敵人之間彈三次，再飛回手上。"],
@@ -97,8 +97,8 @@ const ARTS := {
 		{"pose": "wall", "dur": 1.8, "guard": "soak", "round": true, "release": true, "gloom": 0.35, "x3": {"dur": 2.8}},
 		{"anim": "bash", "dur": 0.95, "a0": 0.12, "a1": 0.3, "dmg": 30, "blunt": true, "reach": 2.2, "arc": 1.4, "lunge": 8.0, "inv": [0.0, 0.7], "ev": [[0.14, "burst", {"r": 5.5, "dmg": 205, "soak": 2.5, "blunt": true, "stun": 2.8, "knock": 9.0, "heavy": true}]]}]},
 	"s-charge": {"cd": 8.0, "st": 16, "need": "shield", "tag": "shield dash", "t3": "撞到會長時間暈眩", "seq": [
-		{"anim": "bash", "dur": 0.9, "a0": 0.12, "a1": 0.62, "dmg": 48, "blunt": true, "stun": 1.0, "reach": 1.8, "arc": 1.3, "lunge": 15.0, "knock": 8.0, "armor": true, "trail": true, "x3": {"stun": 2.8}, "xx": {"dur": 0.62}},
-		{"anim": "edge", "only": "x", "dur": 0.7, "a0": 0.2, "a1": 0.32, "dmg": 20, "blunt": true, "reach": 2.0, "arc": 1.2, "lunge": 3.0, "armor": true, "ev": [[0.24, "burst", {"f": 1.0, "r": 3.4, "dmg": 46, "blunt": true, "lift": 6.0, "heavy": true}]]}]},
+		{"anim": "bash", "dur": 0.9, "a0": 0.12, "a1": 0.62, "dmg": 48, "blunt": true, "stun": 1.0, "reach": 1.8, "arc": 1.3, "lunge": 15.0, "knock": 8.0, "armor": 2, "trail": true, "x3": {"stun": 2.8}, "xx": {"dur": 0.62}},
+		{"anim": "edge", "only": "x", "dur": 0.7, "a0": 0.2, "a1": 0.32, "dmg": 20, "blunt": true, "reach": 2.0, "arc": 1.2, "lunge": 3.0, "armor": 2, "ev": [[0.24, "burst", {"f": 1.0, "r": 3.4, "dmg": 46, "blunt": true, "lift": 6.0, "heavy": true}]]}]},
 	"s-edge": {"cd": 7.0, "st": 14, "need": "shield", "tag": "shield smash", "t3": "砸出震波，四周一起暈", "seq": [
 		{"anim": "edge", "dur": 0.72, "a0": 0.28, "a1": 0.4, "dmg": 74, "blunt": true, "reach": 1.9, "arc": 0.9, "lunge": 4.0, "heavy": true, "vs": 1.6, "ev": [[0.3, "dust", {"n": 8, "f": 1.2}]], "x3": {"quake": true, "stun": 1.4, "reach": 2.8, "arc": 3.2}}]},
 	"s-disc": {"cd": 10.0, "st": 14, "need": "shield", "tag": "shield throw", "t3": "彈六次", "seq": [
