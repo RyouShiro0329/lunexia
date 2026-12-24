@@ -714,6 +714,7 @@ func _case_things() -> void:
 ## 每一頁在各種手機尺寸都要放得下
 func _pages() -> void:
 	Game.settings.landscape = false
+	main.set_process(true)      # 上面那排快捷鍵要不要出現，是每格決定的
 	for s in FitCheck.SIZES:
 		get_tree().root.size = Vector2i(s[0], s[1])
 		await get_tree().process_frame
@@ -729,6 +730,10 @@ func _pages() -> void:
 				await get_tree().process_frame
 			for e in FitCheck.bad(main.ui, main._area):
 				no.append("%s：%s" % [t, e])
+		main.menu.visible = false
+		main._start(false)
+		await get_tree().process_frame
+		no.append_array(FitCheck.words(main))
 		ok(no.is_empty(), "%d×%d（寬 %.1f 字）：%s" % [s[0], s[1], main._area.x / main._fs, "\n    ".join(no)])
 	main.menu.visible = false
 	print("試了 %d 種畫面大小" % FitCheck.SIZES.size())

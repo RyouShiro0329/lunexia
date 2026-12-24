@@ -60,6 +60,7 @@ func _ready() -> void:
 	touch.cam = cam
 	touch.player = player
 	ui.add_child(touch)
+	hud.touch = touch
 	bag_btn = TextureButton.new()
 	bag_btn.ignore_texture_size = true
 	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
@@ -185,7 +186,7 @@ func _layout() -> void:
 	hud.fs = _fs
 	act_btn.custom_minimum_size = Vector2(_fs * 9, _fs * 3)
 	act_btn.size = act_btn.custom_minimum_size
-	act_btn.position = Vector2(_area.x / 2 - act_btn.size.x / 2, _area.y * 0.62)
+	act_btn.position = Vector2(_area.x / 2 - act_btn.size.x / 2, minf(_area.y * 0.62, _area.y - 134 * u))
 	touch.layout(_area, _fs)
 	update_bar.layout(_area, _fs)
 	bag_btn.size = Vector2.ONE * 34 * u

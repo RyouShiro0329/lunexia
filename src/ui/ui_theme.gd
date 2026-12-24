@@ -36,9 +36,11 @@ static func warm(fs: int) -> void:
 			ts.font_render_glyph(rid, Vector2i(s[0], 0), g)
 			ts.font_render_glyph(rid, Vector2i(s[0], maxi(2, s[0] / 4)), g)
 
-## 字級一律是 12 的整數倍。直拿時寬度本來就少，寧可小一級，一行至少放得下 28 個字
+## 字級一律是 12 的整數倍。直拿時寬度本來就少，寧可小一級，一行至少放得下 28 個字。
+## 平板與摺疊機接近正方形，照短邊算字會大得像招牌，所以長邊也要放得下 52 個字
 static func font_size(area: Vector2) -> int:
-	return 12 * maxi(1, floori(area.x / 340.0) if area.x < area.y else roundi(area.y / 340.0))
+	var k := floori(area.x / 340.0) if area.x < area.y else roundi(area.y / 340.0)
+	return 12 * maxi(1, mini(k, floori(maxf(area.x, area.y) / 630.0)))
 
 # ---------- 圖示 ----------
 static func region(id: String) -> Rect2:

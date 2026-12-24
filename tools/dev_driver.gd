@@ -1672,6 +1672,24 @@ func _pages() -> void:
 			var b: Dictionary = main.touch._btn[k]
 			if not Rect2(Vector2.ZERO, main._area).grow(-b.r).has_point(b.c):
 				no.append("按鍵 %s 超出畫面" % k)
+		no.append_array(FitCheck.words(main))
+		if pics:      # 戰鬥畫面上的字：提示加台詞、公告、地名
+			for i in 3:
+				main.hud.hint = Coach.TIPS.point[0] if i == 0 else ""
+				main.hud._say = [Companions.DEFS.hunter.name, Companions.DEFS.hunter.say.start]
+				main.hud._title = "針葉林獵場"
+				main.hud._title_t = 2.0 if i == 2 else 0.0
+				main.hud._banner_t = 99.0 if i == 1 else 0.0
+				main.hud._banner = "雙手劍熟練度 120　可用技能點 100"
+				main.hud._say_t = 99.0 if i == 0 else 0.0
+				p.buffs = {"hard": 9.0, "read": 9.0} if i == 1 else {}
+				main.coach.text = main.hud.hint
+				main.coach._now = "point"
+				main.coach._t = 0.0
+				await _wait(0.4)
+				await _save("pages_場上_%d" % i)
+			main.hud.reset()
+			main.coach.reset()
 		main._code = ""
 		main._show_net()
 		await get_tree().process_frame

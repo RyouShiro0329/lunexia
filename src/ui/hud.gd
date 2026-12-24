@@ -28,6 +28,11 @@ var cine := 0.0                  ## 大招的電影黑邊，介面同時淡出
 var move_a := 0.0                ## 招式名稱
 var hint := ""                   ## 操作提示，由 Coach 給
 var quiet := false               ## 有面板打開，地名、公告、對話先不畫
+var touch: TouchControls         ## 提示與台詞要避開按鍵
+var _low := true                 ## 提示與台詞放在最底下，按鍵之間。放不下（直拿、平板）就放在左上角那幾行字下面
+var _end := 0.0                  ## 左上角那幾行字的底與右邊
+var _wide := 0.0
+var _folds := {}                 ## 換行的結果，同一句話只算一次
 
 const GOLD := UiTheme.GOLD
 const FRAME := Color(0.030, 0.028, 0.025)
@@ -96,13 +101,17 @@ func step(dt: float) -> void:
 		f.t += dt
 		f.b += dt
 	_floats = _floats.filter(func(f): return f.t < 1.0)
-	_banner_t -= dt
+	_low = touch == null or touch.gap >= fs * 9
+	var card := _card()
+	if not card:      # 地名出現的時候，公告先等著
+		_banner_t -= dt
 	if _banner_t <= 0.0 and not _news.is_empty():
 		var b: Array = _news.pop_front()
 		banner(b[1], b[2])
 	_title_t -= dt
 	hurt = maxf(0.0, hurt - dt * 2.4)
-	_say_t -= dt
+	if _low or not card and _banner_t <= 0.0:
+		_say_t -= dt
 	if _say_t <= 0.0 and _say_q.size() > 0:
 		_say = _say_q.pop_front()
 		_say_t = 2.2 + _say[1].length() * 0.11
@@ -114,6 +123,10 @@ func step(dt: float) -> void:
 		var k: int = e.id
 		_lag[k] = maxf(e.hp, _lag.get(k, e.hp) - dt * e.max_hp * 0.45)
 	_paint()
+
+## 正在顯示地名
+func _card() -> bool:
+	return _title_t > 0.0 and _boss_a <= 0.0
 
 # ---------- 小工具 ----------
 ## 有黑邊的字
@@ -254,9 +267,11 @@ func _draw_status() -> void:
 	var w := minf(160 * u, S.x * 0.24)
 	_bar(Rect2(x, y, w, 7 * u), player.hp / pf.max_hp(), _hp_lag / pf.max_hp(), BLOOD)
 	_bar(Rect2(x, y + 13 * u, w * 0.66, 3.5 * u), player.mp / 100.0, 0.0, BLUE)
-	y += 33 * u
+	y += (33 if S.x > 560 * u else 57) * u      # 直拿時往下讓一行，才不會碰到上面的目標與頭目血條
+	_wide = x + w
 	for l in _status_lines():
-		_ink(Vector2(x, y), l[0], l[1])
+		_wide = maxf(_wide, x + _ink(Vector2(x, y), l[0], l[1]))
+		_end = y
 		y += 15 * u
 	if Game.settings.get("fps", true) and fps_text != "":
 		_ink(Vector2(x, S.y - 5 * u), fps_text, Color(UiTheme.DIM, 0.8))
@@ -269,10 +284,13 @@ func _status_lines() -> Array:
 	var arms: String = d.name + ("＋" + Arts.OFFS[pf.off()].name if pf.off() != "" else "")
 	var job := Arts.job_name(g.main, g.job(), g.lv())
 	var l := [["%s%s" % [job + "　" if job != "" else "", arms], CREAM]]
-	l.append_array(_more_lines())
+	if player.buffs.is_empty():      # 有增益時讓位給它。橫拿時第六行就會碰到按鍵
+		l.append_array(_more_lines())
+	if world.net != null:
+		l.append([world.net.label(), ALLY])
 	for k in player.buffs:
 		l.append(["%s　%d 秒" % [Arts.BUFF[k].name, ceili(player.buffs[k])], UiTheme.LIT])
-	return l
+	return l.slice(0, 5)
 
 func _more_lines() -> Array:
 	var pf := player.profile
@@ -288,8 +306,6 @@ func _more_lines() -> Array:
 		free.append("可以選職業")
 	if not free.is_empty():
 		l.append(["未用：" + "　".join(free), UiTheme.LIT])
-	if world.net != null:
-		l.append([world.net.label(), ALLY])
 	return l
 
 func _yaw_to(v: Vector2) -> float:
@@ -355,28 +371,68 @@ func _draw_boss() -> void:
 	var pk: float = clampf(_boss.poise / 260.0, 0, 1)
 	_pen.rect(Rect2(size.x / 2 - W / 2 * pk, y + 16 * u, W * pk, 1.5 * u), Color(UiTheme.LIT, _boss_a))
 
+## 換行後的每一行。行數不變的前提下各行盡量一樣長，最後一行才不會只剩一個字
+func _fold(s: String, z: int, w: float) -> Array:
+	var k := [s, z, int(w)]
+	if not _folds.has(k):
+		if _folds.size() > 12:
+			_folds.clear()
+		var l := WrapLabel.fold(s, UiTheme.font, z, w).split("\n")
+		var m := UiPaint.width(s, z) / l.size()
+		while l.size() > 1 and m < w:
+			var t := WrapLabel.fold(s, UiTheme.font, z, m).split("\n")
+			if t.size() == l.size():
+				l = t
+				break
+			m += z * 0.5
+		_folds[k] = Array(l).map(func(t): return t.lstrip(" 　"))
+	return _folds[k]
+
+## 一段話，太長就換行，底下墊半透明黑。y 是第一行的位置（放最底下時是最後一行，往上疊），回傳下一段話的位置
+func _speech(y: float, w: float, who: String, s: String, col: Color, a: float = 1.0) -> float:
+	var u := fs / 12.0
+	var l := _fold(who + "　" + s if who != "" else s, fs, w)
+	var wide := 0.0
+	for t in l:
+		wide = maxf(wide, UiPaint.width(t, fs))
+	var h := (l.size() - 1) * 15 * u
+	var top := y - h if _low else y
+	var x := (size.x - wide) / 2
+	_pen.rect(Rect2(x - 9 * u, top - 15 * u, wide + 18 * u, h + 22 * u), Color(FRAME, 0.72 * a))
+	if who == "":
+		_pen.rect(Rect2(x - 9 * u, top + h + 7 * u, wide + 18 * u, 1 * u), GOLD)
+	for i in l.size():
+		var at := Vector2(x, top + i * 15 * u)
+		var t: String = l[i]
+		if i == 0 and who != "":
+			at.x += _ink(at, who, ALLY, 0, false, a)
+			t = t.substr(who.length())
+		_ink(at, t, col, 0, false, a)
+	return top - 26 * u if _low else top + h + 26 * u
+
 func _draw_words() -> void:
 	var u := fs / 12.0
 	var S := size
-	if _title_t > 0.0 and _boss_a <= 0.0:
+	if _card():
 		var a := clampf(minf((3.2 - _title_t) * 2.0, _title_t), 0, 1)
 		var w := UiPaint.width(_title, fs * 3)
 		_ink(Vector2(S.x / 2, S.y * 0.34), _title, CREAM, fs * 3, true, a)
 		var lw := w * 0.75
 		_pen.rect(Rect2(S.x / 2 - lw / 2 * a, S.y * 0.34 + 9 * u, lw * a, 2 * u), Color(GOLD, a))
-	if _banner_t > 0.0:
-		_ink(Vector2(S.x / 2, S.y * (0.25 if _title_t <= 0.0 else 0.44)), _banner, UiTheme.LIT, fs * 2, true, clampf(_banner_t * 2.0, 0, 1))
-	if hint != "":
-		var w := UiPaint.width(hint, fs)
-		var c := Vector2(S.x / 2, S.y - 50 * u)
-		_pen.rect(Rect2(c.x - w / 2 - 10 * u, c.y - 16 * u, w + 20 * u, 24 * u), Color(FRAME, 0.72))
-		_pen.rect(Rect2(c.x - w / 2 - 10 * u, c.y + 8 * u, w + 20 * u, 1 * u), GOLD)
-		_ink(c, hint, UiTheme.LIT, 0, true)
-	if _say_t > 0.0:
-		var s: String = _say[1]
-		var w := UiPaint.width(s, fs) + UiPaint.width(_say[0], fs) + 26 * u
-		var p := Vector2(S.x / 2 - w / 2, S.y - 24 * u)
-		var a := clampf(_say_t * 3.0, 0, 1)
-		_pen.rect(Rect2(p + Vector2(-8 * u, -15 * u), Vector2(w + 16 * u, 22 * u)), Color(FRAME, 0.72 * a))
-		var x := _ink(p, _say[0], ALLY, 0, false, a)
-		_ink(p + Vector2(x + 12 * u, 0), s, CREAM, 0, false, a)
+	elif _banner_t > 0.0:
+		var y := S.y * 0.25 if _low else maxf(S.y * 0.25, _end + 34 * u)
+		for t in _fold(_banner, fs * 2, S.x - (_wide + 12 * u if _low else 12 * u) * 2):
+			_ink(Vector2(S.x / 2, y), t, UiTheme.LIT, fs * 2, true, clampf(_banner_t * 2.0, 0, 1))
+			y += 28 * u
+	if _low:
+		var y := S.y - 50 * u
+		if _say_t > 0.0:
+			y = minf(y, _speech(S.y - 24 * u, touch.gap * 2 if touch != null else S.x * 0.6, _say[0], _say[1], CREAM, clampf(_say_t * 3.0, 0, 1)))
+		if hint != "":
+			_speech(y, touch.gap * 2 if touch != null else S.x * 0.6, "", hint, UiTheme.LIT)
+	elif not _card() and _banner_t <= 0.0:
+		var y := _end + 26 * u
+		if hint != "":
+			y = _speech(y, S.x - 44 * u, "", hint, UiTheme.LIT)
+		if _say_t > 0.0:
+			_speech(y, S.x - 44 * u, _say[0], _say[1], CREAM, clampf(_say_t * 3.0, 0, 1))

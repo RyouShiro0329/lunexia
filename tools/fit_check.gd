@@ -11,6 +11,72 @@ static func bad(root: Control, area: Vector2) -> Array:
 	_walk(root, Rect2(Vector2.ZERO, area), false, l)
 	return l
 
+## 戰鬥畫面上的字：把最長的提示、台詞、公告、地名和頭目血條一起放上去，不能超出畫面、互相蓋住、壓到按鍵
+static func words(main) -> Array:
+	var hud: Hud = main.hud
+	var l: Array = []
+	var u: float = main._fs / 12.0
+	var long := func(a: String, b: String) -> bool: return a.length() > b.length()
+	var tips := Coach.TIPS.values().map(func(t): return t[0])
+	var says := []
+	for c in Companions.DEFS.values():
+		for t in c.say.values():
+			says.append([c.name, t])
+	tips.sort_custom(long)
+	says.sort_custom(func(a, b): return a[1].length() > b[1].length())
+	var had := [hud.hint, hud._boss, hud.player.buffs]
+	hud.hint = tips[0]
+	hud._say = says[0]
+	hud.player.buffs = {"hard": 5.0, "read": 5.0}
+	for boss in main.world.enemies.filter(func(e): return e.boss).slice(0, 1) + [null]:
+		for title in ["", "針葉林獵場"]:
+			hud._boss = boss
+			hud._boss_a = 1.0 if boss != null else 0.0
+			hud._title = title
+			hud._title_t = 1.0 if title != "" else 0.0
+			hud._banner = "雙手劍熟練度 120　可用技能點 100"
+			hud._banner_t = 1.0
+			hud._say_t = 1.0
+			hud._low = main.touch.gap >= hud.fs * 9
+			UiPaint.seen = []
+			hud._pen.begin()
+			hud._draw_status()
+			hud._draw_compass()
+			hud._draw_boss()
+			hud._draw_words()
+			var seen: Array = UiPaint.seen.filter(func(t): return not t[1].ends_with(" 公尺") and not t[1] in ["北", "西", "南", "東"])
+			UiPaint.seen = null
+			if boss != null:
+				var w := minf(main._area.x * 0.42, 420 * u)
+				seen.append([Rect2(main._area.x / 2 - w / 2, 49 * u, w, 10 * u), "頭目血條"])
+			for i in seen.size():
+				var r: Rect2 = seen[i][0]
+				var say: String = seen[i][1].left(12)
+				if not Rect2(Vector2.ZERO, main._area).encloses(r):
+					l.append("「%s」超出畫面" % say)
+				for b in main.ui.find_children("*", "BaseButton", true, false):
+					if (b == main.act_btn or b.is_visible_in_tree()) and r.intersects(b.get_global_rect()):
+						l.append("「%s」和按鈕「%s」重疊" % [say, b.text if b is Button else "背包"])
+				for j in i:
+					if r.intersects(seen[j][0]):
+						l.append("「%s」和「%s」重疊" % [say, seen[j][1].left(12)])
+				for k in main.touch._btn:
+					var b: Dictionary = main.touch._btn[k]
+					if k != "use" and b.c.distance_to(b.c.clamp(r.position, r.end)) < b.r:
+						l.append("「%s」壓到按鍵 %s" % [say, k])
+	hud.hint = had[0]
+	hud._boss = had[1]
+	hud.player.buffs = had[2]
+	hud._boss_a = 0.0
+	hud._title_t = 0.0
+	hud._banner_t = 0.0
+	hud._say_t = 0.0
+	var once: Array = []
+	for t in l:
+		if not t in once:
+			once.append(t)
+	return once
+
 ## room 是現在可以用的範圍；free 是在可以上下捲動的東西裡面，高度不用管
 static func _walk(c: Control, room: Rect2, free: bool, l: Array) -> void:
 	if not c.visible or c.is_queued_for_deletion():
@@ -35,7 +101,8 @@ static func _walk(c: Control, room: Rect2, free: bool, l: Array) -> void:
 	if c is ScrollContainer:
 		if not free and (r.position.y < room.position.y - 1.0 or r.end.y > room.end.y + 1.0):
 			l.append("捲動區上下超出 %d" % maxf(room.position.y - r.position.y, r.end.y - room.end.y))
-		if r.size.y < 60.0 * minf(room.size.x, room.size.y) / 412.0:
+		var inside: float = c.get_children().filter(func(k): return k is Control and k.visible).reduce(func(m, k): return maxf(m, k.size.y), 0.0)
+		if inside > r.size.y + 1.0 and r.size.y < 60.0 * minf(room.size.x, room.size.y) / 412.0:
 			l.append("捲動區只剩 %d 高" % r.size.y)
 		room = Rect2(maxf(r.position.x, room.position.x), room.position.y, minf(r.end.x, room.end.x) - maxf(r.position.x, room.position.x), room.size.y)
 		free = true

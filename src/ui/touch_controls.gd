@@ -27,6 +27,7 @@ var enabled := true
 var editing := false             ## 正在調整按鍵位置
 var marks: Array = []            ## 操作提示要圈起來的按鍵
 var skip: Array = []             ## 不要出現的按鍵（試玩版用）
+var gap := 0.0                   ## 最底下那排按鍵之間，從畫面正中往兩邊各空多寬。提示與台詞寫在這裡
 var _a := 1.0
 var _btn := {}                   ## 名稱 -> {c 圓心, r 半徑}
 var _stick_c := Vector2.ZERO
@@ -56,7 +57,7 @@ func _init() -> void:
 func layout(area: Vector2, fs: int) -> void:
 	_fs = fs
 	_area = area
-	_a = min(area.x, area.y) / 420.0
+	_a = minf(minf(area.x, area.y) / 420.0, maxf(area.x, area.y) / 746.0)      # 平板與摺疊機接近正方形，照短邊算會太大
 	_stick_c = Vector2(96 * _a, area.y - 96 * _a)
 	_stick_r = 62 * _a
 	_btn = {}
@@ -79,6 +80,11 @@ func layout(area: Vector2, fs: int) -> void:
 		else:
 			_btn[k].c = c
 			_btn[k].r *= v[2]
+	gap = area.x / 2
+	for b in _btn.keys().filter(func(k): return k != "use").map(func(k): return _btn[k]) + [{"c": _stick_c, "r": _stick_r}]:
+		if b.c.y + b.r > area.y - 95 * fs / 12.0:
+			gap = minf(gap, absf(b.c.x - area.x / 2) - b.r)
+	gap -= 12 * fs / 12.0
 	if editing:
 		_build_bar()
 	_sig = []

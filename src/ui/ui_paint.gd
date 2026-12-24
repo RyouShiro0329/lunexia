@@ -68,6 +68,8 @@ func diamond(c: Vector2, half: Vector2, col: Color) -> void:
 func icon(id: String, c: Vector2, r: float, col: Color) -> void:
 	RenderingServer.canvas_item_add_texture_rect_region(_pics, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), UiTheme.ICONS.get_rid(), UiTheme.region(id), col, false, true)
 
+static var seen = null           ## 自動檢查用：放一個陣列進來，之後寫的每段字都記下 [範圍, 內容]
+
 static func width(s: String, z: int) -> float:
 	return UiTheme.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
 
@@ -77,6 +79,8 @@ func text(pos: Vector2, s: String, z: int, col: Color, center: bool = false, a: 
 	if center:
 		pos.x -= w / 2
 	pos = pos.round()
+	if seen != null:
+		seen.append([Rect2(pos.x, pos.y - z * 0.85, w, z), s])
 	if zoom != 1.0:
 		var c := pos + Vector2(w / 2, -z * 0.4)
 		var m := Transform2D(0.0, Vector2.ONE * zoom, 0.0, c - c * zoom)
