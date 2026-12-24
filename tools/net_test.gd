@@ -221,6 +221,8 @@ func _ready() -> void:
 	check("造型與名字", pa.who == "ryohaku" and a.n.peers.values()[0].actor.who == "maggie" and pa.tag == "甲")
 	# 敵人同步：把兩人放到野豬旁
 	var ea = a.w.enemies[0]
+	ea.max_hp = 900.0      # 老獵人也在射這頭野豬：血多一點，才撐得到後面幾項
+	ea.hp = 900.0
 	a.p.pos = ea.pos + Vector2(6, 0)
 	b.p.pos = ea.pos + Vector2(0, -7)
 	a.p.warp()
@@ -234,8 +236,7 @@ func _ready() -> void:
 	eb.take_hit({"dmg": 30.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
-	# 敵人打乙：由乙自己判斷。老獵人也在射這頭野豬，給牠多一點血，才等得到牠打乙
-	ea.max_hp = 900.0
+	# 敵人打乙：由乙自己判斷
 	ea.hp = 900.0
 	b.p.inv = 0.0
 	b.p.hp = 100.0
