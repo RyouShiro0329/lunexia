@@ -74,6 +74,9 @@ func perks(key: String, tags: Array) -> float:
 func wdef() -> Dictionary:
 	return _brawl if weapon_id() == "staff" and perk("brawl") > 0.0 else super()
 
+func cine() -> Array:
+	return cur.get("cam", [])
+
 func hidden() -> bool:
 	return sneak if remote else buffs.has("hide")
 
@@ -546,6 +549,10 @@ func _fade_buffs(dt: float) -> void:
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
 
+## 手上武器的位置：原點是握把，+z 是刃尖的方向
+func blade() -> Transform3D:
+	return body.root.transform * body.T * body.grip[0].transform
+
 ## 身上與武器上的光點
 func _aura(dt: float) -> void:
 	_spark -= dt
@@ -554,7 +561,7 @@ func _aura(dt: float) -> void:
 	_spark = 0.05
 	var b := _blade()
 	if b != "" and armed:
-		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
+		var x := blade()
 		world.fx.add(x * Vector3(0, 0, randf_range(0.25, BLADE_LEN.get(weapon_id(), 0.5))), Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 0.9), randf_range(-0.3, 0.3)), randf_range(0.03, 0.07), randf_range(0.25, 0.5), ArtFx.EL[b][0].lightened(randf() * 0.6), 0.0, 1.0)
 	for k in buffs:
 		if Arts.BUFF[k].has("el"):
@@ -745,7 +752,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
-		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false)}
+		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "el": h.get("el", h.get("glow", ""))}
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
 	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift"]:
 		if h.get(k, 0.0) != 0.0:

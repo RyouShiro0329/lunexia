@@ -4,6 +4,8 @@
 global uniform vec3 player_pos;
 global uniform float cine;            // 大招運鏡中：比主角靠近鏡頭的東西都不畫
 global uniform vec4 lamp;             // 玩家身邊的光：rgb 顏色、a 半徑
+global uniform vec4 gust;             // 大招的風壓：xy 原點、z 過了幾秒、w 力道（0＝沒有）
+global uniform vec3 gust_dir;         // 風壓的方向與半張角的餘弦
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D tex2 : source_color, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D grass_tex : source_color, filter_nearest_mipmap, repeat_enable;
@@ -31,6 +33,14 @@ void vertex() {
 	if (wind > 0.0) {
 		float s = COLOR.a * wind * (sin(TIME * 1.6 + w_pos.x * 0.5 + w_pos.z * 0.37) + 0.4 * sin(TIME * 3.7 + w_pos.x * 1.7));
 		VERTEX += vec3(s, -abs(s) * 0.25, s * 0.6);
+		if (gust.w > 0.0) {      // 波前往外跑，掃到的草先整片壓倒，再晃幾下彈回來
+			vec2 q = w_pos.xz - gust.xy;
+			float l = max(length(q), 0.01), since = gust.z - l / 20.0;
+			if (since > 0.0 && l < 13.0) {
+				float k = gust.w * COLOR.a * smoothstep(13.0, 5.0, l) * smoothstep(gust_dir.z - 0.12, gust_dir.z + 0.12, dot(q / l, gust_dir.xy)) * smoothstep(0.0, 0.05, since) * exp(-since * 2.6) * (0.35 + 0.65 * cos(since * 7.0));
+				VERTEX += transpose(mat3(MODEL_MATRIX)) * vec3(q.x / l * k, -abs(k) * 0.55, q.y / l * k);
+			}
+		}
 	}
 	float far = distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz);
 	if (shrink > 0.0) VERTEX *= 1.0 - smoothstep(shrink * 0.72, shrink, far);

@@ -8,6 +8,7 @@ extends Node
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
+##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張
 ##   --trial=pages         每一頁在各種手機尺寸都放得下
 ##   --trial=ui            介面截圖
 
@@ -35,6 +36,7 @@ func _ready() -> void:
 		"fields": _fields(ws)
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
+		"film": await _film(rest, int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
 		"pages": await _pages()
 		"ui": await _ui()
 	print("［試玩版］問題 %d 件" % bad)
@@ -909,6 +911,30 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 			sheet.blit_rect(im, Rect2i(0, 0, 380, 300), Vector2i(i % 5 * 380, i / 5 * 300))
 		sheet.save_png(out + "/m_" + id + ".png")
 		print("拍好 %s　最重的一格：三角形 %d、繪製呼叫 %d、邏輯 %.2f 毫秒" % ([id] + peak))
+
+func _film(id: String, lv: int) -> void:
+	main.touch.visible = false
+	main.hud.visible = false
+	main.quick.visible = false
+	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
+	use(weapon_of(id), id, lv)
+	main.world.go(env.call("FOE", "dummy"))
+	for e in main.world.enemies:
+		e.pos.y -= float(env.call("NEAR", "1.7"))
+		e.home = e.pos
+	for i in 20:
+		main._process(1.0 / 30.0)
+	main.player.press(id)
+	var k := 0
+	for i in roundi(float(env.call("LEN", "1.8")) * 30.0):
+		main._process(1.0 / 30.0)
+		if i % int(env.call("EVERY", "1")) > 0:
+			continue
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "/f_%03d.png" % k)
+		k += 1
+	print("拍了 %d 格" % k)
 
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout

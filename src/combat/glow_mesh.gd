@@ -74,6 +74,31 @@ func crescent(c: Vector3, f: Vector3, s: Vector3, r: float, th: float, span: flo
 		p1 = q1
 		p2 = q2
 
+## 有厚度的月牙：外緣一道亮芯，往後收成透明，兩面都有，所以從正後方看也是一整片，不會只剩一條線。
+## f 前進方向、s 側向、u 厚度方向；外緣半徑 r、最寬 th、最厚的一半 h、從 a0 畫到 a1（以 span 為兩端的尖）
+func blade(c: Vector3, f: Vector3, s: Vector3, u: Vector3, r: float, th: float, h: float, span: float, edge: Color, core: Color, a: float, n: int = 14, a0: float = -1.0, a1: float = 1.0) -> void:
+	var o := c - f * r * 0.75
+	var ec := Color(edge, a)
+	var e0 := Color(edge, 0.0)
+	var cc := Color(core, a)
+	var pts := []
+	for i in n + 1:
+		var x := lerpf(a0, a1, float(i) / n)
+		var d := f * cos(x * span) + s * sin(x * span)
+		var k := pow(maxf(0.0, cos(x * PI / 2.0)), 0.75)
+		var m := o + d * (r - th * k * 0.34)
+		pts.append([o + d * r, m + u * h * k, m - u * h * k, o + d * (r - th * k)])
+	for i in n:      # 沒有深度可以比，先畫後面整片、再畫外緣的亮芯，接縫才不會露出來
+		var p: Array = pts[i]
+		var q: Array = pts[i + 1]
+		quad(p[1], q[1], q[3], p[3], ec, e0)
+		quad(p[2], q[2], q[3], p[3], ec, e0)
+	for i in n:
+		var p: Array = pts[i]
+		var q: Array = pts[i + 1]
+		quad(p[0], q[0], q[1], p[1], cc, ec)
+		quad(p[0], q[0], q[2], p[2], cc, ec)
+
 ## 直立的圓弧帶，尾端漸漸消失（旋風、環繞的刃）
 func arc(c: Vector3, f: Vector3, s: Vector3, r: float, w: float, span: float, col: Color, a: float, n: int = 8) -> void:
 	var p := Vector3.ZERO
@@ -96,6 +121,11 @@ func line(a: Vector3, b: Vector3, w: float, col: Color, k: float) -> void:
 	var s := face(b - a) * w
 	var c := Color(col, k)
 	quad(a - s, a + s, b + s, b - s, c, c)
+
+## 往後拖的流線：頭亮、尾巴收細淡掉
+func streak(a: Vector3, b: Vector3, w: float, col: Color, k: float) -> void:
+	var s := face(b - a) * w
+	quad(a - s, a + s, b + s * 0.2, b - s * 0.2, Color(col, k), Color(col, 0.0))
 
 ## 兩頭尖、中間粗的光
 func spindle(a: Vector3, b: Vector3, w: float, col: Color, k: float) -> void:

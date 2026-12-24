@@ -111,7 +111,7 @@ static func _static_init() -> void:
 		var arts := {}
 		if src.JOBS.any(func(j): return j.get("mage", false)):
 			arts.merge(Mage.ARTS)
-		arts.merge(src.ARTS)
+		arts.merge(src.ARTS, true)      # 自己有寫的就用自己的
 		for id in arts:
 			var a: Dictionary = _fold(arts[id], w)
 			a.id = id

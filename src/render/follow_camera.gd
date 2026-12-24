@@ -73,6 +73,10 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 				to = [0.66, 0.04 - pitch, 3.25 - dist, -4.0, 0.55, 0.62]
 				rate = 11.0
 		drag_t = 0.0
+	elif not p.cine().is_empty():      # 大招：蓄力時壓低推近，砍出去的瞬間往後拉開
+		var c := p.cine()
+		to = [c[0], c[1], c[2], c[3], 0.0, 0.0]
+		rate = c[4]
 	for i in 6:
 		_cine[i] = lerpf(_cine[i], to[i], 1.0 if snap else 1.0 - exp(-rate * dt))
 	var pit: float = pitch + _cine[1]

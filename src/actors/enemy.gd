@@ -348,7 +348,7 @@ func impact(info: Dictionary) -> void:
 	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
 	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
-	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false))
+	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false), info.get("el", ""))
 	if not info.get("blunt", false):
 		world.fx.blood(c, 12 if heavy else 7, d)
 	if randf() < (0.8 if heavy else 0.35):

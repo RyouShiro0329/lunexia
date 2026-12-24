@@ -27,6 +27,18 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wr = f[1]
 			o.blend = 0.12
 			o.clip = "wind_" + str(a.anim) + str(a.left)
+		"charge":      # 蓄力：慢慢擰到底，愈擰愈抖，出手前 still 秒完全靜止
+			var a := {"anim": c.get("of", "moon"), "left": c.get("left", false)}
+			var f := HeroAnim._swing(p, g, a, 0.5, sty)
+			var w := smoothstep(0.0, c.dur - c.get("still", 0.1), t)
+			g.tr = g.tr * IK.eul(0, lerpf(26.0, -8.0, w), 0)
+			g.ne = g.ne * IK.eul(0, lerpf(-22.0, 6.0, w), 0)
+			g.hp += v(0, lerpf(1.6, -0.7, w), lerpf(1.2, -0.5, w))
+			if t < c.dur - c.get("still", 0.1):
+				g.r += v(sin(time * 61.0), cos(time * 67.0), 0) * 0.16 * w
+			o.wl = f[0]
+			o.wr = f[1]
+			o.blend = 0.20
 		"chant", "invoke":      # 詠唱：杖（或武器）立在身前，左手在空中畫；大型的雙手高舉
 			var big: bool = c.pose == "invoke"
 			var up := smoothstep(0.0, 0.35, t)

@@ -21,7 +21,9 @@ var _rings: Array = []           ## 震波圈
 var _ri := 0
 var _after: Array = []           ## 殘影
 var _amb := 0.0
+const SILVER := Vector3(0.52, 0.55, 0.61)
 var _cool := 0.0
+var _tone := SILVER              ## 星芒與刀痕改成什麼顏色（_cool 是 1 時）
 var _torches: Array = []
 var _stars := [ModelLib.tex("star0"), ModelLib.tex("star1"), ModelLib.tex("star2")]
 
@@ -69,8 +71,9 @@ func _init() -> void:
 		_torches.append(Vector3(q[0], q[1], q[2]))
 
 ## 命中瞬間的星芒與刀痕
-func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false) -> void:      ## cool：次元斬用的銀白色
-	_cool = 1.0 if cool else 0.0
+func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false, el: String = "") -> void:      ## cool：次元斬用的銀白色；el 是 moon 時用月光的藍
+	_cool = 1.0 if cool or el == "moon" else 0.0
+	_tone = Vector3(0.34, 0.52, 0.95) if el == "moon" else SILVER
 	_bi += 1
 	_fire(_bi % 6, p, 2.6 if heavy else 1.7, randf() * TAU)
 	if slash:
@@ -81,12 +84,14 @@ func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false) -> void:  
 ## 刀鐔的一點寒光
 func gleam(p: Vector3) -> void:
 	_cool = 1.0
+	_tone = SILVER
 	_bi += 1
 	_fire(_bi % 6, p, 0.9, 0.4)
 
 func _fire(i: int, p: Vector3, s: float, r: float) -> void:
 	var o: Dictionary = _bursts[i]
 	o.m.set_shader_parameter("cool", _cool)
+	o.m.set_shader_parameter("tone", _tone)
 	o.t = 0.0
 	o.p = p
 	o.s = s

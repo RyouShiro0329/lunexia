@@ -115,6 +115,13 @@ const ARTS := {
 		{"pose": "stake", "go": 0.02, "dur": 1.2, "cancel": 0.95, "gloom": 0.5, "inv": [0.0, 1.0], "ev": [[0.15, "glow", {"n": 16, "v": 3.0, "el": "fire"}], [0.35, "glow", {"n": 20, "v": 4.0, "el": "fire"}],
 			[0.55, "burst", {"r": 5.0, "dmg": 240, "stun": 2.6, "lift": 7.0, "skull": 1.4, "heavy": true, "el": "gold", "x3": {"r": 7.5}}], [0.55, "spike", {"shape": "ring", "out": true, "n": 8, "r": 2.8, "gap": 0.0, "size": 1.2, "T": 0.6, "show": true, "el": "earth"}], [0.55, "sfx", ["iai_break", 0.8]], [0.55, "shake", {"k": 1.3}]]}]},
 	# ---------- 魔劍士・月 ----------
+	"m-half": {"cd": 6.5, "mp": 14, "tag": "wave moon", "t3": "月牙會飛回來，再割一次", "seq": [
+		{"pose": "charge", "of": "moon", "still": 0.09, "aim": "foe", "track": true, "dur": 0.50, "armor": true, "gloom": 0.5, "glow": "moon", "cam": [1.02, -0.05, -1.2, -4.0, 7.0], "tick": [0.04, "gather", {"n": 3, "el": "moon"}], "ev": [
+			[0.0, "sfx", ["iai_charge", 1.0, -3.0]], [0.40, "gleam"]]},
+		{"anim": "moon", "dur": 1.1, "a0": 0.09, "a1": 0.19, "dmg": 50, "reach": 3.8, "arc": 2.3, "lunge": 8.0, "heavy": true, "knock": 6.0, "armor": true, "cancel": 0.58, "glow": "moon", "gloom": 0.35, "cam": [1.5, 0.09, 1.7, 9.0, 18.0], "ev": [
+			[0.03, "sweep", {"r": 3.3, "roll": 0.20}], [0.03, "sfx", ["iai_go", 0.75, 0.0]], [0.03, "sfx", ["swing", 0.45, 3.0]],
+			[0.06, "wave", {"dmg": 90, "size": 4.6, "v": 17.0, "life": 0.72, "roll": 0.14, "heavy": true, "knock": 9.0, "el": "moon", "x3": {"back": true}}], [0.03, "flash", {"k": 0.2}], [0.06, "flash", {"k": 0.0, "dark": 0.88, "hold": 0.05}], [0.06, "shake", {"k": 0.85}], [0.06, "sfx", ["crash", 0.75, -4.0]],
+			[0.06, "gust", {"k": 1.0, "n": 16}], [0.08, "scar", {"arc": [[3.0, 1.05, 0.20], [4.9, 0.72, 0.13], [7.0, 0.46, 0.08]]}], [0.06, "dust", {"n": 12, "f": 1.6}]]}]},
 	"m-claw": {"cd": 6.0, "mp": 15, "tag": "wave moon", "t3": "再多兩道", "seq": [
 		{"anim": "hv", "dur": 0.72, "a0": 0.28, "a1": 0.42, "dmg": 24, "reach": 2.6, "arc": 0.9, "lunge": 2.0, "glow": "moon", "ev": [
 			[0.33, "wave", {"dmg": 30, "size": 1.35, "v": 17.0, "life": 0.6, "n": 3, "fan": 0.28, "roll": 1.35, "el": "moon", "x3": {"n": 5, "fan": 0.24}, "xx": {"n": 7, "fan": 0.22}}]]}]},

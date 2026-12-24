@@ -211,6 +211,10 @@ func perk(_key: String, _tag: String = "") -> float:
 	return 0.0
 
 ## 藏起來了，敵人看不到
+## 這個動作要怎麼運鏡：[注視高度, 仰角偏移, 距離偏移, 視角偏移, 快慢]，空的就照平常
+func cine() -> Array:
+	return []
+
 func hidden() -> bool:
 	return false
 

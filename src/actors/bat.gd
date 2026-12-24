@@ -223,7 +223,7 @@ func impact(info: Dictionary) -> void:
 		world.add_shake(0.12)
 	var shaft: bool = info.get("proj", "") == "arrow"
 	Sfx.at("arrow_hit" if shaft else "cut", at(), 1.2, 6.0 if shaft else 0.0)
-	world.fx.impact(at(), false, not info.get("ranged", false), info.get("rift", false))
+	world.fx.impact(at(), false, not info.get("ranged", false), info.get("rift", false), info.get("el", ""))
 	world.fx.blood(at(), 5, d)
 	push += d * 6.0
 	rig.kick(0, Vector3(-9, d.x * 10.0, 14.0 * orbit))

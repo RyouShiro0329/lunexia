@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -51,8 +51,30 @@ static func run(p: Hero, what: String, a) -> void:
 			leap(p, o)
 		"slash":
 			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
+		"sweep":     # 全身橫掃的大圈刀光
+			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d, o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
+		"gather":    # 四周的光點往劍身收
+			var x: Transform3D = p.blade()
+			for i in o.get("n", 3):
+				var c := x * Vector3(0, 0, randf_range(0.3, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)))
+				var v := Vector3(randf_range(-1, 1), randf_range(-0.25, 0.9), randf_range(-1, 1)).normalized() * randf_range(1.4, 2.8)
+				var T := randf_range(0.22, 0.36)
+				w.fx.add(c + v, -v / T, randf_range(0.04, 0.10), T, col[0].lerp(col[1], randf()), 0.0, 0.0, 0.0, false)
+		"flash":     # 出手那一瞬間：白閃一下，四周跟著全暗，只剩劍氣是亮的
+			w.rift.flash = maxf(w.rift.flash, o.get("k", 0.3))
+			w.fxs.gloom = maxf(w.fxs.gloom, o.get("dark", 0.0))
+			w.hitstop(o.get("hold", 0.0))
+		"scar":
+			w.fxs.scar(p.pos + d * o.get("f", 0.0), d, o)
+		"gust":      # 風壓掃過草地
+			w.fxs.gust(p.pos, d, o.get("k", 1.0), o.get("w", PI))
+			for i in o.get("n", 8):
+				var out := d.rotated(randf_range(-1.0, 1.0) * minf(o.get("w", PI), PI))
+				var q: Vector2 = p.pos + out * randf_range(1.0, 3.5)
+				var v := out * randf_range(4.0, 9.0)
+				w.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + 0.15, q.y), Vector3(v.x, randf_range(1.0, 4.0), v.y), randf_range(0.05, 0.12), randf_range(0.5, 1.0), Fx.LEAF, -5.0, 1.2)
 		"gleam":
-			w.fx.gleam(p.hilt() if p.weapon_id() == "dao" else g + f3 * 0.6 + Vector3(0, 1.1, 0))
+			w.fx.gleam(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)) if p.cur.get("pose", "") == "charge" else p.hilt() if p.weapon_id() == "dao" else g + f3 * 0.6 + Vector3(0, 1.1, 0))
 		"mark":
 			p._mark = g
 		"trace":
