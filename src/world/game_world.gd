@@ -137,6 +137,7 @@ func settle() -> void:
 	hazards.clear()
 	projectiles.clear()
 	fxs.clear()
+	fx.flare.clear()
 	combo.clear()
 	rift.clear()
 	shake = 0.0
@@ -594,7 +595,7 @@ func step(dt: float) -> void:
 	combo.step(dt)
 	if _hold > 0.0:
 		_hold -= dt
-		fx.step_bursts(dt * 0.35)      # 頓格時特效仍慢慢走
+		fx.flare.step(dt * 0.35)      # 頓格時特效仍慢慢走
 		return
 	if _slow > 0.0:
 		_slow -= dt

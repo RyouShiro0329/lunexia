@@ -514,6 +514,7 @@ func _cases() -> void:
 	_case_words()
 	_case_things()
 	_case_basics()
+	_case_tint()
 	_case_moon()
 	_case_half()
 	_case_claw()
@@ -1590,6 +1591,35 @@ func only(id: String, lv: int, on: Dictionary, alt: int = -1) -> void:
 	main.player.st = main.player.profile.max_st()
 
 ## 通用頁的四種動作：學了才有，沒學照舊
+## 刀光的顏色：刀是銀白，其他武器是月色的藍；附了屬性就用屬性的顏色，特效擦得乾淨
+func _case_tint() -> void:
+	var p = main.player
+	for w in ["dao", "sword", "greatsword", "spear", "dagger"]:
+		use(w, Arts.W[w].order.filter(func(k): return Arts.node(w, k).kind == "a")[0], 1)
+		go()
+		tick(4)
+		for e in main.world.enemies:
+			e.pos = p.pos + Vector2(0, 1.6)
+		p.input.attack = true
+		tick(2)
+		p.input.attack = false
+		var most := 0
+		for k in 20:
+			tick()
+			most = maxi(most, p.trail._p.size())
+		ok(most > 1, "%s揮砍沒有刀光" % w)
+		ok(p.trail.color() == (Flare.SILVER if w == "dao" else Reap.GLOW), "%s的刀光顏色不對" % w)
+		p._tint("fire")
+		ok(p.trail.color() == ArtFx.EL.fire[0], "%s附了火，刀光卻沒變色" % w)
+		p._tint("")
+	var f: Flare = main.world.fx.flare
+	main.world.fx.impact(p.ground(), true, true)
+	f.explode(p.ground(), 2.0)
+	f.step(0.01)
+	ok(f._am.get_surface_count() == 1, "命中與爆炸沒有畫出來")
+	main.world.settle()
+	ok(f._am.get_surface_count() == 0, "回標題時命中特效還留在畫面上")
+
 func _case_basics() -> void:
 	var p = main.player
 	var i: PlayerInput = p.input
@@ -2251,7 +2281,7 @@ func _case_moon() -> void:
 	var f: ArtFx = w.fxs
 	w.sandbox.god = true
 	# 只放一道劍氣，敵人排成一直線，回傳每一隻吃了多少
-	var line := func(on: Dictionary, h: Dictionary, far: Array, kind: String = "boar") -> Array:
+	var line := func(on: Dictionary, h: Dictionary, far: Array, kind: String = "boar", dice: int = 5) -> Array:
 		only("m-half", 1, on)
 		f.clear()
 		for e in w.enemies:
@@ -2264,7 +2294,7 @@ func _case_moon() -> void:
 		for d in far:
 			l.append(w.add_enemy(w.make_enemy(kind, p.pos + p.dir * d, 0)))
 		var hp := l.map(func(e): return e.hp)
-		seed(5)
+		seed(dice)
 		ArtEvents.run(p, "wave", h)
 		for i in 60:
 			f.step(1.0 / 30.0)
@@ -2280,8 +2310,12 @@ func _case_moon() -> void:
 	var far1: Array = line.call({}, plain, [14.5])
 	var far2: Array = line.call({"m-long": 5}, plain, [14.5])
 	ok(far1[0] <= 0.0 and far2[0] > 0.0, "長鋒：十四公尺半外原本 %s、學滿 %s" % [far1, far2])
-	var echo: Array = line.call({"m-apex": 1}, plain, [4.0])
-	ok(absf(echo[0] / base[0] - 1.4) < 0.08, "月牙極意：原本 %s，加上影子 %s，應該是 1.4 倍" % [base[0], echo[0]])
+	var one := 0.0      # 每一下傷害有正負 8% 的隨機，只比一次會誤報，取 12 次的平均
+	var echo := 0.0
+	for k in 12:
+		one += line.call({}, plain, [4.0], "boar", k)[0] / 12.0
+		echo += line.call({"m-apex": 1}, plain, [4.0], "boar", k)[0] / 12.0
+	ok(absf(echo / one - 1.4) < 0.08, "月牙極意：原本 %.1f，加上影子 %.1f，應該是 1.4 倍" % [one, echo])
 	p.mp = 0.0
 	var mp0 := []
 	for k in [0, 5]:
