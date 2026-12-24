@@ -29,7 +29,7 @@ class_name Arts
 ##   scar 地上的切口或爪痕（crack 沿著外圈多裂幾道）、gust 風壓掃過草地、bloom 一圈月牙往外綻開（以上都只是畫面）；shade 影子留在原地，慢一拍炸開，會傷人
 ## 原地的大範圍斬擊 reap：欄位見 src/combat/reap.gd。揮砍的動作不寫 dmg 就只有姿勢，傷害由事件算
 ## 貼著地面往前刨的爪痕 rake：欄位見 src/combat/rake.gd
-## 揮著劍打轉的旋風 gyre：欄位見 src/combat/gyre.gd。動作的姿勢也叫 gyre，turns 是在 dur 秒內轉幾圈
+## 重劍砸地 rubble：拉近、犁地、砸裂地面、炸開的光，欄位見 src/combat/rubble.gd。動作寫 ease（大於 1）就是起步慢、愈揮愈快
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、
 ##   high 打得到天上、gap 隔幾秒再割一次。放出去就不折返；會回到手上的只有丟出去的短劍與盾（shot 的 back）
 ## 命中欄位：dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、

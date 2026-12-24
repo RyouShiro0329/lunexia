@@ -60,10 +60,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.reaps.add(p, p.ctx, p.widen(o))
 		"rake":      # 貼著地面往前刨的爪痕
 			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
-		"try":      # 試作：月輪的新做法
-			w.fxs.tries.add(p, p.ctx, p.widen(o) if o.has("r") else o)
-		"gyre":      # 揮著劍打轉的旋風
-			w.fxs.gyres.add(p, p.ctx, p.widen(o))
+		"rubble":      # 重劍砸地
+			w.fxs.rubble.add(p, p.ctx, p.widen(o) if o.has("r") else o)
 		"sweep":     # 全身橫掃的大圈刀光
 			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
 		"bloom":     # 一圈月牙往外綻開

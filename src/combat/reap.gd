@@ -3,7 +3,7 @@ extends RefCounted
 ## 原地的大範圍斬擊：一刀甩過去，光從身後捲出來、橫掃眼前一大片，不會往前飛。斬過的地方再炸起一整排光刃。
 ## 光掃到誰就打誰，所以整排敵人是一個接一個被斬開的。
 ## 參數：r 多遠、w 左右各張開幾弧度、T 幾秒掃完、hang 光在原地留多久、roll 斜幾弧度、turn 1 從右往左／-1 從左往右、high 上下打得到多高、
-##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、ease 大於 1 是愈掃愈快（要和動作的 ease 一樣）、
+##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、ease 大於 1 是愈掃愈快（要和動作的 ease 一樣）、near 右邊那條貼身路線的招，月牙極意不加影子、
 ##   wall 沿著斬痕一根接一根炸起來的光刃 {T 斬完幾秒開始, run 幾秒炸完一排, stay 每根站多久, tall 看起來多高, high 打得到多高（沒寫就和斬擊一樣）, 其他是命中欄位}
 
 const RIM := 0.05                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
@@ -22,7 +22,7 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 	var g: Vector3 = by.ground()
 	var o := {"by": by, "c": c, "h": h, "p": Vector2(g.x, g.z), "y": g.y, "d": by.dir, "t": 0.0, "u": 0.0, "hit": [], "end": false, "broke": false, "up": [], "beat": 0, "n": by.serial, "a0": by.cur.get("a0", 0.0), "geo": {}}
 	l.append(o)
-	if by.apex() & 1 == 1:      # 月牙極意：慢半拍再斬一次
+	if by.apex() & 1 == 1 and not h.get("near", false):      # 月牙極意：慢半拍再斬一次
 		var q := h.duplicate()
 		for k in ["wall", "knock", "stun", "stop"]:
 			q.erase(k)
@@ -257,10 +257,12 @@ func _sweep(o: Dictionary, col: Color, late: float, hang: float, a: float, at: C
 			g.append(at.call(_angle(o, x), x))
 		if gone < 1.0:
 			l.append([x, gone, g[i]])
+	var cam := Vector2(fx.gm.cam.z.x, fx.gm.cam.z.z).normalized() if h.get("full", false) else Vector2.ZERO
 	for i in l.size():
 		var x: float = l[i][0]
 		var w: Array = l[i][2]
-		fx.sm.rung(w[0], w[1], x + o.d.x * 7.0 + late * 90.0, Vector2(maxf(0.0, l[i][1] - 0.45) / 0.55, minf(x1 - x, x - l[0][0]) / 0.75), Color(col, a), i > 0)
+		var near: float = maxf(0.0, Vector2(w[1].x - o.p.x, w[1].z - o.p.y).normalized().dot(cam))      # 掄滿一圈時，靠鏡頭那一側淡一點，才不會糊成一片白
+		fx.sm.rung(w[0], w[1], x + o.d.x * 7.0 + late * 90.0, Vector2(maxf(0.0, l[i][1] - 0.45) / 0.55, minf(x1 - x, x - l[0][0]) / 0.75), Color(col, a * (1.0 - 0.55 * near)), i > 0)
 
 ## 刀風把腳邊的氣焰也帶著捲出去：貼著地面、慢半拍跟在刀後面
 func _eddy(o: Dictionary, b: Array) -> void:

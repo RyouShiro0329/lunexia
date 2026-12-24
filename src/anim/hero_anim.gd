@@ -318,8 +318,6 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			_edge(g, k)
 		else:
 			_left(g, style, p)
-			if a.has("grip"):      # 左手握在右手後面多遠
-				g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * a.grip * U
 	if a.get("left", false):
 		Swings.mirror(g)
 		if free:

@@ -1096,7 +1096,7 @@ func hone(o: Dictionary, c: Dictionary = ctx) -> Dictionary:
 	var far := 1.0 + perk("range") / 100.0
 	return o.merged({"life": o.life * far, "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
 
-## 原地的大範圍斬擊與旋風不會飛，所以照範圍放大
+## 原地的大範圍斬擊與砸地不會飛，所以照範圍放大
 func widen(o: Dictionary) -> Dictionary:
 	return o if remote else o.merged({"r": o.r * (1.0 + (perk("wide") + perk("wsize")) / 100.0)}, true)
 

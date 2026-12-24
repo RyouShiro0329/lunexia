@@ -1,18 +1,16 @@
-class_name Wheel3
+class_name Rubble
 extends RefCounted
-## 試作：月輪的新做法，錄給主人挑（2026-12-24）。挑完只留一種，併進 gyre.gd，這個檔案就刪掉。
-## 共同的規則：人不連續轉圈、敵人不繞圈、不飄上天。
-## 主人要的是雙手劍的重量感：劍起步慢、收不住、砸進土裡，地面要跟著壞掉。
-##   tug    一把將敵人往面前拉一步 {r 多遠拉得到, m 拉幾公尺, f 拉到前方多遠, side 順著劍的方向再帶多遠}
+## 重劍砸地：劍尖犁過草地、砸進土裡、把地面砸裂，還有砸下去往外炸開的光。給雙手劍有重量的招式用（主人 2026-12-24：招式要有雙手劍的重量感）。
+## 規則：劍起步慢、收不住、砸進土裡，地面要跟著壞掉。人不連續轉圈、敵人不繞圈、不慢慢飄上天。
+## 事件都叫 rubble，用 k 分種類：
+##   tug    一把將敵人往面前拉一步 {r 多遠拉得到, m 拉幾公尺, f 拉到前方多遠, side 順著劍的方向再帶多遠}。頭目太重拉不動，別人房間裡的由房主拉
 ##   plow   接下來 T 秒，劍尖碰到地面就犁出一道溝、翻起土塊
-##   bite   劍尖砸進土裡：裂痕、土塊、塵土 {w 多重, n 幾塊石頭}
-##   crater 整把劍砸進地面：大片裂痕、石板立起來 {f 往前, s 往左, w 多重, n 幾塊石頭, ring 石頭多遠；有 dmg 就打到 r 公尺內的敵人}
-##   boom   一圈光往外炸開 {r, 其他是命中欄位}
-##   moon   月光圈一圈一圈往插在地上的劍收，掃到誰就拖誰 {T 幾秒, n 幾圈, r, wait 收完再等幾秒, last 最後炸開的命中欄位}
+##   bite   劍尖砸進土裡：裂痕、土塊、塵土 {w 多重, n 幾塊石頭；有 dmg 就炸到 r 公尺內的敵人}
+##   crater 整把劍砸進地面：大片裂痕、石板立起來 {f 往前, s 往左, w 多重, n 幾塊石頭, ring 石頭多遠}
+##   boom   一圈光往外炸開 {r, blaze 火光多高, wait 幾秒後才炸, high 上下打得到多高, 其他是命中欄位}
+##   park   一輪月刃留在原地自己轉 {T 轉幾秒, n 割幾下, r, last 收尾炸開的 boom 欄位, 其他是命中欄位}，出招的人可以走開
 
 const HIGH := 0.95
-const SHUT := 0.52               ## 一圈月光幾秒收完
-const HOLD := 0.95               ## 拉到離身體多近就停
 const TIP := 1.5                 ## 劍身多長
 const SOIL := [Color("5b4330"), Color("443122"), Color("7a6248")]
 const FADE := 0.55
@@ -31,7 +29,7 @@ func clear() -> void:
 	plows.clear()
 
 func add(by, c: Dictionary, h: Dictionary) -> void:
-	var o := {"by": by, "c": c, "h": h, "k": h.k, "t": 0.0, "p": by.pos, "y": by.y, "d": by.dir, "yaw": atan2(by.dir.x, by.dir.y), "beat": 0, "cuts": [], "rings": [], "done": false, "gone": 0.0, "slope": Vector2.ZERO, "met": []}
+	var o := {"by": by, "c": c, "h": h, "k": h.k, "t": 0.0, "p": by.pos, "y": by.y, "d": by.dir, "yaw": atan2(by.dir.x, by.dir.y), "beat": 0, "hit": 0, "done": false, "gone": 0.0, "slope": Vector2.ZERO}
 	for i in 2:
 		var d := Vector2(1.5, 0) if i == 0 else Vector2(0, 1.5)
 		o.slope[i] = clampf((Forest.height(o.p.x + d.x, o.p.y + d.y) - Forest.height(o.p.x - d.x, o.p.y - d.y)) / 3.0, -0.5, 0.5)
@@ -40,18 +38,15 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 		return
 	if h.k == "bite":
 		var x: Vector3 = by.blade() * Vector3(0, 0, TIP - 0.15)
+		if h.has("dmg"):
+			o.p = Vector2(x.x, x.z)
+			for e in _near(o, h.r):
+				var v: Vector2 = e.pos - o.p
+				_hit(o, e, h.merged({"gash": Vector3(0, 1, 0)}), v.normalized() if v.length() > 0.05 else o.d, true)
 		_break(by, Vector2(x.x, x.z), h.get("w", 1.0), h.get("n", 0), 0.34)
 		return
 	if h.k == "crater":
-		for e in fx.world.enemies:
-			if h.has("dmg") and e.alive() and e.pos.distance_to(by.pos) - e.radius < h.r and absf(e.y - by.y) < 1.8:
-				by.hurt(e, h.merged({"gash": Vector3(0, 1, 0)}), (e.pos - by.pos).normalized(), c)
 		_break(by, by.pos + by.dir * h.get("f", 0.0) + Vector2(by.dir.y, -by.dir.x) * h.get("s", 0.0), h.get("w", 2.0), h.get("n", 7), h.get("ring", 1.0))
-		return
-	if h.k == "boom":
-		o.done = true
-		l.append(o)
-		_blast(o, h)
 		return
 	if h.k == "tug":
 		var to: Vector2 = by.pos + by.dir * h.get("f", 1.8)
@@ -87,22 +82,24 @@ func step(dt: float) -> void:
 		if o.gone > FADE + 0.35:
 			l.remove_at(i)
 			continue
-		if o.k == "boom":
+		if o.k == "park":
+			_park(o, dt)
+			continue
+		if not o.done and o.t >= o.h.get("wait", 0.0):
+			o.done = true
+			_blast(o, o.h)
+		if o.done:
 			_bloom(o, o.h.r, Reap.GLOW)
-		else:
-			_moon(o, dt)
 
 func _near(o: Dictionary, r: float) -> Array:
-	return fx.world.enemies.filter(func(e): return e.alive() and e.pos.distance_to(o.p) - e.radius <= r and absf(e.y + e.hover + e.height * 0.5 - o.y - HIGH) <= 1.8 + e.height * 0.3 and not fx.reaps._walled(o, e.pos))
+	return fx.world.enemies.filter(func(e): return e.alive() and e.pos.distance_to(o.p) - e.radius <= r and absf(e.y + e.hover + e.height * 0.5 - o.y - HIGH) <= o.h.get("high", 1.8) + e.height * 0.3 and not fx.reaps._walled(o, e.pos))
 
-func _pull(o: Dictionary, e, k: float, T: float) -> void:
-	if e.boss or e.ghost:
-		return
-	var v: Vector2 = o.p - e.pos
-	pulls.append({"e": e, "v": v.normalized() * minf(k, maxf(0.0, v.length() - HOLD - e.radius)), "t": 0.0, "T": T})
-
+## soft：連續的小傷害，不頓格也不晃。穿月：同一下打中愈多隻愈痛
 func _hit(o: Dictionary, e, h: Dictionary, d: Vector2, soft: bool) -> void:
-	o.by.hurt(e, h, d, o.c, e.pos.distance_to(o.by.pos) - e.radius > o.h.r + 0.5, soft)
+	var by = o.by
+	o.hit += 1
+	var more: float = 0.0 if by.remote else by.perk("pierce") * mini(o.hit - 1, 3 + int(by.perk("piercen")))
+	by.hurt(e, h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), d, o.c, e.pos.distance_to(by.pos) - e.radius > o.h.r + 0.5, soft)
 
 # ---------- 地面 ----------
 ## 劍尖拖過地面：犁出一道溝，土塊往劍走的方向翻起來
@@ -143,7 +140,7 @@ func _clod(p: Vector3, v: Vector3, s: float) -> void:
 func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
 	var g := Forest.ground(c.x, c.y)
 	var cr: Array = []
-	var m := 4 + roundi(2.5 * k)
+	var m := 4 + roundi(1.6 * k)
 	for i in roundi(7.0 * k):      # 中間整片土翻開，愈外面愈碎
 		var f := sqrt(randf())
 		var s := Vector2.from_angle(randf() * TAU) * f * 0.42 * k
@@ -153,8 +150,10 @@ func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
 		var q := c
 		var a := g + Vector3(0, 0.05, 0)
 		var far := 4 + roundi(k)
-		for j in far:
-			way = way.rotated(randf_range(-0.9, 0.9))
+		var bend := randf_range(0.35, 0.6) * (1.0 if randf() < 0.5 else -1.0)
+		way = way.rotated(-bend * 0.5)
+		for j in far:      # 左一折、右一折地往外裂；隨便亂彎會像樹根
+			way = way.rotated(bend * (1.0 if j % 2 == 0 else -1.0))
 			q += way * randf_range(0.10, 0.24) * (0.6 + 0.4 * k)
 			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if absf(b.y - a.y) > 0.6:
@@ -177,20 +176,11 @@ func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
 	by.snd("stomp", 0.55, 2.0)
 	by.quake(minf(1.2, 0.55 * k))
 
-## 四周的碎光、草屑直直往中心收
-func _draw_in(o: Dictionary, r: float, dt: float, n: float) -> void:
-	var m := n * dt
-	while m > 0.0 and (m >= 1.0 or randf() < m):
-		m -= 1.0
-		var a := randf() * TAU
-		var d := Vector2(sin(a), cos(a))
-		var v := -d * randf_range(6.0, 11.0)
-		fx.world.fx.add(_at(o, d * r * randf_range(0.9, 1.25), randf_range(0.1, 1.2)), Vector3(v.x, randf_range(0.0, 0.8), v.y), randf_range(0.04, 0.10), randf_range(0.20, 0.34), ArtFx.el(o.h)[1] if randf() < 0.5 else Fx.LEAF, 0.0, 0.3)
-
 ## 炸開：圈子裡的全部往外震
 func _blast(o: Dictionary, h: Dictionary) -> void:
 	var by = o.by
-	var got := _near(o, o.h.r * 1.08)
+	o.hit = 0
+	var got := _near(o, h.r * 1.08)
 	for e in got:
 		var v: Vector2 = e.pos - o.p
 		_hit(o, e, h.merged({"gash": Vector3(v.x, 0.6, v.y).normalized()}), v.normalized() if v.length() > 0.05 else o.d, false)
@@ -208,7 +198,7 @@ func _blast(o: Dictionary, h: Dictionary) -> void:
 ## 炸開的光：一圈寬氣流往外推，後面跟著一圈往外倒的爆焰
 func _bloom(o: Dictionary, r: float, col: Color) -> void:
 	var cam := Vector2(fx.gm.cam.z.x, fx.gm.cam.z.z).normalized()
-	var t: float = o.gone
+	var t: float = o.gone + (0.07 if o.h.has("wait") else 0.04)      # 打中的那一下會頓住，光要先撐開一點，才不會定格成一顆小球
 	var out := 1.0 - pow(1.0 - minf(t / 0.16, 1.0), 2.6)
 	var old := clampf((t - 0.10) / 0.40, 0.0, 1.0)
 	if old < 1.0:
@@ -227,93 +217,42 @@ func _bloom(o: Dictionary, r: float, col: Color) -> void:
 		var tall: float = o.h.get("blaze", 3.0) * lerpf(1.0, 0.32, smoothstep(-0.3, 0.8, d.dot(cam)))
 		fx.bm.rung(g, g + Vector3(d.x * 0.75, 1.0, d.y * 0.75) * tall, i * 0.45, Vector2(t - 0.02, 0.22), Color(col, 1.0), i > 0)
 
-# ---------- 第二種：插劍引月 ----------
-func _moon(o: Dictionary, dt: float) -> void:
+## 留在原地的月輪：貼著地的一輪光，自己轉，走進去就被割。敵人不會被它帶著繞
+func _park(o: Dictionary, dt: float) -> void:
 	var h: Dictionary = o.h
-	var by = o.by
-	var col: Color = Reap.GLOW
-	while o.beat < h.n and o.t >= h.T * o.beat / h.n:
+	while o.beat < h.n and o.t >= h.T * (o.beat + 0.5) / h.n:
 		o.beat += 1
-		o.rings.append({"t": 0.0, "hit": []})
-		by.snd("iai_go", 0.7 + 0.12 * o.beat, -4.0)
-	for q in o.rings:
-		var was: float = _close(q.t, h.r)
-		q.t += dt
-		var now: float = _close(q.t, h.r)
-		if was > 0.76 and now <= 0.76:
-			by.snd("thud", 0.45, 4.0)
-			by.snd("crash", 0.45, -3.0)
-			by.quake(0.55)
-			by.body.sqv -= 1.7
-			fx.world.fx.dust(o.p.x, o.p.y, 10, 0.6)
-			for i in 12:
-				var d := Vector2.from_angle(randf() * TAU)
-				_clod(_at(o, d * 0.8, 0.0), Vector3(d.x * 1.4, randf_range(2.0, 4.4), d.y * 1.4), randf_range(0.06, 0.14))
-		if q.t > SHUT + 0.2:
-			continue
-		if now > 0.8:      # 圈子推著草和土往中間擠
-			for i in 3:
-				var d := Vector2.from_angle(randf() * TAU)
-				_clod(_at(o, d * now, 0.0), Vector3(-d.x * 3.0, randf_range(1.0, 2.6), -d.y * 3.0), randf_range(0.05, 0.12))
-		for e in _near(o, was):      # 圈子收到誰那裡，就把誰一起往劍那邊拖
-			var far: float = e.pos.distance_to(o.p)
-			if far < now - 0.3:
-				continue
-			if not e.boss and not e.ghost and now < was and far > HOLD + e.radius:
-				fx._drag(e, e.pos + (o.p - e.pos).normalized() * minf(minf(was - now, dt * 7.5), far - HOLD - e.radius))
-				if randf() < 0.4:
-					fx.world.fx.dust(e.pos.x, e.pos.y, 1, 0.4)
-			if not q.hit.has(e) and far + e.radius >= now:
-				q.hit.append(e)
-				var a := randf() * TAU
-				_hit(o, e, h, (o.p - e.pos).normalized() * 0.2, true)
-				fx.gash(e.at() + Vector3(0, e.height * 0.55, 0), Vector3(sin(a), 0.2, cos(a)), e.radius + 0.6, ArtFx.el(h)[0])
-		_halo(o, q, col)
-	if not o.done:
-		_draw_in(o, h.r, dt, 40.0)
-		if o.t >= h.T + h.get("wait", 0.0):
-			o.done = true
-			by.snd("iai_break", 0.7, 0.0)
-			_blast(o, h.last)
-	else:
-		_pillar(o, col)
-
-func _close(t: float, r: float) -> float:
-	return lerpf(r, 0.75, pow(clampf(t / SHUT, 0.0, 1.0), 2.3))
-
-## 往內收的月光圈：貼著地的一整圈，愈收愈亮、愈高
-func _halo(o: Dictionary, q: Dictionary, col: Color) -> void:
+		o.by.snd("swing", 0.80 + 0.04 * o.beat, -5.0)
+		for e in _near(o, h.r):
+			var v: Vector2 = e.pos - o.p
+			var along := (Vector2(v.y, -v.x) if v.length() > 0.05 else o.d as Vector2).normalized()
+			_hit(o, e, h, along * 0.2, true)
+			fx.gash(e.at() + Vector3(0, e.height * 0.45, 0), Vector3(along.x, 0.15, along.y), e.radius + 0.5, ArtFx.el(h)[0])
+	if o.t >= h.T and not o.done:
+		o.done = true
+		if h.has("last"):
+			o.h = h.merged(h.last, true)
+			_blast(o, o.h)
+	var on := smoothstep(0.0, 0.18, o.t)
+	if o.done:
+		if o.h.has("last"):
+			_bloom(o, o.h.r, Reap.GLOW)
+		on *= 1.0 - clampf(o.gone / 0.35, 0.0, 1.0)
+	if on <= 0.0:
+		return
 	var cam := Vector2(fx.gm.cam.z.x, fx.gm.cam.z.z).normalized()
-	var r := _close(q.t, o.h.r)
-	var on := smoothstep(0.0, 0.08, q.t)
-	var old := clampf((q.t - SHUT + 0.02) / 0.2, 0.0, 1.0)
-	var up := lerpf(0.5, 1.7, clampf(q.t / SHUT, 0.0, 1.0))
-	for i in 53:      # 多繞一小段、頭尾收細疊在一起，才看不出接縫
-		var s := i / 52.0
-		var a: float = o.yaw + PI * 0.6 + s * (TAU + 0.7)
-		var d := Vector2(sin(a), cos(a))
-		var back := d.dot(cam)
-		fx.sm.rung(_at(o, d * (r + 1.5), 0.10), _at(o, d * r, 0.14 + up * (1.0 - 0.55 * maxf(0.0, back))), a * 2.0 + 13.0, Vector2(maxf(old, 0.12), minf(1.4, minf(s, 1.0 - s) * 14.0)), Color(col, on * (1.0 - 0.4 * maxf(0.0, back))), i > 0)
-
-## 拔劍往上一斬：月光從劍插過的地方直衝上去
-func _pillar(o: Dictionary, col: Color) -> void:
-	var t: float = o.gone
-	var f := Vector2(o.d.x, o.d.y)
-	var c := f * 1.1
-	var up := 1.0 - pow(1.0 - minf(t / 0.14, 1.0), 2.4)
-	var old := clampf((t - 0.16) / 0.42, 0.0, 1.0)
-	if old < 1.0:
-		var side := Vector3(fx.gm.cam.x.x, 0, fx.gm.cam.x.z).normalized()
-		for k in 5:      # 一束往上竄的光，中間最高
-			var x: float = [0.0, -0.45, 0.45, -1.0, 1.0][k]
-			var tall: float = [7.5, 6.0, 6.0, 4.0, 4.0][k] * up
-			var w: float = [1.30, 0.95, 0.95, 0.70, 0.70][k]
-			for i in 13:
-				var s := i / 12.0
-				var p := _at(o, c, tall * s) + side * (x * (1.0 - 0.35 * s) + 0.06 * sin(s * 9.0 + k * 2.0))
-				var v := side * w * pow(1.0 - s, 0.55) * (1.0 if x >= 0.0 else -1.0)
-				fx.sm.rung(p - v, p + v, s * 3.0 + k * 19.0 - t * 5.0, Vector2(old, minf(s * 6.0 + 0.6, (1.0 - s) * 4.0)), Color(col.lerp(Color.WHITE, 0.45 if k == 0 else 0.15), 1.0), i > 0)
-	_bloom(o, o.h.r * 0.85, col)
+	for ring in 2:      # 外圈一道寬的、內圈一道窄的，轉得不一樣快
+		var q: float = o.h.r * [1.0, 0.58][ring]
+		var turn: float = o.t * [-7.0, -10.5][ring] + ring * 2.4
+		for i in 41:
+			var s := i / 40.0
+			var a: float = o.yaw + turn + s * 5.2
+			var d := Vector2(sin(a), cos(a))
+			var back := maxf(0.0, d.dot(cam))
+			fx.sm.rung(_at(o, d * q * (0.66 - 0.06 * ring), 0.12), _at(o, d * q, 0.30 + 0.22 * ring), a * 1.8 + ring * 31.0, Vector2(0.10, minf(1.3, minf(s * 1.6, 1.0 - s) * 9.0)), Color(Reap.GLOW, on * (1.0 - 0.35 * back)), i > 0)
+	if randf() < 14.0 * dt:
+		var d := Vector2.from_angle(randf() * TAU)
+		_clod(_at(o, d * o.h.r * randf_range(0.5, 0.95), 0.0), Vector3(-d.y * 3.0, randf_range(1.0, 2.4), d.x * 3.0), randf_range(0.05, 0.11))
 
 func _at(o: Dictionary, v: Vector2, y: float) -> Vector3:
 	return Vector3(o.p.x + v.x, o.y + v.dot(o.slope) + y, o.p.y + v.y)

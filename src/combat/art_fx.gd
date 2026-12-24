@@ -29,8 +29,7 @@ var sm := BrushMesh.new(preload("res://shaders/slash.gdshader"), 9)       ## 斬
 var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從地面炸起來的爆焰（蓋在地上的斬痕上面）
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var rakes := Rake.new(self)      ## 貼著地面往前刨的爪痕
-var gyres := Gyre.new(self)      ## 揮著劍打轉的旋風
-var tries := Wheel3.new(self)    ## 試作：月輪的新做法
+var rubble := Rubble.new(self)   ## 重劍砸地：犁溝、裂痕、土塊、炸開的光
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -66,8 +65,7 @@ func clear() -> void:
 		_l[k].clear()
 	reaps.l.clear()
 	rakes.l.clear()
-	gyres.l.clear()
-	tries.clear()
+	rubble.clear()
 	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
@@ -483,8 +481,7 @@ func step(dt: float) -> void:
 				_free_rock(r)
 	reaps.step(dt)
 	rakes.step(dt)
-	gyres.step(dt)
-	tries.step(dt)
+	rubble.step(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)
@@ -1585,7 +1582,7 @@ func _marks() -> void:
 					continue
 				if not o.has("bare"):
 					gm.flat(q[0], q[1], q[2] * 1.7, Color(0.36, 0.29, 0.21), 0.8 * dark)      # 翻起來的土
-				gm.flat(q[0] + Vector3(0, 0.01, 0), q[1] + Vector3(0, 0.01, 0), q[2], Color(0.13, 0.10, 0.09), dark)
+				gm.flat(q[0] + Vector3(0, 0.01, 0), q[1] + Vector3(0, 0.01, 0), q[2], Color(0.20, 0.155, 0.11) if o.has("bare") else Color(0.13, 0.10, 0.09), dark)
 				if glow > 0.0:
 					gm.flat(q[0] + Vector3(0, 0.02, 0), q[1] + Vector3(0, 0.02, 0), q[2] * 0.62, o.el[1], 1.1 * glow)
 		elif o.k == "bloom":
