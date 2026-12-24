@@ -102,6 +102,7 @@ func step(dt: float) -> void:
 	clock += dt
 	_status = link.status()
 	if _status != "on":
+		_since = clock      # 還在等連線（或斷線重連）的時間不算當過房主，不然會搶走別人的
 		return
 	for m in link.poll():
 		var k: String = str(m[0])

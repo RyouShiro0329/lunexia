@@ -242,6 +242,51 @@ func _quest(add: Callable, tick: Callable) -> void:
 	check("換了房主還是能一起重來", l[1].w.quest.stage == 0 and l[2].w.quest.stage == 0 and l[1].p.profile.coin == 900, say.call())
 	for x in l:
 		x.n.leave()
+	for x in l:
+		x.n.leave()
+	_hosts(l, tick)
+
+## 等連線視窗等很久才進得來
+class Slow extends NetTransport:
+	var wait := 0
+	func status() -> String:
+		return "joining" if wait > 0 else super()
+
+## 不管怎麼進出，永遠剛好一個房主
+func _hosts(l: Array, tick: Callable) -> void:
+	var on := func() -> Array: return [0, 1, 2].filter(func(i): return l[i].n.code != "" and l[i].n.is_host())
+	var odd: Array = []
+	for gap in range(26, 35):      # 兩個人相差一秒左右都自認是房主，後進來的時鐘又比較慢
+		for i in 2:
+			l[i].n.link.skew = -600000.0 * i
+			l[i].n.join("7%03d" % gap)
+			tick.call(gap if i == 0 else 0)
+		for t in 5:      # 房主中途也不能換來換去
+			tick.call(30)
+			if t > 3 and on.call().size() != 1:
+				odd.append("%d 格 %s" % [gap, on.call()])
+		for i in 2:
+			l[i].n.leave()
+		tick.call(3)
+	check("兩個人差不多同時進房，最後只有一個房主", odd.is_empty(), "、".join(odd))
+	var slow := Slow.new()
+	slow.wait = 1
+	l[2].n.link = slow
+	l[0].n.join("8001")
+	tick.call(30)
+	l[1].n.join("8001")
+	tick.call(20)
+	l[2].n.join("8001")      # 丙一直卡在連線視窗，這時甲離開、乙接手
+	tick.call(100)
+	l[0].n.leave()
+	tick.call(60)
+	l[1].w.quest.stage = 2
+	slow.wait = 0
+	tick.call(40)
+	check("等很久才連上的人，不會搶走剛接手的房主", on.call() == [1] and l[1].w.quest.stage == 2 and l[2].w.quest.stage == 2, "房主 %s、階段 %d %d" % [on.call(), l[1].w.quest.stage, l[2].w.quest.stage])
+	for x in l:
+		x.n.leave()
+
 
 func _ready() -> void:
 	NetTransport.fake = true

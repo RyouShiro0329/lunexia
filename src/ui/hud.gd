@@ -254,18 +254,15 @@ func _draw_floats() -> void:
 			var w := UiPaint.width(f.s, z)
 			l.append([f, Rect2(pr[0].x + f.x * up * fs - w / 2, pr[0].y - up * 3.0 * fs - f.o - z, w, z)])
 	l.sort_custom(func(a, b): return a[1].end.y > b[1].end.y)
-	for i in l.size():
-		var f: Dictionary = l[i][0]
-		var r: Rect2 = l[i][1]
-		var k := 0
-		while k < i:
-			if r.intersects(l[k][1]):
-				r.position.y = l[k][1].position.y - r.size.y - 0.5      # 多讓半個像素：剛好貼齊時小數誤差會被當成還碰著，永遠跳不出去
-				k = 0
-			else:
-				k += 1
-		f.o += l[i][1].position.y - r.position.y
-		l[i][1] = r
+	var put: Array = []      # 排好的位置，低的在前。由低往高碰一遍就好，頂上去之後不會再碰到更低的
+	for e in l:
+		var f: Dictionary = e[0]
+		var r: Rect2 = e[1]
+		for q in put:
+			if r.intersects(q):
+				r.position.y = q.position.y - r.size.y
+		put.insert(put.bsearch_custom(r, func(a, b): return a.position.y > b.position.y), r)
+		f.o += e[1].position.y - r.position.y
 		if f.o > fs * 4:      # 頂到太高的快點消失
 			f.t = maxf(f.t, 0.8)
 		var col: Color = {"y": UiTheme.LIT, "d": Color("c9c0a8"), "g": UiTheme.GREEN, "r": HOT}.get(f.k, CREAM)
