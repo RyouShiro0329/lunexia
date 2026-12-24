@@ -34,6 +34,7 @@ var ghost := false               ## 連線時由房主控制，本機只播放
 var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
 var last_at := -9.0
 var _held_at := -9.0
+var firm := false                ## 這次被打斷只是停下動作，沒有露出破綻
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
@@ -50,6 +51,7 @@ func at() -> Vector3:
 
 func set_state(s: String) -> void:
 	state = s
+	firm = false
 	t = 0.0
 	hit_done = false
 
@@ -105,9 +107,18 @@ func weak(info: Dictionary, front: float) -> Array:
 	return [1.0, "", ""]
 
 ## lv 是這一擊的打斷等級
-func on_hurt(lv: int, _info: Dictionary) -> void:
-	if state != "stun" and Grit.breaks(lv, resist()):
-		set_state("flinch")
+func on_hurt(lv: int, info: Dictionary) -> void:
+	_flinch(lv, info)
+
+## 打得斷就停下動作。抵抗二級的要重擊才會露出破綻（接下來挨打更痛），一般招式只是讓牠停一下
+func _flinch(lv: int, info: Dictionary) -> void:
+	if state == "stun" or not Grit.breaks(lv, resist()):
+		return
+	var f: bool = resist() == 2 and not info.get("heavy", false)
+	if f and state == "flinch" and not firm:      # 破綻已經開著，不能靠連打一直延長
+		return
+	set_state("flinch")
+	firm = f
 
 ## 現在的抵抗是幾級（見 Grit）
 func resist() -> int:
@@ -272,7 +283,7 @@ func measure(info: Dictionary) -> Array:
 	var col: String = w[2]
 	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
 		mul = maxf(mul, 1.0) * 1.25
-	if stun_state() or state == "skid" or state == "flinch":
+	if stun_state() or state == "skid" or state == "flinch" and not firm:
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"

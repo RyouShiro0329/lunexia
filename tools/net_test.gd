@@ -364,6 +364,7 @@ func _ready() -> void:
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
 	# 打斷等級也要送到房主那邊：平常的野豬普攻打不斷，招式才行。併成一筆時取大的
+	var seen := []
 	var cut := func(l: Array) -> bool:
 		ea.hp = 900.0
 		ea.set_state("stalk")
@@ -378,10 +379,13 @@ func _ready() -> void:
 			ea.cd = 5.0
 			tick.call(1)
 			was = was or ea.state == "flinch"
+			if ea.state == "flinch" and ea.t > 0.25:      # 播放晚 0.13 秒，這時候乙一定看到了
+				seen.append([ea.firm, eb.state == "flinch" and eb.firm])
 		return was
 	check("乙的普攻打不斷野豬", not cut.call([1]))
 	check("乙的招式打得斷野豬", cut.call([2]))
 	check("併成一筆的打斷等級取大的", cut.call([1, 2, 1]))
+	check("乙也知道野豬沒有露出破綻", not seen.is_empty() and seen.all(func(o): return o[0] and o[1]), str(seen))
 	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
 	for i in 16:
 		var way := Vector2.from_angle(TAU * i / 16.0)

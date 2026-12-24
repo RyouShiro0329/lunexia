@@ -284,7 +284,7 @@ func _anim() -> void:
 		["plunge", 18, 1, func(i): inp.jump = 0.2 if i == 0 else 0.0; inp.attack = i == 9, 4],
 		["block", 6, 3, func(i): inp.block = true, 4],
 		["heal", 6, 5, func(i): p.hp = 40.0; inp.item = 0.2 if i == 0 else 0.0, 4],
-		["down", 12, 3, func(i): if i == 0: p.take_hit({"dmg": 5, "dir": Vector2(0, -1), "down": true, "src": p}), 4],
+		["down", 12, 3, func(i): if i == 0: p.take_hit({"dmg": 5, "dir": Vector2(0, -1), "lv": 3, "src": p}), 4],
 	]
 	for e in L:
 		if only != "" and only != e[0]:

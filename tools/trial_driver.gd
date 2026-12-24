@@ -668,6 +668,20 @@ func _case_grit() -> void:
 		e.apply_hit(1, {"dir": Vector2(0, 1), "lv": q[3], "src": p, "dmg": 1})
 		var cut: bool = e.state != q[1]
 		ok(cut == q[4], "%s 在 %s 挨 %d 級：變成 %s" % [q[0], q[1], q[3], e.state])
+	# 破綻（接下來挨打 1.5 倍痛）：抵抗一級的一斷就露，二級的要重擊才露，招式只是讓牠停一下，也不能靠連打延長
+	for q in [["wolf", "circle", 1, false, true], ["bat", "dive", 1, false, true], ["boar", "tele", 1, false, true], ["boar", "stalk", 2, false, false], ["boar", "stalk", 2, true, true], ["boar", "charge", 3, false, false],
+			["wolf", "leap", 2, false, false], ["wolf", "leap", 2, true, true]]:
+		var e = foe(q[0], 6.0)
+		e.state = q[1]
+		e.t = 0.2
+		var h := {"dir": Vector2(0, 1), "lv": q[2], "heavy": q[3], "src": p, "dmg": 100.0}
+		e.apply_hit(1, h)
+		ok(e.state == "flinch" and (e.measure(h)[1] == "破綻") == q[4], "%s 在 %s 挨 %d 級%s，露出破綻：%s" % [q[0], q[1], q[2], "重擊" if q[3] else "", e.measure(h)])
+		if q[0] == "boar" and q[4] and q[3]:
+			e.t = 0.3
+			h.heavy = false
+			e.apply_hit(1, h)
+			ok(e.t == 0.3 and e.measure(h)[1] == "破綻", "破綻開著時再挨招式，時間不能重算也不能提早收掉：%.2f %s" % [e.t, e.measure(h)])
 	# 巨熊被打斷一次之後，十秒內打不斷
 	var b2 = foe("bear", 6.0)
 	b2.woke = true
@@ -1225,6 +1239,7 @@ func _case_lunge() -> void:
 	e.max_hp = 99999.0
 	e.hp = 99999.0
 	p.remote = true
+	p.art = "m-ring"      # 別人正在放：招式名稱會跟著他的狀態一起送來，被打斷就變成空的
 	p.mp = 50.0
 	w.shake = 0.0
 	w._hold = 0.0
@@ -1822,7 +1837,7 @@ func _case_basics() -> void:
 		for q in [["g-tech", "roll"], ["g-rising", "atk"]]:
 			only("g-sweep", 1, {q[0]: have})
 			p.inv = 0.0
-			p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "down": true})
+			p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "lv": 3})
 			ok(p.state == "down", "沒有被打倒（%s）" % p.state)
 			tick(2 if q[1] == "roll" else 10)
 			for k in 3:
@@ -1839,7 +1854,7 @@ func _case_basics() -> void:
 	var up := func(k: int) -> int:
 		only("g-sweep", 1, {"g-trunk": k})
 		p.inv = 0.0
-		p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "down": true})
+		p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "lv": 3})
 		var n := 0
 		while p.state == "down" and n < 200:
 			tick()
@@ -1986,7 +2001,7 @@ func _case_traps() -> void:
 	only("g-sweep", 1, {"g-tech": 1})
 	tick(60)
 	p.inv = 0.0
-	p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "down": true})
+	p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "lv": 3})
 	tick(2)
 	i.roll = 0.28
 	tick(2)

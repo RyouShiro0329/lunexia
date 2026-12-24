@@ -237,6 +237,8 @@ func _enemies() -> Array:
 		var x := 0
 		if e.kind == "bear":
 			x = (1 if e.phase == 2 else 0) + (2 if e.woke else 0) + (4 if e.sw > 0.0 else 0) + 8 * e.combo
+		else:
+			x = int(e.firm)
 		o.append([e.id, KINDS.find(e.kind), int(e.pos.x * 100), int(e.pos.y * 100), int(e.y * 100), int(e.hover * 100), int(e.yaw * 100), EST.find(e.state), int(e.t * 100), int(ceilf(e.hp)), x])
 	return o
 
@@ -537,5 +539,7 @@ func _play_enemies(dt: float) -> void:
 			e.on_ghost_state()
 		elif absf(e.t - tt) > 0.25:
 			e.t = tt
+		if e.kind != "bear":
+			e.firm = int(n[10]) != 0
 		if e.target == null or not e.target.alive() or randf() < dt:
 			e.target = world.nearest_player(e.pos)
