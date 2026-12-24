@@ -24,6 +24,8 @@ func step(dt: float) -> void:
 		if o.on:
 			var x: Transform3D = o.by.blade()
 			o.p.append([x.origin, (x.basis.z as Vector3).normalized(), o.t])
+			if o.by.state == "atk" and o.by.t >= o.by.atk.a1:      # 劍砸進土裡就不再記，拔劍的動作不能留下光
+				o.on = false
 		if not o.on and (o.p.is_empty() or o.t - o.p[-1][2] > o.h.hang):
 			l.remove_at(i)
 		else:

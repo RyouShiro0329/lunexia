@@ -260,7 +260,7 @@ const ARTS := {
 			[0.30, "rubble", {"k": "boom", "earth": true, "f": 1.3, "s": -0.4, "r": 2.4, "dmg": 22, "heavy": true, "slam": 22.0, "el": "moon", "x2": {"r": 2.9}}],
 			[0.33, "flash", {"hold": 0.07}]]},
 		{"anim": "hoist", "fly": true, "aim": "foe", "only": "a", "dur": 0.60, "a0": 0.26, "a1": 0.52, "ease": 1.4, "heavy": true, "inv": [0.40, 1.0], "plain": true, "glow": "moon", "gloom": 0.12, "cam": [0.95, 0.02, 0.3, 0.0, 9.0, 0.0, 3.0, 5.0, 0.62], "ev": RISE},
-		{"anim": "cleave", "fly": true, "aim": "keep", "dive": 6.0, "dur": 1.16, "a0": 0.20, "a1": 0.36, "keep": 2.86, "heavy": true, "inv": [0.0, 0.36], "cancel": 0.96, "plain": true, "glow": "moon", "gloom": 0.16, "xb": {"coil": true, "a0": 0.62, "a1": 0.80, "sink": 0.0, "dive": 14.0, "dur": 1.80, "inv": [0.0, 0.80], "cancel": 1.56, "gloom": 0.5}, "cam": [1.1, 0.24, 2.0, 6.0, 12.0, 0.0, 0.0, 9.0, 0.62], "ev": [
+		{"anim": "cleave", "fly": true, "aim": "keep", "dive": 6.0, "dur": 1.16, "a0": 0.20, "a1": 0.36, "keep": 2.86, "heavy": true, "inv": [0.0, 0.36], "cancel": 0.96, "plain": true, "glow": "moon", "gloom": 0.16, "xb": {"coil": true, "a0": 0.62, "a1": 0.80, "sink": 0.0, "dive": 14.0, "dur": 1.80, "inv": [0.0, 0.80], "cancel": 1.56, "gloom": 0.5, "cam": [2.0, 0.20, 3.8, 8.0, 12.0, 0.0, 0.0, 9.0, 0.62]}, "cam": [1.1, 0.24, 2.0, 6.0, 12.0, 0.0, 0.0, 9.0, 0.62], "ev": [
 			[0.18, "sfx", ["swing", 0.36, 6.0], "-b"], [0.20, "wake", {"T": 0.24, "hang": 0.40, "r": 0.9}, "-b"],
 			[0.36, "rubble", {"k": "chop", "f": 1.75, "s": -0.62, "w": 0.55, "dmg": 104, "heavy": true, "slam": 24.0, "el": "moon", "xa": {"dmg": 78}}, "-b"],
 			[0.36, "rubble", {"k": "crater", "f": 1.75, "s": -0.62, "w": 2.3, "n": 8, "ring": 1.05}, "-b"],
