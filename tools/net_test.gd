@@ -41,15 +41,19 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	var ra = a.n.peers.values()[0].actor
 	var g: Growth = b.p.profile.growth
 	var at := Vector2(Forest.path_x(-2.0), -2.0)
-	for x in a.w.enemies:      # 其他敵人移走，只留一隻站著不動的
-		if x.alive() and x.pos.x < Cave.X0:
-			x.pos = Vector2(60, -60)
-			x.home = x.pos
+	for v in [a, b]:      # 其他敵人移走，只留一隻站著不動的。太遠的房主不會再傳，乙那邊要等舊位置都收完再自己移
+		if v == b:
+			tick.call(30)
+			b.n._snap.clear()
+		for x in v.w.enemies:
+			if x.alive() and x.pos.x < Cave.X0:
+				x.pos = Vector2(60, -60)
+				x.home = x.pos
 	a.p.pos = at + Vector2(9, 0)
 	a.p.warp()
 	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 2.2), 0))
-	prey.max_hp = 90000.0
-	prey.hp = 90000.0
+	prey.max_hp = 300000.0      # 每一招都打完也不能倒，倒了最後一下就對不起來
+	prey.hp = 300000.0
 	b.w.sandbox.nocd = true
 	b.w.sandbox.core = true
 	g.free = true
@@ -100,7 +104,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	check("甲看得到乙放的每一招", lost.is_empty(), "%d／%d %s" % [seen, all, lost])
 	tick.call(60)
 	var lose: float = hp0 - prey.hp - told[1]
-	check("招式傷害兩邊一致", lose > 10000.0 and absf(lose - told[0]) < lose * 0.01, "乙看到 %d、房主扣 %d，另外燃燒流血 %d" % [told[0], lose, told[1]])
+	check("招式傷害兩邊一致", lose > 10000.0 and absf(lose - told[0]) < 1.0, "乙看到 %d、房主扣 %d，另外燃燒流血 %d" % [told[0], lose, told[1]])
 	check("放招時狀態不超過 4 KiB", big < 3600, "最大 %d 位元組" % big)
 	# 異常狀態由房主生效：定身
 	g.main = "bow"
@@ -363,7 +367,7 @@ func _ready() -> void:
 	b.p.inv = 0.0
 	b.p.hp = 100.0
 	var hurt := false
-	for i in 400:
+	for i in 1000:      # 野豬可能先撞到樹暈過去，要等得到牠再衝一次
 		tick.call(1)
 		b.p.input.move = Vector2.ZERO
 		a.p.pos = Vector2(60, -20)

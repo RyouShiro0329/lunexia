@@ -773,7 +773,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("lamp", Vector4(0.42, 0.34, 0.24, 8.0) if cave else Vector4(0, 0, 0, 1))
 	Sfx.ear(view.cam.global_position.lerp(g, 0.6), view.cam.global_basis.x)
 	var low := clampf(1.0 - player.hp / (player.profile.max_hp() * 0.3), 0.0, 1.0) if playing else 0.0
-	view.look(delta, hud.hurt, low, 1.0 if player.eye_on else 0.0, 0.0 if world.rift.visible else world.punch)      # 次元斬不要色散，刀痕才會是純銀白
+	view.look(delta, hud.hurt, low, 1.0 if player.eye_on else 0.0, 0.0 if world.rift.visible else world.punch, world.fxs.rush)      # 次元斬不要色散，刀痕才會是純銀白
 	view.rift(world.rift)
 	RenderingServer.global_shader_parameter_set("cine", 1.0 if player.state == "iai" and player.iai_p != 1 and (player.t > 0.12 or player.iai_p == 2) else 0.0)
 	hud.cine = world.rift.bars

@@ -89,10 +89,11 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				b.spin = TAU * smoothstep(0.85, 1.95, k)
 			elif a.has("spin"):      # 整個人跟著轉幾圈
 				b.spin = TAU * a.spin * smoothstep(0.8, 2.1, k)
-			if k > 2.45 and not nm in ["bash", "edge"]:      # 收招時融回備戰姿勢
+			var hold: float = a.get("keep", 2.45)      # 大招斬完停在那個姿勢久一點
+			if k > hold and not nm in ["bash", "edge"]:      # 收招時融回備戰姿勢
 				var r := Pose.new()
 				_loco(p, b, r, style, spd, vf, vs, time, 0.0)
-				g.mix(r, smoothstep(2.45, 3.0, k))
+				g.mix(r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
 			if a.get("low", false):      # 壓低身子砍腿
 				g.hp.y -= 2.2 * U
 				g.r.y -= 2.4 * U

@@ -25,8 +25,10 @@ const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      
 
 var world
 var gm := GlowMesh.new()
+var gn := GlowMesh.new()         ## 擋在主角前面也不用變淡的光（只在轉身斬那一瞬間用）
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var gloom := 0.0
+var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
 var _dark_m := ShaderMaterial.new()
 var _l := {}                     ## 種類 -> 正在飛的東西
@@ -39,6 +41,8 @@ var _ghost := Node3D.new()       ## 岩石被別的招式搶走時，原本的�
 func _init(w) -> void:
 	world = w
 	add_child(gm)
+	add_child(gn)
+	gn.material_override.set_shader_parameter("veil", 0.80)
 	add_child(_ghost)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -66,6 +70,7 @@ func clear() -> void:
 		_gust.t = 99.0
 		_step_gust(0.0)
 	gloom = 0.0
+	rush = 0.0
 	_dark.visible = false
 
 static func el(h: Dictionary, def: String = "moon") -> Array:
@@ -212,6 +217,20 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 			if i > 0 and absf(b.y - a.y) < 0.6:
 				l.append([a, b, c[2] * (1.0 if c[1] > 3.0 else pow(maxf(0.03, 1.0 - x * x), 0.7)), maxf(0.0, c[0] - 3.0) / v + absf(x) * 0.04])
 			a = b
+	for i in h.get("crack", 0):      # 沿著最外圈的斬痕裂開來的地面
+		var c: Array = h.arc[0]
+		var dd := d.rotated(lerpf(-c[1], c[1], (i + randf()) / h.crack) * 0.95)
+		var q: Vector2 = p + dd * c[0] * randf_range(0.90, 0.98)
+		var way := dd.rotated(randf_range(-0.9, 0.9)) * (1.0 if randf() < 0.65 else -1.0)
+		var a := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+		for k in 3:
+			way = way.rotated(randf_range(-0.7, 0.7))
+			q += way * randf_range(0.28, 0.55)
+			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			if absf(b.y - a.y) > 0.6:
+				break
+			l.append([a, b, c[2] * [0.55, 0.38, 0.20][k], 0.10 + 0.03 * k])
+			a = b
 	var lanes: int = h.get("n", 0)
 	for i in lanes:
 		var x := i - (lanes - 1) / 2.0
@@ -298,6 +317,8 @@ func _charges() -> void:
 				var a1 := sin(PI * x1) * (0.35 + 0.65 * u)
 				gm.arc(c, f, s, r, 0.075, 1.1, col[0], 0.9 * a1, 10)
 				gm.arc(c, f, s, r, 0.030, 1.1, Color.WHITE, 1.3 * a1, 10)
+		if p.cur.get("blaze", false):
+			_crown(p, u)
 		var near := gm.cam.z * 0.14      # 往鏡頭靠一點，才不會埋在劍身裡
 		var side := gm.face(b - a) * signf(gm.face(b - a).y + 0.001)
 		for k in 9:      # 沿著劍身燒起來的光
@@ -306,6 +327,41 @@ func _charges() -> void:
 			gm.tongue(g - side * 0.06, g + side * tall - (b - a).normalized() * tall * 0.7, 0.10 + 0.05 * u, col[0], col[1], 0.9 * u)
 		gm.spindle(a, b, 0.07 + 0.09 * u, col[0], 0.9 * u)
 		gm.spindle(a + near, b + near, 0.02 + 0.045 * u, Color.WHITE, 1.4 * u - 0.2)
+
+## 蓄力時腳邊炸開的氣焰：一陣一陣往外掀，一陣比一陣大
+func _crown(p, u: float) -> void:
+	var g: Vector3 = p.ground()
+	for i in 4:
+		var z: float = (p.t - 0.10 - 0.16 * i) / 0.30
+		if z <= 0.0 or z >= 1.0:
+			continue
+		var k := 0.62 + 0.20 * i
+		var r := k * (0.50 + 0.70 * sqrt(z))
+		var up := sin(PI * pow(z, 0.45))
+		var l := []
+		for j in 9 * Reap.PEAK.size() + 1:
+			var m := j / Reap.PEAK.size() % 9
+			var c: Array = Reap.PEAK[j % Reap.PEAK.size()]
+			var seed := fposmod(sin(m * 12.9898 + i * 78.233) * 43758.5, 1.0)
+			var an: float = (j / Reap.PEAK.size() + c[0]) * TAU / 9.0 + i * 0.4
+			var d := Vector3(cos(an), 0, sin(an))
+			var tall: float = 1.35 * k * up * c[1] * (0.65 + 0.6 * seed)
+			l.append([Forest.ground(g.x + d.x * r, g.z + d.z * r) - Vector3(0, 0.06, 0), Vector3(0, tall, 0) + d * tall * (0.35 + 0.55 * c[1]), 1.0 - z * z, z])
+		flames(l, 1.0, Reap.BLAZE[1], Reap.BLAZE[1], 1.1, 9.0)
+		flames(l, 0.72, Color.WHITE, Color.WHITE, 1.3, 9.0)
+
+## 連成一片、頂端尖尖的光焰。l 的每一格是 [底, 往上到頂的向量, 濃淡, 冒出來幾秒]，null 是還沒冒出來；
+## k 高度倍率、到 T 秒時顏色從 c0 退成 c1（兩個一樣就是到時候散掉）
+func flames(l: Array, k: float, c0: Color, c1: Color, a: float, T: float) -> void:
+	for i in l.size() - 1:
+		if l[i] == null or l[i + 1] == null or absf(l[i][0].y - l[i + 1][0].y) > 0.8:
+			continue
+		var p: Array = l[i]
+		var q: Array = l[i + 1]
+		var x := smoothstep(T * 0.5, T, p[3])
+		var b := a * minf(p[2], q[2]) * (1.0 - x if c0 == c1 else 1.0)
+		var c := c0.lerp(c1, x)
+		gm.quad(p[0], q[0], q[0] + q[1] * k, p[0] + p[1] * k, Color(c, b), Color(c, b * 0.9))
 
 func trace(a: Vector3, b: Vector3) -> void:
 	_mark({"k": "line", "t": 0.0, "T": 1.1, "a": a, "b": b, "w": 0.035, "col": EL.moon[1]})
@@ -425,6 +481,8 @@ func _free_rock(r) -> void:
 func step(dt: float) -> void:
 	gm.cam = world.fx.cam_basis
 	gm.begin()
+	gn.cam = gm.cam
+	gn.begin()
 	for k in KINDS:
 		for o in _l[k]:
 			o.t += dt
@@ -452,11 +510,14 @@ func step(dt: float) -> void:
 	_strikes()
 	_rings()
 	_marks()
+	reaps.blades()
 	_charges()
 	_step_gust(dt)
 	_step_moon(dt)
 	_signs()
 	gm.commit()
+	gn.commit()
+	rush = maxf(0.0, rush - dt * 4.5)
 	var me = world.players[0]
 	gloom = move_toward(gloom, me.gloom if me.get("art") else 0.0, dt * 3.4)
 	_dark.visible = gloom > 0.01

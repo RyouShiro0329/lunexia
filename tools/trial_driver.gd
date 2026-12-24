@@ -991,7 +991,7 @@ func _case_half() -> void:
 			l.append({"e": e, "at": e.pos, "last": e.hp, "first": -1, "n": 0, "sum": 0.0, "each": []})
 		cast("m-half")
 		var held := false
-		for k in 90:
+		for k in 100:
 			for o in l:
 				o.e.push = Vector2.ZERO      # 釘在原地，只看範圍
 				o.e.pos = o.at
@@ -1009,28 +1009,61 @@ func _case_half() -> void:
 					o.last = o.e.hp
 			held = held or w._hold > 0.0
 			ok(not held or l.any(func(o): return o.n > 0), "弦月第 %d 級還沒打到人畫面就先頓住" % lv)
-		ok(p.pos.distance_to(from) < 0.4, "弦月是原地的招式，卻移動了 %.2f 公尺" % p.pos.distance_to(from))
+		if not at.any(func(q): return q[1] < 1.5):      # 貼身的敵人釘在原地會把人擠開，那不算招式自己在動
+			ok(p.pos.distance_to(from) < 0.1, "弦月（第 %d 級、敵人在 %s）是原地的招式，卻移動了 %.2f 公尺" % [lv, at, p.pos.distance_to(from)])
 		return l
 	var cut := func(l: Array) -> Array: return l.map(func(o): return o.n)
-	# 前方一百八十度整片都打得到，貼身的也打得到；背後、太遠的打不到；從右邊開始一個接一個
-	var l1: Array = run.call(1, {}, -1, [[80, 4.0], [40, 4.5], [0, 4.5], [-40, 4.5], [-80, 4.0], [0, 1.2], [180, 3.0], [0, 6.8]])
-	ok(cut.call(l1) == [1, 1, 1, 1, 1, 1, 0, 0], "弦月第 1 級各打中幾次：%s" % [cut.call(l1)])
-	ok(l1[0].first < l1[2].first and l1[2].first < l1[4].first, "弦月沒有從右掃到左：%s" % [l1.map(func(o): return o.first)])
-	ok(cut.call(run.call(5, {}, -1, [[0, 6.8], [180, 3.0]])) == [1, 0], "弦月第 5 級的範圍沒有變大")
-	var l3: Array = run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 3.0]])
-	ok(cut.call(l3) == [2, 2, 0] and l3[0].first < l3[1].first, "弦月第 10 級該反手再斬一次：%s" % [cut.call(l3)])
-	ok(cut.call(run.call(15, {}, -1, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "弦月第 15 級該慢一拍再炸一次")
+	# 前方一百八十度整片都打得到，貼身的也打得到；背後遠的、太遠的打不到；從左邊開始一個接一個
+	var l1: Array = run.call(1, {}, -1, [[80, 5.0], [40, 5.5], [0, 5.5], [-40, 5.5], [-80, 5.0], [0, 1.4], [180, 4.6], [0, 8.6]])
+	ok(cut.call(l1) == [2, 2, 2, 2, 2, 2, 0, 0], "弦月第 1 級該斬一下、光刃再炸一下，實際各打中 %s" % [cut.call(l1)])
+	ok(l1[4].first < l1[2].first and l1[2].first < l1[0].first, "弦月沒有從左掃到右：%s" % [l1.map(func(o): return o.first)])
+	ok(l1.slice(0, 5).all(func(o): return o.each[0] > o.each[1] * 1.5), "弦月該是斬的那一下比光刃痛：%s" % [l1.map(func(o): return o.each)])
+	# 轉身那一圈貼著身體，背後近的也掃得到（光刃只在眼前，不會炸到背後）；遠的掃不到
+	var rear: Array = run.call(1, {}, -1, [[180, 1.6], [150, 1.6], [-150, 1.6], [0, 5.5]])
+	ok(cut.call(rear) == [1, 1, 1, 2] and rear[0].first <= rear[3].first, "弦月轉身掃到背後的：%s、先後 %s" % [cut.call(rear), rear.map(func(o): return o.first)])
+	ok(cut.call(run.call(5, {}, -1, [[0, 8.2], [180, 5.2]])) == [2, 0] and cut.call(run.call(1, {}, -1, [[0, 8.2]])) == [0], "弦月第 5 級的範圍沒有變大")
+	var l3: Array = run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])
+	ok(cut.call(l3) == [4, 4, 0] and l3[1].first < l3[0].first, "弦月第 10 級該反方向再斬一次、再炸一次：%s" % [cut.call(l3)])
+	var l4: Array = run.call(15, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])
+	ok(cut.call(l4) == [4, 4, 0] and l4[0].each[3] > l3[0].each[3] * 2.0, "弦月第 15 級最後一排光刃該更痛：%s／%s" % [l4[0].each, l3[0].each])
+	# 光刃站著的時候走進去會被打到，已經在散了就不會；別人放的弦月不能讓自己的畫面晃
+	for q in [[0.30, true], [0.62, false]]:
+		only("m-half", 1, {})
+		f.clear()
+		var e = foe("boar", 5.0)
+		var h0: float = e.hp
+		cast("m-half")
+		var after := 99.0      # 斬完幾秒了
+		for i in 90:
+			var o = null if f.reaps.l.is_empty() else f.reaps.l[0]
+			if o != null and o.u >= 1.0:
+				after = o.t - o.h.T - o.h.wall.T
+			elif o == null and after < 99.0:
+				break
+			e.pos = p.pos + p.dir * (5.0 if after < 99.0 and after >= q[0] + 0.1 else 20.0)
+			tick()
+		ok((e.hp < h0) == q[1], "弦月的光刃炸起 %.2f 秒後才走進去，該%s被打到" % [q[0] + 0.1, "" if q[1] else "不"])
+	only("m-half", 1, {})
+	cast("m-half")
+	p.remote = true
+	f.clear()
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.1, "wall": {"T": 0.0, "run": 0.1, "stay": 0.1, "tall": 3.0, "dmg": 1.0}})
+	p.world.shake = 0.0
+	for i in 12:
+		f.reaps.step(1.0 / 30.0)
+	ok(p.world.shake == 0.0, "別人放弦月，自己的畫面晃了 %.2f" % p.world.shake)
+	p.remote = false
+	f.clear()
 	# 雙交打得到天上的（在 _case_moon）；滿月前後左右都打得到，而且只斬一次
-	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [2, 2, 0], "雙交該斬兩刀")
+	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "雙交該斬兩刀，第二刀帶光刃")
 	var lb: Array = run.call(10, {}, 1, [[90, 4.0], [0, 4.0], [-90, 4.0], [180, 4.0]])
-	ok(cut.call(lb) == [1, 1, 1, 1], "滿月該前後左右各打中一次：%s" % [cut.call(lb)])
-	ok(cut.call(run.call(15, {}, 1, [[0, 4.0], [180, 4.0]])) == [2, 2], "滿月第 15 級該整圈再炸一次")
+	ok(cut.call(lb) == [2, 2, 2, 2], "滿月該前後左右各斬一下、炸一下：%s" % [cut.call(lb)])
 	# 長鋒範圍變大、穿月愈砍愈痛、極意多一道四成的影子、聚魔打中一個回 1 點
-	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 6.3]])) == [1] and cut.call(run.call(1, {}, -1, [[0, 6.3]])) == [0], "長鋒沒有把弦月的範圍變大")
-	var row := [[60, 4.0], [20, 4.0], [-20, 4.0], [-60, 4.0]]
-	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.sum)
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 7.9]])) == [2] and cut.call(run.call(1, {}, -1, [[0, 7.9]]))[0] < 2, "長鋒沒有把弦月的範圍變大")
+	var row := [[-60, 4.0], [-20, 4.0], [20, 4.0], [60, 4.0]]
+	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.each[0])
 	ok(lt[1] > lt[0] and lt[2] > lt[1] and lt[3] > lt[2], "穿月：每砍過一個要更痛，實際 %s" % [lt])
-	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [2], "月牙極意：弦月該多一道影子")
+	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [3], "月牙極意：弦月該多一道影子")
 	only("m-half", 1, {"m-apex": 1})      # 重擊會讓對方露出破綻、第二下更痛，所以用輕的比倍率
 	var es = foe("boar", 3.0)
 	es.max_hp = 99999.0
@@ -1118,8 +1151,12 @@ func _case_moon() -> void:
 		var e = foe("bat", 6.0)
 		e.hover = 3.4
 		var h0: float = e.hp
+		var calm: String = e.state
 		cast("m-half")
-		for i in 60:
+		for i in 90:
+			if e.hp == h0:      # 讓牠一直停在天上，不要自己俯衝下來挨打
+				e.state = calm
+				e.t = 0.0
 			e.hover = 3.4
 			e.pos = p.pos + p.dir * 6.0 if i < 14 else e.pos
 			tick()

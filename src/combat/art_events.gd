@@ -76,6 +76,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"flash":     # 出手那一瞬間：白閃一下，四周跟著全暗，只剩劍氣是亮的
 			w.rift.flash = maxf(w.rift.flash, o.get("k", 0.3))
 			w.fxs.gloom = maxf(w.fxs.gloom, o.get("dark", 0.0))
+			w.fxs.rush = maxf(w.fxs.rush, o.get("rush", 0.0))
 			w.hitstop(o.get("hold", 0.0))
 		"scar":
 			w.fxs.scar(p.pos + d * o.get("f", 0.0), d, o)
