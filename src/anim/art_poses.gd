@@ -241,7 +241,7 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.ne = IK.eul(16 * sin(PI * u), 0, 0)
 			g.r = v(-5.0, 3.0, 5.0)
 			g.l = v(5.0, 3.0, 5.0)
-			g.rq = IK.aim(Vector3(-0.1, 0.8, -0.5), Vector3.UP)
+			g.rq = HeroAnim._edge_on(p, IK.aim(Vector3(-0.1, 0.8, -0.5), Vector3.UP))
 			b.frame(g)
 			o.fl = b.H * v(2.2, -6.4, 3.6)
 			o.fr = b.H * v(-2.2, -6.8, 2.6)
@@ -321,7 +321,7 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.tr = IK.eul(lerpf(10, -20, a), lerpf(0, -14, a), 0)
 			g.ne = IK.eul(lerpf(-10, 22, a), 8, 0)
 			g.r = v(-4.0, 1.0, 5.0).lerp(v(-3.4, 10.6, 3.0), a)
-			g.rq = IK.aim(Vector3(-0.2, -0.4, 0.8), Vector3.UP).slerp(IK.aim(Vector3(-0.12, 0.66, -0.72), Vector3(0, -0.7, -0.7)), a)
+			g.rq = IK.aim(Vector3(-0.2, -0.4, 0.8), Vector3.UP).slerp(HeroAnim._edge_on(p, IK.aim(Vector3(-0.12, 0.66, -0.72), Vector3(0, -0.7, -0.7))), a)
 			g.l = v(6.4, 5.0, 3.0)
 			if sty == "fs":
 				g.r = v(-6.0, 9.0, -0.6)
@@ -366,7 +366,7 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.tr = IK.eul(8, 8, 0)
 			g.ne = IK.eul(-6, 10, 0)
 			g.r = v(-3.4, 2.6 + sin(t * 6.0), 8.6)
-			g.rq = IK.aim(Vector3(-0.55, 0.05, 0.84), Vector3(0.84, 0, 0.55))
+			g.rq = IK.aim(Vector3(-0.55, 0.05, 0.84), Vector3.UP)      # 劍面朝上，刃口劃圈
 			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 5.6 * U
 			o.cycle = true
 			o.blend = 0.04

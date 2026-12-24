@@ -310,6 +310,8 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			g.lq = IK.aim(Vector3(-0.18, 0.60, 0.78), Vector3.UP)
 	else:
 		f = Swings.sample(nm, k, g)
+		if nm in Swings.CUTS and not a.get("blunt", false):
+			g.rq = _edge_on(p, g.rq)
 		if nm == "bash":
 			_bash(g, k)
 		elif nm == "edge":
@@ -328,6 +330,10 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 		var l: Array = [Vector2(f[0].x, f[0].z), Vector2(f[1].x, f[1].z)]
 		return l + f if nm in Fists.KICKS and k < 2.7 else l
 	return f
+
+## 直劍在手裡轉四分之一圈，刃口朝著揮的方向；其他武器不變
+static func _edge_on(p: PlayerActor, q: Quaternion) -> Quaternion:
+	return q * Swings.edge(p.weapon_id() == "greatsword") if p.flat_blade() else q
 
 static func _name(a: Dictionary) -> String:
 	return a.get("anim", "l1")

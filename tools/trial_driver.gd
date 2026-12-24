@@ -5,6 +5,7 @@ extends Node
 ##   --trial=cut[:武器]    每一招放到一半被打，要能復原
 ##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
 ##   --trial=cases         以前出過的毛病，確認沒有再犯
+##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
@@ -33,6 +34,7 @@ func _ready() -> void:
 		"cut": _cut(ws)
 		"rules": _rules()
 		"cases": _cases()
+		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
@@ -517,6 +519,7 @@ func _cases() -> void:
 	_case_claw()
 	_case_wheel()
 	_case_traps()
+	_edge(["dao", "sword", "greatsword", "dagger"])
 
 ## 月輪：揮著劍打轉，把身邊的敵人吸進來一圈一圈地割。不飛出去、只打得到一圈、轉的時候只能慢慢走
 func _case_wheel() -> void:
@@ -672,6 +675,70 @@ func _case_wheel() -> void:
 	print("月輪：第 1 級 野豬 %.0f；第 15 級 野豬 %.0f、巨熊 %.0f" % [l1.l[0], l15.l[0], l15.l[1]].map(func(o): return o.each.reduce(func(n, x): return n + x, 0.0)))
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
+## 揮砍時刃口要走在前面，不能拿劍面去拍。照遊戲真正的姿勢流程擺出來，量劍身走的方向有多少落在刃口上（1 是正好用刃砍，0 是整片拍過去）
+func _edge(ws: Array, show: bool = false) -> void:
+	var p = main.player
+	for w in ws:
+		if not w in ["dao", "sword", "greatsword", "dagger"]:
+			continue
+		var l := {}
+		var def: Dictionary = Weapons.DEFS[w]
+		for a in def.light + def.heavy:
+			l[_edge_key(a)] = [a, "普攻與重擊"]
+		for id in Arts.W[w].order:
+			for a in Arts.art(w, id).get("seq", []):
+				if not a.get("blunt", false) and not a.get("half", false) and (a.get("anim", "") in Swings.CUTS + Swings.HEFT or a.get("pose", "") == "whirl"):
+					var k := _edge_key(a)
+					if not l.has(k):
+						l[k] = [a, Arts.node(w, id).name]
+		var g := grow()
+		g.main = w
+		g.of(w).off = "dagger" if w == "dagger" else ""
+		g.touch()
+		p.refresh_equipment()
+		for k in l:
+			var r := _edge_of(p, w, l[k][0])
+			if show:
+				print("%-10s %-18s %.2f　%s" % [w, k, r, l[k][1]])
+			ok(r > 0.80, "%s 的「%s」（%s）揮出去時刃口沒有走在前面（%.2f）" % [def.name, l[k][1], k, r])
+
+func _edge_key(a: Dictionary) -> String:
+	return a.get("anim", a.get("pose", "")) + ("・轉%d" % a.spin if a.has("spin") else "") + ("・左" if a.get("left", false) else "")
+
+func _edge_of(p, w: String, a: Dictionary) -> float:
+	p.set_state("idle")
+	p.armed = true
+	for i in 20:
+		HeroAnim.apply(p, 1.0 / 60.0)
+	var cut: bool = a.has("anim")
+	if cut:
+		p.atk = a
+		p.state = "atk"
+	else:
+		p.cur = a
+		p.state = "art"
+	p.t = 0.0
+	var dt := 1.0 / 240.0
+	var t0: float = a.a0 if cut else 0.2
+	var t1: float = a.a1 if cut else 0.8
+	var last := Vector3.ZERO
+	var good := 0.0
+	var all := 0.0
+	var b: Body = p.body
+	while p.t < t1:
+		p.t += dt
+		HeroAnim.apply(p, dt)
+		var x: Transform3D = Transform3D(Basis(Vector3.UP, b.spin)) * b.T * b.grip[1 if a.get("left", false) else 0].transform
+		var q: Vector3 = x * Vector3(0, 0, Hero.BLADE_LEN[w] * 0.75)
+		if p.t > t0 + dt:
+			var v := q - last
+			v -= x.basis.z.normalized() * v.dot(x.basis.z.normalized())
+			good += absf(v.dot((x.basis.y if w == "dao" else x.basis.x).normalized()))
+			all += v.length()
+		last = q
+	p.set_state("idle")
+	return good / maxf(all, 1e-4)
+
 func _case_grab() -> void:
 	var p = main.player
 	var w = main.world

@@ -239,6 +239,10 @@ func has_shield() -> bool:
 	return off_id() == "shield"
 
 ## 兩手各拿一把
+## 手上拿的是直劍：劍身扁、刃在左右兩側
+func flat_blade() -> bool:
+	return weapon_id() in ["sword", "greatsword", "dagger"]
+
 func dual() -> bool:
 	return off_id() in ["sword", "dagger"]
 
