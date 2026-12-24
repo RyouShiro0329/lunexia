@@ -126,7 +126,7 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 - 觸控按鍵只有內容改變才重畫（`TouchControls._refresh`）。
 
 ## 存檔
-- `Game.save_all()` 寫兩份：引擎的 `user://save.json`，以及瀏覽器的 `LunSave`（立即寫入）。讀取時用 `at` 較新的那份。引擎那份要排隊幾秒才真正落地，手機把遊戲關掉時會來不及，所以不能只靠它。
+- `Game.save_all()` 寫兩份：引擎的 `user://save.json`，以及瀏覽器的 `LunSave`（立即寫入）。試玩頁與測試頁的紀錄名稱不同（`LunSave.slot()`），兩份都分開存。讀取時用 `at` 較新的那份。引擎那份要排隊幾秒才真正落地，手機把遊戲關掉時會來不及，所以不能只靠它。
 - 單人遠征由 `Quest.save()` 在接委託、營火、擊倒、剝取、階段推進、開寶箱時記錄，標題畫面會出現「繼續冒險」。頭目戰中途不記，從戰前的營火重來。
 - 存檔裡的 `dead` 是這趟打倒的敵人編號，接續時不會又活過來。編號靠 `spawn_all()` 的順序，改順序會讓舊存檔對不上。
 - 0.8 以前的存檔：武器保留，戰利品換成錢，委託視為主線（`PlayerProfile.from_dict`、`Quest.from_dict`）。

@@ -4,7 +4,6 @@ extends Node
 
 const VERSION := "0.11.0"
 const MAX_PLAYERS := 4
-const SAVE_PATH := "user://save.json"
 
 signal settings_changed
 
@@ -15,10 +14,13 @@ var in_cave := false              ## 音效要不要加洞穴回音
 var settings := {"px": 0, "mute": false, "nomusic": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}}      ## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：震動；px：畫面行數，0＝自動；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]
 
 var _js: JavaScriptObject = null
+var _path := "user://save.json"
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_js = JavaScriptBridge.get_interface("LunSave")
+		if _js != null and str(_js.slot()) != "lunexia-hd":      # 試玩頁和測試頁各用各的紀錄，不蓋到平常玩的
+			_path = "user://%s.json" % str(_js.slot())
 	profiles.append(PlayerProfile.hero())
 	load_all()
 	profiles[0].changed.connect(save_soon)
@@ -57,7 +59,7 @@ func save_all() -> void:
 	var s := JSON.stringify({"version": VERSION, "at": Time.get_unix_time_from_system(), "settings": settings, "profile": profiles[0].to_dict(), "quest": quest_save})
 	if _js != null:
 		_js.put(s)
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(s)
 		f.close()
@@ -65,7 +67,7 @@ func save_all() -> void:
 ## 讀檔。瀏覽器裡有兩份（引擎的檔案與立即寫入的那份），用比較新的
 func load_all() -> void:
 	var d := {}
-	var src: Array = [FileAccess.get_file_as_string(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else ""]
+	var src: Array = [FileAccess.get_file_as_string(_path) if FileAccess.file_exists(_path) else ""]
 	if _js != null:
 		src.append(str(_js.take()))
 	for s in src:

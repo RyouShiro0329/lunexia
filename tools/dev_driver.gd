@@ -1589,7 +1589,7 @@ func _loop() -> void:
 	old = PlayerProfile.hero()
 	old.from_dict({"level": 9, "xp": 40, "attr_pts": 2, "attrs": {"vit": 3, "end": 1, "str": 4, "dex": 0}, "skill_pts": 3, "skills": {"iai": 1}, "bag": {"dao": 1, "bow": 1, "crossbow": 1, "bolt": 7, "shield": 1, "arrow": 12, "pelt": 2}, "coin": 300, "slots": ["dao", "crossbow"], "active": 1, "shield_on": true})
 	ck.call("0.10 的存檔：等級、屬性、錢、背包都在，弩與弩箭退錢", old.level == 9 and old.attrs.str == 4 and old.attrs.spi == 0 and old.attr_pts == 2 and old.count("arrow") == 12 and old.count("pelt") == 2 and old.coin == 300 + Items.REFUND.crossbow + 7 * Items.REFUND.bolt, old.coin)
-	ck.call("0.10 的存檔：拿著弩就改拿另一把，盾留在副手，熟練度從角色等級開始", old.weapon() == "dao" and old.off() == "shield" and old.growth.lv("dao") == 9 and old.growth.left("dao") == 8, "%s＋%s 熟練度 %d" % [old.weapon(), old.off(), old.growth.lv("dao")])
+	ck.call("0.10 的存檔：拿著弩就改拿另一把，盾留在副手，熟練度從角色等級開始", old.weapon() == "dao" and old.off() == "shield" and old.growth.lv("dao") == 9 and old.growth.left("dao") == 8 and old.old, "%s＋%s 熟練度 %d" % [old.weapon(), old.off(), old.growth.lv("dao")])
 	old = PlayerProfile.hero()
 	old.from_dict({"level": 5, "bag": {"musket": 1, "crossbow": 1}, "coin": 0, "slots": ["musket", "crossbow"]})
 	ck.call("只帶步槍與弩的存檔：拿回起始的打刀，不會空手", old.weapon() == "dao" and old.owns("dao") and old.coin == Items.REFUND.musket + Items.REFUND.crossbow, old.weapon())

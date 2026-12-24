@@ -7,7 +7,7 @@ const NO_HEAD := "，。、；：！？」』）］％%…～／"
 const NO_TAIL := "「『（［／"
 
 var say := ""
-var _now := []                   ## 上次換行時的寬度與字級，沒變就不重算
+var _now := []                   ## 上次換行時的寬度、字級、字型，沒變就不重算
 
 func _init(s: String = "") -> void:
 	say = s
@@ -22,7 +22,7 @@ func _notification(what: int) -> void:
 func _fold() -> void:
 	var f := get_theme_font("font")
 	var fs := get_theme_font_size("font_size")
-	var key := [int(size.x), fs]
+	var key := [int(size.x), fs, f]      # 剛放進畫面時可能還是引擎的預設字型，量出來的字寬不對
 	if f == null or size.x < fs * 2 or key == _now:
 		return
 	_now = key

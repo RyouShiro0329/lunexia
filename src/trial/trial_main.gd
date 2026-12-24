@@ -11,7 +11,7 @@ func _ready() -> void:
 	var p := Game.local_profile()
 	for k in Items.GEAR:
 		p.bag[k] = 1
-	if Game.first_run:
+	if Game.first_run or p.old:      # 上一版試玩頁留下的紀錄沒有熟練度，一樣從全部學會開始
 		p.growth.free = true
 	p.growth.touch()
 	quick.alignment = BoxContainer.ALIGNMENT_END
@@ -51,7 +51,7 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["八種武器、二十四個職業，技能全部學會，隨便換、隨便試。\n名稱、數值、動作都還可以改。\n這裡的紀錄和平常玩的版本完全分開。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["八種武器、二十四個職業，技能全部學會。\n隨便換、隨便試，名稱和數值都還可以改。\n這裡的紀錄和平常玩的版本完全分開。", _fs, UiTheme.BODY, 2]]
 
 func _title_buttons() -> Array:
 	return [["開始試招", func(): _start(false)], ["全螢幕", _fullscreen]]

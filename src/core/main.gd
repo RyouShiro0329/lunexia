@@ -295,7 +295,7 @@ func _show_title() -> void:
 	v.offset_left = _area.x * 0.07
 	v.add_theme_constant_override("separation", int(6 * u))
 	page.add_child(v)
-	var w := minf(_area.x * 0.46, _fs * 27.0)
+	var w := clampf(_area.x * 0.46, _fs * 16.5, _fs * 27.0)      # 最窄也要放得下四個大字
 	for e in _title_lines():
 		var l := _line(v, e[0], e[1], e[2], e[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

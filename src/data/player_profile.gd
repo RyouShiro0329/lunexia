@@ -14,6 +14,7 @@ var bag := {}                    ## 物品 id -> 數量
 var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
+var old := false                 ## 讀進來的是 0.10 以前的存檔
 
 func _init() -> void:
 	for k in Items.STARTER:
@@ -197,6 +198,7 @@ func from_dict(d: Dictionary) -> void:
 
 ## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把當主武器
 func _adopt(d: Dictionary) -> void:
+	old = true
 	var l: Array = d.get("slots", []).filter(func(k): return Weapons.DEFS.has(k) and owns(k))
 	if l.is_empty():
 		return

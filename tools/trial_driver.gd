@@ -253,7 +253,7 @@ func _rules() -> void:
 		for k in Arts.page(m, -1) + Arts.page(m, 0):
 			full += Arts.TOP[Arts.node(m, k).kind]
 		ok(g.left() == 0 and g.spent() == 149, "%s 150 級花了 %d、剩 %d" % [m, g.spent(), g.left()])
-		ok(full - 2 > 149, "%s 全部點滿只要 %d 點，沒有取捨" % [m, full])
+		ok(full - 2 == 188, "%s 全部點滿要 %d 點，和文件寫的 188 不同" % [m, full - 2])
 		ok(g.core() != "" and not g.slots().has(""), "%s 點完之後格子還有空的" % m)
 		# 存檔再讀回來要一樣
 		var h := Growth.new()
@@ -263,7 +263,7 @@ func _rules() -> void:
 		ok(g.spent_on_job() == 0 and g.level(Growth.gift(m, 0)) == 1, "%s 收回職業頁不對" % m)
 		g.wipe_page(false)
 		ok(g.spent() == 0 and g.level(first) == 1, "%s 收回通用頁後還花著 %d 點" % [m, g.spent()])
-	print("全部點滿要 %d 點，150 級有 149 點" % (190 + 2))
+	print("一把武器和一個職業全部點滿要 188 點，150 級有 149 點")
 	# 前置收掉時，靠它的也要一起退；壞掉的存檔不能讓人卡住
 	var broke := Growth.new()
 	broke.from_dict({"main": "dao", "data": {"dao": {"lv": 3, "xp": 0, "job": 2, "got": {"iai": 10, "nothing": 3}, "slots": ["iai", "zzz", "", ""], "core": "zzz", "off": "gun"}, "musket": {"lv": 9}}})
