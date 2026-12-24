@@ -933,7 +933,7 @@ func _step_eye(dt: float) -> void:
 		elif not alive():
 			eye_on = false
 	elif eye_lock <= 0.0:
-		mp = minf(100.0, mp + 4.5 * dt)
+		mp = minf(100.0, mp + 4.5 * mp_rate() * dt)
 
 ## 倒下以後：同伴會自己爬起來，或由其他人靠近扶起
 func _step_down(dt: float) -> void:
@@ -1103,8 +1103,15 @@ func draw_rate() -> float:
 func run_speed() -> float:
 	return RUN_SPEED * (1.0 + perk("run") / 100.0)
 
+## 魔力自然恢復的倍率
+func mp_rate() -> float:
+	return 1.0
+
+func roll_cost() -> float:
+	return 22.0 * (1.0 - perk("roll") / 100.0) * (1.5 if heavy() else 1.0)
+
 func _roll(mvn: Vector2) -> void:
-	st = maxf(0.0, st - 22.0 * (1.0 - perk("roll") / 100.0) * (1.5 if heavy() else 1.0))
+	st = maxf(0.0, st - roll_cost())
 	st_t = 0.75
 	if mvn != Vector2.ZERO:
 		dir = mvn

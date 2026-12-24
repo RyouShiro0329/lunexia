@@ -509,6 +509,7 @@ func _cases() -> void:
 	_case_things()
 	_case_basics()
 	_case_moon()
+	_case_traps()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -768,6 +769,200 @@ func _case_basics() -> void:
 	var a: int = up.call(0)
 	var b: int = up.call(5)
 	ok(b < a * 0.8, "體幹：爬起來要 %d 格，學滿 %d 格" % [a, b])
+
+## 魔劍士容易漏掉的交界：倍率不重複乘、增益不留到下一把武器、推不進村莊、快結束時按鍵也照樣放
+func _case_traps() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	var i: PlayerInput = p.input
+	var swing := func():
+		i.attack = true
+		tick(2)
+		i.attack = false
+	# 近戰打倒敵人只回 8 點，核心只回 30 點，不能再乘上恢復速度
+	only("m-half", 1, {"g-full": 5, "m-flow": 5})
+	tick(60)
+	var e = foe("boar", 1.6)
+	e.hp = 1.0
+	p.mp = 50.0
+	swing.call()
+	var most := 0.0
+	for k in 20:
+		var m0: float = p.mp
+		tick()
+		most = maxf(most, p.mp - m0)
+	ok(not e.alive() and most > 7.9 and most < 9.0, "近戰打倒敵人那一格多了 %.1f 點魔力，該是 8 點加一點點自然恢復" % most)
+	only("m-dance", 1, {"g-tide": 5})
+	tick(60)
+	p.mp = 50.0
+	p.ult = 100.0
+	i.ult = true
+	tick(2)
+	i.ult = false
+	tick()
+	ok(p.art == "m-dance" and absf(p.mp - 64.0) < 1.0, "潮汐滿級放核心：50 點變成 %.1f，該是 64" % p.mp)
+	# 跑很久之後停下來，馬上就是普通攻擊
+	only("g-sweep", 1, {"g-rush": 1})
+	tick(60)
+	foe("boar", 30.0)
+	for k in 150:
+		i.move = Vector2(0, 1 if k / 20 % 2 == 0 else -1)      # 來回跑，才不會撞到岩壁爬上去
+		w.enemies[0].pos = p.pos + Vector2(0, 12.0)      # 附近有對手才不會收刀
+		tick()
+	i.move = Vector2.ZERO
+	tick(12)
+	swing.call()
+	tick(2)
+	ok(p.state == "atk" and p.atk.get("name", "") != "衝刺斬", "跑五秒、站定 0.4 秒再攻擊，還是「%s」（%s）" % [p.atk.get("name", ""), p.state])
+	# 附刃的強化不會留給別的刃
+	ArtEvents.run(p, "buff", {"k": "edge", "T": 8.0, "each": true, "big": true})
+	ArtEvents.run(p, "buff", {"k": "gust", "T": 8.0})
+	ok(not p.edge.get("each", false) and not p.edge.get("big", false) and p._blade() == "wind", "換成風刃之後還留著附刃的強化：%s、%s" % [p.edge, p._blade()])
+	# 附刃放出去的也是劍氣，也是月屬性
+	var edge := func(on: Dictionary) -> Dictionary:
+		only("m-edge", 1, on)
+		tick(60)
+		f.clear()
+		foe("boar", 12.0)
+		cast("m-edge")
+		tick(24)
+		for k in 3:
+			swing.call()
+			for j in 24:
+				tick()
+				if not f._l.wave.is_empty():
+					return f._l.wave[0].c
+		return {"pw": 0.0, "crit": 0.0}
+	var c0: Dictionary = edge.call({})
+	var c1: Dictionary = edge.call({"m-flow": 5, "g-full": 5, "m-keen": 5})
+	ok(absf(c1.pw / maxf(0.01, c0.pw) - 1.35) < 0.02 and c1.crit > 12.0, "附刃的劍氣：學滿被動之後倍率 %.2f → %.2f、會心 %.1f" % [c0.pw, c1.pw, c1.crit])
+	# 合爪第 15 級也有變化
+	var claws := []
+	for lv in [10, 15]:
+		only("m-claw", lv, {}, 1)
+		f.clear()
+		cast("m-claw")
+		var n := 0
+		var was := 0
+		for k in 45:
+			tick()
+			n += maxi(0, f._l.wave.size() - was)
+			was = f._l.wave.size()
+		claws.append(n)
+	ok(claws[1] > claws[0], "合爪第 10、15 級各放出 %s 道" % [claws])
+	# 推不進村莊
+	only("m-half", 1, {})
+	f.clear()
+	e = foe("boar", 3.0)
+	e.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 3.0)
+	e.y = Forest.height(e.pos.x, e.pos.y)
+	p.ctx = {"pw": 0.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
+	f.wave(p, p.ctx, Vector3(e.pos.x, e.y + 0.9, e.pos.y + 1.5), Vector2(0, -1), {"dmg": 1.0, "size": 3.0, "v": 6.0, "life": 2.0, "orb": true, "shove": 8.0, "gap": 0.3, "el": "moon"})
+	for k in 60:
+		f.step(1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius), "滿月把野豬推進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
+	# 站在門口裡面的野豬走得出來，也不會被打退進去
+	e.home = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 12.0)
+	e.pos.y = Village.wall_z(e.pos.x) + 0.2
+	for k in 30:
+		e.go(Vector2(0, 1), 3.0, 1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius + 0.5), "野豬卡在村莊門口走不出來：%s" % e.pos)
+	e.push = Vector2(0, -30.0)
+	for k in 30:
+		e.step(1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius), "野豬被打退進村莊：%s" % e.pos)
+	# 變慢的敵人一樣推得動
+	var push := func(slow: bool) -> float:
+		only("m-half", 10, {}, 1)
+		f.clear()
+		var q = foe("boar", 3.0)
+		q.max_hp = 9999.0
+		q.hp = 9999.0
+		var at: Vector2 = q.pos
+		cast("m-half")
+		for k in 80:
+			if slow:
+				w.ails.afflict(q, {"slow": 2.0}, Vector2.ZERO)
+			tick()
+		return q.pos.distance_to(at)
+	var d0: float = push.call(false)
+	var d1: float = push.call(true)
+	ok(d1 > d0 * 0.7, "滿月推普通的 %.1f 公尺、變慢的 %.1f 公尺" % [d0, d1])
+	# 長鋒對月影、月環、借月放出去的月牙都有效；駐月停得更遠
+	var fly := func(id: String, lv: int, on: Dictionary, alt: int, n: int, which: Callable) -> Dictionary:
+		only(id, lv, on, alt)
+		f.clear()
+		foe("boar", 4.0).max_hp = 9999.0
+		w.enemies[0].hp = 9999.0
+		cast(id)
+		for k in n:
+			tick()
+			if id == "m-borrow" and k == 8:
+				p.inv = 0.0
+				p.take_hit({"dmg": 1.0, "dir": Vector2.DOWN, "src": w.enemies[0]})
+			for o in f._l.wave:
+				if which.call(o.h):
+					return o.h
+		return {"size": 0.0, "life": 0.0}
+	for q in [["流月月影", "m-slip", 15, -1, 40, func(h): return h.dmg == 26], ["月環", "m-ring", 15, -1, 260, func(_h): return true], ["借月", "m-borrow", 10, -1, 40, func(_h): return true]]:
+		var a: Dictionary = fly.call(q[1], q[2], {}, q[3], q[4], q[5])
+		var b: Dictionary = fly.call(q[1], q[2], {"m-long": 5}, q[3], q[4], q[5])
+		ok(a.size > 0.0 and b.size > a.size * 1.1 and b.life > a.life * 1.3, "長鋒對%s：大小 %.2f → %.2f、時間 %.2f → %.2f" % [q[0], a.size, b.size, a.life, b.life])
+	var s0: Dictionary = fly.call("g-wheel", 10, {}, 1, 40, func(h): return h.has("stay"))
+	var s1: Dictionary = fly.call("g-wheel", 10, {"m-long": 5}, 1, 40, func(h): return h.has("stay"))
+	ok(s1.stay[0] > s0.stay[0] * 1.3 and s1.stay[1] == s0.stay[1], "長鋒對駐月：%s → %s" % [s0.stay, s1.stay])
+	# 極意的影子不再多回一次魔力
+	only("m-half", 1, {"m-flow": 5, "m-apex": 1})
+	f.clear()
+	foe("boar", 3.0)
+	p.mp = 50.0
+	f.wave(p, {"pw": 1.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}, p.ground() + Vector3(0, 0.95, 0), p.dir, {"dmg": 1.0, "size": 2.4, "v": 16.0, "life": 0.7, "el": "moon"})
+	for k in 40:
+		f.step(1.0 / 30.0)
+	ok(is_equal_approx(p.mp, 51.0), "聚魔滿級加極意：打中一個回了 %.1f 點" % (p.mp - 50.0))
+	# 沒耐力時連翻不會倒賺；受身不會讓無敵變短
+	only("g-sweep", 1, {"g-chain": 1})
+	tick(60)
+	p.st = 24.0
+	var again := false
+	for k in 16:
+		i.roll = 0.28
+		var st0: float = p.st
+		tick()
+		ok(p.st <= st0 + 0.01, "連翻的時候耐力從 %.1f 變成 %.1f" % [st0, p.st])
+		again = again or p._rolls == 2
+	i.roll = 0.0
+	ok(again and p.st < 0.1, "剩 2 點耐力也要翻得出第二次，翻完該是 0，實際 %.1f" % p.st)
+	only("g-sweep", 1, {"g-tech": 1})
+	tick(60)
+	p.inv = 0.0
+	p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "down": true})
+	tick(2)
+	i.roll = 0.28
+	tick(2)
+	i.roll = 0.0
+	ok(p.state == "roll" and p.inv > 1.0, "受身之後無敵只剩 %.2f 秒，不受身有 1.3 秒" % p.inv)
+	# 借月第 15 級：快結束時按攻擊或翻滾，月光照樣放
+	for key in ["attack", "roll"]:
+		only("m-borrow", 15, {})
+		tick(60)
+		e = foe("boar", 3.0)
+		cast("m-borrow")
+		tick(2)
+		var n := 0
+		while p.art == "m-borrow" and p._i == 0 and n < 80:
+			tick()
+			n += 1
+			if p.t > 1.5 and p._i == 0:
+				i.set(key, true if key == "attack" else 0.28)
+		i.set(key, false if key == "attack" else 0.0)
+		ok(p.art == "m-borrow" and p._i == 2, "借月快結束時按%s，變成 %s 的第 %d 個動作" % [key, p.art, p._i])
+	# 舊的等級設定超過新的上限
+	only("g-sweep", 1, {"g-grip": 10})
+	ok(grow().level("g-grip") == grow().top("g-grip"), "g-grip 變成 %d／%d 級" % [grow().level("g-grip"), grow().top("g-grip")])
+	f.clear()
+	p.moons.clear()
 
 ## 新版魔劍士：每個被動、極意、二選一說的都要真的發生
 func _case_moon() -> void:

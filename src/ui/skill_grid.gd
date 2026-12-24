@@ -139,6 +139,8 @@ func _draw() -> void:
 func _heads() -> void:
 	var l := _paths()
 	var mid: float = (_x[1] + _x[2]) / 2.0
+	var here := growth.job(weapon) == job
+	var all := growth.free and here      # 先看別的職業的時候，那一頁還是沒學
 	for i in l.size():
 		var x: float = [_left, mid + 5.0][i]
 		var w: float = [mid - 5.0, _right][i] - x
@@ -149,14 +151,14 @@ func _heads() -> void:
 			if n.side == i:
 				full += n.top
 				done = done or n.kind == "e" and _level(id) > 0
-		var got := full if growth.free else (growth.paid(i, weapon) if growth.job(weapon) == job else 0)
+		var got := full if all else (growth.paid(i, weapon) if here else 0)
 		_word(l[i][0], x, 17.0, Arts.SIDE[i], -1, fs * 3 / 2)
 		_word(l[i][1], x, 36.0, UiTheme.DIM)
 		_box(x, 44.0, w, 5.0, Color(0.04, 0.04, 0.035))
 		_box(x + 0.6, 44.6, (w - 1.2) * minf(1.0, float(got) / full), 3.8, Arts.SIDE[i])
 		_box(x, 44.0, w, 5.0, Color(UiTheme.LINE, 0.7), 0.8)
 		_box(x + w * Arts.ESSENCE / full - 0.8, 41.0, 1.6, 11.0, UiTheme.LIT)
-		_word("全部學會" if growth.free else "%d／%d 點" % [got, full], x, 68.0, UiTheme.DIM)
+		_word("全部學會" if all else "%d／%d 點" % [got, full], x, 68.0, UiTheme.DIM)
 		_word("極意已開" if done else ("點數夠了" if got >= Arts.ESSENCE else "極意要 %d" % Arts.ESSENCE), x + w, 68.0, UiTheme.LIT if done or got >= Arts.ESSENCE else UiTheme.DIM, 1)
 
 func _node(id: String, mine: bool) -> void:

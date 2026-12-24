@@ -64,6 +64,7 @@ var _wave_big := false           ## 那道劍氣是不是連段的最後一下
 var edge := {}                   ## 附刃強化到哪裡：each 每一刀都放、big 最後一刀放大月牙
 var _run := 0.0                  ## 連續跑了幾秒，衝刺斬用
 var _rolls := 0                  ## 連翻：這一串翻了幾次
+var _second := false             ## 正要翻的是第二次，只耗一半
 var moons: Array = []            ## 月輪極意：繞在身邊的月刃，各剩幾秒
 var moon_cut := 0.0              ## 繞身月刃再幾秒割下一次
 var far_apex := 0                ## 別人的角色學了哪個極意（見 apex）
@@ -500,7 +501,7 @@ func _tick_art(dt: float) -> void:
 		set_state("idle")
 		return
 	var a := def_of(art)
-	var last: bool = cur.get("end", false) or _i >= seq.size() - 1 and (not a.has("loop") or _loop + 1 >= _times(a.loop)) and (not cur.has("rep") or _rep + 1 >= _times(cur.rep))
+	var last: bool = not cur.has("miss_to") and (cur.get("end", false) or _i >= seq.size() - 1) and (not a.has("loop") or _loop + 1 >= _times(a.loop)) and (not cur.has("rep") or _rep + 1 >= _times(cur.rep))
 	var can: float = cur.get("cancel", maxf(cur.a1 + 0.06, dur - 0.28) if cur.has("anim") else dur - 0.12)
 	if last and now > can and on_ground and (want != "" or input.roll > 0.0 or input.jump > 0.0 or _buf_light > 0.0 or _buf_heavy > 0.0 or input.block and not cur.has("guard") or _ult_buf > 0.0):
 		set_state("idle")
@@ -544,15 +545,17 @@ func step(dt: float) -> void:
 		elif _ult_buf > 0.0:
 			_ult_buf = 0.0
 			use_core()
-	var mp0 := mp
 	super(dt)
-	if mp > mp0:
-		mp = minf(100.0, mp + (mp - mp0) * (1.8 * (1.0 + 0.03 * profile.attrs.spi + perk("mp") / 100.0) - 1.0))
 	if state == "atk" and art == "":
 		if _wave_at >= 0.0 and t >= _wave_at:
 			_wave_at = -1.0
 			var big: bool = _wave_big and edge.get("big", false)
+			var c := ctx
+			if _wave_el == "moon":      # 附刃放出去的也是劍氣、也是月屬性，兩種被動都吃得到
+				ctx = moonlight(["wave", "moon"])
+				ctx.hid = c.hid
 			ArtEvents.run(self, "wave", {"edge": true, "dmg": 62.0 if big else 26.0, "size": 3.2 if big else 1.3, "v": 15.0, "life": 0.6 if big else 0.5, "roll": randf_range(-0.2, 0.2) if big else randf_range(-0.5, 0.5), "heavy": big, "el": _wave_el, "burn": 2.0 if _wave_el == "fire" else 0.0})
+			ctx = c
 		if _cast_at >= 0.0 and t >= _cast_at:
 			_cast_at = -1.0
 			ArtEvents.run(self, "fire", atk.cast)
@@ -591,19 +594,21 @@ func _fade_buffs(dt: float) -> void:
 
 ## 通用頁的「動作」：連翻、受身、起身斬。衝刺斬在 _melee
 func _basics(dt: float) -> void:
-	_run = _run + dt if state == "run" and vnow.length() > 3.4 else maxf(0.0, _run - 3.0 * dt)
+	_run = minf(0.6, _run + dt) if state == "run" and vnow.length() > 3.4 else maxf(0.0, _run - 1.5 * dt)      # 停下來 0.2 秒內還算在跑
 	if state in ["down", "hurt"]:
 		t += dt * perk("rise") / 100.0
 	if st <= 0.0:
 		return
 	var way := input.world_move().normalized() if input.move.length() > 0.25 else Vector2.ZERO
 	if state == "roll" and _rolls == 1 and t > 0.28 and input.roll > 0.0 and perk("chain") > 0.0:
+		_second = true
 		_roll(way)
-		st = minf(profile.max_st(), st + 11.0 * (1.0 - perk("roll") / 100.0))      # 第二次只耗一半
-		_rolls = 2
+		_second = false
 	elif state == "down" and t < 0.45 and input.roll > 0.0 and perk("tech") > 0.0:
 		_say("受身", "y")
+		var safe := inv
 		_roll(way if way != Vector2.ZERO else vel.normalized())
+		inv = maxf(inv, safe)      # 倒地本來就有的無敵時間留著
 		vel = Vector2.ZERO
 	elif state == "down" and t > 0.30 and (_buf_light > 0.0 or _buf_heavy > 0.0) and perk("rising") > 0.0:
 		_say("起身斬", "y")
@@ -611,8 +616,14 @@ func _basics(dt: float) -> void:
 		inv = maxf(inv, 0.6)
 
 func _roll(mvn: Vector2) -> void:
-	_rolls = 1
+	_rolls = 2 if _second else 1
 	super(mvn)
+
+func roll_cost() -> float:
+	return super() * (0.5 if _second else 1.0)
+
+func mp_rate() -> float:
+	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + perk("mp") / 100.0)
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
@@ -1073,11 +1084,15 @@ func apex() -> int:
 func moonlight(tags: Array) -> Dictionary:
 	return {"pw": _attr(tags) * (1.0 + perks("dmg", tags) / 100.0), "tags": tags, "core": false, "id": "", "soak": 0.0, "crit": perks("crit", tags), "hid": false, "echo": true}
 
-## 劍氣類的被動：飛得更遠、更大
-func hone(o: Dictionary) -> Dictionary:
-	if remote or not (o.get("edge", false) or ctx.get("tags", []).has("wave")) or perk("range") + perk("wsize") <= 0.0:
+## 劍氣類的被動：飛得更遠、更大。c 是放出這道劍氣的那一招
+func hone(o: Dictionary, c: Dictionary = ctx) -> Dictionary:
+	if remote or not (o.get("edge", false) or c.get("tags", []).has("wave")) or perk("range") + perk("wsize") <= 0.0:
 		return o
-	return o.merged({"life": o.life * (1.0 + perk("range") / 100.0), "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
+	var far := 1.0 + perk("range") / 100.0
+	var q := o.merged({"life": o.life * far, "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
+	if o.has("stay"):      # 飛到定點停下來的：飛得更遠，停的時間不變
+		q.stay = [o.stay[0] * far, o.stay[1]]
+	return q
 
 ## HeroAnim 遇到 art 狀態時來問姿勢
 func art_pose(b: Body, g: Pose, sty: String, vf: float, vs: float, time: float, dt: float) -> Dictionary:

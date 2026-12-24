@@ -352,7 +352,13 @@ func _ready() -> void:
 	eb.take_hit({"dmg": 30.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
-	# 敵人打乙：由乙自己判斷
+	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
+	for i in 16:
+		var way := Vector2.from_angle(TAU * i / 16.0)
+		if ea.lane(way, 8.0) and not Village.inside(ea.pos + way * 7.0, 3.0):
+			b.p.pos = ea.pos + way * 7.0
+			b.p.warp()
+			break
 	ea.hp = 900.0
 	b.p.inv = 0.0
 	b.p.hp = 100.0

@@ -262,7 +262,7 @@ func _info(v: VBoxContainer, id: String) -> void:
 		"s":
 			_alts(v, id, lv)
 		"e":
-			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只拿得到一個極意。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
+			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只拿得到一個極意。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free and peek < 0 else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
 		"x":
 			v.add_child(UiTheme.label("直接改掉「%s」，不用另外裝。每級再讓它的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
 		_:

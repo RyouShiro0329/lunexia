@@ -96,7 +96,7 @@ func in_tree(id: String) -> bool:
 func level(id: String) -> int:
 	if not in_tree(id):
 		return 0
-	return stage.get(id, top(id)) if free else of().got.get(id, 0)
+	return clampi(stage.get(id, top(id)), 0, top(id)) if free else of().got.get(id, 0)
 
 func top(id: String) -> int:
 	return Arts.node(main, id).top
@@ -148,14 +148,16 @@ func lack(id: String, w: String = main) -> String:
 	return ""
 
 func learn(id: String, n: int = 1) -> void:
-	var d := of()
 	for i in n:
-		if why(id) != "":
-			break
-		d.got[id] = d.got.get(id, 0) + 1
-		if d.got[id] == 1:
-			_fill(id)
+		if why(id) == "":
+			_add(id)
 	touch()
+
+func _add(id: String) -> void:
+	var d := of()
+	d.got[id] = d.got.get(id, 0) + 1
+	if d.got[id] == 1:
+		_fill(id)
 
 ## 剛學會就自動放進空格
 func _fill(id: String) -> void:
@@ -233,7 +235,7 @@ func plan(side: int) -> void:
 			moved = false
 			for id in q[0]:
 				while level(id) < mini(q[1], top(id)) and why(id) == "":
-					learn(id)
+					_add(id)      # 全部配完才重算一次，手機才不會頓
 					moved = true
 	var d := of()
 	var l: Array = (mine + base).filter(func(id): return Arts.node(main, id).kind == "a" and level(id) > 0)

@@ -259,7 +259,7 @@ func _shades() -> void:
 			if h.has("ring"):
 				var n: int = h.ring.n
 				for k in n:
-					wave(o.by, o.c, o.g + Vector3(0, 0.95, 0), Vector2.from_angle((k + 0.5) * TAU / n), h.ring)
+					wave(o.by, o.c, o.g + Vector3(0, 0.95, 0), Vector2.from_angle((k + 0.5) * TAU / n), o.by.hone(h.ring, o.c))
 
 ## 風壓：從 p 往 d 掃過草地，草被壓倒再彈回來
 func gust(p: Vector2, d: Vector2, k: float, half: float = PI) -> void:
@@ -434,6 +434,16 @@ func step(dt: float) -> void:
 	_dark.visible = gloom > 0.01
 	_dark_m.set_shader_parameter("k", gloom)
 
+## 把敵人往 to 帶一步。變慢的敵人每一格會被拉回原位，連原位一起帶走才推得動；定住的不動
+func _drag(e, to: Vector2) -> void:
+	if world.ails.has(e, "root"):
+		return
+	var was: Vector2 = e.pos
+	e.shift(to)
+	var s: Dictionary = world.ails.of.get(e, {})
+	if s.has("pos"):
+		s.pos += e.pos - was
+
 func _hurt(o: Dictionary, e, d: Vector2, h: Dictionary = o.h, ranged: bool = true, soft: bool = false) -> void:
 	o.by.hurt(e, h, d, o.c, ranged, soft)
 
@@ -494,16 +504,17 @@ func _waves(dt: float) -> void:
 			var q: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
 			var light: bool = not e.boss and not e.ghost      # 頭目推不動；別人房間裡的由房主推
 			if h.has("pull") and light and q.length() < h.size + 3.0 and q.length() > 0.5:
-				e.pos = world.walk(e.pos, e.pos - q.normalized() * h.pull * dt, e.y, e.radius)[0]
+				_drag(e, e.pos - q.normalized() * h.pull * dt)
 			if not ((wheel or h.has("orb")) and q.length() < h.size + e.radius or absf(q.dot(d)) < 0.6 + e.radius and absf(q.dot(side)) < hw + e.radius):
 				continue
 			if h.has("shove") and light and not o.turned:
-				e.pos = world.walk(e.pos, e.pos + d * h.shove * dt, e.y, e.radius)[0]
+				_drag(e, e.pos + d * h.shove * dt)
 			if not o.hit.has(e):
 				o.hit.append(e)
 				if not o.met.has(e):
 					o.met.append(e)
-					o.by.mp = minf(100.0, o.by.mp + o.by.perk("wavemp"))
+					if not o.get("dim", false):      # 極意的影子不再多回一次
+						o.by.mp = minf(100.0, o.by.mp + o.by.perk("wavemp"))
 				var more: float = o.by.perk("pierce") * mini(o.met.size() - 1, 3 + int(o.by.perk("piercen")))      # 穿月：愈穿愈痛
 				_hurt(o, e, d, h if more <= 0.0 else h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), true, h.has("gap"))
 				if h.has("stop") and not o.by.remote and o.hit.size() == 1:      # 大招打中的那一瞬間整個畫面頓住
@@ -745,7 +756,7 @@ func _gales(dt: float) -> void:
 			if not e.alive() or v.length() > h.r + 1.2 + e.radius:
 				continue
 			if not e.boss and not e.ghost and v.length() > 0.3:
-				e.pos = world.walk(e.pos, e.pos + v.normalized() * h.get("pull", 3.6) * dt, e.y, e.radius)[0]
+				_drag(e, e.pos + v.normalized() * h.get("pull", 3.6) * dt)
 			if hit and v.length() < h.r + e.radius:
 				_hurt(o, e, o.d, h, true, true)
 		var g := Forest.height(o.p.x, o.p.y)
@@ -1291,7 +1302,7 @@ func _fields(dt: float) -> void:
 			if not e.alive() or v.length() > h.r + e.radius or absf(e.y - o.g.y) > 2.6 or e.flying and not h.get("air", false):
 				continue
 			if h.has("pull") and not e.boss and not e.ghost and v.length() > 0.4:
-				e.pos = world.walk(e.pos, e.pos + v.normalized() * h.pull * dt, e.y, e.radius)[0]
+				_drag(e, e.pos + v.normalized() * h.pull * dt)
 			if hit:
 				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h, true, true)
 		_draw_field(o, dt)
@@ -1395,7 +1406,7 @@ func _walls(_dt: float) -> void:
 				if e.state == "charge":      # 衝鋒撞牆
 					o.by.hurt(e, {"dmg": 40.0, "blunt": true, "stun": 2.6, "heavy": true}, -e.facing(), o.c)
 			if not e.boss and not e.ghost:
-				e.pos = world.walk(e.pos, q + (v.normalized() if v.length() > 0.05 else o.d) * (e.radius + 0.4), e.y, e.radius)[0]
+				_drag(e, q + (v.normalized() if v.length() > 0.05 else o.d) * (e.radius + 0.4))
 
 func _orbits(dt: float) -> void:
 	var l: Array = _l.orbit
@@ -1407,7 +1418,7 @@ func _orbits(dt: float) -> void:
 			if h.has("out") and o.by.alive():      # 轉完一起飛出去
 				for k in h.get("n", 4):
 					var out := Vector2.from_angle(o.t * h.get("v", 5.5) + k * TAU / h.get("n", 4))
-					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, h.out)
+					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
 				Sfx.at("swing", c, 0.6)
 			l.remove_at(i)
 			continue

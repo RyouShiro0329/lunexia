@@ -40,9 +40,12 @@ static func run(p: Hero, what: String, a) -> void:
 		"glow":      # 身邊冒光點
 			w.fxs.spray(g + Vector3(0, o.get("y", 1.0), 0) + f3 * o.get("f", 0.0), o.get("n", 10), o.get("v", 2.0), col, 0.0)
 		"buff":
-			p.buff(o.k, o.T)
-			if o.k == "edge":
+			if Arts.BUFF[o.k].has("blade"):      # 刃上一次只附一種，強化也跟著換
+				for b in p.buffs.keys():
+					if Arts.BUFF[b].has("blade"):
+						p.buffs.erase(b)
 				p.edge = {"each": o.get("each", false), "big": o.get("big", false)}
+			p.buff(o.k, o.T)
 			p.snd("eye", 1.3, -8.0)
 		"gain":      # 回復耐力、魔力
 			p.st = minf(p.profile.max_st(), p.st + o.get("st", 0.0))

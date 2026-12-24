@@ -119,7 +119,7 @@ func step(dt: float) -> void:
 	push *= exp(-8.0 * dt)
 	if not ghost:
 		if push.length() > 0.05:
-			pos = world.walk(pos, pos + push * dt, y, radius)[0]
+			shift(pos + push * dt)
 		y = lerpf(y, Forest.height(pos.x, pos.y), 1.0 - exp(-20.0 * dt))
 	vel = (pos - old) / maxf(dt, 0.004)
 	if vel.length() > 25.0:
@@ -164,10 +164,16 @@ func on_step(p: Vector3) -> void:
 func face(ty: float, turn: float, dt: float) -> void:
 	yaw += clampf(angle_difference(yaw, ty), -turn * dt, turn * dt)
 
-func go(dir: Vector2, sp: float, dt: float) -> Array:
-	var r: Array = world.walk(pos, pos + dir * sp * dt, y, radius)
-	if not Village.inside(r[0], radius + 0.5):      # 進不了村莊
+## 移到 to：自己走、被打退、被招式推拉都用這個。進不了村莊，已經在門口裡面的只能往外走
+func shift(to: Vector2) -> Array:
+	var r: Array = world.walk(pos, to, y, radius)
+	var m := radius + 0.5
+	if not Village.inside(r[0], m) or Village.inside(pos, m) and r[0].y > pos.y:
 		pos = r[0]
+	return r
+
+func go(dir: Vector2, sp: float, dt: float) -> Array:
+	var r := shift(pos + dir * sp * dt)
 	for o in world.enemies:      # 同伴之間保持距離
 		if o == self or not o.alive() or o.flying != flying:
 			continue
