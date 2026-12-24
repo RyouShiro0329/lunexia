@@ -140,6 +140,41 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.fill(shape(0.5, 0.94));
     x.restore();
   };
+  // 發光的人影：移動用的按鍵專用，深色底配單一顏色的光，縮小後最好認（主人 2026-12-24 要求參考《龍之谷》的圖示語彙，姿勢自己畫）
+  const shine = (x, name, col, { s, cx, cy, rot = 0 }) => {
+    const c = paper(), y = c.getContext('2d');
+    y.translate(cx, cy);
+    y.rotate(rot * RAD);
+    y.filter = 'grayscale(1) brightness(1.5) contrast(1.5)';
+    y.drawImage(img[name], -s / 2, -s / 2, s, s);
+    y.resetTransform();
+    y.filter = 'none';
+    y.globalCompositeOperation = 'source-atop';      // 暗部染色、亮部留白，手腳交疊處才分得開
+    y.globalAlpha = 0.5;
+    y.fillStyle = '#fff';
+    y.fillRect(0, 0, S, S);
+    y.globalAlpha = 1;
+    y.globalCompositeOperation = 'multiply';
+    const g = y.createLinearGradient(0, cy - s * 0.4, 0, cy + s * 0.5);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(1, col);
+    y.fillStyle = g;
+    y.fillRect(0, 0, S, S);
+    y.globalCompositeOperation = 'destination-in';
+    y.translate(cx, cy);
+    y.rotate(rot * RAD);
+    y.drawImage(img[name], -s / 2, -s / 2, s, s);
+    const f = filled(c, col);
+    x.save();
+    x.globalCompositeOperation = 'screen';
+    for (const b of [18, 6]) {
+      x.filter = `blur(${b}px)`;
+      x.drawImage(f, 0, 0);
+      x.drawImage(f, 0, 0);
+    }
+    x.restore();
+    x.drawImage(c, 0, 0);
+  };
   const sparks = (x, n, col, cx = 256, cy = 256, r0 = 90, r1 = 235) => {
     x.save();
     x.globalCompositeOperation = 'screen';
@@ -218,6 +253,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   const MOON = ['#5566c8', '#232a6b', '#080919'];
   const WARM = ['#a8743a', '#4a2c17', '#120b07'];
   const RED = ['#701018', '#250609', '#070203'];
+  const NIGHT = ['#2c3040', '#12141d', '#050609'];
   const VOID = ['#7a3fb0', '#2b1150', '#07030f'];
   const PALE = '#8fa8ff';
   const LILAC = '#b9b4ff';
@@ -239,15 +275,6 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     block: (x) => {
       thing(x, 'shield', { s: 310 });
       flare(x, 340, 176, 68, '#ffc46a');
-    },
-    roll: (x) => {
-      slash(x, 256, 262, 185, 150, 330, 58, '#8fd0ff');
-      slash(x, 256, 250, 185, -30, 150, 58, '#8fd0ff');
-      thing(x, 'boot', { s: 230, rot: -14 });
-    },
-    jump: (x) => {
-      for (const [u, h] of [[146, 135], [256, 185], [366, 135]]) streak(x, u, 455, u, 455 - h, 15, '#8fd0ff');
-      thing(x, 'boot', { s: 295, cy: 212, rot: -10 });
     },
     use: (x) => {
       thing(x, 'hide', { s: 300, cx: 225, cy: 270 });
@@ -281,6 +308,16 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
 
   // ---------- 圖示：有底的，畫滿整個圓 ----------
   const FULL = {
+    roll: (x) => {      // 翻滾：頭下腳上滾過去，外圈兩道轉圈的光
+      backdrop(x, NIGHT);
+      for (const a of [-60, 120]) slash(x, 256, 256, 184, a, a + 140, 42, '#46b4ff');
+      shine(x, 'tumble', '#6cc8ff', { s: 282, cx: 256, cy: 256 });
+    },
+    jump: (x) => {      // 跳躍：騰空的人，腳下一圈離地的光
+      backdrop(x, NIGHT);
+      for (const a of [-170, 10]) slash(x, 256, 396, 145, a, a + 160, 40, '#ffae2e', 0.3);
+      shine(x, 'leap', '#ffbf47', { s: 312, cx: 256, cy: 232 });
+    },
     eye: (x) => {
       backdrop(x, RED);
       x.drawImage(img.eye, -28, -28, 568, 568);
