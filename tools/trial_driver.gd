@@ -515,7 +515,161 @@ func _cases() -> void:
 	_case_moon()
 	_case_half()
 	_case_claw()
+	_case_wheel()
 	_case_traps()
+
+## 月輪：揮著劍打轉，把身邊的敵人吸進來一圈一圈地割。不飛出去、只打得到一圈、轉的時候只能慢慢走
+func _case_wheel() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 敵人釘在 [往右幾公尺, 往前幾公尺, 哪一種（預設野豬）]，放一次，回傳每隻每一下各痛多少、最高被掀到多高、轉的時候自己走了多遠。go 是推桿往前走，out 是一放完就把人移開
+	var run := func(lv: int, on: Dictionary, alt: int, at: Array, go: bool = false, out: bool = false) -> Dictionary:
+		only("g-wheel", lv, on, alt)
+		f.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		var from: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy(q[2] if q.size() > 2 else "boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			l.append({"e": e, "at": e.pos, "last": e.hp, "each": [], "up": 0.0})
+		cast("g-wheel")
+		p.input.cam_yaw = atan2(-face.x, -face.y)
+		var r := {"l": l, "walk": 0.0, "roll": false, "moons": 0}
+		var a := Vector2.INF
+		for k in 170:
+			p.input.move = Vector2(0, 1) if go and not (p.art == "" and k > 20) else Vector2.ZERO
+			var spin: bool = p.cur.get("pose", "") == "gyre"
+			if spin:
+				a = p.pos if a == Vector2.INF else a
+				p.input.roll = 0.28 if go else 0.0      # 轉的時候一直按翻滾，不可以翻得掉
+				r.roll = r.roll or p.state == "roll"
+			else:
+				p.input.roll = 0.0
+			if out and k > 20 and p.art == "":
+				p.pos = from - face * 9.0
+				p.y = Forest.height(p.pos.x, p.pos.y)
+			for o in l:
+				o.e.push = Vector2.ZERO
+				o.e.pos = o.at
+				o.e.yaw = atan2(o.at.x - p.pos.x, o.at.y - p.pos.y)      # 背對著人，傷害才不會混進頭骨的減傷
+			if p.art != "":
+				p.ctx["crit"] = 0.0
+			tick()
+			if spin:
+				r.walk = p.pos.distance_to(a)
+			r.moons = maxi(r.moons, p.moons.size())
+			ok(f._l.wave.is_empty(), "月輪第 %d 級放出會飛的劍氣" % lv)
+			for o in l:
+				o.up = maxf(o.up, o.e.hover)
+				if o.e.hp < o.last:
+					o.each.append(o.last - o.e.hp)
+				o.last = o.e.hp
+			w.ails.clear() if lv < 15 else null
+		p.input.move = Vector2.ZERO
+		p.moons.clear()
+		return r
+	var cut := func(r: Dictionary) -> Array: return r.l.map(func(o): return o.each.size())
+	# 前後左右都割得到，每轉一圈割一次，最後一刀最痛；站在圈外的打不到
+	var l1: Dictionary = run.call(1, {}, -1, [[0, 2.2], [2.2, 0], [0, -2.2], [-2.2, 0], [0, 3.9], [0, -3.9]])
+	ok(cut.call(l1) == [6, 6, 6, 6, 0, 0], "月輪第 1 級該轉五圈割五下、最後一刀再一下，圈外打不到：%s" % [cut.call(l1)])
+	ok(l1.l.slice(0, 4).all(func(o): return o.each.size() > 1 and o.each[-1] > o.each[0] * 1.8 and o.up < 0.1), "月輪最後一刀該最痛、第 15 級以前不會掀起來：%s" % [l1.l.map(func(o): return o.each)])
+	ok(l1.walk < 0.1, "沒推桿，月輪自己移動了 %.2f 公尺" % l1.walk)
+	# 每 5 級的變化：第 5 級圈子大三成，第 10 級多割三下，第 15 級捲上半空再割三下。頭目捲不起來，但是照樣會痛
+	ok(cut.call(run.call(5, {}, -1, [[0, 3.9], [0, 4.8]])) == [6, 0], "月輪第 5 級的圈子該大三成")
+	ok(cut.call(run.call(10, {}, -1, [[0, 2.2], [0, -3.9]])) == [9, 9], "月輪第 10 級該割八下、最後一刀再一下")
+	var l15: Dictionary = run.call(15, {}, -1, [[0, 2.2], [0, 3.4, "bear"]])
+	ok(cut.call(l15) == [12, 12] and l15.l[0].up > 1.0 and l15.l[1].up < 0.1, "月輪第 15 級該割十二下、把野豬捲上半空，頭目捲不動：%s、%.1f、%.1f" % [cut.call(l15), l15.l[0].up, l15.l[1].up])
+	# 代價：轉的時候只能慢慢走，也不能翻滾
+	var go: Dictionary = run.call(1, {}, -1, [[0, 30.0]], true)
+	ok(go.walk > 1.5 and go.walk < 3.6 and not go.roll, "月輪轉的時候走了 %.1f 公尺，該是慢慢走%s" % [go.walk, "；還能翻滾" if go.roll else ""])
+	# 巨輪圈子大很多，但是一步都不能走；駐月留在原地自己轉，人走開了照樣割，圈子比較小、割得比較輕
+	var big: Dictionary = run.call(10, {}, 0, [[0, 5.2], [0, -5.2], [0, 6.2]], true)
+	ok(cut.call(big) == [9, 9, 0] and big.walk < 0.1, "巨輪該割得到五公尺外、一步都不能走：%s、走了 %.1f 公尺" % [cut.call(big), big.walk])
+	var stay: Dictionary = run.call(10, {}, 1, [[0, 2.2], [0, 4.2]], false, true)
+	var here: Dictionary = run.call(10, {}, -1, [[0, 2.2]])
+	ok(cut.call(stay) == [10, 0] and stay.l[0].each[0] < here.l[0].each[0] * 0.8, "駐月在人走開之後該繼續割，而且比較輕：%s、%s" % [stay.l.map(func(o): return o.each), here.l[0].each])
+	for alt in 2:      # 還沒練到 10 級時二選一不算數
+		ok(cut.call(run.call(5, {}, alt, [[0, 2.2], [0, 5.2]])) == [6, 0], "月輪第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
+	# 被動：長鋒圈子變大、穿月捲進愈多隻愈痛、月輪極意近身砍中會多出月刃
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 3.9]])) == [6], "長鋒沒有讓月輪的圈子變大")
+	var many := [[0, 2.2], [2.2, 0], [0, -2.2], [-2.2, 0]]
+	var t0: Dictionary = run.call(1, {}, -1, many)
+	var t1: Dictionary = run.call(1, {"m-thru": 5}, -1, many)
+	ok(t1.l[0].each[3] > t0.l[0].each[3] * 1.35, "穿月沒有讓月輪愈捲愈痛：%s → %s" % [t0.l[0].each, t1.l[0].each])
+	ok(run.call(15, {"m-round": 1}, -1, [[0, 2.2]]).moons >= 2, "月輪近身砍中，月輪極意沒有多出月刃")
+	# 吸附：只算旋風自己拉了多少（不讓敵人自己走過來）。圈外一點點的吸得進來、太遠的不動、頭目吸不動、變慢的一樣吸得動
+	var pull := func(kind: String, d: float, slow: bool) -> float:
+		only("g-wheel", 1, {}, -1)
+		f.clear()
+		var e = foe(kind, d)
+		p.art = "g-wheel"
+		p.state = "art"
+		p.cur = {"dur": 1.5, "turns": 5}
+		f.gyres.add(p, {"pw": 0.0, "tags": [], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}, {"dmg": 1.0, "r": 2.8, "far": 1.2, "pull": 4.5, "el": "moon"})
+		for k in 40:
+			if slow:
+				w.ails.afflict(e, {"slow": 2.0}, Vector2.ZERO)
+				w.ails.pre()
+			f.gyres.step(1.0 / 30.0)
+			if slow:
+				w.ails.step(1.0 / 30.0)
+		var r: float = e.pos.distance_to(p.pos)
+		p.set_state("idle")
+		f.clear()
+		return r
+	var got := [["boar", 4.2, false], ["boar", 4.2, true], ["boar", 5.5, false], ["bear", 3.5, false]].map(func(q): return pull.call(q[0], q[1], q[2]))
+	ok(got[0] > 1.2 and got[0] < 1.9 and got[1] < 2.2 and absf(got[2] - 5.5) < 0.05 and absf(got[3] - 3.5) < 0.05, "月輪吸過來之後離身體幾公尺：普通、變慢、太遠、頭目 %s" % [got])
+	# 中途被打斷，旋風馬上散掉，沒有最後一刀
+	only("g-wheel", 15, {}, -1)
+	f.clear()
+	foe("boar", 2.2).max_hp = 99999.0
+	var e = w.enemies[0]
+	e.hp = 99999.0
+	cast("g-wheel")
+	tick(30)
+	ok(f.gyres.l.size() == 1 and not f.gyres.l[0].end, "月輪轉到一半，旋風不見了")
+	p.set_state("hurt")
+	var h0: float = e.hp
+	for k in 20:
+		f.gyres.step(1.0 / 30.0)
+	ok(f.gyres.l.is_empty() and e.hp == h0, "月輪被打斷之後旋風還在，或還會傷人（少了 %.0f）" % (h0 - e.hp))
+	# 別人放的：自己的畫面不晃、不頓，傷害由出招的人算；揮到一半離線就散掉
+	p.remote = true
+	p.art = "g-wheel"
+	p.state = "art"
+	p.cur = {"dur": 0.5, "turns": 3}
+	p.world.shake = 0.0
+	p.world._hold = 0.0
+	p.mp = 50.0
+	e.pos = p.pos + p.dir * 2.0
+	f.gyres.add(p, p.ctx, {"dmg": 1.0, "r": 2.8, "last": {"dmg": 1.0}, "el": "moon"})
+	for k in 40:
+		f.gyres.step(1.0 / 30.0)
+	ok(p.world.shake == 0.0 and p.world._hold <= 0.0 and p.mp == 50.0 and e.hp == h0 and f.gyres.l.is_empty(), "別人放月輪，自己這邊晃 %.2f、頓 %.2f 秒、魔力 %.0f、敵人少了 %.0f" % [p.world.shake, p.world._hold, p.mp, h0 - e.hp])
+	f.gyres.add(p, p.ctx, {"dmg": 1.0, "r": 2.8, "el": "moon"})
+	f.gyres.step(1.0 / 30.0)
+	w.players.erase(p)
+	for k in 20:
+		f.gyres.step(1.0 / 30.0)
+	ok(f.gyres.l.is_empty(), "隊友轉到一半離線，旋風一直留在畫面上")
+	w.players.append(p)
+	p.remote = false
+	# 回標題時擦乾淨
+	p.art = "g-wheel"
+	p.state = "art"
+	f.gyres.add(p, p.ctx, {"dmg": 1.0, "r": 2.8, "el": "moon"})
+	f.step(0.1)
+	ok(f.sm._am.get_surface_count() == 1, "月輪的旋風沒有畫出來")
+	f.clear()
+	ok(f.gyres.l.is_empty() and f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，旋風還留在畫面上")
+	p.set_state("idle")
+	print("月輪：第 1 級 野豬 %.0f；第 15 級 野豬 %.0f、巨熊 %.0f" % [l1.l[0], l15.l[0], l15.l[1]].map(func(o): return o.each.reduce(func(n, x): return n + x, 0.0)))
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -845,17 +999,24 @@ func _case_traps() -> void:
 	var c0: Dictionary = edge.call({})
 	var c1: Dictionary = edge.call({"m-flow": 5, "g-full": 5, "m-keen": 5})
 	ok(absf(c1.pw / maxf(0.01, c0.pw) - 1.35) < 0.02 and c1.crit > 12.0, "附刃的劍氣：學滿被動之後倍率 %.2f → %.2f、會心 %.1f" % [c0.pw, c1.pw, c1.crit])
-	# 推不進村莊
+	# 吸不進村莊：站在門口裡面放月輪，外面的野豬最多到門口
 	only("m-half", 1, {})
 	f.clear()
 	e = foe("boar", 3.0)
-	e.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 3.0)
+	e.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 1.6)
 	e.y = Forest.height(e.pos.x, e.pos.y)
 	p.ctx = {"pw": 0.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
-	f.wave(p, p.ctx, Vector3(e.pos.x, e.y + 0.9, e.pos.y + 1.5), Vector2(0, -1), {"dmg": 1.0, "size": 3.0, "v": 6.0, "life": 2.0, "wheel": true, "shove": 8.0, "gap": 0.3, "el": "moon"})
+	var was_at: Vector2 = p.pos
+	p.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) - 1.5)
+	p.y = Forest.height(p.pos.x, p.pos.y)
+	f.gyres.add(p, p.ctx, {"park": {"T": 2.0, "turns": 5}, "dmg": 1.0, "r": 4.0, "far": 2.0, "pull": 5.0, "el": "moon"})
+	var from_gate: float = e.pos.y
 	for k in 60:
 		f.step(1.0 / 30.0)
-	ok(not Village.inside(e.pos, e.radius), "月輪把野豬推進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
+	ok(e.pos.y < from_gate - 0.2 and not Village.inside(e.pos, e.radius), "月輪把野豬吸進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
+	p.pos = was_at
+	p.y = Forest.height(p.pos.x, p.pos.y)
+	f.clear()
 	# 站在門口裡面的野豬走得出來，也不會被打退進去
 	e.home = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 12.0)
 	e.pos.y = Village.wall_z(e.pos.x) + 0.2
@@ -866,24 +1027,7 @@ func _case_traps() -> void:
 	for k in 30:
 		e.step(1.0 / 30.0)
 	ok(not Village.inside(e.pos, e.radius), "野豬被打退進村莊：%s" % e.pos)
-	# 變慢的敵人一樣推得動
-	var push := func(slow: bool) -> float:
-		only("g-wheel", 10, {}, 0)
-		f.clear()
-		var q = foe("boar", 3.0)
-		q.max_hp = 9999.0
-		q.hp = 9999.0
-		var at: Vector2 = q.pos
-		cast("g-wheel")
-		for k in 80:
-			if slow:
-				w.ails.afflict(q, {"slow": 2.0}, Vector2.ZERO)
-			tick()
-		return q.pos.distance_to(at)
-	var d0: float = push.call(false)
-	var d1: float = push.call(true)
-	ok(d0 > 2.0 and d1 > d0 * 0.7, "巨輪推普通的 %.1f 公尺、變慢的 %.1f 公尺" % [d0, d1])
-	# 長鋒對月影、月環、借月放出去的月牙都有效；駐月停得更遠
+	# 長鋒對月影、月環、借月放出去的月牙都有效
 	var fly := func(id: String, lv: int, on: Dictionary, alt: int, n: int, which: Callable) -> Dictionary:
 		only(id, lv, on, alt)
 		f.clear()
@@ -903,9 +1047,6 @@ func _case_traps() -> void:
 		var a: Dictionary = fly.call(q[1], q[2], {}, q[3], q[4], q[5])
 		var b: Dictionary = fly.call(q[1], q[2], {"m-long": 5}, q[3], q[4], q[5])
 		ok(a.size > 0.0 and b.size > a.size * 1.1 and b.life > a.life * 1.3, "長鋒對%s：大小 %.2f → %.2f、時間 %.2f → %.2f" % [q[0], a.size, b.size, a.life, b.life])
-	var s0: Dictionary = fly.call("g-wheel", 10, {}, 1, 40, func(h): return h.has("stay"))
-	var s1: Dictionary = fly.call("g-wheel", 10, {"m-long": 5}, 1, 40, func(h): return h.has("stay"))
-	ok(s1.stay[0] > s0.stay[0] * 1.3 and s1.stay[1] == s0.stay[1], "長鋒對駐月：%s → %s" % [s0.stay, s1.stay])
 	# 極意的影子不再多回一次魔力
 	only("m-half", 1, {"m-flow": 5, "m-apex": 1})
 	f.clear()
@@ -1083,7 +1224,7 @@ func _case_claw() -> void:
 				ok(id in ["k-boom", "s-disc"], "%s %s 丟出去會飛回來" % [m, id])
 			if not d.contains('"wave", {'):
 				continue
-			for alt in ([-1, 0, 1] if id in ["g-wheel", "m-leap"] else [-1]):
+			for alt in ([-1, 0, 1] if id == "m-leap" else [-1]):
 				if m == "greatsword":
 					only(id, 15, {}, alt)
 				else:
@@ -1450,28 +1591,6 @@ func _case_moon() -> void:
 			e.pos = p.pos + p.dir * 6.0 if i < 14 else e.pos
 			tick()
 		ok((e.hp < h0) == q[1], "弦月%s打天上的蝙蝠：少了 %.0f" % ["（雙交）" if q[1] else "", h0 - e.hp])
-	# 駐月往中間拖
-	only("g-wheel", 10, {}, 1)
-	f.clear()
-	foe("boar", 3.0)      # 正前方的靶子，讓月輪往前飛；看的是旁邊那一隻
-	var e2 = w.add_enemy(w.make_enemy("boar", p.pos + p.dir * 6.0 + Vector2(p.dir.y, -p.dir.x) * 4.2, 0))
-	e2.home = e2.pos
-	e2.max_hp = 9999.0
-	e2.hp = 9999.0
-	var mid: Vector2 = p.pos + p.dir * 6.0
-	var gap0: float = e2.pos.distance_to(mid)
-	cast("g-wheel")
-	tick(70)
-	ok(e2.pos.distance_to(mid) < gap0 - 2.5 and e2.hp < e2.max_hp, "駐月：離中間從 %.1f 變成 %.1f 公尺" % [gap0, e2.pos.distance_to(mid)])
-	# 頭目推不動
-	only("g-wheel", 10, {}, 0)
-	f.clear()
-	var boss = foe("bear", 4.0)
-	var at: Vector2 = boss.pos
-	w.auto = false
-	cast("g-wheel")
-	tick(60)
-	ok(boss.pos.distance_to(at) < 3.0, "巨輪把巨熊推走 %.1f 公尺" % boss.pos.distance_to(at))
 	# 附刃：第 10 級每一刀都放，第 15 級最後一刀放大月牙
 	for q in [[1, 1], [10, 3]]:
 		only("m-edge", q[0], {})

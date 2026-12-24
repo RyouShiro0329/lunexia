@@ -356,6 +356,19 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.blend = 0.04
 			o.wl = Vector2(3.0, 1.4) * U
 			o.wr = Vector2(-3.0, -1.4) * U
+		"gyre":      # 旋風：沉低身子往後仰，兩手把劍甩直了轉，愈轉愈快
+			b.spin = fposmod(Gyre.turned(t, c.dur, c.get("turns", 5)), TAU)
+			g.hp = v(0, -3.2 + 0.4 * sin(t * 9.0), -1.2)
+			g.hr = IK.eul(-4, 10, 5)
+			g.tr = IK.eul(-7, 20, 0)
+			g.ne = IK.eul(4, 14, 0)
+			g.r = v(-2.6, 3.4 + sin(t * 7.0), 9.2)
+			g.rq = IK.aim(Vector3(-0.50, 0.04, 0.86), Vector3(0.86, 0, 0.50))
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 5.6 * U
+			o.cycle = true
+			o.blend = 0.04
+			o.wl = Vector2(3.6, 2.0) * U
+			o.wr = Vector2(-3.6, -2.0) * U
 		"brace":     # 槍尾抵地
 			var rc: float = p.recoil * 1.8
 			g.hp = v(0, -4.2, -0.8 - rc * 0.4)

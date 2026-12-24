@@ -1094,12 +1094,9 @@ func hone(o: Dictionary, c: Dictionary = ctx) -> Dictionary:
 	if remote or not (o.get("edge", false) or c.get("tags", []).has("wave")) or perk("range") + perk("wsize") <= 0.0:
 		return o
 	var far := 1.0 + perk("range") / 100.0
-	var q := o.merged({"life": o.life * far, "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
-	if o.has("stay"):      # 飛到定點停下來的：飛得更遠，停的時間不變
-		q.stay = [o.stay[0] * far, o.stay[1]]
-	return q
+	return o.merged({"life": o.life * far, "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
 
-## 原地的大範圍斬擊不會飛，所以照範圍放大
+## 原地的大範圍斬擊與旋風不會飛，所以照範圍放大
 func widen(o: Dictionary) -> Dictionary:
 	return o if remote else o.merged({"r": o.r * (1.0 + (perk("wide") + perk("wsize")) / 100.0)}, true)
 
