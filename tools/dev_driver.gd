@@ -1940,6 +1940,8 @@ func _spam() -> void:
 		await _wait(0.1)
 	main.input.attack = false
 	_wear("dao", "")
+	p.profile.growth.free = true      # 前面選過職業，核心換成一閃了，這裡要看的是次元斬
+	p.profile.growth.set_core("rift")
 	await _wait(0.8)
 	var i := 0
 	for e in main.world.enemies:

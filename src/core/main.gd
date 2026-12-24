@@ -740,8 +740,11 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cine", 1.0 if player.state == "iai" and player.iai_p != 1 and (player.t > 0.12 or player.iai_p == 2) else 0.0)
 	hud.cine = world.rift.bars
 	hud.move_a = world.rift.title
-	touch.modulate.a = 1.0 - world.rift.bars
+	var cover: bool = menu.visible or _at_stall() or page != null      # 有面板打開時，後面只留場景，按鍵和大字都收起來
+	touch.modulate.a = 0.0 if cover else 1.0 - world.rift.bars
 	bag_btn.modulate.a = touch.modulate.a
+	hud.modulate.a = 0.0 if cover and world.net == null else 1.0      # 多人連線時世界不會停，留著血條
+	hud.quiet = cover
 	bag_btn.disabled = world.rift.bars > 0.3
 	_fps_n += 1
 	_fps_t += delta

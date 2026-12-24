@@ -209,7 +209,15 @@ func _crew() -> bool:
 
 ## 現在看得到、按得到的鍵
 func _shown(k: String) -> bool:
-	return editing or (k != "use" or _body) and (k != "order" or _crew())
+	return editing or (k != "use" or _body) and (k != "order" or _crew()) and not _under_orders(k)
+
+## 指令選單打開時，被選項蓋到的鍵先收起來
+func _under_orders(k: String) -> bool:
+	if _open > 0.0 and k != "order":
+		for i in ORDERS.size():
+			if _order_c(i).distance_to(_btn[k].c) < _btn.order.r + _btn[k].r:
+				return true
+	return false
 
 ## 指令選單第 i 個選項的圓心：從指令鍵往畫面中央排開
 func _order_c(i: int) -> Vector2:

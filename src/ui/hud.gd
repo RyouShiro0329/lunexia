@@ -26,6 +26,7 @@ var _pen: UiPaint
 var cine := 0.0                  ## 大招的電影黑邊，介面同時淡出
 var move_a := 0.0                ## 招式名稱
 var hint := ""                   ## 操作提示，由 Coach 給
+var quiet := false               ## 有面板打開，地名、公告、對話先不畫
 
 const GOLD := UiTheme.GOLD
 const FRAME := Color(0.030, 0.028, 0.025)
@@ -141,7 +142,8 @@ func _paint() -> void:
 	_draw_status()
 	_draw_compass()
 	_draw_boss()
-	_draw_words()
+	if not quiet:
+		_draw_words()
 
 # ---------- 世界裡的東西 ----------
 func _draw_enemies() -> void:
