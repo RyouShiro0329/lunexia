@@ -1076,9 +1076,27 @@ func _case_half() -> void:
 	ok(cut.call(lb) == [2, 2, 2, 2], "滿月該前後左右各斬一下、炸一下：%s" % [cut.call(lb)])
 	# 長鋒範圍變大、穿月愈砍愈痛、極意多一道四成的影子、聚魔打中一個回 1 點
 	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 7.9]])) == [2] and cut.call(run.call(1, {}, -1, [[0, 7.9]]))[0] < 2, "長鋒沒有把弦月的範圍變大")
-	var row := [[60, 4.0], [20, 4.0], [-60, 4.0], [-20, 4.0]]      # 故意不照順序排：一格掃到好幾隻的時候，也要照刀掃過的先後
+	var row := [[-60, 4.0], [-20, 4.0], [20, 4.0], [60, 4.0]]
 	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.each[0])
-	ok(lt[1] > lt[2] and lt[0] > lt[3], "穿月：每砍過一個要更痛，由左到右是 %s" % [[lt[2], lt[3], lt[1], lt[0]]])      # 傷害有 ±8% 的亂數，隔一個比才準
+	ok(lt[2] > lt[0] and lt[3] > lt[1], "穿月：每砍過一個要更痛，由左到右是 %s" % [lt])      # 傷害有 ±8% 的亂數，隔一個比才準
+	# 一格就掃完四隻，而且名單的順序和刀的方向相反：還是要照刀經過的先後算
+	only("m-half", 1, {"m-thru": 4})
+	f.clear()
+	foe("boar", 30.0).root().queue_free()
+	w.enemies.clear()
+	var four := []
+	for a in [60, 20, -20, -60]:
+		var d4: Vector2 = p.dir.rotated(deg_to_rad(a))
+		var e4 = w.add_enemy(w.make_enemy("boar", p.pos + d4 * 4.0, 0))
+		e4.yaw = atan2(-d4.x, -d4.y)      # 都面向玩家，打中的部位才一樣
+		e4.max_hp = 99999.0
+		e4.hp = 99999.0
+		four.append(e4)
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-half", "soak": 0.0, "crit": 0.0, "hid": false}
+	ArtEvents.run(p, "reap", {"dmg": 1000.0, "r": 6.0, "w": 1.66, "T": 0.01, "turn": -1.0, "el": "moon"})
+	f.step(1.0 / 30.0)
+	lt = four.map(func(o): return 99999.0 - o.hp)
+	ok(lt[3] > 0.0 and lt[1] > lt[3] and lt[0] > lt[2], "穿月：同一格掃到四隻時先後算反了，由左到右是 %s" % [[lt[3], lt[2], lt[1], lt[0]]])
 	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [3], "月牙極意：弦月該多一道影子")
 	only("m-half", 1, {"m-apex": 1})      # 重擊會讓對方露出破綻、第二下更痛，所以用輕的比倍率
 	var es = foe("boar", 3.0)
