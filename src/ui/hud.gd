@@ -64,13 +64,9 @@ func add_float(pos: Vector3, text: String, kind: String) -> void:
 			if f.get("id", "") == key and f.k == "n":
 				f.merge({"p": pos, "s": text, "k": "y" if done else "n", "t": 0.0 if done else 0.12, "b": 0.0}, true)
 				return
-		_floats.append({"p": pos, "s": text, "k": "y" if done else "n", "t": 0.12, "b": 0.0, "x": 0.0, "id": key})
+		_floats.append({"p": pos, "s": text, "k": "y" if done else "n", "t": 0.12, "b": 0.0, "x": 0.0, "o": 0.0, "id": key})
 		return
-	var n := 0
-	for f in _floats:      # 同一處疊著的往上錯開
-		if f.p.distance_to(pos) < 0.5 and f.t < 0.35:
-			n += 1
-	_floats.append({"p": pos + Vector3(0, n * 0.28, 0), "s": text, "k": kind, "t": 0.0, "b": 0.0, "x": randf_range(-0.25, 0.25)})
+	_floats.append({"p": pos, "s": text, "k": kind, "t": 0.0, "b": 0.0, "x": randf_range(-1.0, 1.0), "o": 0.0})
 
 ## 升級、熟練度、轉職常常同時發生：排隊一句一句說，同一種只留最新的
 func news(kind: String, text: String, secs: float = 2.5) -> void:
@@ -247,15 +243,34 @@ func _draw_allies() -> void:
 	if player.state == "dead" and world.net != null:
 		_ink(size * Vector2(0.5, 0.62), "等待同伴扶起", UiTheme.LIT, fs * 2, true)
 
+## 傷害數字往上飄。從下面升上來的把上面的往上頂（o 是頂高了多少像素），連續命中才不會疊成一團
 func _draw_floats() -> void:
+	var l: Array = []
 	for f in _floats:
-		var up: float = 1.0 - pow(1.0 - minf(1.0, f.t * 1.8), 3.0)
-		var pr: Array = view.project(f.p + Vector3(f.x * up, up * 0.75, 0))
-		if not pr[1]:
-			continue
+		var pr: Array = view.project(f.p)
+		if pr[1]:
+			var up: float = 1.0 - pow(1.0 - minf(1.0, f.t * 1.8), 3.0)
+			var z: int = fs * 3 / 2 if f.k in ["y", "n", "r"] else fs
+			var w := UiPaint.width(f.s, z)
+			l.append([f, Rect2(pr[0].x + f.x * up * fs - w / 2, pr[0].y - up * 3.0 * fs - f.o - z, w, z)])
+	l.sort_custom(func(a, b): return a[1].end.y > b[1].end.y)
+	for i in l.size():
+		var f: Dictionary = l[i][0]
+		var r: Rect2 = l[i][1]
+		var k := 0
+		while k < i:
+			if r.intersects(l[k][1]):
+				r.position.y = l[k][1].position.y - r.size.y
+				k = 0
+			else:
+				k += 1
+		f.o += l[i][1].position.y - r.position.y
+		l[i][1] = r
+		if f.o > fs * 4:      # 頂到太高的快點消失
+			f.t = maxf(f.t, 0.8)
 		var col: Color = {"y": UiTheme.LIT, "d": Color("c9c0a8"), "g": UiTheme.GREEN, "r": HOT}.get(f.k, CREAM)
 		# 字級固定，彈出的放大用變形做。字級每格都變的話，每次都要重新產生字型貼圖，手機會卡
-		_pen.text(pr[0], f.s, fs * 3 / 2 if f.k in ["y", "n", "r"] else fs, col, true, clampf((1.0 - f.t) * 3.0, 0, 1), FRAME, 1.0 + 0.6 * maxf(0.0, 1.0 - f.b * 9.0))
+		_pen.text(r.position + Vector2(0, r.size.y * 0.85), f.s, int(r.size.y), col, false, clampf((1.0 - f.t) * 3.0, 0, 1), FRAME, 1.0 + 0.6 * maxf(0.0, 1.0 - f.b * 9.0))
 
 # ---------- 固定在畫面上的東西 ----------
 func _draw_status() -> void:

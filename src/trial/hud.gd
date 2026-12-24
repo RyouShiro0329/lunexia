@@ -11,9 +11,9 @@ func _draw_status() -> void:
 	var t: Dictionary = world.tally
 	if t.n > 0 and t.t < 2.6:
 		var a := clampf((2.6 - t.t) * 2.0, 0.0, 1.0)
-		var c := Vector2(size.x * 0.69, size.y * 0.28)
-		_ink(c, "%d 連" % t.n, UiTheme.LIT, fs * 2, true, a)
-		_ink(c + Vector2(0, 18 * u), "合計 %d" % roundi(t.dmg), UiTheme.INK, 0, true, a)
+		var c := Vector2(14 * u, _end + 32 * u)      # 放左邊，傷害數字才不會飄過去疊在一起
+		_ink(c, "%d 連" % t.n, UiTheme.LIT, fs * 2, false, a)
+		_ink(c + Vector2(0, 17 * u), "合計 %d" % roundi(t.dmg), UiTheme.INK, 0, false, a)
 
 func _draw_compass() -> void:
 	if _boss_a <= 0.0:

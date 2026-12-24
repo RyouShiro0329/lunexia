@@ -77,6 +77,42 @@ static func words(main) -> Array:
 			once.append(t)
 	return once
 
+## 連續命中：兩個站在一起的敵人輪流挨打、夾著異常狀態，傷害數字任何時候都不能疊成一團，也不能堆得太高
+static func floats(main) -> Array:
+	var hud: Hud = main.hud
+	var at: Vector3 = main.player.ground() + Vector3(0, 1.4, 0) + Vector3(main.player.dir.x, 0, main.player.dir.y) * 2.5
+	var deep := 0.0
+	var tall := 0.0
+	var pair := ""
+	hud._floats.clear()
+	for i in 75:
+		if i % 4 == 0:
+			hud.add_float(at, "破綻 %d" % (1000 + i), "y")
+		if i % 6 == 0:
+			hud.add_float(at + Vector3(0.7, 0, 0), str(2000 + i), "")
+		if i % 15 == 0:
+			hud.add_float(at + Vector3(0, 0.7, 0), "流血", "r")
+			hud.add_float(at + Vector3(0, 0.7, 0), "暈眩", "y")
+		UiPaint.seen = []
+		hud.step(1.0 / 30.0)
+		var seen: Array = UiPaint.seen.filter(func(t): return t[1].begins_with("破綻") or t[1] in ["流血", "暈眩"] or t[1].begins_with("20") and t[1].length() == 4)
+		UiPaint.seen = null
+		for a in seen.size():
+			for b in a:
+				var o: Rect2 = seen[a][0].intersection(seen[b][0])
+				if minf(o.size.x, o.size.y) > deep:
+					deep = minf(o.size.x, o.size.y)
+					pair = "「%s」和「%s」" % [seen[a][1], seen[b][1]]
+		for f in hud._floats:
+			tall = maxf(tall, f.o)
+	hud._floats.clear()
+	var l: Array = []
+	if deep > hud.fs * 0.2:
+		l.append("%s疊在一起 %.1f 字" % [pair, deep / hud.fs])
+	if tall > hud.fs * 11:
+		l.append("傷害數字被頂高了 %.1f 字" % (tall / hud.fs))
+	return l
+
 ## 按鍵下面的字：招式名最長四個字，不能壓到別的鍵、別的字，也不能超出畫面
 static func labels(main) -> Array:
 	var t: TouchControls = main.touch
