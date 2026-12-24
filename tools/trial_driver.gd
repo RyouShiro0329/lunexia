@@ -799,6 +799,7 @@ func _bear(ws: Array) -> void:
 			var secs := 0.0
 			var left := 0.0
 			for r in rounds:
+				seed(r + 1)      # 同一份程式每次跑結果都一樣，改了東西才會變
 				main._go("bear")
 				var e = null
 				for x in w.enemies:

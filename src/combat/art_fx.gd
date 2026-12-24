@@ -111,8 +111,13 @@ func rain(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 
 ## extra：陪襯用的，大小與時間錯開，不算傷害
 func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> void:
+	var rock: bool = h.get("what", "") == "rock"
+	var v := p      # 畫在哪裡。石頭很大，落在自己旁邊會把自己埋住，所以往外推；傷害照原本的落點算
+	var room: float = 0.8 * h.get("size", 1.0) + 0.5
+	if rock and p.distance_to(by.pos) < room:
+		v = by.pos + (by.pos.direction_to(p) if p.distance_to(by.pos) > 0.1 else by.dir) * room
 	var a: float = by.dir.angle() + randf_range(-0.6, 0.6) if h.get("what", "") == "meteor" else randf() * TAU      # 隕石從遠方斜斜飛來，才看得到它掉下來
-	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(p.x, p.y), "rock": null, "show": extra or h.get("show", false),
+	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(v.x, v.y), "rock": null, "near": rock and _by_cam(v), "show": extra or h.get("show", false),
 		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else 0.0})
 
 func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
@@ -726,8 +731,6 @@ func _rains(dt: float) -> void:
 				at = o.p
 			elif not near.is_empty() and randf() < h.get("aim", 0.8):
 				at = near.pick_random().pos + Vector2.from_angle(randf() * TAU) * randf() * 0.6
-			if h.get("what", "") == "rock" and _by_cam(at):
-				at = o.p + (at - o.p) * 0.35
 			fall(o.by, o.c, at, h)
 			for k in int(h.get("more", 0)):
 				fall(o.by, o.c, o.p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r * 0.8, h, true)
@@ -766,11 +769,12 @@ func _falls() -> void:
 					gm.spindle(c - f * 1.6 * s, c, w * s, col[0], 1.0)
 					gm.spindle(c - f * 1.2 * s, c, w * 0.5 * s, col[1], 1.1)
 				"rock":
-					if o.rock == null:
+					if o.rock == null and not o.near:
 						o.rock = _rock("rock")
-					o.rock.n.position = c
-					o.rock.n.scale = Vector3.ONE * 1.5 * s
-					o.rock.n.rotation = Vector3(o.t * 5.0, o.a, 0)
+					if o.rock != null:
+						o.rock.n.position = c
+						o.rock.n.scale = Vector3.ONE * 1.5 * s
+						o.rock.n.rotation = Vector3(o.t * 5.0, o.a, 0)
 				"meteor":      # 燒著的大石頭，後面拖著火
 					if o.rock == null:
 						o.rock = _rock("rock", Vector3(1.9, 0.85, 0.45))
@@ -795,10 +799,10 @@ func _falls() -> void:
 						world.fx.add(c, -f * 2.0, 0.2 * s, 0.4, col[0].lerp(col[1], randf()), 0.0, 1.0)
 		elif not o.done:
 			o.done = true
-			if what == "rock":      # 半截埋進土裡
-				o.rock.n.position = g + Vector3(0, 0.15 * s, 0)
-			else:
+			if what != "rock":
 				_free_rock(o.rock)
+			elif o.rock != null:      # 半截埋進土裡
+				o.rock.n.position = g + Vector3(0, 0.15 * s, 0)
 			if o.show and what != "moon":      # 陪襯的安靜落地，不然聲音會糊成一片
 				world.fx.dust(g.x, g.z, 1, 0.3)
 			else:
@@ -840,8 +844,9 @@ func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> voi
 			Sfx.at("cut", g, 1.3, -8.0)
 		"rock":
 			world.fx.shock(g, o.h.get("hit_r", 1.0) * 1.1, vec(EL.earth[0]))
-			world.fx.dust(g.x, g.z, 6 + int(4 * s), 0.6)
-			spray(g + Vector3(0, 0.2, 0), 6, 3.5, EL.earth, -9.0)
+			if not o.near:
+				world.fx.dust(g.x, g.z, 6 + int(4 * s), 0.6)
+				spray(g + Vector3(0, 0.2, 0), 6, 3.5, EL.earth, -9.0)
 			Sfx.at("crash", g, 1.2 - 0.25 * s, -4.0)
 			o.by.quake(0.2 + 0.2 * s)
 		_:
