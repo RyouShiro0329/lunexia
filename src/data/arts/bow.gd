@@ -72,7 +72,7 @@ const ARTS := {
 	"b-break": {"cd": 10.0, "st": 12, "need": "arrow", "tag": "shot", "t3": "破甲延長到十秒", "seq": [
 		{"pose": "bow", "draw": 0.36, "dur": 0.62, "ev": [[0.0, "sfx", ["bow_draw", 1.3]], [0.44, "fire", {"dmg": 86, "speed": 58.0, "crack": 6.0, "stun": 2.0, "skull": 1.2, "el": "red", "x3": {"crack": 10.0, "stun": 2.8}}]]}]},
 	"b-snipe": {"need": "arrow", "tag": "shot", "t3": "貫穿一整排", "seq": [
-		{"pose": "bow", "draw": 0.95, "dur": 1.3, "gloom": 0.6, "inv": [0.0, 1.3], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -8.0]], [1.0, "gleam"], [1.12, "fire", {"dmg": 285, "speed": 110.0, "pierce": 1, "skull": 1.3, "el": "gold", "heavy": true, "stun": 2.4, "x3": {"pierce": 9}}], [1.12, "sfx", ["iai_go", 1.2, -4.0]], [1.12, "shake", {"k": 0.7}]]}]},
+		{"pose": "bow", "draw": 0.95, "dur": 1.3, "gloom": 0.6, "inv": [0.0, 1.3], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -8.0]], [1.0, "gleam"], [1.12, "fire", {"push": 1.6, "dmg": 285, "speed": 110.0, "pierce": 1, "skull": 1.3, "el": "gold", "heavy": true, "stun": 2.4, "x3": {"pierce": 9}}], [1.12, "sfx", ["iai_go", 1.2, -4.0]], [1.12, "shake", {"k": 0.7}]]}]},
 	"b-twin": {"cd": 5.0, "st": 12, "need": "arrow", "tag": "shot", "t3": "第三支箭跟著補上", "seq": [
 		{"pose": "bow", "draw": 0.26, "dur": 0.56, "ev": [[0.0, "sfx", ["bow_draw", 1.5]], [0.34, "fire", {"dmg": 40, "speed": 52.0, "n": 2, "fan": 0.012, "skull": 0.8}], [0.44, "fire", {"dmg": 40, "speed": 52.0, "skull": 0.8}, 3]]}]},
 	"b-lob": {"cd": 9.0, "st": 16, "need": "arrow", "tag": "shot", "t3": "落下的箭多一倍", "seq": [
@@ -105,7 +105,7 @@ const ARTS := {
 		{"pose": "bow", "draw": 0.32, "dur": 0.58, "ev": [[0.0, "sfx", ["bow_draw", 1.0]], [0.4, "fire", {"dmg": 30, "speed": 36.0, "root": 4.0, "slow": 6.0, "net": 3.6, "blunt": true, "x3": {"net": 5.0, "root": 5.5}}]]}]},
 	"b-hour": {"need": "arrow", "tag": "shot", "t3": "延長到十八秒", "seq": [
 		{"pose": "roar", "dur": 0.8, "cancel": 0.6, "gloom": 0.4, "inv": [0.0, 0.8], "ev": [[0.22, "sfx", ["roar", 1.7, -3.0]], [0.24, "buff", {"k": "hunt", "T": 12.0, "x3": {"T": 18.0}}], [0.24, "shock", {"r": 5.0, "el": "gold"}], [0.24, "shake", {"k": 0.7}],
-			[0.24, "hit", {"r": 5.0, "dmg": 20, "blunt": true, "stun": 1.6, "knock": 5.0}], [0.4, "rain", {"at": "self", "r": 9.0, "n": 30, "T": 2.4, "aim": 0.85, "what": "arrow", "hit_r": 1.0, "dmg": 25, "skull": 0.9, "bleed": 3.0, "el": "gold"}]]}]},
+			[0.24, "hit", {"r": 5.0, "dmg": 20, "blunt": true, "stun": 1.6, "knock": 5.0}], [0.4, "rain", {"at": "self", "r": 9.0, "n": 30, "T": 2.4, "aim": 0.85, "more": 2, "what": "arrow", "hit_r": 1.0, "dmg": 25, "skull": 0.9, "bleed": 3.0, "el": "gold"}]]}]},
 	# ---------- 附魔弓手 ----------
 	"b-flame": {"cd": 6.0, "mp": 14, "need": "arrow", "tag": "shot spirit fire", "t3": "一次兩支", "seq": [
 		{"pose": "bow", "draw": 0.28, "dur": 0.54, "ev": [[0.0, "sfx", ["bow_draw", 1.4]], [0.36, "fire", {"dmg": 32, "speed": 44.0, "burn": 4.0, "el": "fire", "boom": {"r": 2.2, "dmg": 38, "burn": 3.0, "heavy": true, "el": "fire"},
@@ -115,8 +115,8 @@ const ARTS := {
 			[0.55, "gale", {"f": 5.0, "dmg": 9, "T": 2.6, "r": 1.7, "v": 2.0, "hunt": true, "el": "wind"}, "x"]], "xx": {"dur": 0.62}}]},
 	"b-storm": {"mp": 20, "need": "arrow", "tag": "shot spirit fire wind ice", "t3": "落得更密", "seq": [
 		{"pose": "bow", "draw": 0.6, "aim": "foe", "dur": 1.1, "gloom": 0.5, "inv": [0.0, 1.1], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -5.0]], [0.7, "sfx", ["bow", 0.7]], [0.7, "glow", {"y": 1.8, "n": 20, "v": 7.0}], [0.7, "circle", {"r": 2.4, "T": 0.8, "el": "gold"}],
-			[0.95, "rain", {"at": "foe", "r": 5.0, "n": 7, "T": 1.9, "aim": 0.8, "what": "fire", "size": 0.9, "hit_r": 1.5, "dmg": 17, "burn": 4.0, "heavy": true, "el": "fire", "x3": {"n": 11}}],
-			[1.02, "rain", {"at": "foe", "r": 5.0, "n": 9, "T": 1.9, "aim": 0.8, "what": "blade", "size": 0.9, "hit_r": 1.2, "dmg": 13, "slow": 3.0, "el": "ice", "x3": {"n": 14}}],
+			[0.95, "rain", {"at": "foe", "r": 5.0, "n": 7, "T": 1.9, "aim": 0.8, "more": 1, "what": "fire", "size": 1.1, "hit_r": 1.5, "dmg": 17, "burn": 4.0, "heavy": true, "el": "fire", "x3": {"n": 11}}],
+			[1.02, "rain", {"at": "foe", "r": 5.0, "n": 9, "T": 1.9, "aim": 0.8, "more": 1, "what": "blade", "size": 1.1, "hit_r": 1.2, "dmg": 13, "slow": 3.0, "el": "ice", "x3": {"n": 14}}],
 			[0.95, "gale", {"f": 5.0, "dmg": 8, "T": 3.2, "r": 2.4, "v": 1.6, "hunt": true, "el": "wind"}]]}]},
 	"b-frost": {"cd": 9.0, "mp": 16, "need": "arrow", "tag": "shot spirit ice", "t3": "直接凍住三秒", "seq": [
 		{"pose": "bow", "draw": 0.28, "dur": 0.54, "ev": [[0.0, "sfx", ["bow_draw", 1.4]], [0.36, "fire", {"dmg": 40, "speed": 44.0, "slow": 5.0, "el": "ice", "boom": {"r": 2.6, "dmg": 28, "slow": 5.0, "el": "ice"},
@@ -132,6 +132,6 @@ const ARTS := {
 	"b-star": {"mp": 35, "need": "arrow", "tag": "shot spirit", "t3": "星星更多，最後一顆更大", "seq": [
 		{"pose": "bow", "draw": 0.9, "aim": "foe", "dur": 1.4, "gloom": 0.7, "inv": [0.0, 1.4], "ev": [[0.0, "sfx", ["iai_charge", 0.9]], [0.0, "circle", {"r": 3.0, "T": 1.4, "el": "gold"}], [0.9, "gleam"], [1.0, "sfx", ["bow", 0.6]], [1.0, "glow", {"y": 1.8, "n": 26, "v": 9.0}]]},
 		{"pose": "bow", "draw": 0.3, "dur": 2.7, "cancel": 2.1, "gloom": 0.7, "inv": [0.0, 2.4], "ev": [
-			[0.1, "rain", {"at": "foe", "r": 7.0, "n": 13, "T": 1.9, "aim": 0.65, "what": "star", "size": 1.3, "down": 0.42, "hit_r": 2.0, "dmg": 44, "stun": 1.0, "heavy": true, "el": "gold", "x3": {"n": 19}}],
+			[0.1, "rain", {"at": "foe", "r": 7.0, "n": 13, "T": 1.9, "aim": 0.65, "more": 1, "what": "star", "size": 1.3, "down": 0.42, "hit_r": 2.0, "dmg": 44, "stun": 1.0, "heavy": true, "el": "gold", "x3": {"n": 19}}],
 			[2.1, "fall", {"at": "foe", "what": "star", "size": 3.0, "down": 0.55, "hit_r": 4.5, "warn": 4.5, "dmg": 190, "stun": 2.8, "heavy": true, "el": "moon", "x3": {"size": 4.0, "hit_r": 6.0, "warn": 6.0}}]]}]},
 }

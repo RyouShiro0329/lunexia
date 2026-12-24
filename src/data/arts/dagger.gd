@@ -102,7 +102,7 @@ const ARTS := {
 	"k-rain": {"tag": "throw", "t3": "落得更密，範圍更大", "seq": [
 		{"pose": "wind", "of": "up", "k": 0.7, "aim": "foe", "dur": 0.4, "gloom": 0.45, "inv": [0.0, 0.5], "ev": [[0.0, "sfx", ["iai_charge", 1.4, -5.0]]]},
 		{"anim": "up", "dur": 1.0, "cancel": 0.8, "a0": 0.08, "a1": 0.2, "dmg": 20, "reach": 2.0, "arc": 1.4, "lunge": 0.0, "gloom": 0.45, "inv": [0.0, 0.8], "ev": [[0.12, "glow", {"n": 24, "v": 7.0, "el": "steel"}], [0.12, "sfx", ["swing", 0.7]],
-			[0.45, "rain", {"at": "foe", "r": 5.0, "n": 26, "T": 1.7, "aim": 0.75, "what": "blade", "size": 0.8, "hit_r": 1.0, "dmg": 25, "skull": 0.9, "el": "steel", "x3": {"n": 38, "r": 6.5}}]]}]},
+			[0.45, "rain", {"at": "foe", "r": 5.0, "n": 26, "T": 1.7, "aim": 0.75, "more": 2, "what": "blade", "size": 1.0, "hit_r": 1.0, "dmg": 25, "skull": 0.9, "el": "steel", "x3": {"n": 38, "r": 6.5}}]]}]},
 	"k-wire": {"cd": 6.0, "st": 6, "tag": "trap", "t3": "絆倒後再困住三秒", "seq": [
 		{"pose": "plant", "dur": 0.55, "cancel": 0.42, "ev": [[0.36, "trap", {"f": 1.5, "r": 1.5, "dmg": 34, "stun": 3.0, "blunt": true, "x3": {"root": 6.0}}]]}]},
 	"k-bomb": {"cd": 9.0, "st": 10, "tag": "throw fire", "t3": "爆炸與火都更大", "seq": [

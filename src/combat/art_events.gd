@@ -191,6 +191,10 @@ static func _spikes(p: Hero, o: Dictionary) -> Array:
 		"ring":
 			for i in n:
 				l.append([p.pos + p.dir.rotated(i * TAU / n) * o.r, i * gap])
+		"rift":      # 裂縫兩側，一左一右往前排，石頭往外倒
+			for i in n:
+				var s := Vector2(-p.dir.y, p.dir.x) * (1.0 if i % 2 == 0 else -1.0)
+				l.append([p.pos + p.dir * lerpf(1.6, o.d, float(i / 2) / maxi(1, (n - 1) / 2)) + s * o.get("side", 1.5), i / 2 * gap, s])
 		"foe":
 			var c := spot(p, "foe", 4.0)
 			for i in n:
@@ -327,6 +331,9 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 	for i in n:
 		var ang: float = (i - (n - 1) / 2.0) * o.get("fan", 0.0) + randf_range(-1, 1) * o.get("jit", 0.0)
 		w.fxs.shot(p, p.ctx, proj, from, v.rotated(Vector3.UP, ang), o, grav)
+	if proj == "arrow" and o.get("heavy", false):      # 重箭離弦時推開空氣
+		var r: float = o.get("push", 0.8)
+		w.fxs.push(from, v.normalized(), r, 1.6, 3 if r < 1.0 else 5, ArtFx.EL[o.get("el", "gold")][0])
 	p.snd({"arrow": "bow", "fireball": "gun"}.get(proj, "swing"), 1.0 if proj == "arrow" else 1.5, 0.0 if proj == "arrow" else -8.0)
 
 ## 摔出去：手上的敵人吃傷害，落點附近的也被砸到

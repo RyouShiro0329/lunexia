@@ -105,6 +105,26 @@ func spindle(a: Vector3, b: Vector3, w: float, col: Color, k: float) -> void:
 	quad(a, a, m + s, m - s, c, c)
 	quad(m - s, m + s, b, b, c, c)
 
+## 光束：一出手就是全寬，到末端才收尖
+func shaft(a: Vector3, b: Vector3, w: float, col: Color, k: float) -> void:
+	var s := face(b - a) * w
+	var m := a.lerp(b, 0.03)
+	var n := a.lerp(b, 0.72)
+	var c := Color(col, k)
+	quad(a, a, m + s, m - s, c, c)
+	quad(m - s, m + s, n + s, n - s, c, c)
+	quad(n - s, n + s, b, b, c, c)
+
+## 立在空中的圓環，x、y 是環面的兩個方向
+func ring(c: Vector3, x: Vector3, y: Vector3, r: float, w: float, col: Color, a: float, n: int = 18) -> void:
+	var cc := Color(col, a)
+	var p := x
+	for i in n:
+		var an := (i + 1) * TAU / n
+		var q := x * cos(an) + y * sin(an)
+		quad(c + p * r, c + q * r, c + q * (r - w), c + p * (r - w), cc, cc)
+		p = q
+
 ## 底寬頂尖的火舌
 func tongue(a: Vector3, b: Vector3, w: float, base: Color, tip: Color, k: float) -> void:
 	var s := face(b - a) * w

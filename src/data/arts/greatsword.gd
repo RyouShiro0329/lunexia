@@ -87,7 +87,7 @@ const ARTS := {
 	"g-cleave": {"tag": "smash", "t3": "裂縫兩側再炸開一次", "seq": [
 		{"pose": "wind", "of": "hv", "k": 0.85, "aim": "foe", "dur": 1.0, "gloom": 0.6, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.2, "glow", {"n": 14, "v": 2.5}], [0.45, "glow", {"n": 16, "v": 3.0}], [0.7, "glow", {"n": 20, "v": 3.5}], [0.8, "gleam"]]},
 		{"anim": "hv", "dur": 1.5, "a0": 0.1, "a1": 0.24, "dmg": 180, "reach": 3.6, "arc": 1.0, "lunge": 6.0, "heavy": true, "stun": 2.8, "quake": true, "glow": "gold", "gloom": 0.6, "inv": [0.0, 1.1], "ev": [
-			[0.14, "sfx", ["iai_break", 0.7]], [0.15, "rend", {"d": 14.0, "w": 1.9, "T": 1.7, "v": 40.0, "tall": 3.4, "dmg": 250, "heavy": true, "stun": 2.8, "knock": 6.0, "el": "gold"}], [0.15, "shake", {"k": 1.4}],
+			[0.14, "sfx", ["iai_break", 0.7]], [0.15, "spike", {"shape": "rift", "n": 10, "d": 13.0, "side": 1.7, "gap": 0.07, "size": 1.35, "T": 1.1, "show": true, "el": "earth"}], [0.15, "rend", {"d": 14.0, "w": 1.9, "T": 1.7, "v": 40.0, "tall": 5.0, "dmg": 250, "heavy": true, "stun": 2.8, "knock": 6.0, "el": "gold"}], [0.15, "shake", {"k": 1.4}],
 			[0.5, "rend", {"n": 2, "fan": 0.34, "d": 12.0, "w": 1.4, "T": 1.2, "v": 40.0, "tall": 2.2, "dmg": 80, "heavy": true, "el": "gold"}, 3]]}]},
 	# ---------- 破甲士 ----------
 	"g-pierce": {"cd": 7.0, "st": 16, "tag": "half thrust", "t3": "刺中會暈眩", "seq": [
@@ -127,7 +127,7 @@ const ARTS := {
 			[0.38, "wave", {"dmg": 48, "size": 1.8, "v": 11.0, "life": 0.85, "wheel": true, "back": true, "el": "moon", "x3": {"n": 2, "fan": 0.5}}], [0.38, "sfx", ["iai_go", 0.8, -6.0]]]}]},
 	"m-moon": {"mp": 30, "tag": "wave moon air", "t3": "劍氣更密，範圍更大", "seq": [
 		{"pose": "float", "dur": 0.75, "aim": "foe", "gloom": 0.62, "hover": 2.2, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge"]], [0.0, "moon", {"T": 3.6}]]},
-		{"pose": "float", "dur": 1.7, "gloom": 0.62, "hover": 2.4, "inv": [0.0, 2.0], "tick2": [0.17, "sfx", ["cut", 1.3, -6.0]], "ev": [[0.0, "rain", {"at": "self", "r": 9.0, "n": 16, "T": 1.6, "dmg": 30, "aim": 0.85, "what": "moon", "el": "moon", "x3": {"r": 12.0, "n": 22, "dmg": 32}}]]},
+		{"pose": "float", "dur": 1.7, "gloom": 0.62, "hover": 2.4, "inv": [0.0, 2.0], "tick2": [0.17, "sfx", ["cut", 1.3, -6.0]], "ev": [[1.4, "fall", {"at": "front", "f": 2.0, "what": "moon", "size": 4.5, "down": 0.5, "show": true, "el": "moon"}], [0.0, "rain", {"at": "self", "r": 9.0, "n": 16, "T": 1.6, "dmg": 30, "aim": 0.85, "size": 1.5, "down": 0.26, "more": 2, "what": "moon", "el": "moon", "x3": {"r": 12.0, "n": 22, "dmg": 32}}]]},
 		{"anim": "plunge", "dur": 1.1, "a0": 0.12, "a1": 0.3, "dmg": 70, "reach": 3.0, "arc": 3.2, "heavy": true, "gloom": 0.4, "glow": "moon", "inv": [0.0, 0.9], "onland": [
-			["burst", {"r": 5.0, "dmg": 190, "stun": 2.4, "heavy": true, "el": "moon"}], ["wave", {"dmg": 48, "size": 2.0, "v": 14.0, "life": 0.6, "n": 6, "fan": 1.047, "roll": 0.1, "el": "moon"}], ["sfx", ["iai_break"]], ["shake", {"k": 1.1}]]}]},
+			["burst", {"r": 5.0, "dmg": 190, "stun": 2.4, "heavy": true, "el": "moon"}], ["wave", {"dmg": 48, "size": 2.3, "v": 14.0, "life": 0.6, "n": 6, "fan": 1.047, "roll": 0.7, "el": "moon"}], ["sfx", ["iai_break"]], ["shake", {"k": 1.1}]]}]},
 }

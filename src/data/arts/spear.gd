@@ -108,7 +108,7 @@ const ARTS := {
 	"p-myriad": {"tag": "thrust", "t3": "落得更密", "seq": [
 		{"pose": "roar", "aim": "foe", "dur": 0.7, "gloom": 0.55, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 1.0]], [0.24, "sfx", ["roar", 1.6, -4.0]], [0.24, "shock", {"r": 4.0}]]},
 		{"pose": "stake", "go": 0.2, "aim": "foe", "dur": 2.6, "cancel": 2.0, "gloom": 0.55, "inv": [0.0, 2.2], "ev": [[0.24, "sfx", ["crash", 0.8]], [0.24, "shake", {"k": 0.7}],
-			[0.26, "rain", {"at": "foe", "r": 6.5, "n": 34, "T": 1.9, "aim": 0.55, "what": "blade", "size": 1.4, "hit_r": 1.2, "dmg": 38, "skull": 1.0, "bleed": 4.0, "el": "gold", "x3": {"n": 46}}],
+			[0.26, "rain", {"at": "foe", "r": 6.5, "n": 34, "T": 1.9, "aim": 0.55, "more": 1, "what": "blade", "size": 1.4, "hit_r": 1.2, "dmg": 38, "skull": 1.0, "bleed": 4.0, "el": "gold", "x3": {"n": 46}}],
 			[2.2, "fall", {"at": "foe", "what": "blade", "size": 4.0, "hit_r": 3.4, "warn": 3.4, "down": 0.24, "dmg": 170, "stun": 2.6, "heavy": true, "skull": 1.2, "el": "gold"}]]}]},
 	# ---------- 術戰士・土 ----------
 	"p-spike": {"cd": 6.0, "mp": 14, "tag": "earth", "t3": "竄得更遠", "seq": [
@@ -133,6 +133,6 @@ const ARTS := {
 	"p-ruin": {"mp": 35, "tag": "earth", "t3": "石頭更多，範圍更大", "seq": [
 		{"pose": "invoke", "aim": "foe", "dur": 0.9, "gloom": 0.55, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.0, "circle", {"r": 3.4, "T": 1.2, "el": "earth"}], [0.7, "gleam"]]},
 		{"pose": "stake", "go": 0.14, "aim": "foe", "dur": 2.9, "cancel": 2.4, "gloom": 0.55, "inv": [0.0, 2.6], "ev": [[0.18, "sfx", ["crash", 0.6, 3.0]], [0.18, "shake", {"k": 0.9}],
-			[0.2, "rain", {"at": "foe", "r": 6.5, "n": 15, "T": 1.9, "aim": 0.6, "what": "rock", "size": 1.2, "hit_r": 1.7, "dmg": 38, "blunt": true, "stun": 1.2, "heavy": true, "el": "earth", "x3": {"n": 22, "r": 8.5}}],
-			[2.2, "fall", {"at": "foe", "what": "rock", "size": 3.4, "hit_r": 5.0, "warn": 5.0, "down": 0.5, "dmg": 190, "blunt": true, "stun": 3.0, "heavy": true, "el": "earth"}]]}]},
+			[0.2, "rain", {"at": "foe", "r": 6.5, "n": 15, "T": 1.9, "aim": 0.6, "what": "rock", "size": 1.7, "hit_r": 1.7, "dmg": 38, "blunt": true, "stun": 1.2, "heavy": true, "el": "earth", "x3": {"n": 22, "r": 8.5}}],
+			[2.2, "fall", {"at": "foe", "what": "rock", "size": 4.0, "hit_r": 5.0, "warn": 5.0, "down": 0.5, "dmg": 190, "blunt": true, "stun": 3.0, "heavy": true, "el": "earth"}]]}]},
 }
