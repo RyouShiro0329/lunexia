@@ -1,8 +1,8 @@
-// 彩色圖示：把 tools/art/pics/ 的照片加上描邊、刀光與底色，拼成一張圖集。
-// 用法：tools/art/pics.sh（會先拍照），或只改構圖時 NODE_PATH=$(npm root -g) node tools/art/pics.js
+// 彩色圖示：把 tools/art/pics/ 的寫實照片加上描邊、刀光與底色，拼成一張圖集。
+// 用法：tools/art/pics.sh（會先算照片），或只改構圖時 NODE_PATH=$(npm root -g) node tools/art/pics.js
 //   → assets/ui/pics.png、src/ui/pic_ids.gd，之後重新匯入。
 // 名稱和 icons.js 的線條圖示相同：這裡有的就用彩色的，沒有的照舊用線條的。
-// 要整批換風格：換掉照片，或改 thing()、slash()、backdrop()、ring() 這幾支筆，名稱與格子大小不變，遊戲程式就不用動。
+// 風格是寫實（主人 2026-12-24 選的，新圖示照這個做）。要整批換風格：換掉照片，或改 thing()、slash()、backdrop() 這幾支筆，名稱與格子大小不變，遊戲程式就不用動。
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -35,32 +35,17 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.fillRect(0, 0, S, S);
     return c;
   };
-  // 一件東西：照片加上明暗、左上的亮邊、深色描邊與影子
-  const thing = (x, name, { s = 430, cx = 256, cy = 256, rot = 0, flip = false, halo = '', filter = 'none' } = {}) => {
+  // 一件東西：照片調亮，加細細的深色邊與影子
+  const thing = (x, name, { s = 430, cx = 256, cy = 256, rot = 0, halo = '', bright = 1.18 } = {}) => {
     const c = paper(), y = c.getContext('2d');
     y.translate(cx, cy);
     y.rotate(rot * RAD);
-    if (flip) y.scale(-1, 1);
-    y.filter = filter;
     y.drawImage(img[name], -s / 2, -s / 2, s, s);
-    y.filter = 'none';
-    y.resetTransform();
-    y.globalCompositeOperation = 'source-atop';
-    const g = y.createLinearGradient(0, cy - s / 2, 0, cy + s / 2);
-    g.addColorStop(0, 'rgba(255,240,205,.20)');
-    g.addColorStop(0.45, 'rgba(255,240,205,0)');
-    g.addColorStop(1, 'rgba(8,6,20,.45)');
-    y.fillStyle = g;
-    y.fillRect(0, 0, S, S);
-    const edge = filled(c, 'rgba(255,236,190,.85)'), e = edge.getContext('2d');
-    e.globalCompositeOperation = 'destination-out';
-    e.drawImage(c, 4, 5);
-    y.drawImage(edge, 0, 0);
-    const dark = filled(c, '#0c0906');
+    const dark = filled(c, '#060403');
     x.save();
-    x.shadowColor = 'rgba(0,0,0,.75)';
-    x.shadowBlur = 26;
-    x.shadowOffsetY = 14;
+    x.shadowColor = 'rgba(0,0,0,.9)';
+    x.shadowBlur = 30;
+    x.shadowOffsetY = 16;
     x.drawImage(dark, 0, 0);
     x.restore();
     if (halo) {
@@ -70,8 +55,13 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
       for (let i = 0; i < 2; i++) x.drawImage(filled(c, halo), 0, 0);
       x.restore();
     }
-    for (let i = 0; i < 24; i++) x.drawImage(dark, Math.cos(i / 24 * TAU) * 11, Math.sin(i / 24 * TAU) * 11);
+    x.save();
+    x.globalAlpha = 0.6;
+    for (let i = 0; i < 16; i++) x.drawImage(dark, Math.cos(i / 16 * TAU) * 4, Math.sin(i / 16 * TAU) * 4);
+    x.globalAlpha = 1;
+    x.filter = `brightness(${bright}) contrast(1.06)`;
     x.drawImage(c, 0, 0);
+    x.restore();
   };
   const backdrop = (x, [near, mid, far]) => {
     const g = x.createRadialGradient(256, 225, 10, 256, 256, 290);
@@ -205,100 +195,14 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.save();
     x.shadowColor = '#b9c4ff';
     x.shadowBlur = 80;
-    const g = x.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.2, cx, cy, r);
-    g.addColorStop(0, '#fffbe6');
-    g.addColorStop(1, '#b4bdf0');
-    x.fillStyle = g;
-    x.beginPath();
-    x.arc(cx, cy, r, 0, TAU);
-    x.fill();
-    x.fill();
+    x.drawImage(img.moon, cx - r, cy - r, 2 * r, 2 * r);
     x.shadowBlur = 0;
-    x.fillStyle = 'rgba(120,130,200,.35)';
-    for (const [u, v, q] of [[-0.4, -0.2, 0.2], [0.3, -0.45, 0.14], [0.45, 0.2, 0.22], [-0.15, 0.4, 0.13]]) {
-      x.beginPath();
-      x.arc(cx + u * r, cy + v * r, q * r, 0, TAU);
-      x.fill();
-    }
+    x.filter = 'sepia(.5) hue-rotate(185deg) brightness(1.35) contrast(1.15)';      // 染成冷白色
+    x.drawImage(img.moon, cx - r, cy - r, 2 * r, 2 * r);
     x.restore();
-  };
-  const person = (x, cx, cy, k) => {
-    x.save();
-    x.translate(cx, cy);
-    x.scale(k, k);
-    const g = x.createLinearGradient(0, -120, 0, 130);
-    g.addColorStop(0, '#fff0c8');
-    g.addColorStop(0.5, '#d9a95a');
-    g.addColorStop(1, '#7b4f22');
-    x.beginPath();
-    x.arc(0, -70, 52, 0, TAU);
-    x.moveTo(-95, 125);
-    x.quadraticCurveTo(-95, -5, 0, -5);
-    x.quadraticCurveTo(95, -5, 95, 125);
-    x.closePath();
-    x.shadowColor = '#000';
-    x.shadowBlur = 20;
-    x.lineWidth = 22;
-    x.strokeStyle = '#0c0906';
-    x.stroke();
-    x.shadowBlur = 0;
-    x.fillStyle = g;
-    x.fill();
-    x.restore();
-  };
-  const eye = (x) => {
-    const P = new Path2D('M40 262Q256 70 472 262 256 430 40 262z');
-    x.save();
-    x.shadowColor = '#ff4050';
-    x.shadowBlur = 60;
-    x.fill(P);
-    x.restore();
-    x.save();
-    x.clip(P);
-    let g = x.createLinearGradient(0, 150, 0, 380);
-    g.addColorStop(0, '#8d7f86');
-    g.addColorStop(0.4, '#f4e6e2');
-    g.addColorStop(1, '#b59a9c');
-    x.fillStyle = g;
-    x.fill(P);
-    g = x.createRadialGradient(256, 268, 20, 256, 250, 96);
-    [[0, '#ffdf8a'], [0.35, '#ff4a3a'], [0.8, '#a30d22'], [1, '#33040c']].forEach((s) => g.addColorStop(...s));
-    x.fillStyle = g;
-    x.beginPath();
-    x.arc(256, 250, 96, 0, TAU);
-    x.fill();
-    x.strokeStyle = 'rgba(255,170,120,.5)';
-    x.lineWidth = 3;
-    for (let i = 0; i < 26; i++) {
-      const u = Math.cos(i / 26 * TAU), v = Math.sin(i / 26 * TAU);
-      x.beginPath();
-      x.moveTo(256 + u * 44, 250 + v * 44);
-      x.lineTo(256 + u * 86, 250 + v * 86);
-      x.stroke();
-    }
-    x.fillStyle = '#0b0306';
-    x.beginPath();
-    x.ellipse(256, 250, 17, 60, 0, 0, TAU);
-    x.fill();
-    x.fillStyle = '#fff';
-    x.beginPath();
-    x.arc(288, 214, 15, 0, TAU);
-    x.fill();
-    x.filter = 'blur(14px)';      // 上眼皮的影子
-    x.strokeStyle = 'rgba(0,0,0,.75)';
-    x.lineWidth = 46;
-    x.stroke(new Path2D('M40 250Q256 58 472 250'));
-    x.restore();
-    x.lineJoin = 'round';
-    x.strokeStyle = '#160609';
-    x.lineWidth = 16;
-    x.stroke(P);
-    x.strokeStyle = '#e0aa48';
-    x.lineWidth = 5;
-    x.stroke(P);
   };
 
-  // ---------- 按鍵的底與框 ----------
+  // ---------- 按鍵的底 ----------
   const plate = (x) => {
     const g = x.createRadialGradient(256, 190, 20, 256, 256, 240);
     g.addColorStop(0, '#57452f');
@@ -309,43 +213,11 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.arc(256, 256, 238, 0, TAU);
     x.fill();
   };
-  const ring = (x, w, stud, gem) => {      // 斜面金屬環，左、上、右各鑲一顆
-    const r = 236;
-    const circle = (q, width, style) => {
-      x.lineWidth = width;
-      x.strokeStyle = style;
-      x.beginPath();
-      x.arc(256, 256, q, 0, TAU);
-      x.stroke();
-    };
-    const g = x.createLinearGradient(60, 20, 430, 500);
-    [[0, '#fff0c0'], [0.22, '#d8ab62'], [0.48, '#6e4a24'], [0.6, '#a87b41'], [0.8, '#e7c07a'], [1, '#4b3017']].forEach((s) => g.addColorStop(...s));
-    const h = x.createLinearGradient(430, 500, 60, 20);
-    [[0, '#ffe2a0'], [0.5, '#6b4722'], [1, '#3b2512']].forEach((s) => h.addColorStop(...s));
-    circle(r, w + 12, '#0a0705');
-    circle(r, w, g);
-    circle(r - w * 0.12, w * 0.3, h);
-    for (const a of [-90, 0, 90]) {
-      x.save();
-      x.translate(256, 256);
-      x.rotate(a * RAD);
-      x.translate(0, -r);
-      x.rotate(Math.PI / 4);
-      for (const [k, col] of [[stud + 5, '#0a0705'], [stud, g], [stud * 0.5, gem]]) {
-        x.fillStyle = col;
-        x.fillRect(-k, -k, k * 2, k * 2);
-      }
-      x.fillStyle = 'rgba(255,255,255,.55)';
-      x.fillRect(-stud * 0.5, -stud * 0.5, stud * 0.45, stud * 0.45);
-      x.restore();
-    }
-  };
-
   // ---------- 底色 ----------
   const STEEL = ['#5b7698', '#22324a', '#090d16'];
   const MOON = ['#5566c8', '#232a6b', '#080919'];
   const WARM = ['#a8743a', '#4a2c17', '#120b07'];
-  const RED = ['#b03a44', '#4a141d', '#12060a'];
+  const RED = ['#701018', '#250609', '#070203'];
   const VOID = ['#7a3fb0', '#2b1150', '#07030f'];
   const PALE = '#8fa8ff';
   const LILAC = '#b9b4ff';
@@ -361,7 +233,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     'w-fist': (x) => thing(x, 'fist', { s: 440 }),
     'w-staff': (x) => thing(x, 'staff', { s: 495 }),
     'w-shield': (x) => thing(x, 'shield', { s: 440 }),
-    't-core': (x) => thing(x, 'core', { s: 440, halo: '#e0263a', filter: 'hue-rotate(172deg) saturate(2.4) brightness(.8)' }),
+    't-core': (x) => thing(x, 'core', { s: 440, halo: '#e0263a' }),
     bag: (x) => thing(x, 'bag', { s: 450 }),
     item: (x) => thing(x, 'bandage', { s: 345 }),
     block: (x) => {
@@ -382,11 +254,10 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
       thing(x, 'dagger', { s: 290, cx: 300, cy: 235, rot: 95 });
     },
     follow: (x) => {
-      person(x, 340, 222, 0.75);
-      person(x, 212, 282, 0.98);
+      thing(x, 'bust', { s: 350, bright: 1 });
     },
     attack: (x) => {
-      thing(x, 'sword', { s: 350, flip: true });
+      thing(x, 'sword', { s: 350, rot: -86 });
       thing(x, 'dao', { s: 370 });
       flare(x, 256, 262, 60, '#ffb14e');
     },
@@ -412,7 +283,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   const FULL = {
     eye: (x) => {
       backdrop(x, RED);
-      eye(x);
+      x.drawImage(img.eye, -28, -28, 568, 568);
     },
     iai: (x) => {
       backdrop(x, STEEL);
@@ -469,7 +340,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     'm-borrow': (x) => {      // 借月：重劍插進地裡當牆
       backdrop(x, MOON);
       moon(x, 256, 205, 150);
-      thing(x, 'greatsword', { s: 430, cy: 235, rot: 132 });
+      thing(x, 'greatsword', { s: 430, cy: 235, rot: 137 });
       soil(x);
       flare(x, 256, 408, 60, '#aebcff');
     },
@@ -478,12 +349,12 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
       slash(x, 330, 330, 235, 178, 290, 70, PALE);
       soil(x);
       for (const [u, v, w] of [[70, 300, 16], [150, 235, 20], [365, 235, 20], [445, 300, 16]]) streak(x, 256 + (u - 256) * 0.35, 430, u, v, w, '#b7c2ff');
-      thing(x, 'greatsword', { s: 400, cx: 262, cy: 205, rot: 118 });
+      thing(x, 'greatsword', { s: 400, cx: 262, cy: 205, rot: 123 });
       flare(x, 268, 405, 95, '#c9d2ff');
     },
     'm-edge': (x) => {      // 附刃：月光附在刃上
       backdrop(x, MOON);
-      thing(x, 'greatsword', { s: 480, halo: '#7f9bff', filter: 'hue-rotate(10deg) brightness(1.15)' });
+      thing(x, 'greatsword', { s: 480, halo: '#7f9bff', bright: 1.3 });
       streak(x, 200, 330, 455, 60, 13, PALE);
       sparks(x, 26, '#c4d0ff', 300, 200, 40, 190);
       flare(x, 415, 100, 70, '#c9d2ff');
@@ -511,7 +382,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
       backdrop(x, ['#6a78d8', '#262a78', '#060718']);
       moon(x, 256, 190, 135);
       for (const [u, v, l] of [[95, 250, 150], [160, 330, 140], [350, 330, 140], [420, 250, 150], [256, 345, 130]]) streak(x, u, v, u - 10 + (u - 256) * 0.12, v + l, 13, '#a9b8ff');
-      thing(x, 'greatsword', { s: 300, cy: 200, rot: -47, halo: '#8fa0ff' });
+      thing(x, 'greatsword', { s: 300, cy: 200, rot: -43, halo: '#8fa0ff' });
       sparks(x, 16, '#c4d0ff');
     },
   };
@@ -530,7 +401,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   FULL['butt-dagger'] = strike('fist', { s: 290, cx: 290, cy: 285, rot: -70 }, 135, 245);
   FULL['butt-bow'] = FULL['butt-fist'] = strike('boot', { s: 330, cx: 215, cy: 265, rot: -38 }, 385, 230);
 
-  const FRAME = { _plate: plate, _ring: (x) => ring(x, 22, 17, '#7a2a22'), _ringc: (x) => ring(x, 28, 25, '#b266ff') };
+  const FRAME = { _plate: plate, _ring: (x) => x.drawImage(img.ring, 8, 8, 496, 496), _ringc: (x) => x.drawImage(img.ringc, 0, 0, S, S) };
 
   // ---------- 拼成圖集 ----------
   const ids = [...Object.keys(FRAME), ...Object.keys(BARE), ...Object.keys(FULL)];

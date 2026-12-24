@@ -1,9 +1,8 @@
 #!/bin/bash
-# 彩色圖示一次重做：堆模型 → 用 Godot 拍照 → 合成圖集。用法：tools/art/pics.sh，之後重新匯入。
-# 成品是 assets/ui/pics.png 與 src/ui/pic_ids.gd。只改構圖時直接跑最後一步就好。
+# 彩色圖示一次重做：用 Blender 算寫實照片 → 合成圖集。用法：tools/art/pics.sh，之後重新匯入。
+# 需要 Python 3.13 和 pip install bpy；PYTHON 可指定執行檔。成品是 assets/ui/pics.png 與 src/ui/pic_ids.gd。
+# 只重做幾張照片：python3 tools/art/pics_real.py sword,bow；只改構圖時直接跑最後一步就好。
 set -e
 cd "$(dirname "$0")/../.."
-GODOT="${GODOT:-godot}"
-python3 tools/art/pics_models.py
-timeout 100 xvfb-run -a -s "-screen 0 640x360x24" "$GODOT" --rendering-driver opengl3 --audio-driver Dummy --resolution 320x180 res://tools/art/pics_shoot.tscn 2>&1 | grep -E "SCRIPT ERROR|張照片"
+"${PYTHON:-python3}" tools/art/pics_real.py > /dev/null
 NODE_PATH="${NODE_PATH:-$(npm root -g)}" node tools/art/pics.js

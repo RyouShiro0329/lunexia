@@ -58,7 +58,7 @@
 - 主人 2026-12-24 決定：和《往日餘暉》《零號病例》同一種風格而且半透明。近黑底、暗金細線、明體字、直角。顏色與面板樣式在 `ui_theme.gd`。
 - 字型 `assets/fonts/serif.woff2` 只收用得到的字，由 `tools/art/serif_font.py` 從 Noto Serif TC 裁出來。加了新文字要重跑；`serif_font.py --check` 只檢查缺字。
 - 圖示有兩張圖集，名稱共用：彩色的 `assets/ui/pics.png`（編號在 `src/ui/pic_ids.gd`）有的就用彩色，沒有的用線條的 `assets/ui/arts.png`（`src/ui/icon_ids.gd`，由 `tools/art/icons.js` 畫）。四個檔都是產生的，不手改。
-- 彩色圖示由 `tools/art/pics.sh` 一次重做：`pics_models.py` 堆物品的方塊模型，`pics_shoot.gd` 把它們和遊戲的武器模型打光拍照，`pics.js` 加描邊、刀光、底色並拼圖。畫面程式只認名稱，所以補畫一招只要在 `pics.js` 加一項，整批換風格只要換掉圖集。
+- 彩色圖示由 `tools/art/pics.sh` 一次重做：`pics_real.py` 用 Blender 堆寫實模型並算成照片（和遊戲裡的方塊模型無關），`pics.js` 加描邊、刀光、底色並拼圖。畫面程式只認名稱，所以補畫一招只要在 `pics.js` 加一項，整批換風格只要換掉圖集。
 - 彩色圖示不染色，只依狀態變灰暗（`UiTheme.wash`）。戰鬥按鍵的底與金屬框也在同一張圖集（`_plate`、`_ring`、`_ringc`），維持一次畫完。
 - 字會換行的地方用 `WrapLabel`，句號、逗號不會跑到行首。
 - 橫向與直向都能用；直向時選單改成上下排，按鍵另有一組位置（`TouchControls.TALL`）。玩家自訂的位置直向、橫向也分開記（直向的鍵名前面加 `tall `）。
