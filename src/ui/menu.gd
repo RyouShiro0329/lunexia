@@ -22,6 +22,8 @@ var _sc_tab := ""                ## 上面那個框是哪一頁的
 var _at := {}                    ## 每一頁捲到哪裡，重畫之後停在原來的地方
 var _back := 0                   ## 還要幾格把捲動位置放回去
 var _fs := 12
+var _keys_open := false          ## 設定頁正在看鍵盤按鍵
+var _wait_key := ""              ## 正在等新按鍵的動作
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -35,6 +37,8 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 	if not visible:
 		_sc = null
 		_at.clear()
+		_keys_open = false
+		_wait_key = ""
 	profile = p
 	_fs = fs
 	if t != "":
@@ -45,6 +49,7 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 	_build()
 
 func close() -> void:
+	_wait_key = ""
 	visible = false
 	closed.emit()
 
@@ -94,6 +99,8 @@ func _build() -> void:
 	_refresh()
 
 func _open_tab(t: String) -> void:
+	_keys_open = false
+	_wait_key = ""
 	tab = t
 	_refresh()
 
@@ -202,39 +209,97 @@ func _attr(v: VBoxContainer) -> void:
 func _switch(text: String, key: String, on: bool, value) -> Button:
 	return UiTheme.choice(text, _fs, on, func(): Game.set_setting(key, value); _refresh(), 7.0)
 
-func _settings(v: VBoxContainer) -> void:
-	var s: Dictionary = Game.settings
-	var px := _row(v, [_label("畫質", UiTheme.GOLD, false)])
-	for e in [[0, "自動"], [400, "省電"], [600, "標準"], [860, "高"]]:
-		px.add_child(UiTheme.choice(e[1], _fs, int(s.px) == e[0], func(): Game.set_setting("px", e[0]); _refresh()))
+## 一段設定：小標題，下面一排會自己換行的按鈕
+func _group(v: VBoxContainer, title: String) -> HFlowContainer:
+	v.add_child(_label(title, UiTheme.GOLD))
 	var r := HFlowContainer.new()
 	v.add_child(r)
+	return r
+
+## 百分比類的設定。寬的畫面一排放兩條；sound 是停手時試聽的聲音
+func _slides(v: VBoxContainer, rows: Array) -> void:
+	var g := GridContainer.new()
+	g.columns = 1 if tall() else 2
+	g.add_theme_constant_override("h_separation", _fs * 2)
+	v.add_child(g)
+	for e in rows:
+		var s := UiTheme.slider(_fs, Game.RANGES[e[1]][0], Game.RANGES[e[1]][1], Game.settings[e[1]], func(n): Game.tune(e[1], n))
+		if e.size() > 2:
+			s.drag_ended.connect(func(_moved): Sfx.play(e[2]))
+		g.add_child(UiTheme.slide_row(e[0], _fs, s, 6.2))
+
+func _settings(v: VBoxContainer) -> void:
+	if _keys_open:
+		_key_page(v)
+		return
+	var s: Dictionary = Game.settings
+	var r := _group(v, "聲音")
 	r.add_child(_switch("聲音：%s" % ("關" if s.mute else "開"), "mute", not s.mute, not s.mute))
-	r.add_child(_switch("音樂：%s" % ("關" if s.get("nomusic", false) else "開"), "nomusic", not s.get("nomusic", false), not s.get("nomusic", false)))
-	r.add_child(_switch("戰鬥鏡頭輔助：%s" % ("開" if s.get("assist", true) else "關"), "assist", s.get("assist", true), not s.get("assist", true)))
-	var bz := _switch("震動：%s" % ("開" if s.get("buzz", true) else "關"), "buzz", s.get("buzz", true), not s.get("buzz", true))
+	_slides(v, [["全部音量", "vol_all", "cut"], ["配樂", "vol_music"], ["音效", "vol_sfx", "cut"], ["環境音", "vol_amb"]])
+	r = _group(v, "操作")
+	r.add_child(_button("調整觸控按鍵", func(): request_layout_edit.emit()))
+	r.add_child(_button("更改鍵盤按鍵", func(): _show_keys(true)))
+	r.add_child(_switch("戰鬥鏡頭輔助：%s" % ("開" if s.assist else "關"), "assist", s.assist, not s.assist))
+	r.add_child(_switch("鏡頭上下：%s" % ("相反" if s.flip_y else "一般"), "flip_y", s.flip_y, not s.flip_y))
+	var bz := _switch("手機震動：%s" % ("開" if s.buzz else "關"), "buzz", s.buzz, not s.buzz)
 	bz.pressed.connect(func(): Game.buzz(40))
 	r.add_child(bz)
-	r.add_child(_switch("影格率：%s" % ("顯示" if s.get("fps", true) else "隱藏"), "fps", s.get("fps", true), not s.get("fps", true)))
+	_slides(v, [["鏡頭靈敏度", "cam_speed"], ["鏡頭距離", "cam_dist"]])
+	r = _group(v, "畫面")
+	r.add_child(_label("畫質", UiTheme.BODY, false))
+	for e in [[0, "自動"], [400, "省電"], [600, "標準"], [860, "高"]]:
+		r.add_child(UiTheme.choice(e[1], _fs, int(s.px) == e[0], func(): Game.set_setting("px", e[0]); _refresh()))
+	r.add_child(_switch("影格率：%s" % ("顯示" if s.fps else "隱藏"), "fps", s.fps, not s.fps))
 	r.add_child(_switch("方向：%s" % ("橫向" if s.landscape else "跟著手機"), "landscape", s.landscape, not s.landscape))
 	r.add_child(_button("全螢幕", func(): request_fullscreen.emit()))
-	r.add_child(_button("調整按鍵", func(): request_layout_edit.emit()))
-	_more_settings(v, r)
+	_slides(v, [["畫面晃動", "shake"]])
+	_more_settings(v)
+	v.add_child(_label("操作說明", UiTheme.GOLD))
 	for l in ["移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。",
 		"戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。",
 		"招式：1 到 4 號鍵和核心鍵點一下就出招。招式打到之後可以直接接下一招、翻滾或跳躍，不用等動作做完。副手鍵做一個動作就回到主武器，不佔招式格。",
 		"核心技能：靠命中、完美格擋、看破與討伐集氣，滿了才能放。次元斬要按住蓄力，放開才斬出去，蓄越久範圍越大，蓄力時翻滾可以取消。",
 		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。"] + _more_help() + [
-		"鍵盤：WASD 移動、J 攻擊、K 格擋、空白鍵跳躍、Shift 翻滾、1～4 招式、R 核心、Q 副手、E 魔眼、H 繃帶、F 剝取、Z／X／C 指揮同伴、Tab 選單。",
 		"版本 v%s" % Game.VERSION]:
 		v.add_child(_label(l, UiTheme.DIM))
+	v.add_child(_button("設定改回預設（進度、按鍵的位置與鍵盤按鍵不變）", func(): Game.reset_settings(); _refresh()))
 	_last_settings(v)
 
+# ---------- 鍵盤按鍵 ----------
+func _show_keys(on: bool) -> void:
+	_keys_open = on
+	_wait_key = ""
+	_at["set"] = 0
+	_back = 2
+	_refresh()
+
+func _key_page(v: VBoxContainer) -> void:
+	_row(v, [_button("返回設定", func(): _show_keys(false)), _button("全部改回預設", func(): _wait_key = ""; Game.set_setting("keys", {}); _refresh())])
+	v.add_child(_label("接了鍵盤才用得到。點一個動作，再按新的按鍵；按鍵本來有別的用途時，兩個動作會互換。按 Esc 取消。" if _wait_key == "" else "請按「%s」的新按鍵，按 Esc 取消。" % KeyMap.DEFS[_wait_key][0], UiTheme.DIM if _wait_key == "" else UiTheme.LIT))
+	var g := GridContainer.new()
+	g.columns = 2 if tall() else 4
+	v.add_child(g)
+	for id in KeyMap.DEFS:
+		var b := UiTheme.choice("%s：%s" % [KeyMap.DEFS[id][0], "？" if _wait_key == id else KeyMap.label(KeyMap.code(id))], _fs, _wait_key == id, func(): _wait_key = "" if _wait_key == id else id; _refresh())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(b)
+
+func _input(ev: InputEvent) -> void:
+	if not visible or _wait_key == "" or not ev is InputEventKey or not ev.pressed or ev.echo:
+		return
+	get_viewport().set_input_as_handled()
+	var id := _wait_key
+	_wait_key = ""
+	if ev.keycode != KEY_ESCAPE and ev.keycode != KEY_NONE:
+		KeyMap.bind(id, ev.keycode)
+	_refresh()
+
 # 試玩版沒有這三段
-func _more_settings(_v: VBoxContainer, r: Control) -> void:
+func _more_settings(v: VBoxContainer) -> void:
 	var s: Dictionary = Game.settings
+	var r := _group(v, "遊戲")
 	r.add_child(_button("再教一次操作", func(): Game.set_setting("hints", []); close()))
-	r.add_child(UiTheme.choice("單人時麥琪同行：%s" % ("是" if s.get("buddy", true) else "否"), _fs, s.get("buddy", true), func(): request_buddy.emit(not s.get("buddy", true)); _refresh()))
+	r.add_child(UiTheme.choice("單人時麥琪同行：%s" % ("是" if s.buddy else "否"), _fs, s.buddy, func(): request_buddy.emit(not s.buddy); _refresh()))
 	r.add_child(_button("回到標題", func(): request_title.emit()))
 
 func _more_help() -> Array:

@@ -15,6 +15,7 @@ func _t(a: Array) -> void:
 		print("聲 ", Engine.get_frames_drawn(), " ", JSON.stringify(a))
 
 func _ready() -> void:
+	Game.tuned.connect(func(k): if k.begins_with("vol_"): refresh())
 	if OS.has_feature("web"):
 		_out = JavaScriptBridge.get_interface("LunAudio")
 	elif DisplayServer.get_name() != "headless":
@@ -74,4 +75,5 @@ func duck(v: float) -> void:
 
 func refresh() -> void:
 	if _out != null:
-		_out.volume(0.0 if Game.settings.mute else 1.0, 0.0 if Game.settings.get("nomusic", false) else 1.0)
+		var v := ["vol_all", "vol_music", "vol_sfx", "vol_amb"].map(func(k): return pow(Game.ratio(k), 2.0))      # 耳朵對音量的感覺不是直線，平方之後拉到一半才像一半
+		_out.volume(0.0 if Game.settings.mute else v[0], v[1], v[2], v[3])

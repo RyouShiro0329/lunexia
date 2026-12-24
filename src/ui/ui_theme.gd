@@ -119,6 +119,18 @@ static func make(fs: int) -> Theme:
 	t.set_constant("v_separation", "HFlowContainer", 5 * u)
 	t.set_constant("h_separation", "GridContainer", 5 * u)
 	t.set_constant("v_separation", "GridContainer", 5 * u)
+	for e in [["slider", FINE], ["grabber_area", GOLD], ["grabber_area_highlight", GOLD]]:
+		var line := StyleBoxFlat.new()
+		line.bg_color = e[1]
+		line.content_margin_top = 1.5 * u
+		line.content_margin_bottom = 1.5 * u
+		t.set_stylebox(e[0], "HSlider", line)
+	var knob := Image.create(9 * u, 20 * u, false, Image.FORMAT_RGBA8)
+	knob.fill(BG)
+	knob.fill_rect(Rect2i(u, u, 7 * u, 18 * u), LIT)
+	var grip := ImageTexture.create_from_image(knob)
+	for k in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		t.set_icon(k, "HSlider", grip)
 	var bar := StyleBoxFlat.new()
 	bar.bg_color = FINE
 	bar.set_content_margin_all(1.5 * u)
@@ -147,6 +159,36 @@ static func button(text: String, fs: int, cb: Callable, on: bool = true, wide: f
 	b.custom_minimum_size = Vector2(fs * wide, fs * 2.6)
 	b.pressed.connect(func(): Sfx.play("ui"); cb.call())
 	return b
+
+## 滑桿。拖動時一直呼叫 cb(整數)
+static func slider(fs: int, low: float, high: float, now: float, cb: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = 5
+	s.value = now
+	s.scrollable = false
+	s.focus_mode = Control.FOCUS_NONE      # 不搶鍵盤的方向鍵
+	s.custom_minimum_size = Vector2(fs * 6, fs * 2.4)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.value_changed.connect(func(v): cb.call(int(v)))
+	return s
+
+## 一列：名稱、滑桿、百分比。wide 是名稱要幾個字寬
+static func slide_row(text: String, fs: int, s: HSlider, wide: float) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var l := label(text, INK, false)
+	l.custom_minimum_size.x = fs * wide
+	var n := label("", LIT, false)
+	n.custom_minimum_size.x = fs * 2.8
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var show := func(v: float) -> void: n.text = "%d%%" % v
+	show.call(s.value)
+	s.value_changed.connect(show)
+	for k in [l, s, n]:
+		h.add_child(k)
+	return h
 
 ## 選中會亮著的按鈕
 static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float = 4.0) -> Button:

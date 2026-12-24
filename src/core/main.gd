@@ -107,6 +107,7 @@ func _ready() -> void:
 	world.boss_state.connect(hud.set_boss)
 	world.travel_asked.connect(_on_travel)
 	Game.settings_changed.connect(_layout)
+	Game.tuned.connect(func(k): if k == "cam_dist": cam.refit())
 	get_tree().root.size_changed.connect(_layout)
 	for i in Village.FOLK.size():
 		world.folk.append(Villager.new(world, Village.FOLK[i], i))
@@ -504,7 +505,7 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	view.fade(0.0)
 	cam.yaw = player.yaw if not saved.is_empty() else 0.0
 	cam.pitch = 0.26
-	cam.dist = 5.6
+	cam.refit()
 	cam.step(0.0, player, view.cam, 0.0, true)
 	touch.release_all()
 	touch.visible = true
@@ -603,7 +604,7 @@ func go_back() -> void:
 		_open_menu()
 
 func _unhandled_key_input(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_TAB and playing:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KeyMap.code("menu") and playing:
 		if menu.visible:
 			menu.close()
 		else:

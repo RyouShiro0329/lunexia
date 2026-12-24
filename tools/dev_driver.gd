@@ -904,6 +904,16 @@ func _layout_edit() -> void:
 	print("LAYOUT ", Game.settings.layout, " editing=", t.editing)
 	await _save("layout_done")
 	Game.set_setting("layout", {})
+	main._open_menu()
+	main.menu._open_tab("set")
+	await _wait(0.3)
+	await _save("set_1")
+	main.menu._body.get_child(-1).scroll_vertical = 9 * main._fs * 2.6
+	await _wait(0.3)
+	await _save("set_2")
+	main.menu._show_keys(true)
+	await _wait(0.3)
+	await _save("set_keys")
 
 ## 各武器的蓄力段數：按住不同秒數後放開，回報出了哪一招
 func _charge() -> void:
@@ -1441,10 +1451,26 @@ func _sound() -> void:
 		r += v.y * v.y
 	ck.call("音效會偏向來源那一側", l > 0.5 and l > r * 1.8, "左 %.1f 右 %.1f" % [l, r])
 	a.stop("roar", 0.05)
-	a.volume(0.0, 1.0)      # 收音點在靜音開關之前，量不到，直接看開關
+	a.volume(0.0, 1.0, 1.0, 1.0)      # 收音點在靜音開關之前，量不到，直接看開關
 	var off := AudioServer.is_bus_mute(0)
-	a.volume(1.0, 1.0)
+	a.volume(1.0, 1.0, 1.0, 1.0)
 	ck.call("設定裡關掉聲音就靜音，再打開會恢復", off and not AudioServer.is_bus_mute(0))
+	a.duck(1.0)
+	var hit := func() -> float:      # 播一聲音效，量它的音量
+		a.play("cut", 1.0, 1.0, 0.0, 0.0)
+		return await level.call(0.4)
+	a.volume(1.0, 0.0, 1.0, 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var hush: float = await level.call(0.4)
+	var loud: float = await hit.call()
+	a.volume(1.0, 1.0, 0.0, 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var tune: float = await level.call(0.6)
+	a.volume(1.0, 0.0, 0.0, 0.0)
+	await get_tree().create_timer(3.0).timeout
+	var none: float = await hit.call()
+	ck.call("配樂與音效的音量分開調", hush < 0.003 and loud > 0.02 and tune > 0.02 and none < 0.003, "只留音效 %.4f、播一聲 %.4f；只留配樂 %.4f；都關 %.4f" % [hush, loud, tune, none])
+	a.volume(1.0, 1.0, 1.0, 1.0)
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 func _loop() -> void:
@@ -1726,6 +1752,8 @@ func _pages() -> void:
 	}
 	for t in ["bag", "weapon", "attr", "set"]:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
+	show["選單 鍵盤"] = func(): main._open_menu(); main.menu._open_tab("set"); main.menu._show_keys(true)
+	show["調整按鍵"] = func(): main._start(false); main.touch.start_edit()
 	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 2], ["確認換職業", "job", true, -2]]:
 		show["技能 " + q[0]] = func():
 			main._open_menu()
@@ -1815,6 +1843,7 @@ func _pages() -> void:
 	if not pics:
 		await _turned(ck, show)
 		await _flow(ck)
+		await _prefs(ck)
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## 面板開著的時候轉方向、開合摺疊機：要跟著重排
@@ -1865,6 +1894,94 @@ func _turned(ck: Callable, show: Dictionary) -> void:
 	Game.settings.layout = {}
 	t.layout(main._area, main._fs)
 	ck.call("自訂的按鍵位置直拿橫拿分開記", clash.is_empty() and same and back and fresh and other, "轉直拿 %s、位置沒動 %s、轉回來 %s、重設 %s、直拿的還在 %s" % [clash.slice(0, 3), same, back, fresh, other])
+
+## 設定：調整按鍵的每個功能、改鍵盤按鍵、存讀檔
+func _prefs(ck: Callable) -> void:
+	var t: TouchControls = main.touch
+	var snap := func() -> Dictionary:
+		var d := {}
+		for k in ["stick"] + t._btn.keys():
+			d[k] = [t._center_of(k), t._radius_of(k)]
+		return d
+	var alike := func(a: Dictionary, b: Dictionary) -> bool: return a.keys().all(func(k): return a[k][0].distance_to(b[k][0]) < 1.0 and absf(a[k][1] - b[k][1]) < 0.5)
+	for s in [[2400, 1080], [1080, 2400], [915, 412], [1840, 2208]]:
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		Game.settings.layout = {}
+		main._start(false)
+		t._place()
+		t.start_edit()
+		for i in 2:
+			await get_tree().process_frame
+		var at := "%d×%d " % s
+		var old: Dictionary = snap.call()
+		ck.call(at + "預設的按鍵沒有互相疊到，也沒有被上方按鈕蓋住", t._clash().is_empty() and old.values().all(func(e): return e[0].y - e[1] > t._bar.get_rect().end.y or absf(e[0].x - t._area.x / 2) - e[1] > t._bar.size.x / 2), t._clash())
+		var tap := func(p: Vector2, to = null) -> void:
+			t._edit_pointer(0, true, p)
+			if to != null:
+				t._store(t._sel, to + t._grab, t._scale_of(t._sel))
+			t._edit_pointer(0, false, p)
+		tap.call(old.roll[0])
+		t._ask_swap()
+		tap.call(old.jump[0])
+		var now: Dictionary = snap.call()
+		ck.call(at + "對調：翻滾和跳躍換位置", now.roll[0].distance_to(old.jump[0]) < 1.0 and now.jump[0].distance_to(old.roll[0]) < 1.0 and absf(now.roll[1] - old.jump[1]) < 0.5, "")
+		t._reset_one()
+		ck.call(at + "還原這顆：只還原選到的", t._center_of("roll").distance_to(old.roll[0]) < 1.0 and t._center_of("jump").distance_to(old.roll[0]) < 1.0 and not t._clash().is_empty())
+		t._reset_layout()
+		ck.call(at + "全部重設", alike.call(old, snap.call()))
+		t._mirror()
+		ck.call(at + "左右相反：每顆都翻過去，沒有疊到", absf(t._stick_c.x - (t._area.x - old.stick[0].x)) < 1.0 and absf(t._btn.attack.c.x - (t._area.x - old.attack[0].x)) < 1.0 and t._clash().is_empty(), t._clash())
+		t._mirror()
+		ck.call(at + "再翻一次就回來", alike.call(old, snap.call()))
+		tap.call(old.attack[0], Vector2(-500, 99999))
+		t._size.value = 180
+		var inside := Rect2(Vector2.ZERO, t._area).grow(0.5).encloses(Rect2(t._btn.attack.c - Vector2.ONE * t._btn.attack.r, Vector2.ONE * t._btn.attack.r * 2))
+		ck.call(at + "拖出畫面、放到最大，整顆還在畫面裡", inside and absf(t._btn.attack.r / old.attack[1] - 1.8) < 0.01, t._btn.attack)
+		tap.call(t._btn.attack.c, Vector2(t._area.x / 2, 20))
+		ck.call(at + "拖不進上方按鈕底下", t._btn.attack.c.y - t._btn.attack.r > t._bar.get_rect().end.y - 1.0, t._btn.attack)
+		Game.tune("key_alpha", 50)
+		var faint: float = t._keys.modulate.a
+		t._cancel_edit()
+		ck.call(at + "取消：位置與濃淡都回到調整前", alike.call(old, snap.call()) and is_equal_approx(faint, 0.5) and is_equal_approx(t._keys.modulate.a, 1.0) and not t.editing and t.enabled)
+	# 手機沒有替補的字型，缺的字會變成方框
+	var gone := Array((Charset.ALL + Charset.ASCII).split("")).filter(func(c): return not UiTheme.font.has_char(c.unicode_at(0)))
+	ck.call("遊戲用到的字，字型裡都有", gone.is_empty(), "缺 %s，重跑 tools/art/serif_font.py" % "".join(gone) if not gone.is_empty() else "")
+	# 鍵盤
+	var key := func(code: int, on: bool) -> void:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = on
+		get_viewport().push_input(e)
+		main.screen.push_input(e.duplicate())
+	main._open_menu()
+	main.menu._open_tab("set")
+	main.menu._show_keys(true)
+	main.menu._wait_key = "attack"
+	key.call(KEY_K, true)
+	key.call(KEY_K, false)
+	ck.call("改鍵盤：攻擊改成 K，原本用 K 的格擋換到 J", KeyMap.code("attack") == KEY_K and KeyMap.code("block") == KEY_J and main.menu._wait_key == "", Game.settings["keys"])
+	main.menu.close()
+	t._key(KEY_K, true)
+	ck.call("改完按 K 就是攻擊", main.input.attack and not main.input.block)
+	t._key(KEY_K, false)
+	Game.settings["keys"] = {"attack": "壞掉", "jump": -3}
+	ck.call("鍵盤設定壞掉就用預設", KeyMap.code("attack") == KEY_J and KeyMap.code("jump") == KEY_SPACE)
+	Game.settings["keys"] = {}
+	# 存讀檔與範圍
+	Game.tune("vol_music", 35)
+	Game.tune("cam_dist", 130)
+	ck.call("鏡頭距離馬上生效", is_equal_approx(main.cam.dist, FollowCamera.DIST * 1.3), main.cam.dist)
+	Game.save_all()
+	Game.settings.vol_music = 100
+	Game.load_all()
+	ck.call("音量存得起來", int(Game.settings.vol_music) == 35, Game.settings.vol_music)
+	Game.settings.vol_sfx = 99999
+	ck.call("超出範圍的數值會收回來", is_equal_approx(Game.ratio("vol_sfx"), 1.0))
+	Game.settings.layout = {"attack": [0.5, 0.5, 1.0]}
+	Game.reset_settings()
+	ck.call("設定改回預設：音量與鏡頭還原，按鍵位置留著", Game.settings.vol_music == 100 and Game.settings.vol_sfx == 100 and is_equal_approx(main.cam.dist, FollowCamera.DIST) and Game.settings.layout.has("attack"))
+	Game.settings.layout = {}
 
 ## 跨頁的行為：升級、重置、回標題
 func _flow(ck: Callable) -> void:

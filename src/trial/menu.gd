@@ -80,7 +80,7 @@ func _rule(n: int) -> void:
 	g.touch()
 	_refresh()
 
-func _more_settings(_v: VBoxContainer, _r: Control) -> void:
+func _more_settings(_v: VBoxContainer) -> void:
 	pass
 
 func _more_help() -> Array:

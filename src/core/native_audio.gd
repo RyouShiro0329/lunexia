@@ -16,7 +16,8 @@ var _zone := ""
 var _loops := {}                 ## 環境音名稱 -> 播放器
 var _near := [0.0, 0.0]
 var _duck := 1.0
-var _music_on := true
+var _music := 1.0                ## 設定裡的配樂、環境音音量
+var _amb := 1.0
 
 func _init() -> void:
 	name = "NativeAudio"
@@ -141,14 +142,19 @@ func near(water: float, fire: float) -> void:
 func duck(v: float) -> void:
 	_duck = v
 
-func volume(v: float, music: float) -> void:
+## 設定裡的音量：全部、配樂、音效、環境音
+func volume(v: float, music: float, sfx: float, amb: float) -> void:
 	AudioServer.set_bus_mute(0, v <= 0.0)
-	_music_on = music > 0.0
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+	for n in ["Dry", "Room"]:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(n), linear_to_db(maxf(sfx, 0.0001)))
+	_music = music
+	_amb = amb
 
 func _process(dt: float) -> void:
 	var q := 1.0 - exp(-dt / (0.03 if _duck < 0.05 else (0.15 if _duck < 1.0 else 0.5)))
-	_bus_to("Music", _duck if _music_on else 0.0, q)
-	_bus_to("Amb", maxf(_duck, 0.05), q)
+	_bus_to("Music", _duck * _music, q)
+	_bus_to("Amb", maxf(_duck, 0.05) * _amb, q)
 	for e in [["forest", 1.0 if _zone == "forest" else 0.0, 1.0], ["cave", 1.0 if _zone == "cave" else 0.0, 1.0], ["water", _near[0], 0.4], ["fire", _near[1], 0.3]]:
 		var p: AudioStreamPlayer = _loops[e[0]]
 		var v := lerpf(p.volume_linear, e[1], 1.0 - exp(-dt / e[2]))
