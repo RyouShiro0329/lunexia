@@ -140,6 +140,41 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.fill(shape(0.5, 0.94));
     x.restore();
   };
+  // 沿著折線走的實心箭頭，tail 是尾巴的粗細比例。只給動作按鍵用，要一眼看出方向
+  const arrow = (x, pts, w, col, tail) => {
+    const P = new Path2D(), L = [], R = [], n = pts.length - 1;
+    const dir = (i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    };
+    pts.forEach(([u, v], i) => {
+      const [c, s] = dir(i), k = w / 2 * (tail + (1 - tail) * i / n);
+      L.push([u - s * k, v + c * k]);
+      R.unshift([u + s * k, v - c * k]);
+    });
+    const [u, v] = pts[n], [c, s] = dir(n), h = w * 1.15;
+    [...L, [u - s * h, v + c * h], [u + c * h * 1.5, v + s * h * 1.5], [u + s * h, v - c * h], ...R].forEach((p) => P.lineTo(...p));
+    P.closePath();
+    x.save();
+    glow(x, P, col, 18);
+    x.lineJoin = 'round';
+    x.lineWidth = 12;
+    x.strokeStyle = 'rgba(4,8,12,.75)';
+    x.stroke(P);
+    x.fillStyle = col;
+    x.fill(P);
+    x.clip(P);
+    x.filter = 'blur(5px)';      // 左上亮、右下暗，看起來有厚度
+    x.lineWidth = 9;
+    for (const [d, c] of [[-4, 'rgba(0,30,50,.3)'], [4, '#fff']]) {
+      x.save();
+      x.translate(d, d);
+      x.strokeStyle = c;
+      x.stroke(P);
+      x.restore();
+    }
+    x.restore();
+  };
   const sparks = (x, n, col, cx = 256, cy = 256, r0 = 90, r1 = 235) => {
     x.save();
     x.globalCompositeOperation = 'screen';
@@ -218,6 +253,8 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   const MOON = ['#5566c8', '#232a6b', '#080919'];
   const WARM = ['#a8743a', '#4a2c17', '#120b07'];
   const RED = ['#701018', '#250609', '#070203'];
+  const WIND = ['#1b7fb0', '#0b3f66', '#041019'];
+  const LEAF = ['#3f8f4a', '#174a2c', '#05140c'];
   const VOID = ['#7a3fb0', '#2b1150', '#07030f'];
   const PALE = '#8fa8ff';
   const LILAC = '#b9b4ff';
@@ -239,15 +276,6 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     block: (x) => {
       thing(x, 'shield', { s: 310 });
       flare(x, 340, 176, 68, '#ffc46a');
-    },
-    roll: (x) => {
-      slash(x, 256, 262, 185, 150, 330, 58, '#8fd0ff');
-      slash(x, 256, 250, 185, -30, 150, 58, '#8fd0ff');
-      thing(x, 'boot', { s: 230, rot: -14 });
-    },
-    jump: (x) => {
-      for (const [u, h] of [[146, 135], [256, 185], [366, 135]]) streak(x, u, 455, u, 455 - h, 15, '#8fd0ff');
-      thing(x, 'boot', { s: 295, cy: 212, rot: -10 });
     },
     use: (x) => {
       thing(x, 'hide', { s: 300, cx: 225, cy: 270 });
@@ -281,6 +309,16 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
 
   // ---------- 圖示：有底的，畫滿整個圓 ----------
   const FULL = {
+    roll: (x) => {      // 翻滾：抱膝的人，外圈一道轉圈的箭頭
+      backdrop(x, WIND);
+      arrow(x, [...Array(41)].map((_, i) => [256 + Math.cos((135 + i * 5.9) * RAD) * 176, 256 + Math.sin((135 + i * 5.9) * RAD) * 176]), 46, '#9df2ff', 0.3);
+      thing(x, 'tumble', { s: 262, cx: 246, cy: 268, rot: 42, bright: 1.35 });
+    },
+    jump: (x) => {      // 跳躍：騰空的人，後面一支往上的大箭頭
+      backdrop(x, LEAF);
+      arrow(x, [[256, 470], [256, 360], [256, 238]], 112, '#dcff8a', 0.8);
+      thing(x, 'leap', { s: 335, cx: 252, cy: 292, bright: 1.35 });
+    },
     eye: (x) => {
       backdrop(x, RED);
       x.drawImage(img.eye, -28, -28, 568, 568);
