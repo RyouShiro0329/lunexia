@@ -54,7 +54,9 @@ func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
 			s.by = by
 	if h.get("knock", 0.0) != 0.0:
 		e.push += d * h.knock * (0.25 if e.boss else 1.0)
-	if s.lift > 0.0:      # 在半空中再被打到會多浮一下，可以接著追打
+	if s.lift > 0.0 and h.get("slam", 0.0) > 0.0:      # 在半空中被往下砸
+		s.lv = -h.slam
+	elif s.lift > 0.0:      # 在半空中再被打到會多浮一下，可以接著追打
 		s.lv = maxf(s.lv, 3.4)
 	elif h.get("lift", 0.0) > 0.0 and not e.boss:
 		if e.flying:

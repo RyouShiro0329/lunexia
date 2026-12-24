@@ -79,6 +79,10 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 		to = [c[0], c[1], c[2], c[3], c[5] if c.size() > 5 else 0.0, 0.0, c[6] if c.size() > 6 else 0.0]
 		rate = c[4]
 		pull = c[7] if c.size() > 7 else 3.0
+		if c.size() > 8:      # 直劈從正後面看只剩一條線：至少繞到側面這麼多，本來就在側面就不動
+			var now := angle_difference(p.yaw, yaw)
+			var go: float = c[8] if now > -0.35 else -c[8]
+			to[5] = go - now if absf(now) < c[8] else 0.0
 	for i in 7:
 		_cine[i] = lerpf(_cine[i], to[i] if i < to.size() else 0.0, 1.0 if snap else 1.0 - exp(-rate * dt))
 	var pit: float = pitch + _cine[1]

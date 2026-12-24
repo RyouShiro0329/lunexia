@@ -106,6 +106,13 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			wr = f[1]
 			thr = 0.07
 			stp = 0.11
+			if nm in ["hoist", "cleave"] and p.y - Forest.height(p.pos.x, p.pos.y) > 0.10:      # 離地了：左膝提起、右腳拖在後面，往下劈時兩腳往前伸
+				var dn := smoothstep(1.0, 1.7, k) if nm == "cleave" else 0.0
+				feet = "free"
+				fl = v(3.0, lerpf(3.6, 0.8, dn), lerpf(3.0, 5.4, dn))
+				fr = v(-3.0, lerpf(1.6, 1.4, dn), lerpf(-4.6, -2.0, dn))
+				pl = lerpf(0.5, -0.2, dn)
+				pr = lerpf(1.0, 0.6, dn)
 			if f.size() > 2:      # 踢技：離地的那隻腳由姿勢決定
 				toes = [f[2], f[3]]
 			if k >= 1.95 and not p.stomp:
@@ -310,6 +317,8 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			g.lq = IK.aim(Vector3(-0.18, 0.60, 0.78), Vector3.UP)
 	else:
 		f = Swings.sample(nm, k, g)
+		if nm in Swings.CUTS and not a.get("blunt", false):
+			g.rq = _edge_on(p, g.rq)
 		if nm == "bash":
 			_bash(g, k)
 		elif nm == "edge":
@@ -326,6 +335,10 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 		var l: Array = [Vector2(f[0].x, f[0].z), Vector2(f[1].x, f[1].z)]
 		return l + f if nm in Fists.KICKS and k < 2.7 else l
 	return f
+
+## 直劍在手裡轉四分之一圈，刃口朝著揮的方向；其他武器不變
+static func _edge_on(p: PlayerActor, q: Quaternion) -> Quaternion:
+	return q * Swings.edge(p.weapon_id() == "greatsword") if p.flat_blade() else q
 
 static func _name(a: Dictionary) -> String:
 	return a.get("anim", "l1")
