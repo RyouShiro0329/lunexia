@@ -493,6 +493,8 @@ func _tick_art(dt: float) -> void:
 		_drive(mv * cur.walk * minf(1.0, input.move.length()), dt)
 		if not cur.has("draw") and foe(6.0) == null:
 			dir = mv
+	if cur.has("shove"):      # 被對方的力道推著往後退，愈退愈慢
+		_drive(-dir * cur.shove * exp(-5.0 * t), dt)
 	if _leap_t > 0.0 and not on_ground:
 		_leap_t -= dt
 		_drive(_leap, dt)
@@ -1016,14 +1018,18 @@ func _guarded(info: Dictionary) -> String:
 		"counter":
 			dir = to
 			inv = 0.6
-			world.hitstop(0.14)
+			world.hitstop(cur.get("stop", 0.14))
 			world.slow(0.35, 0.3)
 			world.add_shake(0.3)
 			Sfx.play("parry")
-			_say(cur.get("cry", "擋下"), "y")
+			ctx.soak += info.dmg
+			_say(cur.get("cry", "擋下") + (" %d" % roundi(info.dmg) if cur.get("lend", false) else ""), "y")
 			gain_ult(12.0)
 			_halo()
-			src.stagger()
+			if cur.has("reel"):
+				src.reel()
+			else:
+				src.stagger()
 			_next(cur.hit_to)
 			return "parry"
 		"spear":

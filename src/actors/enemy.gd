@@ -76,6 +76,15 @@ func stagger() -> void:
 	elif alive() and state != "stun":
 		set_state("flinch")
 
+## 整個人撞上來卻被重劍硬生生擋住：小型敵人站不穩，頭目照樣累積失衡
+func reel() -> void:
+	if ghost:
+		world.net_react(self, "reel")
+	elif boss:
+		stagger()
+	elif alive() and state != "stun":
+		set_state("stun")
+
 ## 魔眼看到的軌跡：回傳 [{at, yaw, k}]，k 是時間先後 0~1。沒有預備動作時回傳空陣列
 func foresee() -> Array:
 	return []
@@ -315,6 +324,8 @@ func drain(dmg: int, by, col: String) -> void:
 func react(what: String) -> void:
 	if what == "parry":
 		stagger()
+	elif what == "reel":
+		reel()
 
 ## 這一刻有沒有殺傷力：回傳 strike() 的參數，沒有就回空陣列。房主與其他玩家都用這個判斷
 func blow() -> Array:

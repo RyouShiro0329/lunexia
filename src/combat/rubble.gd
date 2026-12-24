@@ -5,6 +5,7 @@ extends RefCounted
 ## 事件都叫 rubble，用 k 分種類：
 ##   tug    一把將敵人往面前拉一步 {r 多遠拉得到, m 拉幾公尺, f 拉到前方多遠, side 順著劍的方向再帶多遠}。頭目太重拉不動，別人房間裡的由房主拉
 ##   plow   接下來 T 秒，劍尖碰到地面就犁出一道溝、翻起土塊
+##   skid   接下來 T 秒，人被推著走，兩隻腳各犁出一道溝
 ##   bite   劍尖砸進土裡：裂痕、土塊、塵土 {w 多重, n 幾塊石頭；有 dmg 就炸到 r 公尺內的敵人}
 ##   crater 整把劍砸進地面：大片裂痕、石板立起來 {f 往前, s 往左, w 多重, n 幾塊石頭, ring 石頭多遠}
 ##   boom   一圈光往外炸開 {r, blaze 火光多高, earth 不放光圈、改成一圈泥土往外掀, f 往前, s 往左, wait 幾秒後才炸, high 上下打得到多高, 其他是命中欄位}
@@ -44,6 +45,9 @@ func add(by, c: Dictionary, h: Dictionary, base: Dictionary = {}) -> void:
 		o.slope[i] = clampf((Forest.height(o.p.x + d.x, o.p.y + d.y) - Forest.height(o.p.x - d.x, o.p.y - d.y)) / 3.0, -0.5, 0.5)
 	if h.k == "plow":
 		plows.append({"by": by, "t": 0.0, "T": h.T, "on": false, "p": Vector3.ZERO})
+		return
+	if h.k == "skid":
+		plows.append({"by": by, "t": 0.0, "T": h.T, "feet": [Vector3.ZERO, Vector3.ZERO]})
 		return
 	if h.k == "bite":
 		var x: Vector3 = by.blade() * Vector3(0, 0, TIP - 0.15)
@@ -169,6 +173,12 @@ func _plow(o: Dictionary, dt: float) -> bool:
 	o.t += dt
 	if o.t > o.T or not fx.world.players.has(o.by):
 		return false
+	if o.has("feet"):
+		var d: Vector2 = o.by.dir
+		for i in 2:
+			var q: Vector2 = o.by.pos + d * [0.30, -0.27][i] + Vector2(-d.y, d.x) * [-0.17, 0.17][i]
+			fx.hurls.furrow(o.feet, i, Forest.ground(q.x, q.y), -d, 0.17)
+		return true
 	var x: Vector3 = o.by.blade() * Vector3(0, 0, TIP)
 	var g := Forest.ground(x.x, x.z)
 	if x.y > g.y + 0.16:

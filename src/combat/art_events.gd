@@ -62,6 +62,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
 		"rubble":      # 重劍砸地
 			w.fxs.rubble.add(p, p.ctx, p.widen(o) if o.has("r") else o)
+		"pool":      # 立劍時腳下的一輪月光
+			w.fxs.hurls.pool(p, o)
 		"wake":      # 劍走到哪裡，光就留在哪裡
 			w.fxs.wakes.add(p, o)
 		"sweep":     # 全身橫掃的大圈刀光

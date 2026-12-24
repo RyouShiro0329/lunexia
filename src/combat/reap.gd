@@ -2,6 +2,7 @@ class_name Reap
 extends RefCounted
 ## 原地的大範圍斬擊：一刀甩過去，光從身後捲出來、橫掃眼前一大片，不會往前飛。斬過的地方再炸起一整排光刃。
 ## 光掃到誰就打誰，所以整排敵人是一個接一個被斬開的。
+## hurl 是砍中的敵人整隻轟飛出去，欄位見 src/combat/hurl.gd。
 ## 參數：r 多遠、w 左右各張開幾弧度、T 幾秒掃完、hang 光在原地留多久、roll 斜幾弧度、turn 1 從右往左／-1 從左往右、high 上下打得到多高、
 ##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、ease 大於 1 是愈掃愈快（要和動作的 ease 一樣）、near 右邊那條貼身路線的招，月牙極意不加影子、
 ##   wall 沿著斬痕一根接一根炸起來的光刃 {T 斬完幾秒開始, run 幾秒炸完一排, stay 每根站多久, tall 看起來多高, high 打得到多高（沒寫就和斬擊一樣）, 其他是命中欄位}
@@ -111,7 +112,11 @@ func _cut(o: Dictionary) -> void:
 			q.dmg = h.dmg * (1.0 + more / 100.0)
 			if not o.has("dim"):
 				by.mp = minf(100.0, by.mp + by.perk("wavemp"))
-		by.hurt(e, h.merged(q, true), (out + along * 0.55).normalized(), o.c, far - e.radius > 3.5)
+		if h.has("hurl") and e.ghost:      # 別人房間裡的由房主往後推
+			q.knock = h.hurl.v * 4.0
+		by.hurt(e, h.merged(q, true), o.d if h.has("hurl") else (out + along * 0.55).normalized(), o.c, far - e.radius > 3.5)
+		if h.has("hurl") and not o.has("dim"):      # 借月：砍中的整隻轟出去
+			fx.hurls.add(by, o.c, h.hurl, e, o.d)
 
 ## 中間隔著岩壁就砍不到（樹擋不住這一刀）
 func _walled(o: Dictionary, to: Vector2) -> bool:

@@ -321,6 +321,19 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.pl = 0.4
 			o.pr = 0.9
 			o.blend = 0.08
+		"bury":      # 重劍斜插進地裡當牆（Swings 的 brace）：花 T 秒從 from 走到 to，再撐在那裡
+			var w := clampf(t / c.T, 0.0, 1.0)
+			var f := HeroAnim._swing(p, g, {"anim": "brace"}, lerpf(c.from, c.to, w * w if c.from < 1.0 else 1.0 - (1.0 - w) * (1.0 - w)), sty)
+			g.hp.y += 0.10 * U * sin(time * 2.4)
+			if c.has("shove"):      # 整把劍被壓得一直抖，兩腳貼著地往後滑
+				g.r += v(sin(time * 71.0), cos(time * 67.0), 0) * 0.28 * (1.0 - w)
+				o.fl = v(f[0].x, 0.0, f[0].y)
+				o.fr = v(f[1].x, 0.0, f[1].y)
+				o.pl = 0.0
+				o.pr = 0.0
+			o.wl = f[0]
+			o.wr = f[1]
+			o.blend = 0.05
 		"wall", "guard":
 			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
 			HeroAnim._block(p, g, sty)
