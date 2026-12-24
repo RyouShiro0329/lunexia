@@ -99,14 +99,14 @@ func step(dt: float) -> void:
 	_floats = _floats.filter(func(f): return f.t < 1.0)
 	_low = touch == null or touch.gap >= fs * 9
 	var card := _card()
-	if not card:      # 地名出現的時候，公告先等著
+	if not card and not quiet:      # 地名出現的時候、有面板打開的時候，公告先等著
 		_banner_t -= dt
-	if _banner_t <= 0.0 and not _news.is_empty():
+	if _banner_t <= 0.0 and not _news.is_empty() and not quiet:
 		var b: Array = _news.pop_front()
 		banner(b[1], b[2])
 	_title_t -= dt
 	hurt = maxf(0.0, hurt - dt * 2.4)
-	if _low or not card and _banner_t <= 0.0:
+	if _low or quiet or not card and _banner_t <= 0.0:
 		_say_t -= dt
 	if _say_t <= 0.0 and _say_q.size() > 0:
 		_say = _say_q.pop_front()
@@ -260,7 +260,7 @@ func _draw_floats() -> void:
 		var k := 0
 		while k < i:
 			if r.intersects(l[k][1]):
-				r.position.y = l[k][1].position.y - r.size.y
+				r.position.y = l[k][1].position.y - r.size.y - 0.5      # 多讓半個像素：剛好貼齊時小數誤差會被當成還碰著，永遠跳不出去
 				k = 0
 			else:
 				k += 1

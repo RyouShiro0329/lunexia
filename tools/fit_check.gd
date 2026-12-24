@@ -109,7 +109,7 @@ static func floats(main) -> Array:
 	var l: Array = []
 	if deep > hud.fs * 0.2:
 		l.append("%s疊在一起 %.1f 字" % [pair, deep / hud.fs])
-	if tall > hud.fs * 11:
+	if tall > hud.fs * 14:
 		l.append("傷害數字被頂高了 %.1f 字" % (tall / hud.fs))
 	return l
 

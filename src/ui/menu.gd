@@ -17,6 +17,10 @@ var note := ""                   ## 分頁列中間的一句話
 var _body: Control
 var _tabs: HBoxContainer
 var _late := false               ## 已經排好等一下要補畫
+var _sc: ScrollContainer         ## 背包、能力、設定頁的捲動框
+var _sc_tab := ""                ## 上面那個框是哪一頁的
+var _at := {}                    ## 每一頁捲到哪裡，重畫之後停在原來的地方
+var _back := 0                   ## 還要幾格把捲動位置放回去
 var _fs := 12
 
 func _init() -> void:
@@ -28,6 +32,9 @@ func _notification(what: int) -> void:
 		skill.free()
 
 func open(p: PlayerProfile, fs: int, t: String = "") -> void:
+	if not visible:
+		_sc = null
+		_at.clear()
 	profile = p
 	_fs = fs
 	if t != "":
@@ -103,22 +110,35 @@ func _row(to: Control, parts: Array) -> HBoxContainer:
 	to.add_child(h)
 	return h
 
-## 武器頁與技能頁按出來的變動它們自己會重畫。別處來的（連線時世界不會停，同伴打倒敵人照樣升級）在這裡補
+## 武器頁與技能頁按出來的變動它們自己會重畫。別處來的（連線時世界不會停，同伴打倒敵人照樣升級）在這裡補。
+## 設定頁沒有角色的資料，不用跟著重畫，不然問到一半的「真的要全部重來？」會不見
 func _on_changed() -> void:
-	if not tab in ["weapon", "skill"]:
-		_refresh()
-	elif visible and not _late:
+	if visible and not _late and tab != "set":
 		_late = true
-		_catch_up.call_deferred()
+		get_tree().process_frame.connect(_catch_up, CONNECT_ONE_SHOT)
 
 func _catch_up() -> void:
 	_late = false
-	if visible and tab in ["weapon", "skill"] and _body.get_child_count() > 0:
+	if not visible or tab == "set":
+		return
+	if not tab in ["weapon", "skill"]:
+		_refresh()
+	elif _body.get_child_count() > 0:
 		_body.get_child(-1).catch_up()
+
+## 重畫之後捲回原來的地方。排版完才知道有多長，所以在排版之後、畫出來之前放回去
+func _process(_dt: float) -> void:
+	if _back > 0:
+		_back -= 1
+		if is_instance_valid(_sc):
+			_sc.scroll_vertical = _at.get(_sc_tab, 0)
 
 func _refresh() -> void:
 	if not visible or _body == null:
 		return
+	if _back == 0 and is_instance_valid(_sc):
+		_at[_sc_tab] = _sc.scroll_vertical
+	_sc = null
 	for b in _tabs.get_children():
 		if b.has_meta("tab"):
 			b.button_pressed = b.get_meta("tab") == tab
@@ -138,7 +158,11 @@ func _refresh() -> void:
 			skill.vertical = tall()
 			skill.setup(profile, _fs, wide())
 		_:
-			_page(UiTheme.column(_body))
+			var v := UiTheme.column(_body)
+			_sc = v.get_parent()
+			_sc_tab = tab
+			_back = 2
+			_page(v)
 
 func _page(v: VBoxContainer) -> void:
 	match tab:
@@ -224,7 +248,7 @@ func _last_settings(v: VBoxContainer) -> void:
 	first.pressed.connect(func(): first.visible = false; ask.visible = true)
 	ask.visible = false
 	ask.add_child(_label("真的要全部重來？之後救不回來。", UiTheme.RED, false))
-	ask.add_child(_button("全部歸零", func(): Game.reset_progress(); _refresh()))
+	ask.add_child(_button("全部歸零", func(): Game.reset_progress(); request_title.emit()))      # 進行中的委託也不留，回標題重新開始
 	ask.add_child(_button("不要", func(): first.visible = true; ask.visible = false))
 	v.add_child(first)
 	v.add_child(ask)

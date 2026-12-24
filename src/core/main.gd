@@ -22,6 +22,7 @@ var update_bar: UpdateBar
 var bag_btn: TextureButton
 var page: Control                ## 標題、結算等覆蓋畫面
 var page_kind := ""
+var _redraw: Callable            ## 版面變了，用這個把現在的畫面重排一次
 var net: NetRoom
 var playing := false
 var _orbit := 0.0
@@ -192,15 +193,20 @@ func _layout() -> void:
 	bag_btn.size = Vector2.ONE * 34 * u
 	bag_btn.position = Vector2(_area.x - 46 * u, 10 * u)
 	Sfx.refresh()
-	if page != null and page_kind == "title":      # 版面變了，標題畫面重排
-		_show_title()
+	if page != null:      # 版面變了，開著的畫面照新的大小重排
+		_redraw.call()
 	if menu.visible:
 		menu.open(player.profile, _fs)
 	for q in [pack_page, board_page]:
 		if q.visible:
 			q.refit(_fs)
 
+## 收掉現在的畫面，連同開著的面板與調整按鍵：連線時世界不會停，結算或房主重新開始時面板可能還開著
 func _clear_page() -> void:
+	for q in [menu, pack_page, board_page]:
+		q.visible = false
+	if touch.editing:
+		touch._finish_edit()
 	if page != null:
 		page.queue_free()
 		page = null
@@ -235,7 +241,9 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 	row.add_theme_constant_override("separation", int(10 * u))
 	v.add_child(row)
 	for b in buttons:
-		row.add_child(_btn(b[0], b[1]))
+		var k := _btn(b[0], b[1])
+		k.custom_minimum_size.x = minf(_fs * 9, (_area.x * 0.94 - 10 * u * (buttons.size() - 1)) / buttons.size())      # 直拿時三顆排一列要窄一點
+		row.add_child(k)
 	ui.add_child(page)
 	return v
 
@@ -259,10 +267,9 @@ func _line(v: Control, s: String, z: int, col: Color, outline: int) -> WrapLabel
 
 func _show_title() -> void:
 	playing = false
-	pack_page.visible = false
-	board_page.visible = false
 	act_btn.visible = false
 	world.settle()
+	hud.reset()
 	Sfx.duck(1.0)
 	touch.visible = false
 	hud.visible = false
@@ -275,6 +282,7 @@ func _show_title() -> void:
 	_title_scene()
 	_clear_page()
 	page_kind = "title"
+	_redraw = _show_title
 	var u := _fs / 12.0
 	page = Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -358,6 +366,7 @@ var _code := ""
 func _show_net(note: String = "") -> void:
 	var u := _fs / 12.0
 	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [], 0.66)
+	_redraw = _show_net.bind(note)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tall := _area.x < _area.y      # 直拿時兩欄靠近一點才放得下
@@ -558,19 +567,26 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 # ---------- 流程 ----------
 func _on_finished(win: bool) -> void:
 	await get_tree().create_timer(1.8 if not win else 0.8).timeout
-	if not playing or page != null or (not win and player.alive()):
+	if not playing or page != null:
 		return
-	touch.release_all()
-	touch.enabled = false
+	if win and (world.net == null or world.quest.stage == 5):      # 等的時候房主可能已經重新開始了
+		Sfx.mood("win")
+		_show_over(true)
+	elif not win and not player.alive():
+		_show_over(false)
+
+## 委託完成或倒下的畫面
+func _show_over(win: bool) -> void:
 	var pf := player.profile
 	var q := world.quest
-	if win:
-		Sfx.mood("win")
+	if win and q.last.is_empty():      # 連線時進到已經打完的房間
+		_overlay("over", "委託完成", "", ["這一場已經打完了。按「再來一次」，大家一起重新開始。"], [["再來一次", _again], ["回到標題", _show_title]])
+	elif win:
 		var l := ["報酬 %s　　身上共有 %s" % [Contracts.coin(q.last.get("pay", 0)), Contracts.coin(pf.coin)], "討伐 %d　等級 %d　費時 %d 分 %d 秒" % [world.kills, pf.level, int(world.time) / 60, int(world.time) % 60]]
 		if q.last.get("name", "") == Contracts.DEFS.source.name:
 			l.push_front("巨熊倒下了。礦坑深處的礦脈還在發光，污染沒有結束。")
 		_overlay("over", "委託完成", q.last.get("name", ""), l,
-			[["再來一次", func(): _start(true)] if world.net != null else ["繼續", _resume_play], ["回到標題", _show_title]])
+			[["再來一次", _again] if world.net != null else ["繼續", _resume_play], ["回到標題", _show_title]])
 	else:
 		var d := []
 		for k in q.lost:
@@ -584,6 +600,16 @@ func _on_finished(win: bool) -> void:
 			btns.append(["重新站起", _retry.bind(false)])
 		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", "麥琪能把你拖回營火，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
 			btns + [["回到標題", _show_title]], 0.6)
+	_redraw = _show_over.bind(win)
+	touch.release_all()
+	touch.enabled = false
+
+## 連線打完之後再來一次：由房主帶大家一起重新開始
+func _again() -> void:
+	for b in page.find_children("*", "Button", true, false):
+		if b.text == "再來一次":
+			b.text = "等房主重新開始"
+	net.again()
 
 ## 交付完留在村裡，繼續下一趟
 func _resume_play() -> void:
@@ -604,6 +630,8 @@ func _retry(home: bool = false) -> void:
 	view.fade(0.0)
 	hud.reset()
 	touch.enabled = true
+	if world.net != null and world.quest.stage == 5:      # 倒下的時候同伴交了委託，站起來才看得到結算
+		_on_finished(true)
 
 func _on_travel(p, cave: bool) -> void:
 	if p != player or _travel != null:

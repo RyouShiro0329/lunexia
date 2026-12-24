@@ -1623,7 +1623,14 @@ func _pages() -> void:
 	Game.settings.landscape = false
 	var show := {
 		"標題": func(): main._show_title(),
-		"倒下": func(): main._start(false); main._on_finished(false),
+		"結算": func(): main._start(false); w.quest.last = {"name": Contracts.DEFS.source.name, "pay": 450}; main._show_over(true),
+		"倒下": func():
+			main._start(false)
+			w.quest.camped = true
+			w.quest.lost = Items.LOOT.duplicate()
+			for k in Items.LOOT:
+				w.quest.lost[k] = 12
+			main._show_over(false),
 		"連線": func(): main._show_net(),
 	}
 	for t in ["bag", "weapon", "attr", "set"]:
@@ -1704,8 +1711,33 @@ func _pages() -> void:
 		main._start(false)
 		ck.call("%d×%d（字級 %d、寬 %.1f 字）" % [s[0], s[1], main._fs, main._area.x / main._fs], no.is_empty(), "\n        ".join(no))
 	if not pics:
+		await _turned(ck, show)
 		await _flow(ck)
 	print("RESULT 通過 %d 失敗 %d" % n)
+
+## 面板開著的時候轉方向、開合摺疊機：要跟著重排
+func _turned(ck: Callable, show: Dictionary) -> void:
+	for q in [[1080, 2400, 2400, 1080], [2400, 1080, 1080, 2400], [2208, 1840, 2400, 1080], [1840, 2208, 1080, 2400], [2560, 1600, 1600, 2560]]:
+		var no: Array = []
+		for k in show:
+			get_tree().root.size = Vector2i(q[0], q[1])
+			await get_tree().process_frame
+			main.menu.visible = false
+			main.board_page.visible = false
+			main.pack_page.visible = false
+			main._clear_page()
+			show[k].call()
+			for i in 2:
+				await get_tree().process_frame
+			get_tree().root.size = Vector2i(q[2], q[3])
+			for i in 3:
+				await get_tree().process_frame
+			for e in FitCheck.bad(main.ui, main._area):
+				no.append("%s：%s" % [k, e])
+		ck.call("開著時 %d×%d 變成 %d×%d" % q, no.is_empty(), "\n        ".join(no.slice(0, 12)))
+	main.menu.visible = false
+	main.board_page.visible = false
+	main.pack_page.visible = false
 
 ## 跨頁的行為：升級、重置、回標題
 func _flow(ck: Callable) -> void:
@@ -1761,6 +1793,92 @@ func _flow(ck: Callable) -> void:
 	await get_tree().process_frame
 	ck.call("重置進度要再確認一次", kept and no and pf.level == 1 and g.lv() == 1, "按一下之後 %d 級、確認之後 %d 級" % [had if kept else 1, pf.level])
 	main.menu.close()
+	# 重置之後委託也要歸零，不能又被寫回存檔
+	main._start(false)
+	w.quest.accept("boar")
+	w.quest.count = 2
+	w.quest.save()
+	main._open_menu()
+	main.menu._open_tab("set")
+	await get_tree().process_frame
+	push.call("重置進度")
+	push.call("全部歸零")
+	for i in 3:
+		await get_tree().process_frame
+	ck.call("重置之後回到標題，委託也歸零", main.page_kind == "title" and Game.quest_save.is_empty() and not main.menu.visible, "在 %s、存檔裡的委託 %s" % [main.page_kind if main.page != null else "遊戲中", Game.quest_save.get("contract", "沒有")])
+	main.menu.close()
+	# 別的事情讓頁面重畫時（連線時隊友打倒敵人也會），捲到哪裡、問到一半的都要留著
+	main._start(false)
+	for k in Items.LOOT:
+		pf.bag[k] = 9
+	main._open_menu()
+	for t in ["bag", "attr", "set"]:
+		main.menu._open_tab(t)
+		for i in 2:
+			await get_tree().process_frame
+		main.menu._body.get_child(-1).scroll_vertical = 90
+		if t == "set":
+			push.call("重置進度")
+		await get_tree().process_frame
+		var at: int = main.menu._body.get_child(-1).scroll_vertical
+		pf.changed.emit()
+		for i in 3:
+			await get_tree().process_frame
+		var now: int = main.menu._body.get_child(-1).scroll_vertical
+		ck.call("%s頁重畫之後停在原來的地方" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], at == now and (t == "attr" or at > 0) and (t != "set" or push.call("不要")), "%d → %d" % [at, now])
+	main.menu.close()
+	# 帶著魔眼、剛受重擊就回標題
+	p.eye_on = true
+	p.rig_flash = 1.0
+	main.hud.hurt = 1.0
+	w.punch = 1.0
+	w.shake = 1.0
+	main._show_title()
+	for i in 2:
+		await get_tree().process_frame
+	ck.call("回標題時魔眼、受傷、震動的畫面都收掉", not p.eye_on and p.rig_flash <= 0.0 and main.hud.hurt <= 0.0 and w.punch <= 0.0 and w.shake <= 0.0, "魔眼 %s 閃白 %.1f 泛紅 %.1f 色散 %.1f 震動 %.1f" % [p.eye_on, p.rig_flash, main.hud.hurt, w.punch, w.shake])
+	# 連線時世界不會停：開著面板遇到升級、結算、回標題、重新開始
+	NetTransport.fake = true
+	main.net.host()
+	main._start(true)
+	for i in 5:
+		await get_tree().process_frame
+	main._open_menu()
+	main.menu._open_tab("skill")
+	main.hud._news.clear()
+	main.hud._banner_t = 0.0
+	main.hud._title_t = 0.0      # 剛開始時地名還在，公告本來就會等
+	main.hud.news("level", "升級！測試", 2.5)
+	for i in 100:
+		await get_tree().process_frame
+	main.menu.close()
+	for i in 3:
+		await get_tree().process_frame
+	ck.call("開著面板時的公告，關掉面板才說", main.hud._banner == "升級！測試" and main.hud._banner_t > 1.0, "剩 %.1f 秒" % main.hud._banner_t)
+	main._open_menu()
+	main.menu._open_tab("skill")
+	w.quest._advance(4)
+	w.quest._turn_in()
+	for i in 40:
+		await get_tree().process_frame
+	var over: bool = main.page_kind == "over" and not main.menu.visible
+	main._clear_page()
+	main.touch.start_edit()
+	main._show_over(true)
+	over = over and not main.touch.editing and not main.touch.enabled
+	main.menu.open(pf, main._fs)
+	main._show_title()
+	await get_tree().process_frame
+	var title: bool = main.page_kind == "title" and not main.menu.visible
+	main.menu.open(pf, main._fs)
+	main.board_page.open(pf, "", main._fs)
+	main._start(false)
+	var t0: float = w.time
+	for i in 5:
+		await get_tree().process_frame
+	var on: bool = not main.menu.visible and not main.board_page.visible and w.time > t0
+	ck.call("結算、回標題、重新開始時，開著的面板都會收掉", over and title and on, "結算 %s、標題 %s、開始 %s" % [over, title, on])
+	NetTransport.fake = false
 	# 放大招途中回標題：畫面不能一直暗著，也不能留著特效
 	g.free = true
 	g.pick("greatsword")

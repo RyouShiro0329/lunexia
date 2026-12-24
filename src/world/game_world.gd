@@ -139,7 +139,11 @@ func settle() -> void:
 	fxs.clear()
 	combo.clear()
 	rift.clear()
+	shake = 0.0
+	punch = 0.0
 	for p in players:
+		p.eye_on = false
+		p.rig_flash = 0.0
 		if p is Hero and p.alive() and (p.state == "iai" or p.art != ""):
 			p.set_state("idle")
 
