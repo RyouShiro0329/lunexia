@@ -93,6 +93,16 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wl = Vector2(3.0, 2.6) * U
 			o.wr = Vector2(-3.0, -2.8) * U
 			o.blend = 0.07
+			if c.has("kneel"):      # 單膝著地，劍插在右前方，從背後才看得到（試作：插劍引月）
+				g.hp = v(0, lerpf(0.8 * up, -4.6, dn), 0.4 * dn)
+				g.hr = IK.eul(6 * dn, -16 * dn, 0)
+				g.tr = IK.eul(lerpf(-14 * up, 16, dn), -20 * dn, 0)
+				g.ne = IK.eul(lerpf(10 * up, 10, dn), 14 * dn, 0)
+				g.r = v(-4.2, 4.0, 6.0).lerp(v(-3.6, 11.4, 4.2), up).lerp(v(-7.6, 10.2, 5.4), dn)
+				g.rq = IK.aim(Vector3(-0.10, 0.80, -0.60), Vector3(0, -0.60, -0.80)).slerp(IK.aim(Vector3(-0.16, -0.97, 0.16), Vector3(0, 0.16, 0.97)), dn)
+				g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * -3.0 * U
+				o.wl = Vector2(3.2, 5.2) * U
+				o.wr = Vector2(-3.4, -4.6) * U
 		"roar":      # 吸氣、張開手臂吼出去
 			var i := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.2, 0.3, t))
 			var y := smoothstep(0.22, 0.34, t)

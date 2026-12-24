@@ -2042,7 +2042,10 @@ func _film(id: String, lv: int) -> void:
 	main.hud.visible = false
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
+	if env.call("WHEEL", "") != "":      # 試作：月輪的三種新做法
+		WheelTakes.put(int(env.call("WHEEL", "1")))
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
+	var fps := float(env.call("FPS", "30"))
 	if env.call("APEX", "") != "":
 		apex()
 	main.world.go(env.call("FOE", "dummy"))
@@ -2054,8 +2057,8 @@ func _film(id: String, lv: int) -> void:
 		main._process(1.0 / 30.0)
 	main.player.press(id)
 	var k := 0
-	for i in roundi(float(env.call("LEN", "1.8")) * 30.0):
-		main._process(1.0 / 30.0)
+	for i in roundi(float(env.call("LEN", "1.8")) * fps):
+		main._process(1.0 / fps)
 		if i == 16 and main.player.cur.has("guard"):      # 架式要有人來打
 			main.player.take_hit({"dmg": 20.0, "dir": -main.player.dir, "src": main.world.enemies[0], "heavy": false})
 		if i % int(env.call("EVERY", "1")) > 0:

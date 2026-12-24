@@ -60,6 +60,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.reaps.add(p, p.ctx, p.widen(o))
 		"rake":      # 貼著地面往前刨的爪痕
 			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
+		"try":      # 試作：月輪的三種新做法
+			w.fxs.tries.add(p, p.ctx, p.widen(o))
 		"gyre":      # 揮著劍打轉的旋風
 			w.fxs.gyres.add(p, p.ctx, p.widen(o))
 		"sweep":     # 全身橫掃的大圈刀光
