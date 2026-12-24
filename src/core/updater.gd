@@ -4,9 +4,10 @@ extends Node
 ## 更新方式（kind）：pack 是在遊戲裡下載資料包，重新啟動後由 boot.gd 掛上；apk 是 App 本體換代，要重新安裝。
 ## 只有打包出來的 Android 版會連線檢查，離線或查不到就當作沒有更新。
 ## 版本號就是畫面上的 v 加三位數；比大小用由它換算的編號（tools/version.sh）。
-## 測試參數：--updateurl=<網址>（在電腦上也檢查）、--updatelocal=<目前編號>、--autoupdate（有新版直接下載）。
+## 測試參數：--updateurl=<網址>（在電腦上也檢查）、--updatelocal=<目前編號>、--autoupdate（有新版直接下載，不重開）、--updatestall=<幾秒沒有新資料算斷線>。
 
-signal available(version: String, kind: String)
+signal checked                       ## 查完了，不管有沒有新版
+signal available(version: String, kind: String, bytes: int)
 signal progress(done: int, total: int)
 signal finished(error: String)      ## 空字串代表成功
 
@@ -15,10 +16,16 @@ const REPO := "RyouShiro0329/lunexia-play"
 const BASE_URL := "https://github.com/" + REPO + "/releases/"
 const APK_URL := BASE_URL + "latest/download/lunexia.apk"
 const DIR := "user://update"
+const STALL := 20.0      ## 下載時連續幾秒沒有新資料就當作斷線。沒有這個，訊號不好時會永遠停在同一個進度
+const AGAIN := 60.0      ## 回到標題會再查一次，但至少隔這麼多秒
 
 var busy := false
 var _info := {}
 var _down: HTTPRequest
+var _got := 0                    ## 上一格下載到多少
+var _idle := 0.0                 ## 幾秒沒有新資料了
+var _last := -INF                ## 上次檢查的時間
+var _checking := false
 
 static func arg(key: String) -> String:
 	for a in OS.get_cmdline_user_args():
@@ -41,13 +48,19 @@ static func confirm_boot() -> void:
 		DirAccess.remove_absolute(DIR + "/boot_pending")
 
 func check() -> void:
-	if (not OS.has_feature("android") and arg("updateurl") == "") or local_code() <= 0:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _checking or busy or now - _last < AGAIN:
 		return
-	var d := await _fetch_info()
-	if int(d.get("code", 0)) <= local_code():
-		return
-	_info = d
-	available.emit(str(d.get("name", "")), _kind(d))
+	_last = now
+	if (OS.has_feature("android") or arg("updateurl") != "") and local_code() > 0:
+		_checking = true
+		var d := await _fetch_info()
+		_checking = false
+		if int(d.get("code", 0)) > local_code() and not busy:
+			_info = d
+			var kind := _kind(d)
+			available.emit(str(d.get("name", "")), kind, int(d.pack.size) if kind == "pack" else 0)
+	checked.emit()
 
 func download() -> void:
 	if busy:
@@ -63,13 +76,23 @@ func download() -> void:
 	print("［更新］", "下載完成" if err == "" else "失敗：" + err)
 	finished.emit(err)
 
+## 關掉再自己打開，換上剛下載的版本。Godot 的說明寫手機上沒有作用，但在 Android 11 模擬器實測有效
 func restart() -> void:
+	Game.save_all()
 	OS.set_restart_on_exit(true)
 	get_tree().quit()
 
-func _process(_dt: float) -> void:
-	if _down != null:
-		progress.emit(_down.get_downloaded_bytes(), int(_info.pack.size))
+func _process(dt: float) -> void:
+	if _down == null:
+		return
+	var n := _down.get_downloaded_bytes()
+	_idle = _idle + minf(dt, 0.5) if n == _got else 0.0
+	_got = n
+	progress.emit(n, int(_info.pack.size))
+	if _idle > (float(arg("updatestall")) if arg("updatestall") != "" else STALL):
+		_idle = 0.0
+		_down.cancel_request()
+		_down.request_completed.emit(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
 
 static func _kind(d: Dictionary) -> String:
 	var p: Variant = d.get("pack")
@@ -102,7 +125,9 @@ func _download() -> String:
 	var part := DIR + "/next.pck.part"
 	_remove("next.pck.part")
 	_down = HTTPRequest.new()
-	_down.use_threads = true
+	_down.use_threads = false      # 設成 true 的話，斷線時要取消會等不到它停，整個畫面卡死
+	_got = 0
+	_idle = 0.0
 	_down.download_file = part
 	_down.download_chunk_size = 262144
 	add_child(_down)
@@ -111,7 +136,7 @@ func _download() -> String:
 		return "連不上下載點"
 	var res: Array = await _down.request_completed
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
-		return "下載中斷"
+		return "下載中斷，請檢查網路"
 	var f := FileAccess.open(part, FileAccess.READ)
 	var size := f.get_length() if f != null else -1
 	f = null

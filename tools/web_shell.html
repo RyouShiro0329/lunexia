@@ -49,6 +49,7 @@ const msg = document.getElementById('msg'), bar = document.querySelector('#bar i
 const TOTAL = __TOTAL__;
 const engine = new Engine({ executable: 'index', mainPack: 'index.pck', canvas: document.getElementById('canvas'), canvasResizePolicy: 2, focusCanvas: true, args: [], unloadAfterInit: true });
 engine.startGame({ onProgress: (cur) => { bar.style.width = Math.min(100, Math.round(cur / TOTAL * 100)) + '%'; } })
+  .then(() => { msg.textContent = '下載音效'; return window.LunSfxReady; })
   .then(() => { status.remove(); })
   .catch((e) => { msg.textContent = '載入失敗：' + (e && e.message ? e.message : e); console.error(e); });
 </script></body></html>
