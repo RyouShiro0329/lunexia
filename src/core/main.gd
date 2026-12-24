@@ -218,7 +218,7 @@ func _clear_page() -> void:
 	update_page.allowed = false
 
 ## 覆蓋畫面：大標、說明、按鈕
-func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Array, dim: float = 0.55) -> VBoxContainer:
+func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Array, dim: float = 0.3) -> VBoxContainer:
 	_clear_page()
 	page_kind = kind
 	var u := _fs / 12.0
@@ -230,12 +230,34 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 	page.add_child(bg)
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	page.add_child(cc)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", int(7 * u))
-	cc.add_child(v)
-	_line(v, head, _fs * (3 if kind == "net" else 4), UiTheme.INK, 3)
+	if kind == "net":      # 整頁的內容鋪滿畫面，標題列在最上面
+		bg.color.a = 0.0
+		var whole := UiTheme.full_page(_fs)
+		var col := VBoxContainer.new()
+		whole.add_child(col)
+		var right := buttons.map(func(b):
+			var k := _btn(b[0], b[1])
+			k.custom_minimum_size = Vector2(_fs * 5, _fs * 2.6)
+			return k)
+		UiTheme.title_bar(col, head, sub, _fs, right)
+		cc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(cc)
+		cc.add_child(v)
+		for s in lines:
+			_line(v, s, _fs, UiTheme.BODY, 0)
+		page.add_child(whole)
+		ui.add_child(page)
+		return v
+	page.add_child(cc)
+	var frame := PanelContainer.new()      # 字一律放在面板上，不直接壓在場景上
+	frame.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.LINE, maxi(1, _fs / 12), int(12 * u)))
+	cc.add_child(frame)
+	frame.add_child(v)
+	_line(v, head, _fs * 3, UiTheme.INK, 0)
+	v.add_child(UiTheme.rule(_fs))
 	if sub != "":
 		_line(v, sub, _fs, Hud.GOLD, 2)
 	for s in lines:
@@ -247,7 +269,7 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 	for b in buttons:
 		var k := _btn(b[0], b[1])
 		k.custom_minimum_size.x = minf(_fs * 9, (_area.x * 0.94 - 10 * u * (buttons.size() - 1)) / buttons.size())      # 直拿時三顆排一列要窄一點
-		row.add_child(k)
+		row.add_child(UiTheme.primary(k, _fs) if b == buttons[0] else k)
 	ui.add_child(page)
 	return v
 
@@ -314,6 +336,14 @@ func _show_title() -> void:
 		var l := _line(v, e[0], e[1], e[2], e[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.custom_minimum_size.x = w
+		if e[1] == _fs * 4:      # 遊戲名稱底下一條中間有菱形的細線
+			var o := Control.new()
+			o.custom_minimum_size = Vector2(_fs * 16, 8 * u)
+			o.draw.connect(func():
+				var c := Vector2(_fs * 8, 4 * u)
+				o.draw_rect(Rect2(0, c.y - u / 2, _fs * 16, u), Color(UiTheme.GOLD, 0.45))
+				o.draw_colored_polygon(PackedVector2Array([c - Vector2(4 * u, 0), c - Vector2(0, 4 * u), c + Vector2(4 * u, 0), c + Vector2(0, 4 * u)]), UiTheme.GOLD))
+			v.add_child(o)
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 6 * u
 	v.add_child(sp)
@@ -329,7 +359,10 @@ func _show_title() -> void:
 		var b := _btn(e[0], e[1])
 		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.custom_minimum_size = Vector2(_fs * 11, _fs * 2.7)
+		b.custom_minimum_size = Vector2(_fs * 16, _fs * 2.7)
+		if box.get_child_count() == 0:
+			UiTheme.primary(b, _fs)
+			b.custom_minimum_size.y = _fs * 3.4
 		box.add_child(b)
 	ui.add_child(page)
 	update_page.show_on_top()
@@ -365,7 +398,7 @@ func _title_progress(v: Control, w: float) -> void:
 	page.tree_exiting.connect(func(): get_tree().process_frame.disconnect(tick))
 
 func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
+	return [["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["露涅希亞", _fs * 4, UiTheme.INK, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
 
 ## 標題的按鈕排幾欄
 func _title_cols() -> int:
@@ -411,7 +444,7 @@ var _code := ""
 ## 連線頁：左邊選名字、角色、開房間；右邊用數字鍵輸入代碼加入（手機瀏覽器叫不出鍵盤，所以自己畫）
 func _show_net(note: String = "") -> void:
 	var u := _fs / 12.0
-	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [], 0.66)
+	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [["返回", _show_title]])
 	_redraw = _show_net.bind(note)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -433,8 +466,7 @@ func _show_net(note: String = "") -> void:
 		["角色：%s" % ("麥琪" if who == "maggie" else "了白"), func():
 			Game.set_setting("hero", "ryohaku" if who == "maggie" else "maggie")
 			_show_net(note)],
-		["開房間", func(): net.host(); _start(true)],
-		["返回", _show_title]]:
+		["開房間", func(): net.host(); _start(true)]]:
 		var b := _btn(e[0], e[1])
 		b.custom_minimum_size = w
 		left.add_child(b)
@@ -645,7 +677,7 @@ func _show_over(win: bool) -> void:
 		elif not q.camped:
 			btns.append(["重新站起", _retry.bind(false)])
 		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", "麥琪能把你拖回營火，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
-			btns + [["回到標題", _show_title]], 0.6)
+			btns + [["回到標題", _show_title]], 0.4)
 	_redraw = _show_over.bind(win)
 	touch.release_all()
 	touch.enabled = false

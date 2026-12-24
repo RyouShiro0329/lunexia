@@ -55,7 +55,7 @@ func close() -> void:
 
 ## 內容可以用多寬
 func wide() -> float:
-	return size.x - 38 * _fs / 12.0
+	return size.x - 2 * UiTheme.SIDE * _fs / 12.0
 
 ## 直向拿手機：左右放不下兩欄，要改成上下排
 func tall() -> bool:
@@ -67,16 +67,7 @@ func _build() -> void:
 	for c in get_children():
 		c.queue_free()
 	var u: int = max(1, _fs / 12)
-	var dim := ColorRect.new()
-	dim.color = Color(UiTheme.BG, 0.42)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 10 * u
-	panel.offset_top = 8 * u
-	panel.offset_right = -10 * u
-	panel.offset_bottom = -8 * u
+	var panel := UiTheme.full_page(_fs)
 	add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6 * u)
@@ -93,6 +84,7 @@ func _build() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tabs.add_child(l)
 	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 3.4 if tight else 5.0))
+	v.add_child(UiTheme.rule(_fs))
 	_body = VBoxContainer.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_body)
@@ -186,22 +178,41 @@ func _bag(v: VBoxContainer) -> void:
 	v.add_child(_label("帶在身上：" + "、".join(gear.map(func(k): return "%s（重 %d）" % [Items.name_of(k), Items.GEAR[k].w])), UiTheme.GOLD))
 	var rest := Items.GEAR.keys().filter(func(k): return p.owns(k) and not k in gear)
 	v.add_child(_label("放在村裡：" + ("、".join(rest.map(func(k): return Items.name_of(k))) if not rest.is_empty() else "沒有"), UiTheme.DIM))
-	v.add_child(_label("物品（補給只能在村莊的補給處買，戰利品也在那裡賣）", UiTheme.GOLD))
+	UiTheme.section(v, "物品（補給只能在村莊的補給處買，戰利品也在那裡賣）", _fs)
 	for id in Items.DEFS:
 		var d: Dictionary = Items.DEFS[id]
 		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:
 			continue
 		if Items.LOOT.has(id):
-			_row(v, [UiTheme.picture(Items.icon_of(id), _fs * 2.6, Color.WHITE), _label("%s ×%d（一個重 %d）　%s" % [d.name, p.count(id), Items.LOOT[id].w, d.get("desc", "")]), _button("丟掉一個", func(): p.add(id, -1))])
+			_item(v, id, "%s ×%d（一個重 %d）" % [d.name, p.count(id), Items.LOOT[id].w], d.get("desc", "")).add_child(_button("丟掉一個", func(): p.add(id, -1)))
 		else:
-			_row(v, [UiTheme.picture(Items.icon_of(id), _fs * 2.6, Color.WHITE), _label("%s ×%d　%s" % [d.name, p.count(id), d.get("desc", "")])])
+			_item(v, id, "%s ×%d" % [d.name, p.count(id)], d.get("desc", ""))
+
+## 背包的一列：圖、名稱、說明
+func _item(v: Control, id: String, name: String, say: String) -> HBoxContainer:
+	var h := UiTheme.card(v, _fs)
+	h.add_child(UiTheme.picture(Items.icon_of(id), _fs * 2.8, Color.WHITE))
+	h.add_child(_two(name, say))
+	return h
+
+## 上面名稱、下面說明的兩行字
+func _two(name: String, say: String) -> VBoxContainer:
+	var t := VBoxContainer.new()
+	t.add_theme_constant_override("separation", 0)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_child(_label(name, UiTheme.INK))
+	t.add_child(_label(say, UiTheme.DIM))
+	return t
 
 func _attr(v: VBoxContainer) -> void:
 	var p := profile
 	v.add_child(_label("角色等級 %d　經驗 %d／%d　可用屬性點 %d" % [p.level, p.xp, Skills.xp_need(p.level), p.attr_pts], UiTheme.LIT))
 	for id in Skills.ATTRS:
 		var d: Dictionary = Skills.ATTRS[id]
-		_row(v, [_label("%s %d　%s" % [d.name, p.attrs[id], d.desc]), _button("＋1", func(): p.spend_attr(id), p.attr_pts > 0)])
+		var h := UiTheme.card(v, _fs)
+		h.add_child(_two("%s　%d" % [d.name, p.attrs[id]], d.desc))
+		h.add_child(_button("＋1", func(): p.spend_attr(id), p.attr_pts > 0))
 	v.add_child(_label("生命上限 %d　耐力上限 %d　近戰 ×%.2f　箭與投擲 ×%.2f　法術與劍氣 ×%.2f" % [p.max_hp(), p.max_st(), p.melee_mul(), p.ranged_mul(), p.magic_mul()], UiTheme.GOLD))
 	v.add_child(_label("角色每升一級得到 %d 點屬性點。技能點另外算：武器的熟練度每升一級給 1 點，在技能頁用。" % Skills.ATTR_PER_LEVEL, UiTheme.DIM))
 
@@ -211,7 +222,7 @@ func _switch(text: String, key: String, on: bool, value) -> Button:
 
 ## 一段設定：小標題，下面一排會自己換行的按鈕
 func _group(v: VBoxContainer, title: String) -> HFlowContainer:
-	v.add_child(_label(title, UiTheme.GOLD))
+	UiTheme.section(v, title, _fs)
 	var r := HFlowContainer.new()
 	v.add_child(r)
 	return r
@@ -254,7 +265,7 @@ func _settings(v: VBoxContainer) -> void:
 	r.add_child(_button("全螢幕", func(): request_fullscreen.emit()))
 	_slides(v, [["畫面晃動", "shake"]])
 	_more_settings(v)
-	v.add_child(_label("操作說明", UiTheme.GOLD))
+	UiTheme.section(v, "操作說明", _fs)
 	for l in ["移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。",
 		"戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。",
 		"招式：1 到 4 號鍵和核心鍵點一下就出招。招式打到之後可以直接接下一招、翻滾或跳躍，不用等動作做完。副手鍵做一個動作就回到主武器，不佔招式格。",
