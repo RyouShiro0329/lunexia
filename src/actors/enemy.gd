@@ -67,6 +67,10 @@ func velocity() -> Vector2:
 func warning() -> bool:
 	return false
 
+## 正在預備或出手：這時候被撞個正著就是借力
+func striking() -> bool:
+	return warning() or not blow().is_empty()
+
 func head_pos() -> Vector3:
 	return at() + Vector3(0, height + 0.25, 0)
 
@@ -87,6 +91,14 @@ func reel() -> void:
 		stagger()
 	elif alive() and state != "stun":
 		set_state("stun")
+
+## 整隻倒下 secs 秒：掃腿、掀甲
+func topple(secs: float) -> void:
+	set_state("stun")
+	t = Ailments.NAT.get(kind, 2.0) - secs
+	world.say(at() + Vector3(0, height + 0.8, 0), "倒地", "y")
+	world.fx.dust(pos.x, pos.y, 10, 0.6)
+	Sfx.at("thud", at())
 
 ## 魔眼看到的軌跡：回傳 [{at, yaw, k}]，k 是時間先後 0~1。沒有預備動作時回傳空陣列
 func foresee() -> Array:
@@ -309,6 +321,7 @@ func jerk(side: float) -> void:
 ## 真正扣血與反應（單人、房主）
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	var by = info.get("src")
+	var was := state
 	if info.get("spare", false):      # 還抓在手上、後面還要再摔：留一口氣，最後一摔才會倒
 		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
@@ -328,7 +341,7 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 	else:
 		on_hurt(Grit.of(info), info)
 	if alive() and info.has("ail"):
-		world.ails.afflict(self, info.ail, info.dir, by)
+		world.ails.afflict(self, info.ail, info.dir, by, was)
 
 ## 燃燒、流血慢慢扣血：不會打斷動作
 func drain(dmg: int, by, col: String) -> void:

@@ -7,15 +7,15 @@ func _init() -> void:
 		"- 熟練度 %d 選職業，%d 一轉，%d 二轉，%d 三轉，目前上限 %d。每升一級給 1 點，只能點那把武器。" % [Arts.GATE[1], Arts.GATE[2], Arts.GATE[3], Arts.GATE[4], Arts.MAX_LV],
 		"- 被動、招式、核心最高 10 級，進階最高 5 級。招式每級傷害 +6%；第 5 級冷卻縮短 15%；第 10 級多一個效果，寫在表格最後一欄。",
 		"- 被動的數字是「第 1 級～第 10 級」。進階是把前面學過的某一招改掉，不佔招式格。",
-		"- 上面三條是舊版技能樹。雙手劍的通用頁和魔劍士已經換成新版：每個職業兩條路線，照熟練度一排一排開；招式最高 %d 級（通用頁 10 級），每 5 級多一個變化；被動 5 級，點滿再多一項；上一格練到 %d 級才能學下一格；二選一要原本那一招 %d 級；極意要在同一條路線投 %d 點，滿級只有 %d 點，所以只拿得到一個。" % [Arts.GRID_TOP.a, Arts.LINK, Arts.SPLIT, Arts.ESSENCE, Arts.MAX_LV - 1],
+		"- 上面三條是舊版技能樹。雙手劍已經換成新版：每個職業兩條路線，照熟練度一排一排開；招式最高 %d 級（通用頁 10 級），每 5 級多一個變化；被動 5 級，點滿再多一項；上一格練到 %d 級才能學下一格；二選一要原本那一招 %d 級；核心左右兩欄都要練到；核心覺醒要在同一條路線投 %d 點，滿級只有 %d 點，所以只拿得到一個。" % [Arts.GRID_TOP.a, Arts.LINK, Arts.SPLIT, Arts.ESSENCE, Arts.MAX_LV - 1],
 		"- 消耗：耐＝耐力，魔＝魔力。核心技能不看冷卻，要靠命中、格擋、看破集滿。",
 		"- 硬直分三級：攻擊的「打斷」比得上對方的「抵抗」就打斷動作，抵抗三級什麼都打不斷。招式的打斷是二級、核心技能三級、普攻一級；抵抗沒寫的是一級。", ""]
 	for w in Arts.ORDER:
 		var d: Dictionary = Arts.W[w]
 		l += ["## " + d.name, "", d.say, "", "### 通用", ""]
 		l += _table(w, -1)
-		for j in 3:
-			l += ["### " + " → ".join(d.jobs[j].names), "", d.jobs[j].say, ""]
+		for j in d.jobs.size():
+			l += ["### " + d.jobs[j].name, "", d.jobs[j].say, ""]
 			l += _table(w, j)
 	var f := FileAccess.open("res://docs/SKILLS.md", FileAccess.WRITE)
 	f.store_string("\n".join(l).strip_edges() + "\n")

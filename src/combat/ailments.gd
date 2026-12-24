@@ -6,6 +6,8 @@ const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本�
 const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"]}
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
+const LEG := 8.0                 ## 掃腿：幾秒內中第二次才會倒
+const REST := [6.0, 20.0]        ## 倒過一次之後幾秒內不會再倒：小型、頭目
 
 var world
 var of := {}                     ## 敵人 -> {slow, root, burn, bleed, crack, mark 剩幾秒；lift 高度、lv 上升速度；dot 每秒扣多少、by 誰放的、tick；held}
@@ -30,8 +32,8 @@ func _get(e) -> Dictionary:
 		of[e] = {"lift": 0.0, "lv": 0.0, "dot": 0.0, "tick": DOT, "by": null}
 	return of[e]
 
-## h 裡有哪些效果就加上去，d 是打過去的方向
-func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
+## h 裡有哪些效果就加上去，d 是打過去的方向，was 是挨打之前牠在做什麼
+func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 	if not e.alive():
 		return
 	var s := _get(e)
@@ -39,6 +41,7 @@ func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
 		for k in NAMES:
 			s[k] = maxf(s.get(k, 0.0), h.get(k, 0.0))
 		return
+	_fell(e, s, h, was)      # 先看有沒有破甲，這一下自己帶的破甲不算
 	var stun: float = h.get("stun", 0.0)
 	if stun > 0.0 and e.state == "stun" and NAT.has(e.kind):
 		e.t = NAT[e.kind] - stun
@@ -49,6 +52,13 @@ func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
 		if s.get(k, 0.0) <= 0.0 and v > 0.9:
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), NAMES[k][0], NAMES[k][1])
 		s[k] = maxf(s.get(k, 0.0), v)
+		if k == "crack":
+			s.cracked = s.get("cracked", 0) + 1
+			if h.has("solo"):      # 深裂：同時只留最新的一隻
+				for x in of:
+					if x != e and of[x].get("solo") == by:
+						of[x].crack = 0.0
+				s.solo = by
 		if k in ["burn", "bleed"]:
 			s.dot = maxf(s.dot, h.get("dot", 9.0))
 			s.by = by
@@ -65,6 +75,25 @@ func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
 			s.lift = 0.02
 			s.lv = h.lift
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
+
+## 會不會倒地：fell 直接倒；leg 掃腿，八秒內中第二次才倒；trip 正在往前衝的一次就倒；pry 掀甲，只對破甲中的有用，頭目還要先被破甲 pryboss 次
+func _fell(e, s: Dictionary, h: Dictionary, was: String) -> void:
+	var secs: float = h.get("fell", 0.0)
+	if h.get("leg", 0.0) > 0.0:
+		s.legs = 1 + (s.get("legs", 0) if world.time - s.get("leg_t", -99.0) < LEG else 0)
+		s.leg_t = world.time
+		if s.legs >= 2:
+			secs = maxf(secs, h.leg)
+	if h.get("trip", 0.0) > 0.0 and was in ["charge", "leap", "dive"]:
+		secs = maxf(secs, h.trip)
+	if h.get("pry", 0.0) > 0.0 and s.get("crack", 0.0) > 0.0 and (not e.boss or h.get("pryboss", 0.0) > 0.0 and s.get("cracked", 0) >= h.pryboss):
+		secs = maxf(secs, h.pry)
+		s.cracked = 0
+	if secs <= 0.0 or e.flying or world.time - s.get("fell_t", -99.0) < REST[int(e.boss)]:
+		return
+	s.fell_t = world.time
+	s.legs = 0
+	e.topple(secs)
 
 ## 抓在手上：f 是前方多遠、up 是多高
 func hold(e, by, f: float, up: float) -> void:

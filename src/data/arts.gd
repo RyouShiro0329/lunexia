@@ -10,10 +10,12 @@ class_name Arts
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
 ##   b 動作：1 點，「其他」是效果清單。s 二選一：1 點，「其他」是要改的那一招，再接 [[名稱, 說明], [名稱, 說明]]，改了什麼寫在那一招的 xa、xb 裡。
-##   e 極意：1 點，「其他」是效果清單，同一條路線要先投 ESSENCE 點
+##   e 覺醒：1 點，「其他」是要改的那個核心，同一條路線要先投 ESSENCE 點，改了什麼寫在那個核心的 xx 與 only "x" 裡
+##   核心的前置是同一條路線的左右兩欄，兩邊都要到。職業只有一個名字（name），轉職寫「一轉、二轉、三轉」（主人 2026-12-24）
 ##
 ## 招式：cd 冷卻、st 耐力、mp 魔力、tag 標籤（被動照標籤加成）、need 需要什麼、seq 依序做的動作、
 ##   t2、t3、t4 第 5、10、15 級多了什麼（給人看的說明；沒寫 t2 的，第 5 級是冷卻縮短 15%、核心量表 85% 就能放）、
+##   xa、xb、xx 寫在招式最外層時，換掉冷卻、耐力、魔力、recast。recast {buff, at, T}：身上還有這個增益時再按一次，不管冷卻、不花魔力，直接從第 at 個動作開始，stock 是剩下幾成（T 秒算滿）
 ##   loop 整串重複 [平常幾次, 第 10 級幾次]、read 剛格擋或看破時不管冷卻，傷害乘上這個倍率
 ## 動作有 anim 就是揮砍（欄位同 Weapons，拳腳的動作在 Fists），有 pose 就是擺姿勢（ArtPoses）。共同欄位：
 ##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
@@ -23,6 +25,11 @@ class_name Arts
 ##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢, 左右, 畫面歪幾度, 往後拉開的快慢, 至少繞到側面幾弧度]（後四個可以不寫；除了快慢與側面都是加減多少）、
 ##   only 有條件才做的動作（有 hit_to、miss_to 的招式不能用，編號會跑掉）。條件：2、3、4 是強化到第幾段（第 5、10、15 級）、"x" 是學了進階、"-x" 是還沒學、
 ##   "a"、"b" 是二選一選了哪個、"-a"、"-b" 是沒選那個，寫成陣列就是全部都要成立
+##   when 做到這裡才看的條件，不成立就跳過這個動作：hit 這一招打中過人、miss 還沒打中、bounce 撞上比自己重的、clash 打中時對方正在出手、mount 正掛在大型敵人身上，前面加減號是反過來。
+##   store 蓄滿要幾秒：這個動作期間 ctx.stock 從 0 慢慢加到 1。後面的動作與事件寫 most {欄位: 蓄滿時的數值}，就照蓄了多少在兩個數字之間取。cap 最多蓄到幾成
+##   march 自己一直往前跑多快，推桿每秒只能轉 steer 弧度
+##   cling 掛在大型敵人身上（先用事件 mount 抓住）：{b 離牠中心往背後幾個身體半徑, to 走到哪裡, up 站在牠身高的幾成, turn 面向尾巴, st 每秒耗多少耐力, steer 牠會被拉著往推桿的方向走}，耐力見底就被甩下來
+##   leave 再按一次就直接跳到最後一個動作、meet [幾秒之後, 幾公尺] 跑到敵人跟前就接下一個動作
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
 ## counter 架式還可以寫：stop 擋下時頓幾秒、reel 出手的小型敵人站不穩（頭目照樣累積失衡）、lend 喊話帶上挨了多重。挨的那一下會記進 soak，後面的命中欄位寫 soak 就會照倍率加上去
 ## 姿勢 bury：把劍插進地裡撐著，花 T 秒從 from 走到 to（0～1 插下去、1～2 被打得往後退、3～4 把劍拔出來）。shove 被推著往後退，一開始每秒幾公尺
@@ -40,10 +47,12 @@ class_name Arts
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、
 ##   high 打得到天上、gap 隔幾秒再割一次。放出去就不折返；會回到手上的只有丟出去的短劍與盾（shot 的 back）
 ## 命中欄位：lv 打斷幾級（沒寫的：核心三級，招式與重擊二級，連續的小傷害一級）、slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
-##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
+##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、solo 破甲同時只留最新的一隻、
+##   fell 倒地幾秒（頭目是失衡，二十秒內不會再倒一次）、leg 掃腿：同一隻八秒內中第二次就倒地這麼多秒、trip 正在往前衝的敵人一次就倒、
+##   pry 掀甲：只對破甲中的敵人有用，倒地這麼多秒；pryboss 頭目要先被破甲幾次才掀得倒，沒寫就掀不倒、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
-##   dmg 傷害、crit 會心率、vs 對某種狀態的敵人（stun lift slow root bleed crack burn mark back boss）、rage 每打中一下疊一層（最多十層）、
+##   dmg 傷害、crit 會心率、vs 對某種狀態的敵人（stun lift slow root bleed crack burn mark back boss）、rage 每打中一下疊一層（最多十層，三秒沒打中就歸零；ragehold 再多留幾秒）、
 ##   far 八公尺外、near 貼身、still 站定、dodge 看破後三秒內、read 格擋或看破後的下一招、flow 完美格擋或看破後的下一次拔刀（而且免蓄勢）、
 ##   cd 冷卻縮短、st 耐力消耗減少、mpc 魔力消耗減少、mp 魔力回復、regen 耐力回復、core 核心集氣、cast 詠唱速度、draw 拉弓速度、run 跑速、reach 普攻距離、
 ##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時抵抗升到二級（有就算）、
@@ -53,7 +62,10 @@ class_name Arts
 ##   critd 會心傷害再加、farat 與 nearat 把「八公尺外」「貼身」放寬幾公尺、chill 命中時變慢的機率、rise 被打倒後爬起來加快、last 生命低於三成時受傷減少、
 ##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大（原地的大範圍斬擊是範圍變大）、wide 原地的大範圍斬擊範圍變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
 ##   halo 擋得漂亮時回復魔力（點）、halocut 之後三秒受傷減少、haloburst 同時爆出一圈月光（有就算）、
-##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多幾輪）
+##   sweep 一招打中五隻以上，下一招不耗耐力、傷害加多少（sweepn 少幾隻就算）、grudge 重劈招式的重擊沒把敵人打死，下一招傷害加多少（grudgest 同時回復耐力，點）、
+##   seam 打破甲中的敵人時頭骨的折減再減少、breakin 這時候打斷升一級（有就算）、high 人在半空或大型敵人背上時的傷害（highcrit 會心率）、
+##   grit 忍痛撐幾秒、ward 與 fury 守勢少受多少傷害、攻勢多打多少傷害（有學就能長按副手鍵換架式）、gritcut 忍痛時受傷減少、perchcut 掛在敵人背上時受傷減少、crackon 每打中一次讓破甲多撐幾秒、
+##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
 	"dao": preload("res://src/data/arts/dao.gd"),
@@ -70,7 +82,7 @@ const ORDER := ["dao", "sword", "greatsword", "spear", "dagger", "bow", "fist", 
 const GATE := [1, 15, 30, 70, 120]       ## 每個階段要多少熟練度（主人 2026-12-23 暫定）
 const STAGE := ["通用", "選職業", "一轉", "二轉", "三轉"]
 const COL := [Color("9aa07a"), Color("8fa35c"), Color("6ba3c4"), Color("cf6a5d"), Color("a886cf")]
-const KIND := {"p": "被動", "a": "招式", "c": "核心技能", "x": "進階", "b": "動作", "s": "二選一", "e": "極意"}
+const KIND := {"p": "被動", "a": "招式", "c": "核心技能", "x": "進階", "b": "動作", "s": "二選一", "e": "覺醒"}
 const TOP := {"p": 10, "a": 10, "c": 10, "x": 5}
 const MAX_LV := 150                      ## 熟練度目前的上限
 ## 新版技能樹：每一排要多少熟練度、每種格子最多幾級（通用頁的招式是 10 級）
@@ -79,7 +91,7 @@ const JOB_ROWS := [15, 20, 25, 30, 45, 70, 90, 120]
 const GRID_TOP := {"p": 5, "a": 15, "c": 15, "b": 1, "s": 1, "e": 1}
 const LINK := 3                          ## 上一格要練到幾級，才能學下一格
 const SPLIT := 10                        ## 二選一：原本那一招要練到幾級
-const ESSENCE := 75                      ## 極意：同一條路線要投幾點。兩條加起來 150，滿級只有 149 點，所以只拿得到一個
+const ESSENCE := 75                      ## 覺醒：同一條路線要投幾點。兩條加起來 150，滿級只有 149 點，所以只有一個核心能覺醒
 const SIDE := [Color("8fc3dd"), Color("b9a0e6")]      ## 兩條路線的顏色
 ## [階段, 橫向 0~4, 該階段第幾列, 前置（學會其中一個就行）]
 const COMMON_AT := [[0, 2, 0, []], [0, 1, 1, [0]], [0, 3, 1, [0]], [0, 0, 2, [1]], [0, 4, 2, [2]], [0, 1, 3, [1, 3]], [0, 3, 3, [2, 4]]]
@@ -121,16 +133,23 @@ const BUFF := {
 	"iron": {"name": "鐵身", "cut": 35, "tough": 2, "el": "gold"},
 	"veil": {"name": "水幕", "cut": 35, "el": "water"},
 	"halo": {"name": "月暈", "el": "moon"},
+	"grit": {"name": "忍痛", "tough": 2},
+	"ward": {"name": "守勢", "dmg": -10},
+	"fury": {"name": "攻勢", "cut": -10},
+	"howl": {"name": "怒吼", "dmg": 45, "cut": -20, "tough": 3, "numb": true, "el": "red"},
+	"lead": {"name": "號令", "dmg": 25, "el": "gold"},
+	"order": {"name": "號令", "dmg": 12, "tough": 3, "numb": true, "el": "gold"},
+	"plate": {"name": "甲片", "cut": 20, "dmg": 10},
 }
 
 const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice"}
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon"}
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water"}
 
-const ICON_FOR := {"m-keen": "i-crit", "g-mass": "i-rage", "g-eclipse": "i-core"}   ## 照效果挑會和旁邊撞圖的，直接指定
+const ICON_FOR := {"g-mass": "i-rage"}   ## 照效果挑會和旁邊撞圖的，直接指定
 
 static var W := {}                       ## 武器 -> {name, icon, say, jobs, nodes{id}, order[], arts{id}}
 
@@ -145,7 +164,7 @@ static func _static_init() -> void:
 			_put(o, src.COMMON, COMMON_AT, -1)
 		for j in src.JOBS.size():
 			var job: Dictionary = src.JOBS[j]
-			var d := {"names": job.names, "say": job.say, "paths": job.get("paths", [])}
+			var d := {"name": job.name, "say": job.say, "paths": job.get("paths", [])}
 			if job.has("grid"):
 				_grid(o, job.grid, JOB_ROWS, j)
 				d.gifts = [job.grid[0][0][0], job.grid[0][3][0]]      # 兩條路線的第一招都送，試過再決定走哪邊
@@ -170,6 +189,8 @@ static func _static_init() -> void:
 		for id in o.order:
 			if o.nodes[id].kind == "s":
 				o.arts[o.nodes[id].of].split = id
+			elif o.nodes[id].kind == "e":
+				o.arts[o.nodes[id].of].wake = id
 		W[w] = o
 
 static func _put(o: Dictionary, l: Array, at: Array, job: int) -> void:
@@ -196,13 +217,17 @@ static func _grid(o: Dictionary, l: Array, gates: Array, job: int) -> void:
 				continue
 			var up: String = above[x]
 			var d := {"id": n[0], "name": n[1], "kind": n[2], "say": n[3], "job": job, "stage": stage_at(gates[r]), "x": x, "row": r, "pre": [up] if up != "" else [], "fx": [], "of": "",
-				"gate": gates[r], "top": 10 if job < 0 and n[2] == "a" else GRID_TOP[n[2]], "need": mini(LINK, o.nodes[up].top) if up != "" else 0, "side": x / 2 if job >= 0 else -1, "grid": true}
+				"gate": gates[r], "top": 10 if job < 0 and n[2] == "a" else GRID_TOP[n[2]], "need": LINK, "side": x / 2 if job >= 0 else -1, "grid": true}
+			if n[2] == "c":
+				d.pre = [above[x], above[1 if x == 0 else 2]]
 			match n[2]:
 				"p":
 					d.fx = n[4]
 					d.full = {"say": n[5], "fx": n[6]}
-				"b", "e":
+				"b":
 					d.fx = n[4]
+				"e":
+					d.of = n[4]
 				"s":
 					d.of = n[4]
 					d.alts = n[5]
@@ -243,7 +268,9 @@ static func art(w: String, id: String) -> Dictionary:
 static func hold(w: String, id: String) -> int:
 	if node(w, id).get("kind", "") == "c":
 		return 3
-	return art(w, id).get("seq", []).reduce(func(m, a): return maxi(m, int(a.get("armor", 1))), 1)
+	# 二選一與覺醒才有的動作不算，那是另外選的
+	var l: Array = art(w, id).get("seq", []).filter(func(a): return not ["a", "b", "x"].any(func(k): return a.get("only", 0) is String and a.only == k or a.get("only", 0) is Array and a.only.has(k)))
+	return l.reduce(func(m, a): return maxi(m, int(a.get("armor", 1))), 1)
 
 static func node(w: String, id: String) -> Dictionary:
 	return W[w].nodes.get(id, {})
@@ -255,8 +282,6 @@ static func icon_of(w: String, id: String) -> String:
 		return ICON_FOR[id]
 	if n.of != "":
 		return n.of
-	if n.kind == "e":
-		return "i-essence"
 	if n.kind != "p":
 		return id
 	var f: Array = n.fx[0]
@@ -283,9 +308,9 @@ static func stage_at(lv: int) -> int:
 			s = i
 	return s
 
-## 熟練度 lv 時的職業名稱，還沒選就是空的
-static func job_name(w: String, job: int, lv: int) -> String:
-	return W[w].jobs[job].names[clampi(stage_at(lv) - 1, 0, 3)] if job >= 0 else ""
+## 職業名稱，還沒選就是空的
+static func job_name(w: String, job: int) -> String:
+	return W[w].jobs[job].name if job >= 0 else ""
 
 ## 新版的頁面（四欄）嗎
 static func is_grid(w: String, job: int) -> bool:

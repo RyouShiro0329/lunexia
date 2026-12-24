@@ -1,14 +1,15 @@
 class_name SkillGrid
 extends SkillTree
 ## 新版技能樹（主人同意過草圖）：四欄，左兩欄一條路線、右兩欄另一條，照熟練度一排一排往下開，同一欄由上往下接。
-## 招式是方框、核心是雙框、被動是圓、動作是六角、二選一是菱形、極意是八角。裡面的尺寸都以 12 級字為準，畫的時候再乘 u。
+## 招式是方框、核心是雙框、被動是圓、動作是六角、二選一是菱形、覺醒是八角。裡面的尺寸都以 12 級字為準，畫的時候再乘 u。
 
 const ROW := 80.0                ## 一排多高
 const BAND := 27.0               ## 轉職橫牌連同間隔多高
 const WARM := Color("7d735a")    ## 還沒學的線條
 const NODE := Color(0.196, 0.173, 0.118, 0.92)
 const EMPTY := Color(0.078, 0.075, 0.063, 0.88)
-const LEGEND := [["a", "招式"], ["p", "被動"], ["b", "動作"], ["c", "核心"], ["s", "二選一"], ["e", "極意"]]
+const LEGEND := [["a", "招式"], ["p", "被動"], ["b", "動作"], ["c", "核心"], ["s", "二選一"], ["e", "覺醒"]]
+const OPENS := ["", "兩條路線的招式", "核心技能", "第四招", "核心覺醒"]      ## 橫牌上寫這一轉開放什麼。職業只有一個名字，不換名稱
 
 var u := 1.0
 var _x: Array = []               ## 四欄的中心
@@ -115,11 +116,17 @@ func _draw() -> void:
 		for k in n.pre:
 			var up := Arts.node(weapon, k)
 			var on: bool = _level(id) > 0
-			var ready: bool = _level(k) >= n.need
+			var ready: bool = _level(k) >= mini(n.need, up.top)
 			var col: Color = Color(_tint(n), 0.85) if on else (Color(UiTheme.GOLD, 0.7) if ready else Color("5a5139", 0.6))
 			var x: float = _x[n.x]
 			var y0: float = _rows[up.row][0] + 68.0
 			var y1: float = _rows[n.row][0] - 1.0
+			if up.x != n.x:      # 核心的另一欄：從旁邊拐過去，箭頭指著核心的側面
+				var out: float = 24.0 if up.x > n.x else -24.0
+				var side: float = _at[id].y / u
+				draw_polyline(PackedVector2Array([Vector2(_x[up.x], y0) * u, Vector2(_x[up.x], side) * u, Vector2(x + out + signf(out) * 6.0, side) * u]), col, 3 * u)
+				draw_colored_polygon(PackedVector2Array([Vector2(x + out + signf(out) * 7.0, side - 5.5) * u, Vector2(x + out + signf(out) * 7.0, side + 5.5) * u, Vector2(x + out, side) * u]), Color(col, minf(1.0, col.a + 0.15)))
+				continue
 			draw_line(Vector2(x, y0) * u, Vector2(x, y1 - 5.0) * u, col, 3 * u)
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 5.5, y1 - 6.0) * u, Vector2(x + 5.5, y1 - 6.0) * u, Vector2(x, y1 + 1.0) * u]), Color(col, minf(1.0, col.a + 0.15)))
 	# 轉職的橫牌
@@ -129,13 +136,13 @@ func _draw() -> void:
 		_box(_left, y, _right - _left, 21.0, Color(0.078, 0.075, 0.059, 0.96))
 		_box(_left, y, _right - _left, 21.0, Color(UiTheme.LINE, 0.7 if open else 0.35), 1.0)
 		_word(Arts.STAGE[s], _left + 8.0, y + 15.0, UiTheme.LIT if open else WARM)
-		_word(Arts.W[weapon].jobs[job].names[s - 1] if job >= 0 else "哪個職業都用得到", _left + 16.0 + _wide(Arts.STAGE[s]), y + 15.0, UiTheme.INK if open else WARM)
+		_word(OPENS[s] if job >= 0 else "哪個職業都用得到", _left + 16.0 + _wide(Arts.STAGE[s]), y + 15.0, UiTheme.INK if open else WARM)
 		_word("熟練度 %d%s" % [Arts.GATE[s], "" if open else " 開放"], _right - 8.0, y + 15.0, UiTheme.DIM, 1)
 	for id in _at:
 		_node(id, mine)
 	_legend()
 
-## 兩條路線：名稱、一句話、投了幾點、離極意還有多遠
+## 兩條路線：名稱、一句話、投了幾點、離核心覺醒還有多遠
 func _heads() -> void:
 	var l := _paths()
 	var mid: float = (_x[1] + _x[2]) / 2.0
@@ -145,7 +152,7 @@ func _heads() -> void:
 		var x: float = [_left, mid + 5.0][i]
 		var w: float = [mid - 5.0, _right][i] - x
 		var full := 0
-		var done := false      # 這條路線的極意學了沒
+		var done := false      # 這條路線的核心覺醒了沒
 		for id in _at:
 			var n := Arts.node(weapon, id)
 			if n.side == i:
@@ -159,7 +166,7 @@ func _heads() -> void:
 		_box(x, 44.0, w, 5.0, Color(UiTheme.LINE, 0.7), 0.8)
 		_box(x + w * Arts.ESSENCE / full - 0.8, 41.0, 1.6, 11.0, UiTheme.LIT)
 		_word("全部學會" if all else "%d／%d 點" % [got, full], x, 68.0, UiTheme.DIM)
-		_word("極意已開" if done else ("點數夠了" if got >= Arts.ESSENCE else "極意要 %d" % Arts.ESSENCE), x + w, 68.0, UiTheme.LIT if done or got >= Arts.ESSENCE else UiTheme.DIM, 1)
+		_word("核心已覺醒" if done else ("點數夠了" if got >= Arts.ESSENCE else "覺醒要 %d" % Arts.ESSENCE), x + w, 68.0, UiTheme.LIT if done or got >= Arts.ESSENCE else UiTheme.DIM, 1)
 
 func _node(id: String, mine: bool) -> void:
 	var n := Arts.node(weapon, id)

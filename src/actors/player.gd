@@ -80,6 +80,7 @@ var mark = null                  ## 同伴鎖定的敵人，射箭時瞄牠
 var down_t := 0.0                ## 同伴倒地後自行爬起的倒數
 var aid := 0.0                   ## 有人蹲在旁邊扶起的進度 0~1
 var dodge_t := 0.0
+var lead := 0.0                  ## 同伴被戰吼・號令帶起來，傷害加兩成的時間還剩幾秒
 var ult := 100.0                 ## 次元斬的劍勢，滿 100 才能用；靠命中、格擋、看破、討伐累積
 var iai_p := 0                   ## 次元斬階段：0 蓄力、1 斬、2 收刀
 var iai_c := 0.0                 ## 蓄力程度
@@ -558,6 +559,7 @@ func step(dt: float) -> void:
 	t += dt
 	inv = maxf(0.0, inv - dt)
 	dodge_t = maxf(0.0, dodge_t - dt)
+	lead = maxf(0.0, lead - dt)
 	if remote:
 		t -= dt
 		world.net.puppet(self, dt)
@@ -1175,7 +1177,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			continue
 		_hitset.append(e)
 		var counter: bool = a.get("auto", false) and not a.get("blunt", false)
-		e.take_hit({"dmg": a.dmg * profile.melee_mul(), "dir": ev / maxf(d, 0.001), "heavy": a.get("heavy", false) or counter, "src": self,
+		e.take_hit({"dmg": a.dmg * profile.melee_mul() * (1.2 if lead > 0.0 else 1.0), "dir": ev / maxf(d, 0.001), "heavy": a.get("heavy", false) or counter, "src": self,
 			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1})
 
 func _aim_target():
@@ -1225,7 +1227,12 @@ func _fire(w: Dictionary, power: float) -> void:
 
 ## 箭離弦。Hero 改成走 ArtFx，被動才會生效
 func _loose(w: Dictionary, from: Vector3, v: Vector3, dmg: float, grav: float, _power: float) -> void:
-	world.projectiles.fire(self, w, from, v, dmg, grav)
+	world.projectiles.fire(self, w, from, v, dmg * (1.2 if lead > 0.0 else 1.0), grav)
+
+## 戰吼・號令：被隊友的氣勢帶起來
+func cheer(secs: float) -> void:
+	lead = secs
+	_say("號令", "y")
 
 # ---------- 受擊 ----------
 ## 耐力是不是暫時不會自己回來

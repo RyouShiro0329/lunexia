@@ -294,7 +294,7 @@ func _status_lines() -> Array:
 	var g := pf.growth
 	var d: Dictionary = Arts.W[g.main]
 	var arms: String = d.name + ("＋" + Arts.OFFS[pf.off()].name if pf.off() != "" else "")
-	var job := Arts.job_name(g.main, g.job(), g.lv())
+	var job := Arts.job_name(g.main, g.job())
 	var l := [["%s%s" % [job + "　" if job != "" else "", arms], CREAM]]
 	if player.buffs.is_empty():      # 有增益時讓位給它。橫拿時第六行就會碰到按鍵
 		l.append_array(_more_lines())

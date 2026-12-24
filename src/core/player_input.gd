@@ -11,6 +11,7 @@ var item := 0.0
 var swap := 0.0
 var jump := 0.0
 var use := 0.0               ## 剝取腳邊的屍體
+var pose := 0.0              ## 長按副手鍵：換架式
 var eye := 0.0               ## 魔眼（按一下開、再按一下關）
 
 var ult := false             ## 核心技能鍵是否按住
@@ -22,6 +23,7 @@ func tick(dt: float) -> void:
 	swap = maxf(0.0, swap - dt)
 	jump = maxf(0.0, jump - dt)
 	eye = maxf(0.0, eye - dt)
+	pose = maxf(0.0, pose - dt)
 	use = maxf(0.0, use - dt)
 
 ## 把搖桿方向轉成世界座標的 (x, z)

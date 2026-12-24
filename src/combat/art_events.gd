@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -44,9 +44,15 @@ static func run(p: Hero, what: String, a) -> void:
 				for b in p.buffs.keys():
 					if Arts.BUFF[b].has("blade"):
 						p.buffs.erase(b)
-				p.edge = {"each": o.get("each", false), "big": o.get("big", false)}
+				p.edge = {"each": o.get("each", false), "big": o.get("big", false), "thick": o.get("thick", 1.0)}
 			p.buff(o.k, o.T)
 			p.snd("eye", 1.3, -8.0)
+		"unbuff":
+			p.buffs.erase(o.k)
+		"rally":      # 隊友和同伴一起吃到。別人喊的時候，在自己的畫面上替自己加
+			for q in w.players:
+				if q != p and q.alive() and not q.remote and q.pos.distance_to(p.pos) < o.r:
+					q.cheer(o.T)
 		"gain":      # 回復耐力、魔力
 			p.st = minf(p.profile.max_st(), p.st + o.get("st", 0.0))
 			p.mp = minf(100.0, p.mp + o.get("mp", 0.0))
@@ -193,6 +199,29 @@ static func run(p: Hero, what: String, a) -> void:
 			for e in near(p, o.r):
 				p.hurt(e, o, d)
 				w.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, col[0])
+		"wreck":      # 這一招打中過的敵人，身上的甲從裡面炸開，連旁邊的一起震到
+			var got := []
+			for q in p._swept:
+				var at := Forest.ground(q.pos.x, q.pos.y)
+				w.fx.shock(at, o.r, ArtFx.vec(col[0]))
+				w.fxs.spray(at + Vector3(0, q.height * 0.6, 0), 18, 5.0, col)
+				for e in w.enemies:
+					if e.alive() and not e in got and e.pos.distance_to(q.pos) - e.radius < o.r:
+						got.append(e)
+			for e in got:
+				p.hurt(e, o, (e.pos - p.pos).normalized(), p.ctx, true)
+		"mount":      # 爬到大型敵人背上；小型的踩在腳邊
+			if p.mount(o.r):
+				p.snd("grab", 0.7)
+			elif not o.get("soft", false):      # soft：沒抓到也繼續做完這一招
+				p._say("沒搆到", "d")
+				p.set_state("idle" if p.on_ground else "air")
+		"ram":        # 用肩膀頂過去。撞到頭目，被彈開的是自己；brace 是對方正在出手就頂得住
+			ram(p, o)
+		"hang":       # 斬過的軌跡停在空中，等 drop 再一起落下
+			w.fxs.hang(p, p.ctx, o)
+		"drop":
+			w.fxs.drop(p)
 		"seize":
 			if not p.seize(o.r):
 				p._say("抓空了", "d")
@@ -404,6 +433,22 @@ static func toss(p: Hero, o: Dictionary) -> void:
 		p.quake(0.6)
 		p.snd("crash", 1.0, -2.0)
 		p.around(c, {"dmg": o.dmg * 0.6, "blunt": true, "heavy": true, "knock": 4.0, "stun": o.get("stun", 0.0) * 0.6, "r": o.r}, e)
+
+static func ram(p: Hero, o: Dictionary) -> void:
+	var e = p.foe(o.get("r", 1.2))
+	if e == null:
+		return
+	var to: Vector2 = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
+	p.hurt(e, o, to)
+	p.quake(0.5)
+	p.snd("thud", 0.6, 2.0)
+	p.world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
+	if e.boss and not (o.get("brace", false) and p.ctx.get("clash", false)):
+		p.ctx.bounce = true
+		p.vel = -to * 8.0
+		p._say("撞不動", "d")
+	elif o.has("push") and not e.boss:
+		p.world.fxs.hurls.add(p, p.ctx, o.push, e, to)
 
 ## 和敵人換位置。頭目搬不動，改成自己繞到牠背後
 static func swap(p: Hero, o: Dictionary) -> void:

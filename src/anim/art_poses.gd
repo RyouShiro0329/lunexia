@@ -285,6 +285,53 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.fr = v(-2.0, 2.4, -8.0)
 			o.pr = 0.9
 			o.blend = 0.035
+		"drag":      # 壓低身子跑，重劍拖在身後犁地
+			var n := smoothstep(0.0, 0.25, t)
+			g.hp = v(0, -2.4 + 0.5 * absf(sin(time * 12.0)), 0.8)
+			g.hr = IK.eul(20, -12 * n, 0)
+			g.tr = IK.eul(20, -22 * n, 0)
+			g.ne = IK.eul(-30, 26 * n, 0)
+			g.r = v(-6.0, -1.6, -3.4)
+			g.rq = IK.aim(Vector3(-0.30, -0.42, -0.86), Vector3(-0.9, 0.2, 0.3))
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.8 * U
+			o.cycle = true
+			o.blend = 0.06
+		"ram":       # 側過身，左肩頂在最前面，劍收在身後
+			g.hp = v(0.4, -3.0, 2.2)
+			g.hr = IK.eul(16, -58, 0)
+			g.tr = IK.eul(18, -30, -6)
+			g.ne = IK.eul(-10, 78, 0)
+			g.r = v(-7.0, 1.0, -3.0)
+			g.rq = IK.aim(Vector3(-0.35, 0.10, -0.92), Vector3.UP)
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.4 * U
+			o.fl = v(1.4, 1.2, 7.4)
+			o.fr = v(-1.8, 1.8, -7.6)
+			o.pr = 0.7
+			o.blend = 0.05
+		"reel":      # 撞不動，被彈得往後仰
+			var k := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 0.7, t))
+			g.hp = v(0, -1.4 * k, -2.4 * k)
+			g.hr = IK.eul(-18 * k, 0, 0)
+			g.tr = IK.eul(-24 * k, 14 * k, 0)
+			g.ne = IK.eul(16 * k, 0, 0)
+			g.r = v(-5.0, 3.0 + 4.0 * k, 4.0)
+			g.rq = IK.aim(Vector3(-0.3, 0.6, 0.7), Vector3.UP)
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.4 * U
+			o.blend = 0.05
+		"ride":      # 跪在牠背上，兩手把劍往下壓，身體跟著晃
+			var w := sin(time * 7.0)
+			g.hp = v(0.6 * w, -4.6, 0)
+			g.hr = IK.eul(14, 0, 5 * w)
+			g.tr = IK.eul(22 + 5 * sin(time * 16.0), 0, -7 * w)
+			g.ne = IK.eul(-14, 0, 0)
+			g.r = v(-1.4, 3.0 + 0.7 * sin(time * 16.0), 6.2)
+			g.rq = IK.aim(Vector3(0.04, -0.96, 0.26), Vector3(0, 0.26, 0.96))
+			_two(g, -4.4)
+			o.fl = v(3.4, 0.6, 3.6)
+			o.fr = v(-3.4, 0.6, -3.0)
+			o.wl = Vector2(3.4, 3.0) * U
+			o.wr = Vector2(-3.4, -3.0) * U
+			o.blend = 0.10
 		"stance":
 			p.iai_d = 0.03 * smoothstep(0.4, 1.0, u)
 			HeroAnim._iai_stance(p, b, g, clampf(t * 4.0, 0.0, 1.0), time)

@@ -20,8 +20,8 @@ const EL := {      # 屬性 -> [邊, 芯]
 const ROCKS := 18                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
 const SOLID := ["arrow", "dagger", "shield", "rock"]      ## 有模型的飛行物，其餘用光畫
 const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark", "shade"]
-const ECHO := 0.20               ## 月牙極意：影子慢幾秒
-const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      ## 月輪極意：繞身的月刃
+const ECHO := 0.20               ## 月影：影子慢幾秒
+const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      ## 殘輪：繞身的月刃
 
 var world
 var gm := GlowMesh.new()
@@ -35,6 +35,8 @@ var wakes := Wake.new(self)      ## 劍走過的地方留下的光
 var slabs := Slab.new(self)      ## 被劍掀起來翻過去的整塊地
 var hurls := Hurl.new(self)      ## 被重劍轟飛的敵人、借月腳下的月光
 var lunges := Lunge.new(self)    ## 平舉重劍往前衝、捅穿
+var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
+var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -76,6 +78,8 @@ func clear() -> void:
 	slabs.clear()
 	hurls.clear()
 	lunges.clear()
+	hung.clear()
+	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
@@ -131,11 +135,11 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
 	var o := {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "met": [], "drop": 0.0}
 	_add("wave", o)
-	if by.apex() & 1 == 1:      # 月牙極意：每一道劍氣都有一道影子慢半拍跟著，角度和本體一樣
+	if by.apex() & 1 == 1:      # 月影：每一道劍氣都有一道影子慢半拍跟著，角度和本體一樣
 		var q := h.duplicate()
 		for k in ["boom", "drop", "knock", "stun", "stop"]:
 			q.erase(k)
-		q.dmg = h.get("dmg", 0.0) * 0.4
+		q.dmg = h.get("dmg", 0.0) * by.echo_k()
 		_add("wave", {"by": by, "c": c, "p": o.p, "d": d, "h": q, "hit": [], "met": [], "drop": 0.0, "t": -ECHO, "dim": true})
 
 func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
@@ -274,6 +278,66 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 ## 一圈月牙從中間往外綻開
 func bloom(p: Vector3, r: float, col: Array, n: int = 8) -> void:
 	_mark({"k": "bloom", "t": 0.0, "T": 0.5, "p": p, "r": r, "n": n, "a": randf() * TAU, "el": col})
+
+## 刀痕停在空中不散：{r 多大, roll 斜幾弧度, turn, 其他是落下時的命中欄位}。招式被打斷就散掉
+func hang(by, c: Dictionary, h: Dictionary) -> void:
+	hung.append({"by": by, "c": c, "h": h, "p": by.ground() + Vector3(by.dir.x, 0, by.dir.y) * 0.6 + Vector3(0, 1.15 + 0.22 * (hung.size() % 3), 0), "d": by.dir, "t": 0.0, "go": -1.0})
+
+func drop(by) -> void:
+	var n := 0
+	for o in hung:
+		if o.by == by and o.go < 0.0:
+			o.go = 0.10 + 0.05 * n
+			n += 1
+
+func _hung(dt: float) -> void:
+	for i in range(hung.size() - 1, -1, -1):
+		var o: Dictionary = hung[i]
+		o.t += dt
+		var u := clampf(o.t / 0.12, 0.0, 1.0)
+		var sink := 0.0
+		if o.go >= 0.0:
+			o.go -= dt
+			sink = clampf(1.0 - o.go / 0.10, 0.0, 1.0) if o.go < 0.10 else 0.0
+		elif o.by.art != o.c.id or o.t > 6.0:
+			hung.remove_at(i)
+			continue
+		var f := Vector3(o.d.x, 0, o.d.y)
+		var s: Vector3 = Vector3(-o.d.y, 0, o.d.x).rotated(f, o.h.get("roll", 0.0) * (1.0 - sink))
+		var p: Vector3 = o.p - Vector3(0, 0.9 * sink, 0)
+		Flare.blade(pm, p + f * o.h.r * 0.70, f, s, s.cross(f), o.h.r * (1.0 + 0.25 * sink), o.h.r * 0.42, 0.12, 2.1, tone(EL.moon[0]), 0.75 * u + 0.4 * sink, -u if o.h.get("turn", 1.0) > 0.0 else -1.0, 1.0 if o.h.get("turn", 1.0) > 0.0 else u, 18)
+		if o.go >= 0.0 and o.go <= dt:
+			hung.remove_at(i)
+			var c: Vector2 = Vector2(o.p.x, o.p.z) + o.d * o.h.r * 0.6
+			world.fx.shock(Forest.ground(c.x, c.y), o.h.r, vec(EL.moon[0]))
+			o.by.snd("iai_go", 0.9, -4.0)
+			o.by.quake(0.25)
+			for e in world.enemies:
+				if e.alive() and e.pos.distance_to(c) - e.radius < o.h.r and absf(e.y + e.hover * 0.5 - o.p.y) < 3.0:
+					o.by.hurt(e, o.h, o.d, o.c, true)
+
+## 掀下來的甲片掉在旁邊，走過去就撿起來
+func plate(by, p: Vector2) -> void:
+	if by.remote:
+		return
+	var a := randf() * TAU
+	plates.append({"by": by, "p": world.walk(p, p + Vector2.from_angle(a) * 1.6, by.y, 0.2)[0], "a": a, "t": 0.0})
+
+func _plates(dt: float) -> void:
+	for i in range(plates.size() - 1, -1, -1):
+		var o: Dictionary = plates[i]
+		o.t += dt
+		var g := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.10 + maxf(0.0, 1.2 * sin(minf(o.t / 0.5, 1.0) * PI)), 0)
+		var x := Vector3(cos(o.a), 0.12, sin(o.a)) * 0.24
+		gm.flat(g - x, g + x, 0.30, Color("8f99a6"), 1.0)
+		gm.flat(g - x * 0.8, g + x * 0.8, 0.16, Color("dfe6ee"), 0.6 + 0.4 * sin(o.t * 5.0))
+		if o.t > 0.5 and o.by.alive() and o.p.distance_to(o.by.pos) < 1.3:
+			o.by.buff("plate", 10.0)
+			o.by._say("撿起甲片", "g")
+			o.by.snd("tick", 0.8)
+			plates.remove_at(i)
+		elif o.t > 15.0:
+			plates.remove_at(i)
 
 ## 影子留在原地，T 秒後炸開。ring 是炸開時往四面八方放出去的劍氣
 func shade(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
@@ -508,6 +572,8 @@ func step(dt: float) -> void:
 	slabs.step(dt)
 	hurls.step(dt)
 	lunges.step(dt)
+	_hung(dt)
+	_plates(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)
@@ -598,7 +664,7 @@ func _waves(dt: float) -> void:
 				o.hit.append(e)
 				if not o.met.has(e):
 					o.met.append(e)
-					if not o.get("dim", false):      # 極意的影子不再多回一次
+					if not o.get("dim", false):      # 影子不再多回一次
 						o.by.mp = minf(100.0, o.by.mp + o.by.perk("wavemp"))
 				var more: float = o.by.perk("pierce") * mini(o.met.size() - 1, 3 + int(o.by.perk("piercen")))      # 穿月：愈穿愈痛
 				_hurt(o, e, d, h if more <= 0.0 else h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), true, h.has("gap"))
@@ -626,7 +692,7 @@ func _sickle(c: Vector3, an: float, r: float, s: float, a: float, col: Array) ->
 		var h := s * 0.75 * pow(x, 0.7) * minf(1.0, (1.0 - x) * 7.0)
 		pm.rung(c + out * r * 0.92 - Vector3(0, h * 0.6, 0), c + out * (r + h * 0.35) + Vector3(0, h, 0), x * r * 2.0 + r, Vector2(minf(x * 1.6, (1.0 - x) * 7.0), 8.03), Color(tone(col[0]), 0.35 + 0.65 * clampf(a, 0.0, 1.0)), i > 0)
 
-## 月輪極意：砍中人就多一輪月刃跟著自己轉
+## 殘輪：砍中人就多一輪月刃跟著自己轉
 func _moons(dt: float) -> void:
 	for p in world.players:
 		var l = p.get("moons")
@@ -643,7 +709,7 @@ func _moons(dt: float) -> void:
 		p.moon_cut = MOONS.gap
 		for e in world.enemies:
 			if e.alive() and e.pos.distance_to(p.pos) < MOONS.r + 0.5 + e.radius and absf(e.y + e.hover - p.y) < 2.4:
-				p.hurt(e, {"dmg": MOONS.dmg * l.size(), "el": "moon"}, (e.pos - p.pos).normalized(), p.moonlight(["moon", "spin"]), true, true)
+				p.hurt(e, {"dmg": MOONS.dmg * l.size() * p.perk("moons") / 100.0, "el": "moon"}, (e.pos - p.pos).normalized(), p.moonlight(["moon", "spin"]), true, true)
 
 ## 一整面往前推的水牆：頂端往前捲，腳下是白沫
 func _tide(o: Dictionary, h: Dictionary, a: float, col: Array) -> void:

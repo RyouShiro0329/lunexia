@@ -124,7 +124,7 @@ func _restore(sc: ScrollContainer, tree: SkillTree) -> void:
 func _head(to: Control, picking: bool) -> void:
 	var row := HFlowContainer.new()      # 一列放不下就自己換行
 	to.add_child(row)
-	var name: String = Arts.job_name(growth.main, growth.job(), growth.lv())
+	var name: String = Arts.job_name(growth.main, growth.job())
 	row.add_child(UiTheme.choice("通用", _fs, tab == "common", func(): _go(func(): tab = "common"; cards = false; peek = -1; ask = ""), 3.4))
 	row.add_child(UiTheme.choice(name if name != "" else "職業", _fs, tab == "job", func(): _go(func(): tab = "job"; cards = false; peek = -1; ask = ""), 4.2))
 	var t := "全部學會" if growth.free else "剩 %d 點" % growth.left()
@@ -158,7 +158,7 @@ func _cards(to: Control) -> void:
 	if ask.begins_with("job:"):
 		var j := int(ask.substr(4))
 		var back := growth.spent_on_job()
-		to.add_child(UiTheme.label("換成「%s」？職業頁的 %d 點會退回來，通用頁和熟練度不變。" % [Arts.job_name(w, j, maxi(Arts.GATE[1], growth.lv())), back], UiTheme.LIT))
+		to.add_child(UiTheme.label("換成「%s」？職業頁的 %d 點會退回來，通用頁和熟練度不變。" % [Arts.job_name(w, j), back], UiTheme.LIT))
 		var r := HBoxContainer.new()
 		to.add_child(r)
 		r.add_child(UiTheme.button("確定換", _fs, func(): _choose(j), true, 6.0))
@@ -197,8 +197,7 @@ func _cards(to: Control) -> void:
 		var h := HBoxContainer.new()
 		v.add_child(h)
 		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
-		h.add_child(UiTheme.head(d.names[0], _fs))
-		v.add_child(UiTheme.label("→ " + " → ".join(d.names.slice(1)), UiTheme.GOLD))
+		h.add_child(UiTheme.head(d.name, _fs))
 		v.add_child(UiTheme.label(d.say, UiTheme.BODY))
 		var core: String = Growth.gift(w, j)
 		if Arts.is_grid(w, j):
@@ -264,7 +263,8 @@ func _info(v: VBoxContainer, id: String) -> void:
 		"s":
 			_alts(v, id, lv)
 		"e":
-			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只拿得到一個極意。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free and peek < 0 else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
+			v.add_child(UiTheme.label("直接改掉核心「%s」，不用另外裝。" % Arts.name_of(w, n.of), UiTheme.DIM))
+			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只有一個核心能覺醒。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free and peek < 0 else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
 		"x":
 			v.add_child(UiTheme.label("直接改掉「%s」，不用另外裝。每級再讓它的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
 		_:
@@ -311,6 +311,10 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 	for e in [[5, a.t2 if own else ("核心量表 85% 就能放" if n.kind == "c" else "冷卻縮短 15%")], [10, a.get("t3", "")], [15, a.get("t4", "")]]:
 		if e[1] != "" and e[0] <= n.top:
 			v.add_child(UiTheme.label("第 %d 級：%s" % e, UiTheme.LIT if lv >= e[0] else UiTheme.DIM))
+	if a.has("wake"):
+		var e := Arts.node(growth.main, a.wake)
+		var up: bool = peek < 0 and growth.level(a.wake) > 0
+		v.add_child(UiTheme.label("%s：%s" % ["已經覺醒" if up else "熟練度 %d 覺醒" % e.gate, e.say], UiTheme.LIT if up else UiTheme.DIM))
 	for k in Arts.W[growth.main].order:      # 這一招後面有二選一
 		var x := Arts.node(growth.main, k)
 		if x.kind == "s" and x.of == id:

@@ -58,7 +58,7 @@ func gain(w: String, n: int) -> int:
 
 func title(w: String = main) -> String:
 	var d := of(w)
-	var j := Arts.job_name(w, d.job, lv(w))
+	var j := Arts.job_name(w, d.job)
 	return j if j != "" else Arts.W[w].name
 
 func lv(w: String = main) -> int:
@@ -101,12 +101,12 @@ func level(id: String) -> int:
 func top(id: String) -> int:
 	return Arts.node(main, id).top
 
-## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法、或原本那一招還沒練到 SPLIT 級是 0
+## 這一招有沒有被改過：進階是幾級，核心覺醒是 1，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法、或原本那一招還沒練到 SPLIT 級是 0
 func extra(id: String) -> int:
 	for k in Arts.W[main].order:
 		var n: Dictionary = Arts.W[main].nodes[k]
 		if n.of == id and level(k) > 0:
-			if n.kind == "x":
+			if n.kind in ["x", "e"]:
 				return level(k)
 			return picked(k) + 1 if level(id) >= Arts.SPLIT else 0
 	return 0
@@ -140,9 +140,13 @@ func lack(id: String, w: String = main) -> String:
 		return "「%s」要練到 %d 級" % [Arts.name_of(w, n.of), Arts.SPLIT]
 	if n.kind == "x" and not got.has(n.of):
 		return "要先學「%s」" % Arts.name_of(w, n.of)
-	if not n.pre.is_empty() and not n.pre.any(func(k): return got.get(k, 0) >= n.need):
-		var names := "「%s」" % "」或「".join(n.pre.map(func(k): return Arts.name_of(w, k)))
-		return "要先學" + names if n.need <= 1 else "%s要練到 %d 級" % [names, n.need]
+	if n.has("grid"):      # 每一格都要練到 LINK 級，只有 1 級的學會就好
+		for k in n.pre:
+			var up: int = mini(n.need, Arts.node(w, k).top)
+			if got.get(k, 0) < up:
+				return "要先學「%s」" % Arts.name_of(w, k) if up <= 1 else "「%s」要練到 %d 級" % [Arts.name_of(w, k), up]
+	elif not n.pre.is_empty() and not n.pre.any(func(k): return got.get(k, 0) >= n.need):
+		return "要先學「%s」" % "」或「".join(n.pre.map(func(k): return Arts.name_of(w, k)))
 	if n.kind == "e":
 		var more: int = Arts.ESSENCE - (paid(n.side, w) - got.get(id, 0))
 		if more > 0:
@@ -231,7 +235,8 @@ func plan(side: int) -> void:
 			moves += Arts.node(main, id).pre + [id]
 	wipe_page(true)
 	wipe_page(false)
-	for q in [[mine, 3], [moves, 3], [mine, 5], [mine, 10], [mine, 15], [base, 3], [base, 5], [base, 10]]:
+	var first := mine.filter(func(id): return Arts.node(main, id).kind == "a").slice(0, 1)      # 核心要先開這一招的變化
+	for q in [[mine, 3], [first, Arts.SPLIT], [mine, 3], [moves, 3], [mine, 5], [mine, 10], [mine, 15], [base, 3], [base, 5], [base, 10]]:
 		var moved := true
 		while moved:
 			moved = false

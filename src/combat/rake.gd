@@ -36,11 +36,11 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 		_go(p)
 		if h.has("after"):      # 兩波的溝同一時間炸開
 			k.after = h.after.merged({"T": o.out + h.after.T - h.again.T - p.out}, true)
-	if by.apex() & 1 == 1:      # 月牙極意：慢半拍再刨一次
+	if by.apex() & 1 == 1:      # 月影：慢半拍再刨一次
 		var q := h.duplicate()
 		for k in ["after", "again", "last", "knock", "stun", "hold"]:
 			q.erase(k)
-		q.dmg = h.dmg * 0.4
+		q.dmg = h.dmg * by.echo_k()
 		q.tall = h.tall * 0.8
 		_go(o.merged({"h": q, "t": -ArtFx.ECHO, "dim": true, "lanes": _lanes(by, q), "met": [], "up": [], "thin": []}, true))
 

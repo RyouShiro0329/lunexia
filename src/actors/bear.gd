@@ -63,6 +63,16 @@ func stagger() -> void:      # 被完美格擋：累積失衡
 		cd = 0.9
 		q.kick(1, Vector3(-3, 0, 2))
 
+func striking() -> bool:
+	return state in ["swipe", "slam", "spikes", "charge", "rain"]
+
+func topple(_secs: float) -> void:
+	poise = 0.0
+	if not stun_state():
+		set_state("stagger")
+		Sfx.at("roar", at(), 1.5, -2.0)
+		world.say(head_pos(), "失衡", "y")
+
 func _poise(v: float) -> void:
 	poise += v
 	if poise > 260.0 and not stun_state():
