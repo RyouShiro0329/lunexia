@@ -120,10 +120,10 @@ const ARTS := {
 			[0.08, "clone", {"n": 2, "gap": 0.16, "r": 7.0, "dmg": 32, "el": "dark", "x3": {"dmg": 42, "slow": 3.0}, "xx": {"n": 5, "gap": 0.1, "dmg": 24}}]]}]},
 	"k-wind": {"cd": 5.0, "mp": 12, "tag": "shade wind thrust", "t3": "貫穿更遠，並擊退", "seq": [
 		{"anim": "stab", "aim": "foe", "dur": 0.5, "a0": 0.12, "a1": 0.24, "dmg": 20, "reach": 2.2, "arc": 0.6, "lunge": 4.0, "glow": "wind", "ev": [
-			[0.14, "fire", {"proj": "air", "dmg": 48, "speed": 38.0, "size": 1.3, "wide": 0.35, "pierce": 9, "life": 0.19, "skull": 0.9, "el": "wind", "x3": {"life": 0.32, "knock": 7.0}}]]}]},
+			[0.14, "fire", {"proj": "air", "dmg": 42, "speed": 38.0, "size": 1.3, "wide": 0.35, "pierce": 9, "life": 0.19, "skull": 0.9, "el": "wind", "x3": {"life": 0.32, "knock": 7.0}}]]}]},
 	"k-dance": {"mp": 20, "tag": "shade", "t3": "延長到十二秒", "seq": [
 		{"pose": "focus", "dur": 0.7, "cancel": 0.5, "gloom": 0.55, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -4.0]], [0.36, "buff", {"k": "shade", "T": 8.0, "x3": {"T": 12.0}}], [0.36, "shock", {"r": 4.0, "el": "dark"}], [0.36, "sfx", ["iai_go", 0.9]],
-			[0.36, "clone", {"n": 6, "gap": 0.08, "r": 8.0, "dmg": 50, "el": "dark"}]]}]},
+			[0.36, "clone", {"n": 4, "gap": 0.1, "r": 8.0, "dmg": 40, "el": "dark"}]]}]},
 	"k-swap": {"cd": 8.0, "mp": 12, "tag": "shade wind", "t3": "換過去的瞬間把敵人打暈", "seq": [
 		{"pose": "dash", "aim": "foe", "dur": 0.16, "inv": [0.0, 0.4], "ev": [[0.06, "swap", {"r": 10.0, "dmg": 30, "el": "wind", "x3": {"stun": 2.0}}]]},
 		{"anim": "stab", "aim": "foe", "dur": 0.46, "a0": 0.08, "a1": 0.2, "dmg": 52, "back": 2.2, "reach": 2.3, "arc": 0.9, "lunge": 6.0, "heavy": true, "glow": "wind"}]},

@@ -399,6 +399,7 @@ func _bear(ws: Array) -> void:
 	var g := grow()
 	var p = main.player
 	var w = main.world
+	var rounds := maxi(1, int(OS.get_environment("N")))      # 一場看不出強弱，可以用 N=8 多打幾場
 	for m in ws:
 		for j in 3:
 			w.sandbox.god = false
@@ -410,6 +411,8 @@ func _bear(ws: Array) -> void:
 			g.of(m).lv = 40
 			g.pick(m)
 			g.choose(j)
+			var held: bool = Arts.page(m, j).any(func(k): return Arts.art(m, k).get("need", "") == "shield")
+			g.set_off("shield" if held else "")      # 要盾的職業就把盾帶上
 			var moved := true
 			while moved:
 				moved = false
@@ -420,37 +423,54 @@ func _bear(ws: Array) -> void:
 			for k in 4:
 				if k < Arts.moves(m, j).size() and Arts.node(m, Arts.moves(m, j)[k]).kind == "a" and g.fits(Arts.moves(m, j)[k]):
 					g.put(k, Arts.moves(m, j)[k])
-			main._go("bear")
-			var e = null
-			for x in w.enemies:
-				if x.kind == "bear":
-					e = x
-			ok(e != null, "%s 找不到巨熊" % m)
-			if e == null:
-				continue
-			var falls := 0
-			var n := 0
-			while n < 2700 and e.alive():
-				var to: Vector2 = e.pos - p.pos
-				p.input.cam_yaw = atan2(to.x, to.y)      # 面向巨熊往前走
-				p.input.move = Vector2(0, 1) if to.length() > (8.0 if m in ["bow", "staff"] else 2.6) else Vector2.ZERO
-				p.input.attack = n % 24 in [10, 11] if m != "bow" else n % 36 < 28
-				if n % 24 == 5:
-					p.press(g.slots()[n / 24 % 4])
-				elif p.ult >= p.core_cost() and n % 24 == 12:
-					p.press(g.core())
-				elif n % 24 == 17:
-					p.press_off()
-				elif n % 45 == 30 and e.warning():
-					p.input.roll = 0.28
-				tick()
-				n += 1
-				if not p.alive():
-					falls += 1
+			var wins := 0
+			var secs := 0.0
+			var left := 0.0
+			for r in rounds:
+				main._go("bear")
+				var e = null
+				for x in w.enemies:
+					if x.kind == "bear":
+						e = x
+				ok(e != null, "%s 找不到巨熊" % m)
+				if e == null:
 					break
-			p.input.attack = false
-			print("巨熊 %-10s %s：%s，%.0f 秒，巨熊剩 %.0f" % [m, g.title(), "輸了" if falls > 0 else ("打倒" if not e.alive() else "沒打倒"), n / 30.0, e.hp])
-			ok(e.hp < e.max_hp * 0.8, "%s 打不動巨熊" % g.title())
+				var n := 0
+				var tired := false      # 耐力見底就停手，回到一半再打
+				while n < 2700 and e.alive() and p.alive():
+					var to: Vector2 = e.pos - p.pos
+					tired = p.st < (50.0 if tired else 22.0)
+					p.input.cam_yaw = atan2(to.x, to.y)      # 面向巨熊往前走
+					p.input.move = Vector2(0, 1) if to.length() > (8.0 if m in ["bow", "staff"] else 2.6) else Vector2.ZERO
+					if tired:      # 退開喘氣
+						p.input.move = Vector2(0.4, -1.0) if to.length() < 7.0 else Vector2.ZERO
+					p.input.attack = n % 24 in [10, 11] if m != "bow" else n % 36 < 28
+					p.input.block = g.off() == "shield" and e.warning()      # 拿盾的看到預警就舉盾，其他人偶爾翻滾
+					var hot: Array = g.slots().filter(func(k): return k != "" and Arts.art(m, k).has("read"))
+					if p.input.block:
+						p.input.attack = false
+					elif p.buffs.has("read") and not hot.is_empty():      # 擋下之後發亮的那一招先按
+						p.input.attack = false
+						p.press(hot[0])
+					elif tired:
+						p.input.attack = false
+					elif n % 24 == 5:
+						p.press(g.slots()[n / 24 % 4])
+					elif p.ult >= p.core_cost() and n % 24 == 12:
+						p.press(g.core())
+					elif n % 24 == 17:
+						p.press_off()
+					elif n % 45 == 30 and e.warning():
+						p.input.roll = 0.28
+					tick()
+					n += 1
+				p.input.attack = false
+				p.input.block = false
+				wins += int(not e.alive())
+				secs += n / 30.0 / rounds
+				left += e.hp / rounds
+			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f" % [m, g.title(), rounds, wins, secs, left])
+			ok(left < 1200.0, "%s 打不動巨熊" % g.title())
 
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
