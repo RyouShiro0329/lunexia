@@ -56,6 +56,8 @@ static func run(p: Hero, what: String, a) -> void:
 			leap(p, o)
 		"slash":
 			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
+		"reap":      # 原地的大範圍斬擊
+			w.fxs.reaps.add(p, p.ctx, p.widen(o))
 		"sweep":     # 全身橫掃的大圈刀光
 			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
 		"claw":      # 抓在半空的大爪痕
@@ -84,6 +86,9 @@ static func run(p: Hero, what: String, a) -> void:
 				var q: Vector2 = p.pos + out * randf_range(1.0, 3.5)
 				var v := out * randf_range(4.0, 9.0)
 				w.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + 0.15, q.y), Vector3(v.x, randf_range(1.0, 4.0), v.y), randf_range(0.05, 0.12), randf_range(0.5, 1.0), Fx.LEAF, -5.0, 1.2)
+		"gleam" when p.cur.get("coil", false):
+			w.fxs.star(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)), 1.5, ArtFx.EL[p.cur.glow][0])
+			p.snd("iai_go", 1.6, -8.0)
 		"gleam":
 			w.fx.gleam(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)) if p.cur.get("pose", "") == "charge" else p.hilt() if p.weapon_id() == "dao" else g + f3 * 0.6 + Vector3(0, 1.1, 0))
 		"mark":

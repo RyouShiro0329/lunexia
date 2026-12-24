@@ -509,6 +509,7 @@ func _cases() -> void:
 	_case_things()
 	_case_basics()
 	_case_moon()
+	_case_half()
 	_case_traps()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
@@ -858,10 +859,10 @@ func _case_traps() -> void:
 	e.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 3.0)
 	e.y = Forest.height(e.pos.x, e.pos.y)
 	p.ctx = {"pw": 0.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
-	f.wave(p, p.ctx, Vector3(e.pos.x, e.y + 0.9, e.pos.y + 1.5), Vector2(0, -1), {"dmg": 1.0, "size": 3.0, "v": 6.0, "life": 2.0, "orb": true, "shove": 8.0, "gap": 0.3, "el": "moon"})
+	f.wave(p, p.ctx, Vector3(e.pos.x, e.y + 0.9, e.pos.y + 1.5), Vector2(0, -1), {"dmg": 1.0, "size": 3.0, "v": 6.0, "life": 2.0, "wheel": true, "shove": 8.0, "gap": 0.3, "el": "moon"})
 	for k in 60:
 		f.step(1.0 / 30.0)
-	ok(not Village.inside(e.pos, e.radius), "滿月把野豬推進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
+	ok(not Village.inside(e.pos, e.radius), "月輪把野豬推進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
 	# 站在門口裡面的野豬走得出來，也不會被打退進去
 	e.home = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 12.0)
 	e.pos.y = Village.wall_z(e.pos.x) + 0.2
@@ -874,13 +875,13 @@ func _case_traps() -> void:
 	ok(not Village.inside(e.pos, e.radius), "野豬被打退進村莊：%s" % e.pos)
 	# 變慢的敵人一樣推得動
 	var push := func(slow: bool) -> float:
-		only("m-half", 10, {}, 1)
+		only("g-wheel", 10, {}, 0)
 		f.clear()
 		var q = foe("boar", 3.0)
 		q.max_hp = 9999.0
 		q.hp = 9999.0
 		var at: Vector2 = q.pos
-		cast("m-half")
+		cast("g-wheel")
 		for k in 80:
 			if slow:
 				w.ails.afflict(q, {"slow": 2.0}, Vector2.ZERO)
@@ -888,7 +889,7 @@ func _case_traps() -> void:
 		return q.pos.distance_to(at)
 	var d0: float = push.call(false)
 	var d1: float = push.call(true)
-	ok(d1 > d0 * 0.7, "滿月推普通的 %.1f 公尺、變慢的 %.1f 公尺" % [d0, d1])
+	ok(d0 > 2.0 and d1 > d0 * 0.7, "巨輪推普通的 %.1f 公尺、變慢的 %.1f 公尺" % [d0, d1])
 	# 長鋒對月影、月環、借月放出去的月牙都有效；駐月停得更遠
 	var fly := func(id: String, lv: int, on: Dictionary, alt: int, n: int, which: Callable) -> Dictionary:
 		only(id, lv, on, alt)
@@ -964,6 +965,92 @@ func _case_traps() -> void:
 	f.clear()
 	p.moons.clear()
 
+## 弦月：原地蓄力、往前掃開一大片，不會有東西飛出去。範圍、先後、等級變化、二選一、被動都要跟說明一樣
+func _case_half() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 敵人擺在 [正面往右幾度, 幾公尺]，放一次，回傳每隻第幾格第一次被打、總共被打幾次、少多少血
+	var run := func(lv: int, on: Dictionary, alt: int, at: Array) -> Array:
+		only("m-half", lv, on, alt)
+		f.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		var from: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy("boar", from + face.rotated(deg_to_rad(q[0])) * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			l.append({"e": e, "at": e.pos, "last": e.hp, "first": -1, "n": 0, "sum": 0.0, "each": []})
+		cast("m-half")
+		var held := false
+		for k in 90:
+			for o in l:
+				o.e.push = Vector2.ZERO      # 釘在原地，只看範圍
+				o.e.pos = o.at
+				o.e.yaw = atan2(-face.x, -face.y)
+			p.dir = face      # 只看範圍，不讓他轉去瞄準最近的那一隻
+			p.ctx["crit"] = 0.0      # 不看運氣
+			tick()
+			ok(f._l.wave.is_empty(), "弦月第 %d 級放出會飛的劍氣" % lv)
+			for o in l:
+				if o.e.hp < o.last:
+					o.n += 1
+					o.each.append(o.last - o.e.hp)
+					o.sum += o.last - o.e.hp
+					o.first = k if o.first < 0 else o.first
+					o.last = o.e.hp
+			held = held or w._hold > 0.0
+			ok(not held or l.any(func(o): return o.n > 0), "弦月第 %d 級還沒打到人畫面就先頓住" % lv)
+		ok(p.pos.distance_to(from) < 0.4, "弦月是原地的招式，卻移動了 %.2f 公尺" % p.pos.distance_to(from))
+		return l
+	var cut := func(l: Array) -> Array: return l.map(func(o): return o.n)
+	# 前方一百八十度整片都打得到，貼身的也打得到；背後、太遠的打不到；從右邊開始一個接一個
+	var l1: Array = run.call(1, {}, -1, [[80, 4.0], [40, 4.5], [0, 4.5], [-40, 4.5], [-80, 4.0], [0, 1.2], [180, 3.0], [0, 6.8]])
+	ok(cut.call(l1) == [1, 1, 1, 1, 1, 1, 0, 0], "弦月第 1 級各打中幾次：%s" % [cut.call(l1)])
+	ok(l1[0].first < l1[2].first and l1[2].first < l1[4].first, "弦月沒有從右掃到左：%s" % [l1.map(func(o): return o.first)])
+	ok(cut.call(run.call(5, {}, -1, [[0, 6.8], [180, 3.0]])) == [1, 0], "弦月第 5 級的範圍沒有變大")
+	var l3: Array = run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 3.0]])
+	ok(cut.call(l3) == [2, 2, 0] and l3[0].first < l3[1].first, "弦月第 10 級該反手再斬一次：%s" % [cut.call(l3)])
+	ok(cut.call(run.call(15, {}, -1, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "弦月第 15 級該慢一拍再炸一次")
+	# 雙交打得到天上的（在 _case_moon）；滿月前後左右都打得到，而且只斬一次
+	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [2, 2, 0], "雙交該斬兩刀")
+	var lb: Array = run.call(10, {}, 1, [[90, 4.0], [0, 4.0], [-90, 4.0], [180, 4.0]])
+	ok(cut.call(lb) == [1, 1, 1, 1], "滿月該前後左右各打中一次：%s" % [cut.call(lb)])
+	ok(cut.call(run.call(15, {}, 1, [[0, 4.0], [180, 4.0]])) == [2, 2], "滿月第 15 級該整圈再炸一次")
+	# 長鋒範圍變大、穿月愈砍愈痛、極意多一道四成的影子、聚魔打中一個回 1 點
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 6.3]])) == [1] and cut.call(run.call(1, {}, -1, [[0, 6.3]])) == [0], "長鋒沒有把弦月的範圍變大")
+	var row := [[60, 4.0], [20, 4.0], [-20, 4.0], [-60, 4.0]]
+	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.sum)
+	ok(lt[1] > lt[0] and lt[2] > lt[1] and lt[3] > lt[2], "穿月：每砍過一個要更痛，實際 %s" % [lt])
+	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [2], "月牙極意：弦月該多一道影子")
+	only("m-half", 1, {"m-apex": 1})      # 重擊會讓對方露出破綻、第二下更痛，所以用輕的比倍率
+	var es = foe("boar", 3.0)
+	es.max_hp = 99999.0
+	es.hp = 99999.0
+	f.clear()
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-half", "soak": 0.0, "crit": 0.0, "hid": false}
+	ArtEvents.run(p, "reap", {"dmg": 1000.0, "r": 5.0, "w": 1.6, "T": 0.13, "el": "moon"})
+	var each := []
+	for k in 40:
+		var hp0: float = es.hp
+		f.step(1.0 / 30.0)
+		if es.hp < hp0:
+			each.append(hp0 - es.hp)
+	ok(each.size() == 2 and absf(each[1] / each[0] - 0.4) < 0.08, "月牙極意：影子該是四成傷害，實際 %s" % [each])
+	for q in [[{}, 0.0], [{"m-flow": 5}, 1.0], [{"m-flow": 5, "m-apex": 1}, 1.0]]:
+		only("m-half", 1, q[0])
+		f.clear()
+		foe("boar", 3.0).hp = 9999.0
+		p.mp = 50.0
+		ArtEvents.run(p, "reap", {"dmg": 1.0, "r": 5.0, "w": 1.6, "T": 0.13, "el": "moon"})
+		for k in 40:
+			f.step(1.0 / 30.0)
+		ok(is_equal_approx(p.mp, 50.0 + q[1]), "弦月打中一個（%s）回了 %.1f 點魔力，該是 %.0f 點" % [q[0], p.mp - 50.0, q[1]])
+
 ## 新版魔劍士：每個被動、極意、二選一說的都要真的發生
 func _case_moon() -> void:
 	var p = main.player
@@ -1033,21 +1120,7 @@ func _case_moon() -> void:
 			e.pos = p.pos + p.dir * 6.0 if i < 14 else e.pos
 			tick()
 		ok((e.hp < h0) == q[1], "弦月%s打天上的蝙蝠：少了 %.0f" % ["（雙交）" if q[1] else "", h0 - e.hp])
-	# 滿月推著走、一直割；駐月往中間拖
-	only("m-half", 10, {}, 1)
-	f.clear()
-	var e1 = foe("boar", 3.0)
-	e1.max_hp = 9999.0
-	e1.hp = 9999.0
-	var at: Vector2 = e1.pos
-	var hits := 0
-	var last: float = e1.hp
-	cast("m-half")
-	for i in 90:
-		tick()
-		hits += int(e1.hp < last)
-		last = e1.hp
-	ok(e1.pos.distance_to(at) > 5.0 and hits >= 5, "滿月：推了 %.1f 公尺、割了 %d 下" % [e1.pos.distance_to(at), hits])
+	# 駐月往中間拖
 	only("g-wheel", 10, {}, 1)
 	f.clear()
 	foe("boar", 3.0)      # 正前方的靶子，讓月輪往前飛；看的是旁邊那一隻
@@ -1061,14 +1134,14 @@ func _case_moon() -> void:
 	tick(70)
 	ok(e2.pos.distance_to(mid) < gap0 - 2.5 and e2.hp < e2.max_hp, "駐月：離中間從 %.1f 變成 %.1f 公尺" % [gap0, e2.pos.distance_to(mid)])
 	# 頭目推不動
-	only("m-half", 10, {}, 1)
+	only("g-wheel", 10, {}, 0)
 	f.clear()
 	var boss = foe("bear", 4.0)
-	at = boss.pos
+	var at: Vector2 = boss.pos
 	w.auto = false
-	cast("m-half")
+	cast("g-wheel")
 	tick(60)
-	ok(boss.pos.distance_to(at) < 3.0, "滿月把巨熊推走 %.1f 公尺" % boss.pos.distance_to(at))
+	ok(boss.pos.distance_to(at) < 3.0, "巨輪把巨熊推走 %.1f 公尺" % boss.pos.distance_to(at))
 	# 附刃：第 10 級每一刀都放，第 15 級最後一刀放大月牙
 	for q in [[1, 1], [10, 3]]:
 		only("m-edge", q[0], {})
@@ -1524,6 +1597,7 @@ func _film(id: String, lv: int) -> void:
 	if env.call("APEX", "") != "":
 		apex()
 	main.world.go(env.call("FOE", "dummy"))
+	main._set_zone(env.call("FOE", "dummy") == "bear")
 	for e in main.world.enemies:
 		e.pos.y -= float(env.call("NEAR", "1.7"))
 		e.home = e.pos

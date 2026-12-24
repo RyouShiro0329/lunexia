@@ -347,14 +347,17 @@ func impact(info: Dictionary) -> void:
 		return
 	flash = 1.0
 	if not info.get("remote", false):      # 連線時別人打中的：看得到火花與血，自己的畫面不頓也不晃
-		world.hitstop(0.12 if heavy else 0.06)
+		world.hitstop(info.get("stop", 0.12 if heavy else 0.06))
 		world.add_shake(0.35 if heavy else 0.16)
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
 	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
 	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
-	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false), info.get("el", ""))
+	if info.has("gash"):      # 被大範圍斬擊掃過，畫切口就好，星芒會蓋住出招的人
+		world.fxs.gash(at() + Vector3(0, height * 0.55, 0), info.gash, radius + 0.75, ArtFx.EL[info.el][0] if ArtFx.EL.has(info.get("el", "")) else Color.WHITE)
+	else:
+		world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false), info.get("el", ""))
 	if not info.get("blunt", false):
 		world.fx.blood(c, 12 if heavy else 7, d)
 	if randf() < (0.8 if heavy else 0.35):

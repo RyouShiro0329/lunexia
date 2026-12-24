@@ -20,14 +20,15 @@ class_name Arts
 ##   left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
 ##   guard 架式（counter 反擊、wall 擋、soak 吸收、spear 架槍）、hit_to 被打中跳到第幾個、miss_to 沒事發生跳到第幾個、calm 沒被打到也不算露出破綻、end 做完就結束、
 ##   release 再按一次提早放、walk 可以走多快、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
-##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢]（除了快慢都是加減多少）、
+##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢, 左右, 畫面歪幾度, 往後拉開的快慢]（後三個可以不寫；除了快慢都是加減多少）、
 ##   only 有條件才做的動作（有 hit_to、miss_to 的招式不能用，編號會跑掉）。條件：2、3、4 是強化到第幾段（第 5、10、15 級）、"x" 是學了進階、"-x" 是還沒學、
 ##   "a"、"b" 是二選一選了哪個、"-a"、"-b" 是沒選那個，寫成陣列就是全部都要成立
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
-## 姿勢 charge：of 照哪個揮砍的起手蓄力、still 出手前完全靜止幾秒。畫面用的事件：sweep 全身橫掃的刀光、gather 光往劍身收、flash 白閃與暗幕、
+## 姿勢 charge：of 照哪個揮砍的起手蓄力、still 出手前完全靜止幾秒、coil 四周的光一圈一圈往劍上收。畫面用的事件：sweep 全身橫掃的刀光、gather 光往劍身收、flash 白閃與暗幕、
 ##   scar 地上的切口或爪痕、gust 風壓掃過草地、claw 抓在半空的爪痕、bloom 一圈月牙往外綻開（以上都只是畫面）；shade 影子留在原地，慢一拍炸開，會傷人
+## 原地的大範圍斬擊 reap：欄位見 src/combat/reap.gd。揮砍的動作不寫 dmg 就只有姿勢，傷害由事件算
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、back 飛到盡頭折返、pierce 能不能貫穿、
-##   high 打得到天上、gap 隔幾秒再割一次、shove 推著敵人走、pull 往中間拉、stay 飛到盡頭停下來轉幾秒、orb 滿月、wheel 月輪、coil 回來之後貼身轉幾秒
+##   high 打得到天上、gap 隔幾秒再割一次、shove 推著敵人走、pull 往中間拉、stay 飛到盡頭停下來轉幾秒、wheel 月輪、coil 回來之後貼身轉幾秒
 ## 命中欄位：dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
 ##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
@@ -40,7 +41,7 @@ class_name Arts
 ##   kill 擊殺回復耐力（點）、hp 擊殺回復生命（點）、thorn 擋下時反傷（點）、
 ##   affinity 普通的箭輪流帶上火、風、冰而且傷害增加、brawl 法杖的輕擊改成拿杖打人（有就算）、
 ##   critd 會心傷害再加、farat 與 nearat 把「八公尺外」「貼身」放寬幾公尺、chill 命中時變慢的機率、rise 被打倒後爬起來加快、last 生命低於三成時受傷減少、
-##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
+##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大（原地的大範圍斬擊是範圍變大）、wide 原地的大範圍斬擊範圍變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
 ##   halo 擋得漂亮時回復魔力（點）、halocut 之後三秒受傷減少、haloburst 同時爆出一圈月光（有就算）、
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多幾輪）
 
@@ -115,7 +116,7 @@ const BUFF := {
 const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice"}
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice"}
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water"}
 

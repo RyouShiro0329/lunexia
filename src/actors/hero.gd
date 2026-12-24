@@ -843,6 +843,9 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
 		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "el": h.get("el", h.get("glow", ""))}
+	for k in ["stop", "gash"]:
+		if h.has(k):
+			info[k] = h[k]
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
 	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift"]:
 		if h.get(k, 0.0) != 0.0:
@@ -889,6 +892,8 @@ func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> in
 	return n
 
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
+	if art != "" and not cur.has("dmg"):      # 這個動作只有姿勢，傷害由事件算
+		return
 	for e in world.enemies:
 		if not e.alive() or _hitset.has(e) or absf(e.y + e.hover - y) > 1.9 + e.height * 0.5:
 			continue
@@ -1093,6 +1098,10 @@ func hone(o: Dictionary, c: Dictionary = ctx) -> Dictionary:
 	if o.has("stay"):      # 飛到定點停下來的：飛得更遠，停的時間不變
 		q.stay = [o.stay[0] * far, o.stay[1]]
 	return q
+
+## 原地的大範圍斬擊不會飛，所以照範圍放大
+func widen(o: Dictionary) -> Dictionary:
+	return o if remote else o.merged({"r": o.r * (1.0 + (perk("wide") + perk("wsize")) / 100.0)}, true)
 
 ## HeroAnim 遇到 art 狀態時來問姿勢
 func art_pose(b: Body, g: Pose, sty: String, vf: float, vs: float, time: float, dt: float) -> Dictionary:

@@ -9,7 +9,7 @@ var drag_t := 9.0
 var fov := 50.0
 var _target := Vector3.ZERO
 var _d := 5.6
-var _cine := [1.18, 0.0, 0.0, 0.0, 0.0, 0.0]      ## 大招運鏡：[注視高度, 仰角偏移, 距離偏移, 視角偏移, 左右偏移, 環繞角度]
+var _cine := [1.18, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]      ## 大招運鏡：[注視高度, 仰角偏移, 距離偏移, 視角偏移, 左右偏移, 環繞角度, 畫面歪幾度]
 var _foe = null                  ## 鏡頭正在照顧的敵人
 
 func drag(d: Vector2) -> void:
@@ -56,6 +56,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 	# 次元斬運鏡：蓄力時推近壓低，斬擊時拉開看全場，收刀時貼近主角，碎裂後再拉開
 	var to := [1.18, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var rate := 3.0
+	var pull := 3.0                 # 往後拉開的快慢
 	if p.state == "iai":
 		var face := atan2(p.dir.x, p.dir.y)
 		if p.iai_p == 0:
@@ -75,10 +76,11 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 		drag_t = 0.0
 	elif not p.cine().is_empty():      # 大招：蓄力時壓低推近，砍出去的瞬間往後拉開
 		var c := p.cine()
-		to = [c[0], c[1], c[2], c[3], 0.0, 0.0]
+		to = [c[0], c[1], c[2], c[3], c[5] if c.size() > 5 else 0.0, 0.0, c[6] if c.size() > 6 else 0.0]
 		rate = c[4]
-	for i in 6:
-		_cine[i] = lerpf(_cine[i], to[i], 1.0 if snap else 1.0 - exp(-rate * dt))
+		pull = c[7] if c.size() > 7 else 3.0
+	for i in 7:
+		_cine[i] = lerpf(_cine[i], to[i] if i < to.size() else 0.0, 1.0 if snap else 1.0 - exp(-rate * dt))
 	var pit: float = pitch + _cine[1]
 	var yw: float = yaw + _cine[5]
 	var g := p.ground()
@@ -98,13 +100,13 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 				break
 			s += 0.22
 		far = maxf(0.9, minf(want, s - 0.1))
-	_d = far if snap or far < _d - 0.02 and far < 2.0 and g.x > Cave.X0 else lerpf(_d, far, 1.0 - exp(-(14.0 if far < _d or p.state == "iai" else 3.0) * dt))
+	_d = far if snap or far < _d - 0.02 and far < 2.0 and g.x > Cave.X0 else lerpf(_d, far, 1.0 - exp(-(14.0 if far < _d or p.state == "iai" else pull) * dt))
 	var cp := _target + dir * _d
 	if g.x <= Cave.X0:
 		cp.y = maxf(cp.y, Forest.height(cp.x, cp.z) + 0.4)
 	var sh := shake * shake * 0.85
 	cam.position = cp + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), randf_range(-sh, sh))
 	cam.look_at(_target + Vector3(0, 0.12, 0) + Vector3(-cos(yw), 0, sin(yw)) * _cine[4])
-	cam.rotation.z += randf_range(-1.0, 1.0) * sh * 0.05
+	cam.rotation.z += randf_range(-1.0, 1.0) * sh * 0.05 + deg_to_rad(_cine[6])
 	cam.fov = fov - 4.0 * p.world.punch + _cine[3]
 	p.input.cam_yaw = yaw

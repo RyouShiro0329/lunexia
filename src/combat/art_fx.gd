@@ -25,6 +25,7 @@ const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      
 
 var world
 var gm := GlowMesh.new()
+var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var gloom := 0.0
 var _dark := MeshInstance3D.new()
 var _dark_m := ShaderMaterial.new()
@@ -55,6 +56,7 @@ func _init(w) -> void:
 func clear() -> void:
 	for k in KINDS:
 		_l[k].clear()
+	reaps.l.clear()
 	_draw_packs()
 	for r in _rocks:
 		r.n.visible = false
@@ -95,7 +97,7 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 	return l
 
 # ---------- 放出來 ----------
-## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；back 折返；wheel 平轉的輪、orb 滿月；
+## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；back 折返；wheel 平轉的輪；
 ## stay [飛幾秒, 停幾秒] 停在定點轉；gap 每隔幾秒可以再割同一個敵人；pull 往中間拖、shove 往前推（公尺／秒）；
 ## boom 盡頭炸開（pop 是打到就炸）；coil 折返回來之後在身邊再轉一圈
 func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
@@ -201,14 +203,14 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 	var l: Array = []
 	var v: float = h.get("v", 17.0)
 	for c in h.get("arc", []):
-		var n := 14
+		var n := maxi(14, ceili(c[1] * 11.0))      # 繞得愈多切得愈細，整圈才是圓的
 		var a := Vector3.ZERO
 		for i in n + 1:
 			var x := lerpf(-1.0, 1.0, float(i) / n)
 			var q: Vector2 = p + d.rotated(x * c[1] + 0.06) * (c[0] + randf_range(-0.04, 0.04))
 			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if i > 0 and absf(b.y - a.y) < 0.6:
-				l.append([a, b, c[2] * pow(maxf(0.03, 1.0 - x * x), 0.7), maxf(0.0, c[0] - 3.0) / v + absf(x) * 0.04])
+				l.append([a, b, c[2] * (1.0 if c[1] > 3.0 else pow(maxf(0.03, 1.0 - x * x), 0.7)), maxf(0.0, c[0] - 3.0) / v + absf(x) * 0.04])
 			a = b
 	var lanes: int = h.get("n", 0)
 	for i in lanes:
@@ -285,6 +287,17 @@ func _charges() -> void:
 		var x: Transform3D = p.blade()
 		var a := x * Vector3(0, 0, 0.12)
 		var b := x * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5) + 0.15 + 0.35 * u)
+		if p.cur.get("coil", false):      # 四周的光一圈一圈往劍上收，愈收愈快
+			for k in 3:
+				var x1 := fposmod(p.t * (1.2 + 1.6 * u) + k / 3.0, 1.0)
+				var c: Vector3 = (p.ground() + Vector3(0, 0.75, 0)).lerp(b, x1 * x1 * 0.6)
+				var an: float = -p.t * 6.0 + k * 2.1
+				var f := Vector3(cos(an), 0.25, sin(an))
+				var s := Vector3(-sin(an), 0.0, cos(an))
+				var r := lerpf(2.8, 0.35, pow(x1, 0.7))
+				var a1 := sin(PI * x1) * (0.35 + 0.65 * u)
+				gm.arc(c, f, s, r, 0.075, 1.1, col[0], 0.9 * a1, 10)
+				gm.arc(c, f, s, r, 0.030, 1.1, Color.WHITE, 1.3 * a1, 10)
 		var near := gm.cam.z * 0.14      # 往鏡頭靠一點，才不會埋在劍身裡
 		var side := gm.face(b - a) * signf(gm.face(b - a).y + 0.001)
 		for k in 9:      # 沿著劍身燒起來的光
@@ -335,6 +348,20 @@ func cuts(c: Vector3, r: float, col: Color = EL.moon[1], n: int = 7) -> void:
 		var p := c + Vector3(randf_range(-0.5, 0.5) * r, randf_range(0.4, 1.5), randf_range(-0.5, 0.5) * r)
 		var s := Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)).normalized() * randf_range(0.8, 1.7)
 		_mark({"k": "line", "t": -0.012 * i, "T": 0.22, "a": p - s, "b": p + s, "w": 0.08, "col": col})
+
+## 被大範圍斬擊掃過：身上一道順著劍走的長切口
+func gash(p: Vector3, d: Vector3, r: float, col: Color) -> void:
+	var s := d.normalized() * r
+	_mark({"k": "line", "t": 0.0, "T": 0.30, "a": p - s, "b": p + s, "w": 0.13, "col": col})
+	for i in 7:
+		world.fx.add(p + s * randf_range(-0.5, 0.5), d * randf_range(3.0, 9.0) + Vector3(randf_range(-1, 1), randf_range(0.5, 3.0), randf_range(-1, 1)), randf_range(0.04, 0.09), randf_range(0.2, 0.45), col.lightened(randf() * 0.6), -6.0, 1.0, 0.0, false)
+
+## 蓄滿了：劍尖亮起一道十字光
+func star(p: Vector3, r: float, col: Color) -> void:
+	_mark({"k": "star", "t": 0.0, "T": 0.34, "p": p + gm.cam.z * 0.3, "r": r, "col": col})
+	for i in 10:
+		var a := randf() * TAU
+		world.fx.add(p, (gm.cam.x * cos(a) + gm.cam.y * sin(a)) * randf_range(1.5, 4.5), randf_range(0.04, 0.08), randf_range(0.2, 0.4), col.lightened(randf() * 0.7), -2.0, 2.0, 0.0, false)
 
 func glint(p: Vector3, r: float, col: Color = EL.moon[0]) -> void:
 	var s := Vector3(randf_range(-1, 1), randf_range(-0.7, 0.7), randf_range(-1, 1)).normalized() * r
@@ -407,6 +434,7 @@ func step(dt: float) -> void:
 			world.light_actor([r.mats[0]], Vector2(r.n.position.x, r.n.position.z))
 			if r.t > 12.0:
 				_free_rock(r)
+	reaps.step(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)
@@ -466,8 +494,6 @@ func _waves(dt: float) -> void:
 			o.d = -o.d
 		if o.t > life or o.turned and Vector2(o.p.x, o.p.z).distance_to(o.by.pos) < 0.8:
 			if h.has("boom") and not o.turned:
-				if h.has("orb"):
-					bloom(o.p, h.boom.r, el(h), 10)
 				boom(o.by, o.c, o.p, h.boom)
 			if h.has("coil") and o.turned:
 				orbit(o.by, o.c, h.coil)
@@ -505,7 +531,7 @@ func _waves(dt: float) -> void:
 			var light: bool = not e.boss and not e.ghost      # 頭目推不動；別人房間裡的由房主推
 			if h.has("pull") and light and q.length() < h.size + 3.0 and q.length() > 0.5:
 				_drag(e, e.pos - q.normalized() * h.pull * dt)
-			if not ((wheel or h.has("orb")) and q.length() < h.size + e.radius or absf(q.dot(d)) < 0.6 + e.radius and absf(q.dot(side)) < hw + e.radius):
+			if not (wheel and q.length() < h.size + e.radius or absf(q.dot(d)) < 0.6 + e.radius and absf(q.dot(side)) < hw + e.radius):
 				continue
 			if h.has("shove") and light and not o.turned:
 				_drag(e, e.pos + d * h.shove * dt)
@@ -529,8 +555,6 @@ func _waves(dt: float) -> void:
 			a *= 0.8
 		if wheel:
 			_wheel(o, h, a, col, dt)
-		elif h.has("orb"):
-			_fullmoon(o, h, a, col, dt)
 		elif h.get("tide", false):
 			_tide(o, h, a, col)
 		else:
@@ -640,43 +664,6 @@ func _wheel(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> vo
 	if o.get("puff", 0.0) <= o.t:      # 所到之處草往外倒
 		o.puff = o.t + 0.22
 		gust(Vector2(o.p.x, o.p.z), o.d, 0.55 + 0.08 * r)
-
-## 滿月：立在前方的一整輪月亮，邊緣三片月刃繞著轉，貼著地推過去
-func _fullmoon(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> void:
-	var f := Vector3(o.d.x, 0, o.d.y)
-	var r: float = h.size * (0.35 + 0.65 * smoothstep(0.0, 0.30, o.t))
-	var g := Forest.ground(o.p.x, o.p.z)
-	var c := g + Vector3(0, r * 0.98, 0)
-	var x := gm.cam.x
-	var y := gm.cam.y
-	var white: Color = col[1] if o.has("dim") else Color.WHITE
-	for k in 4:      # 外緣的利刃繞著月亮轉，尖端往外翹
-		var an: float = -o.t * 10.0 + k * TAU / 4.0
-		var out := x * cos(an) + y * sin(an)
-		var s := gm.cam.z.cross(out)
-		var q := c + f * 0.2 + out * r * 1.02 + s * r * 0.28
-		gm.blade(q, out, s, gm.cam.z, r * 0.86, r * 0.62, 0.08, 0.95, col[0].darkened(0.16), col[0], 0.75 * a, 10)
-		gm.blade(q, out, s, gm.cam.z, r * 0.86, r * 0.40, 0.05, 0.95, col[0], white, 1.2 * a, 10)
-	gm.rounds(c, x, y, r, col[0].lerp(col[1], 0.45), 0.66 * a, 18)
-	for q in [[-0.34, 0.30, 0.15], [-0.10, -0.12, 0.20], [-0.52, -0.16, 0.10], [0.10, 0.46, 0.09]]:      # 月面的坑，跟著慢慢滾
-		var an: float = -o.t * 0.9
-		var u: float = q[0] * cos(an) - q[1] * sin(an)
-		var v: float = q[0] * sin(an) + q[1] * cos(an)
-		gm.rounds(c - f * 0.05 + (x * u + y * v) * r, x, y, r * q[2], col[0].lerp(col[1], 0.12), 0.5 * a, 8)
-	var lit := (x * 0.75 + y * 0.66).normalized()      # 亮面在右上，邊緣厚厚一圈，看得出是球
-	gm.blade(c - f * 0.10 + lit * r * 0.745, lit, gm.cam.z.cross(lit), gm.cam.z, r, r * 0.62, 0.05, 1.35, col[1], white, 1.15 * a, 16)
-	gm.ring(c - f * 0.1, x, y, r * 1.0, r * 0.05, white, 1.1 * a, 28)
-	var side := Vector3(-f.z, 0, f.x)
-	for k in 3:      # 地上被照亮、被壓出來的一道
-		gm.flat(g + side * r * (0.8 - 0.35 * k) + Vector3(0, 0.05, 0), g - side * r * (0.8 - 0.35 * k) - f * 0.5 * k + Vector3(0, 0.05, 0), 0.10, col[1], 0.5 * a)
-	for k in 2:
-		if randf() < dt * 40.0:
-			var q := g + side * randf_range(-1.0, 1.0) * r
-			world.fx.dust(q.x, q.z, 1, 0.5)
-			world.fx.add(q + Vector3(0, 0.15, 0), f * randf_range(2.0, 6.0) + Vector3(0, randf_range(1.5, 4.0), 0), randf_range(0.05, 0.12), randf_range(0.4, 0.8), Fx.LEAF if randf() < 0.5 else col[1], -6.0, 0.8)
-	if o.get("puff", 0.0) <= o.t and not o.has("dim"):
-		o.puff = o.t + 0.25
-		gust(Vector2(o.p.x, o.p.z), o.d, 0.8)
 
 ## 繞著身體轉的一片月刃：立著、微微往外倒，後面拖一道弧光。c 圓心、an 轉到哪、r 離多遠、s 刃多大
 func _sickle(c: Vector3, an: float, r: float, s: float, a: float, col: Array) -> void:
@@ -1571,6 +1558,12 @@ func _marks() -> void:
 			var w: float = o.w * (1.0 - u)
 			gm.spindle(a, b, w * 1.6, o.col, 1.0 - u * u)
 			gm.spindle(a, b, w * 0.7, Color.WHITE, 1.2 - u)
+		elif o.k == "star":      # 蓄滿的那一瞬間：劍尖一道十字光，橫的比直的長
+			var g: float = sin(PI * pow(u, 0.45))
+			for lay in [[1.0, o.col, 1.0], [0.62, Color.WHITE, 1.5]]:
+				for q in [[gm.cam.x, 1.0], [gm.cam.y, 0.62], [(gm.cam.x + gm.cam.y) * 0.7, 0.24], [(gm.cam.x - gm.cam.y) * 0.7, 0.24]]:
+					var s: Vector3 = q[0] * q[1] * o.r * g * lay[0]
+					gm.spindle(o.p - s, o.p + s, o.r * 0.075 * g * lay[0], lay[1], lay[2])
 		elif o.k == "beam":
 			var b: Vector3 = o.a.lerp(o.b, smoothstep(0.0, 0.14, u))
 			var w: float = o.w * (1.0 - u)
