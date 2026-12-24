@@ -10,6 +10,7 @@
 - 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
 - 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
+- 匯出測試頁：`SLOT=lunexia-v11 tools/build_web.sh`，紀錄和平常玩的版本分開（名稱可以換），結果在 `export/web/`。
 - 改了 `tools/web/` 的聲音後，重算 Android 版的聲音檔：`node tools/sfx/render_bank.js`（需要 playwright 與 ffmpeg）。
 
 ## 發布
