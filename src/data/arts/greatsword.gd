@@ -62,7 +62,7 @@ const ARTS := {
 		{"anim": "hv", "dur": 0.9, "a0": 0.18, "a1": 0.34, "dmg": 128, "reach": 3.0, "arc": 0.9, "lunge": 6.0, "heavy": true, "stun": 1.8, "counter": true, "inv": [0.0, 0.5]}]},
 	"g-step": {"cd": 6.0, "st": 18, "tag": "dash", "t3": "掃過整圈", "seq": [
 		{"pose": "dash", "aim": "foe", "dur": 0.2, "ev": [[0.0, "dash", {"d": 4.2, "T": 0.17, "to": "foe", "el": "steel"}]]},
-		{"anim": "dash", "dur": 0.78, "a0": 0.14, "a1": 0.3, "dmg": 70, "reach": 3.1, "arc": 1.7, "lunge": 7.0, "heavy": true, "x3": {"arc": 3.2, "reach": 3.4}, "ev": [[0.17, "slash", {"r": 2.9}]]}]},
+		{"anim": "dash", "dur": 0.78, "a0": 0.14, "a1": 0.3, "dmg": 98, "reach": 3.1, "arc": 1.7, "lunge": 7.0, "heavy": true, "x3": {"arc": 3.2, "reach": 3.4}, "ev": [[0.17, "slash", {"r": 2.9}]]}]},
 	# ---------- 傭兵 ----------
 	"g-quake": {"cd": 8.0, "st": 22, "tag": "smash", "t3": "暈眩更久，震波更大", "seq": [
 		{"anim": "hv", "dur": 1.1, "a0": 0.46, "a1": 0.62, "dmg": 88, "reach": 2.9, "arc": 1.9, "lunge": 4.5, "heavy": true, "stun": 1.8, "quake": true, "x3": {"stun": 3.0, "reach": 3.8, "arc": 3.2}, "ev": [
@@ -71,9 +71,9 @@ const ARTS := {
 		{"pose": "roar", "dur": 0.75, "cancel": 0.55, "armor": true, "ev": [[0.22, "sfx", ["roar", 1.5, -2.0]], [0.24, "buff", {"k": "cry", "T": 8.0, "x3": {"T": 12.0}}], [0.24, "shock", {"r": 4.0, "el": "fire"}], [0.36, "shock", {"r": 5.5, "el": "fire"}],
 			[0.24, "hit", {"r": 4.5, "dmg": 12, "blunt": true, "stun": 1.0, "knock": 8.0}], [0.24, "shake", {"k": 0.6}]]}]},
 	"g-whirl": {"tag": "spin smash", "t3": "會把敵人往裡面吸", "seq": [
-		{"pose": "whirl", "dur": 3.2, "walk": 4.4, "armor": true, "tick": [0.2, "hit", {"r": 3.2, "dmg": 28, "x3": {"knock": -4.0}}], "tick2": [0.24, "sfx", ["swing", 0.7]], "ev": [
-			[0.5, "wave", {"n": 4, "fan": 1.571, "dmg": 34, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"], [1.2, "wave", {"n": 4, "fan": 1.571, "dmg": 34, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"],
-			[1.9, "wave", {"n": 4, "fan": 1.571, "dmg": 34, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"], [2.6, "wave", {"n": 4, "fan": 1.571, "dmg": 34, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"]]}]},
+		{"pose": "whirl", "dur": 3.2, "walk": 4.4, "armor": true, "tick": [0.2, "hit", {"r": 3.2, "dmg": 26, "x3": {"knock": -4.0, "dmg": 19}}], "tick2": [0.24, "sfx", ["swing", 0.7]], "ev": [
+			[0.5, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"], [1.2, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"],
+			[1.9, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"], [2.6, "wave", {"n": 4, "fan": 1.571, "dmg": 24, "size": 1.8, "v": 14.0, "life": 0.6, "roll": 0.05, "el": "steel"}, "x"]]}]},
 	"g-leap": {"cd": 9.0, "st": 22, "tag": "air smash", "t3": "落地震波更大，敵人會暈", "seq": [
 		{"pose": "leap", "aim": "foe", "dur": 0.56, "inv": [0.0, 0.4], "ev": [[0.0, "leap", {"v": 8.4, "d": 8.0, "T": 0.5}], [0.0, "sfx", ["jump", 0.7]]]},
 		{"anim": "plunge", "dur": 0.85, "a0": 0.12, "a1": 0.3, "dmg": 56, "reach": 2.8, "arc": 3.2, "heavy": true, "onland": [["burst", {"r": 3.2, "dmg": 48, "knock": 5.0, "heavy": true, "x3": {"r": 4.4, "stun": 2.0}}]]}]},
@@ -100,7 +100,7 @@ const ARTS := {
 		{"pose": "half", "half": true, "aim": "foe", "dur": 0.6, "gloom": 0.5, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -6.0]], [0.5, "gleam"]]},
 		{"anim": "half", "half": true, "through": true, "dur": 1.0, "a0": 0.1, "a1": 0.42, "dmg": 260, "reach": 2.8, "arc": 0.6, "lunge": 28.0, "skull": 1.3, "heavy": true, "stun": 2.4, "crack": 5.0, "inv": [0.0, 0.6], "trail": true, "glow": "gold", "ev": [[0.05, "sfx", ["iai_go", 0.9]], [0.1, "shake", {"k": 0.7}]], "x3": {"lunge": 42.0}}]},
 	"g-crack": {"cd": 9.0, "st": 18, "tag": "smash", "t3": "範圍變大，一次破一群的甲", "seq": [
-		{"anim": "hv", "dur": 0.95, "a0": 0.36, "a1": 0.52, "dmg": 58, "blunt": true, "crack": 6.0, "stun": 1.0, "reach": 2.8, "arc": 0.9, "lunge": 4.5, "heavy": true, "x3": {"arc": 2.4, "crack": 9.0}, "ev": [[0.44, "glow", {"f": 2.0, "y": 0.6, "n": 16, "v": 4.0}]]}]},
+		{"anim": "hv", "dur": 0.95, "a0": 0.36, "a1": 0.52, "dmg": 84, "blunt": true, "crack": 6.0, "stun": 1.0, "reach": 2.8, "arc": 0.9, "lunge": 4.5, "heavy": true, "x3": {"arc": 2.4, "crack": 9.0}, "ev": [[0.44, "glow", {"f": 2.0, "y": 0.6, "n": 16, "v": 4.0}]]}]},
 	"g-stepon": {"cd": 9.0, "st": 20, "tag": "air", "t3": "落點附近的敵人一起暈", "seq": [
 		{"pose": "dash", "aim": "foe", "dur": 0.16, "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "foe", "stop": 0.5}]]},
 		{"pose": "leap", "dur": 0.46, "inv": [0.0, 0.5], "ev": [[0.0, "hit", {"r": 2.0, "arc": 1.0, "dmg": 26, "blunt": true, "stun": 1.6}], [0.0, "leap", {"v": 8.2, "d": 0.6, "T": 0.46, "to": "front"}]]},
@@ -127,7 +127,7 @@ const ARTS := {
 			[0.38, "wave", {"dmg": 48, "size": 1.8, "v": 11.0, "life": 0.85, "wheel": true, "back": true, "el": "moon", "x3": {"n": 2, "fan": 0.5}}], [0.38, "sfx", ["iai_go", 0.8, -6.0]]]}]},
 	"m-moon": {"mp": 30, "tag": "wave moon air", "t3": "劍氣更密，範圍更大", "seq": [
 		{"pose": "float", "dur": 0.75, "aim": "foe", "gloom": 0.62, "hover": 2.2, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge"]], [0.0, "moon", {"T": 3.6}]]},
-		{"pose": "float", "dur": 1.7, "gloom": 0.62, "hover": 2.4, "inv": [0.0, 2.0], "tick2": [0.17, "sfx", ["cut", 1.3, -6.0]], "ev": [[0.0, "rain", {"at": "self", "r": 9.0, "n": 16, "T": 1.6, "dmg": 26, "aim": 0.85, "what": "moon", "el": "moon", "x3": {"r": 12.0, "n": 22, "dmg": 28}}]]},
+		{"pose": "float", "dur": 1.7, "gloom": 0.62, "hover": 2.4, "inv": [0.0, 2.0], "tick2": [0.17, "sfx", ["cut", 1.3, -6.0]], "ev": [[0.0, "rain", {"at": "self", "r": 9.0, "n": 16, "T": 1.6, "dmg": 30, "aim": 0.85, "what": "moon", "el": "moon", "x3": {"r": 12.0, "n": 22, "dmg": 32}}]]},
 		{"anim": "plunge", "dur": 1.1, "a0": 0.12, "a1": 0.3, "dmg": 70, "reach": 3.0, "arc": 3.2, "heavy": true, "gloom": 0.4, "glow": "moon", "inv": [0.0, 0.9], "onland": [
-			["burst", {"r": 5.0, "dmg": 130, "stun": 2.4, "heavy": true, "el": "moon"}], ["wave", {"dmg": 48, "size": 2.0, "v": 14.0, "life": 0.6, "n": 6, "fan": 1.047, "roll": 0.1, "el": "moon"}], ["sfx", ["iai_break"]], ["shake", {"k": 1.1}]]}]},
+			["burst", {"r": 5.0, "dmg": 190, "stun": 2.4, "heavy": true, "el": "moon"}], ["wave", {"dmg": 48, "size": 2.0, "v": 14.0, "life": 0.6, "n": 6, "fan": 1.047, "roll": 0.1, "el": "moon"}], ["sfx", ["iai_break"]], ["shake", {"k": 1.1}]]}]},
 }

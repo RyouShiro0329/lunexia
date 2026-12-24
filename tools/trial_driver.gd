@@ -1,6 +1,7 @@
 extends Node
 ## 八種武器與招式的自動測試、截圖。用法：
 ##   godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves[:武器,武器]   每一招第 1 級與第 10 級（含進階）放給靶子
+##   --trial=solo[:武器]   同上，但場上只有一個靶子，比較打頭目時的傷害
 ##   --trial=cut[:武器]    每一招放到一半被打，要能復原
 ##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
 ##   --trial=fields        每個場地、每把武器亂按二十秒
@@ -25,6 +26,7 @@ func _ready() -> void:
 	var ws: Array = Array(rest.split(",")) if rest != "" else Arts.ORDER
 	match arg.get_slice(":", 0):
 		"moves": _moves(ws)
+		"solo": _moves(ws, true)
 		"cut": _cut(ws)
 		"rules": _rules()
 		"fields": _fields(ws)
@@ -98,7 +100,7 @@ func clean(what: String) -> void:
 	var p = main.player
 	ok(not p._half and not p._flip and p.held == null and p._dash.is_empty(), "%s：動作沒有復原（%s）" % [what, p.state])
 
-func _moves(ws: Array) -> void:
+func _moves(ws: Array, solo: bool = false) -> void:
 	var w = main.world
 	var p = main.player
 	for m in ws:
@@ -109,12 +111,18 @@ func _moves(ws: Array) -> void:
 				use(m, id, lv)
 				ok(grow().fits(id), "%s 帶不了：%s" % [id, grow().misfit(id)])
 				go()
+				if solo:
+					for e in w.enemies.slice(1):
+						e.root().queue_free()
+						w.enemies.erase(e)
 				tick(6)
 				var hp := 0.0
 				var hits := 0
 				var last := {}
+				var each := {}      # 每隻各吃了多少：最多的那隻就是單體傷害
 				for e in w.enemies:
 					last[e] = e.hp
+					each[e] = 0.0
 				var secs := -1.0
 				var began := false
 				var struck := 0
@@ -128,6 +136,7 @@ func _moves(ws: Array) -> void:
 					for e in w.enemies:
 						if e.hp < last[e]:
 							hp += last[e] - e.hp
+							each[e] = each.get(e, 0.0) + last[e] - e.hp
 							hits += 1
 						last[e] = e.hp
 					began = began or not idle()
@@ -139,7 +148,7 @@ func _moves(ws: Array) -> void:
 				ok(secs >= 0.0, "%s 第%d級：16 秒內沒有結束（%s、第 %d 個動作）" % [id, lv, p.state, p._i])
 				ok(hp > 0.0 or id in SOFT, "%s 第%d級：沒有打到" % [id, lv])
 				clean("%s 第%d級" % [id, lv])
-				line += "　│%d級 %5d 傷害 %2d 下 %.1f 秒" % [lv, hp, hits, secs]
+				line += "　│%d級 %5d 傷害 單體 %4d　%2d 下 %.1f 秒" % [lv, hp, each.values().max(), hits, secs]
 			print(line)
 		for o in ([""] if Weapons.DEFS[m].get("two_hand", false) else Arts.OFFS.keys()):      # 副手鍵
 			use(m, Arts.moves(m, -1)[0], 1)
@@ -459,14 +468,21 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 		main.world.go("dummy")
 		tick(6)
 		var p = main.player
-		p.press(id)
+		if id == "rift":      # 次元斬從放開那一刻開始拍
+			cast(id)
+		else:
+			p.press(id)
 		tick()
-		var total := 0.0
+		var total := 4.0 if id == "rift" else 0.0
 		for s in p.seq:
 			total += s.dur * (s.rep[1 if lv >= 10 else 0] if s.has("rep") else 1)
 		var n := 10
 		var sheet: Image
 		var gap := maxi(1, roundi(minf(total * 1.05, 5.0) * 30.0 / n))
+		var span := OS.get_environment("SPAN")      # 只看其中一段：SPAN=1.2:2.0（秒）
+		if ":" in span:
+			tick(roundi(float(span.get_slice(":", 0)) * 30.0))
+			gap = maxi(1, roundi((float(span.get_slice(":", 1)) - float(span.get_slice(":", 0))) * 30.0 / n))
 		for i in n:
 			tick(gap)
 			if p.cur.has("guard") and i >= 1:

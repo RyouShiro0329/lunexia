@@ -93,8 +93,8 @@ const ARTS := {
 	"f-one": {"tag": "fist", "t3": "拳風貫穿到二十公尺", "seq": [
 		{"pose": "focus", "aim": "foe", "dur": 0.8, "gloom": 0.7, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.2, "glow", {"n": 14, "v": 2.0}], [0.5, "glow", {"n": 22, "v": 3.0}]]},
 		{"pose": "wind", "of": "straight", "k": 0.95, "aim": "foe", "dur": 0.5, "gloom": 0.75, "inv": [0.0, 0.7], "ev": [[0.2, "gleam"], [0.0, "glow", {"n": 24, "v": 3.0}]]},
-		{"anim": "straight", "dur": 1.5, "a0": 0.05, "a1": 0.18, "dmg": 290, "blunt": true, "stun": 3.2, "knock": 16.0, "skull": 1.4, "reach": 2.6, "arc": 0.9, "lunge": 12.0, "heavy": true, "glow": "gold", "gloom": 0.7, "inv": [0.0, 1.2], "ev": [
-			[0.08, "beam", {"d": 13.0, "w": 1.6, "dmg": 160, "blunt": true, "knock": 12.0, "heavy": true, "el": "gold", "flash": 0.8, "x3": {"d": 20.0}}], [0.08, "sfx", ["iai_break", 0.7, 2.0]], [0.08, "sfx", ["crash", 0.6, 4.0]], [0.08, "shock", {"r": 5.0}], [0.08, "shake", {"k": 1.5}]]}]},
+		{"anim": "straight", "dur": 1.5, "a0": 0.05, "a1": 0.18, "dmg": 470, "blunt": true, "stun": 3.2, "knock": 16.0, "skull": 1.4, "reach": 2.6, "arc": 0.9, "lunge": 12.0, "heavy": true, "glow": "gold", "gloom": 0.7, "inv": [0.0, 1.2], "ev": [
+			[0.08, "beam", {"d": 13.0, "w": 1.6, "dmg": 230, "blunt": true, "knock": 12.0, "heavy": true, "el": "gold", "flash": 0.8, "x3": {"d": 20.0}}], [0.08, "sfx", ["iai_break", 0.7, 2.0]], [0.08, "sfx", ["crash", 0.6, 4.0]], [0.08, "shock", {"r": 5.0}], [0.08, "shake", {"k": 1.5}]]}]},
 	# ---------- 擒拿手 ----------
 	"f-throw": {"cd": 7.0, "st": 16, "tag": "grab", "t3": "砸出的震波更大", "seq": [
 		{"pose": "grab", "aim": "foe", "dur": 0.3, "inv": [0.1, 0.4], "ev": [[0.0, "dash", {"d": 3.5, "T": 0.14, "to": "foe", "stop": 0.5}], [0.18, "seize", {"r": 2.4}]]},
@@ -134,7 +134,7 @@ const ARTS := {
 	"f-ball": {"cd": 5.0, "mp": 14, "tag": "qi", "t3": "爆炸範圍更大，把敵人震退", "seq": [
 		{"anim": "palm", "aim": "foe", "dur": 0.52, "a0": 0.15, "a1": 0.24, "dmg": 10, "blunt": true, "reach": 1.8, "arc": 0.9, "lunge": 1.0, "xx": {"dur": 0.72}, "ev": [
 			[0.17, "fire", {"proj": "orb", "dmg": 30, "speed": 24.0, "size": 1.5, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 34, "blunt": true, "el": "gold"}, "x3": {"boom": {"r": 3.2, "dmg": 42, "blunt": true, "knock": 7.0, "el": "gold"}}}],
-			[0.32, "fire", {"proj": "orb", "dmg": 24, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 26, "blunt": true, "el": "gold"}}, "x"], [0.47, "fire", {"proj": "orb", "dmg": 24, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 26, "blunt": true, "el": "gold"}}, "x"]]}]},
+			[0.32, "fire", {"proj": "orb", "dmg": 16, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 18, "blunt": true, "el": "gold"}}, "x"], [0.47, "fire", {"proj": "orb", "dmg": 16, "speed": 24.0, "size": 1.3, "home": 2.0, "wide": 0.2, "blunt": true, "el": "gold", "boom": {"r": 2.0, "dmg": 18, "blunt": true, "el": "gold"}}, "x"]]}]},
 	"f-spin": {"cd": 8.0, "st": 12, "mp": 8, "tag": "qi kick spin", "t3": "多轉兩圈", "seq": [
 		{"anim": "spin", "dur": 0.3, "a0": 0.05, "a1": 0.26, "dmg": 26, "blunt": true, "reach": 2.3, "arc": 3.2, "lunge": 5.0, "knock": -3.0, "glow": "wind", "armor": true, "rep": [3, 5], "ev": [[0.05, "sfx", ["swing", 0.8]]]},
 		{"anim": "round", "dur": 0.55, "a0": 0.12, "a1": 0.24, "dmg": 36, "blunt": true, "reach": 2.3, "arc": 2.2, "lunge": 3.0, "knock": 8.0, "heavy": true, "glow": "wind", "ev": [[0.18, "gale", {"dmg": 9, "T": 3.0, "r": 1.8, "v": 5.0, "el": "wind"}, "x"]]}]},

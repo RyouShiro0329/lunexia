@@ -194,7 +194,7 @@ static func _spikes(p: Hero, o: Dictionary) -> Array:
 		"foe":
 			var c := spot(p, "foe", 4.0)
 			for i in n:
-				l.append([c + (Vector2.from_angle(i * TAU / maxi(1, n - 1)) * o.get("r", 1.2) if i > 0 else Vector2.ZERO), i * gap])
+				l.append([c + Vector2.from_angle(i * 2.4) * o.get("r", 1.2) * sqrt(float(i) / maxi(1, n - 1)), i * gap])      # 從腳下往外一圈一圈冒
 	for q in l:
 		q[1] += o.get("delay", 0.0)
 	return l

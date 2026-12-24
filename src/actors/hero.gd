@@ -102,7 +102,8 @@ func core_cost() -> float:
 	return 85.0 if Arts.tier(profile.growth.level(core_id())) >= 2 else 100.0
 
 func iai_mul() -> float:
-	return profile.melee_mul() * Arts.power(maxi(1, profile.growth.level("rift"))) * _grip()
+	var lv: int = profile.growth.level("rift")
+	return profile.melee_mul() * (Arts.power(lv) * 4.6 if lv > 0 else 1.0) * _grip()      # 三轉學會的是完整版；隱藏人物一開始就會的維持原來的威力
 
 ## 沒拿副手＝兩手握同一把
 func _grip() -> float:

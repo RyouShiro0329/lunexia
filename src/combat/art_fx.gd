@@ -100,7 +100,8 @@ func rain(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 	_add("rain", {"by": by, "c": c, "p": p, "h": h, "left": h.get("n", 8), "all": h.get("n", 8), "next": 0.0})
 
 func fall(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
-	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": randf() * TAU, "done": false, "g": Forest.ground(p.x, p.y), "rock": null})
+	var a: float = by.dir.angle() + randf_range(-0.6, 0.6) if h.get("what", "") == "meteor" else randf() * TAU      # 隕石從遠方斜斜飛來，才看得到它掉下來
+	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(p.x, p.y), "rock": null})
 
 func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
 	var n = null
@@ -669,13 +670,13 @@ func _falls() -> void:
 		var col := el(h)
 		var g: Vector3 = o.g
 		var u := clampf(o.t / secs, 0.0, 1.0)
-		var lean := 0.23 if what in ["moon", "arrow", "blade"] else 0.55
+		var lean := 0.23 if what in ["moon", "arrow", "blade"] else (1.5 if what == "meteor" else 0.55)
 		var high := 7.0 + 3.0 * s
 		var top := g + Vector3(cos(o.a) * high * lean, high, sin(o.a) * high * lean)
 		if h.has("warn"):      # 先在地上畫圈，大招才看得出會落在哪裡
 			gm.hoop(_pts(o.p, h.warn, 20), g, 0.10, col[0], 0.9 * u)
 		if u < 1.0:
-			var c := top.lerp(g, u * u)
+			var c := top.lerp(g, lerpf(u, u * u, 0.4) if what == "meteor" else u * u)
 			var f := (g - top).normalized()
 			match what:
 				"moon":
@@ -691,6 +692,23 @@ func _falls() -> void:
 					o.rock.n.position = c
 					o.rock.n.scale = Vector3.ONE * 1.5 * s
 					o.rock.n.rotation = Vector3(o.t * 5.0, o.a, 0)
+				"meteor":      # 燒著的大石頭，後面拖著火
+					if o.rock == null:
+						o.rock = _rock("rock", Vector3(1.9, 0.85, 0.45))
+					o.rock.n.position = c
+					o.rock.n.scale = Vector3.ONE * 1.1 * s
+					o.rock.n.rotation = Vector3(o.t * 5.0, o.a, 0)
+					for k in 5:
+						var side: Vector3 = gm.cam.x * sin(k * 1.9 + o.t * 23.0) * 0.34 * s + gm.cam.y * cos(k * 2.3 + o.t * 19.0) * 0.26 * s
+						gm.tongue(c + side, c + side * 0.4 - f * (1.5 + 0.35 * k) * s, (0.42 - 0.04 * k) * s, col[1], col[0], 0.9)
+					world.fx.add(c - f * s, -f * 2.0, 0.24 * s, 0.6, col[0].lerp(col[1], randf()), 0.0, 1.0)
+				"star":      # 四角的亮點拖著長尾巴
+					gm.spindle(c - f * 3.4 * s, c, 0.17 * s, col[0], 0.9)
+					gm.spindle(c - f * 2.2 * s, c, 0.08 * s, col[1], 1.1)
+					var tw := 0.8 + 0.3 * sin(o.t * 40.0 + o.a)
+					gm.spindle(c - gm.cam.x * 0.62 * s * tw, c + gm.cam.x * 0.62 * s * tw, 0.10 * s, col[1], 1.0)
+					gm.spindle(c - gm.cam.y * 0.85 * s * tw, c + gm.cam.y * 0.85 * s * tw, 0.10 * s, col[1], 1.0)
+					gm.orb(c, 0.15 * s, col[0], col[1], 1.0)
 				_:
 					gm.orb(c, 0.30 * s, col[0], col[1], 1.0)
 					gm.tongue(c, c - f * (1.5 + 1.2 * s), 0.34 * s, col[1], col[0], 1.0)
@@ -774,16 +792,15 @@ func _spikes() -> void:
 			_free_rock(o.rock)
 			l.remove_at(i)
 
-## 同一招的好幾根地刺，同一個敵人最多吃 3 根
-func _shared(o: Dictionary, e) -> bool:
-	if not o.c.has("ate"):
-		o.c.ate = {}
-	var n: int = o.c.ate.get(e, 0)
-	o.c.ate[e] = n + 1
-	return n >= o.h.get("most", 3)
+## 同一招的好幾根地刺、好幾道裂縫，同一個敵人最多吃 most 下
+func _shared(o: Dictionary, e, kind: String = "spike") -> bool:
+	var ate: Dictionary = o.c.get_or_add("ate", {}).get_or_add(kind, {})
+	ate[e] = ate.get(e, 0) + 1
+	return ate[e] > o.h.get("most", 3)
 
 func _pillars(dt: float) -> void:
 	var l: Array = _l.pillar
+	var many := l.size() > 10
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		var h: Dictionary = o.h
@@ -816,12 +833,12 @@ func _pillars(dt: float) -> void:
 				gm.tongue(o.g, o.g + Vector3(0, tall, 0), h.r * 0.75, col[1], col[0], a)
 		else:
 			gm.tongue(o.g - Vector3(0, 0.2, 0), o.g + Vector3(0, tall, 0), h.r * 0.95, col[1], col[0], 1.1 * a)
-			for k in 5:
-				var an: float = k * TAU / 5.0 + o.t * 6.0
+			for k in 2 if many else 5:
+				var an: float = k * TAU / (2.0 if many else 5.0) + o.t * 6.0
 				var q: Vector3 = o.g + Vector3(cos(an), 0, sin(an)) * h.r * 0.62
 				gm.tongue(q, q + Vector3(cos(an) * 0.2, tall * (0.55 + 0.25 * sin(o.t * 21.0 + k * 2.0)), sin(an) * 0.2), h.r * 0.42, col[1], col[0], a)
 		gm.hoop(o.pts, o.g, 0.14, col[0], a)
-		for k in 2:
+		for k in int(randf() < 0.3) if many else 2:
 			var an := randf() * TAU
 			world.fx.add(o.g + Vector3(cos(an) * h.r * 0.7, 0.2, sin(an) * h.r * 0.7), Vector3(cos(an) * 0.6, randf_range(3.0, 6.5), sin(an) * 0.6), randf_range(0.08, 0.22), randf_range(0.3, 0.7), col[0].lerp(col[1], randf()), 1.0, 0.8)
 
@@ -1007,7 +1024,8 @@ func _rends(_dt: float) -> void:
 		for e in world.enemies:
 			if e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
 				o.hit.append(e)
-				_hurt(o, e, o.d)
+				if not _shared(o, e, "rend"):
+					_hurt(o, e, o.d)
 		var a: float = 1.0 - smoothstep(stay * 0.5, stay, o.t)
 		var n: int = o.pts.size()
 		for k in n - 1:
@@ -1056,10 +1074,12 @@ func _strikes() -> void:
 				glint(c, 1.3, col[0])
 				glint(c, 1.0, col[1])
 		_hurt(o, e, d, o.h, false)
-		if o.how == "burst" and o.h.has("r"):
+		if o.how == "burst" and o.h.has("r"):      # 波及旁邊的只有四成，不然大家身上都有標記時會互相炸好幾次
+			var spill: Dictionary = o.h.duplicate()
+			spill.dmg *= 0.4
 			for e2 in world.enemies:
 				if e2 != e and e2.alive() and e2.pos.distance_to(e.pos) < o.h.r + e2.radius:
-					_hurt(o, e2, (e2.pos - e.pos).normalized(), o.h, false)
+					_hurt(o, e2, (e2.pos - e.pos).normalized(), spill, false)
 
 func _rings() -> void:
 	var l: Array = _l.ring

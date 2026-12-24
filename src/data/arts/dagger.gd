@@ -58,8 +58,8 @@ const JOBS := [
 const ARTS := {
 	# ---------- 通用 ----------
 	"k-flurry": {"cd": 4.0, "st": 10, "tag": "", "t3": "最後一刀把敵人打暈", "seq": [
-		{"anim": "l1", "dur": 0.2, "a0": 0.06, "a1": 0.14, "dmg": 17, "reach": 1.7, "arc": 1.1, "lunge": 5.0}, {"anim": "l2", "dur": 0.2, "a0": 0.06, "a1": 0.14, "dmg": 17, "reach": 1.7, "arc": 1.1, "lunge": 4.0},
-		{"anim": "l3", "dur": 0.46, "a0": 0.12, "a1": 0.26, "dmg": 32, "reach": 1.9, "arc": 2.2, "lunge": 4.0, "heavy": true, "x3": {"stun": 1.6}}]},
+		{"anim": "l1", "dur": 0.2, "a0": 0.06, "a1": 0.14, "dmg": 23, "reach": 1.7, "arc": 1.1, "lunge": 5.0}, {"anim": "l2", "dur": 0.2, "a0": 0.06, "a1": 0.14, "dmg": 23, "reach": 1.7, "arc": 1.1, "lunge": 4.0},
+		{"anim": "l3", "dur": 0.46, "a0": 0.12, "a1": 0.26, "dmg": 46, "reach": 1.9, "arc": 2.2, "lunge": 4.0, "heavy": true, "x3": {"stun": 1.6}}]},
 	"k-throw": {"cd": 5.0, "st": 8, "tag": "throw", "t3": "一次丟三把", "seq": [
 		{"pose": "throw", "aim": "foe", "dur": 0.42, "cancel": 0.3, "ev": [[0.16, "sfx", ["swing", 1.4]],
 			[0.18, "fire", {"proj": "dagger", "dmg": 38, "speed": 34.0, "slow": 2.5, "x3": {"n": 3, "fan": 0.2}, "xx": {"home": 5.0, "bounce": 2}}]]}]},
@@ -109,33 +109,33 @@ const ARTS := {
 		{"pose": "throw", "aim": "foe", "dur": 0.5, "cancel": 0.36, "ev": [[0.18, "fire", {"proj": "fireball", "dmg": 10, "speed": 19.0, "size": 0.7, "el": "fire", "boom": {"r": 2.6, "dmg": 62, "stun": 1.4, "heavy": true, "burn": 3.0, "el": "fire"},
 			"field": {"r": 2.0, "T": 3.0, "tick": 0.5, "dmg": 8, "burn": 1.0, "el": "fire"}, "x3": {"boom": {"r": 3.8, "dmg": 78, "stun": 1.8, "heavy": true, "burn": 4.0, "el": "fire"}, "field": {"r": 3.0, "T": 5.0, "tick": 0.5, "dmg": 9, "burn": 1.0, "el": "fire"}}}]]}]},
 	"k-boom": {"cd": 9.0, "st": 14, "tag": "throw", "t3": "四把", "seq": [
-		{"pose": "throw", "aim": "foe", "dur": 0.5, "cancel": 0.36, "ev": [[0.18, "fire", {"proj": "dagger", "dmg": 34, "speed": 21.0, "size": 1.5, "wide": 0.3, "n": 2, "fan": 0.42, "pierce": 9, "back": true, "life": 0.5, "x3": {"n": 4, "fan": 0.3}}], [0.18, "sfx", ["swing", 0.8]]]}]},
+		{"pose": "throw", "aim": "foe", "dur": 0.5, "cancel": 0.36, "ev": [[0.18, "fire", {"proj": "dagger", "dmg": 54, "speed": 21.0, "size": 1.5, "wide": 0.3, "n": 2, "fan": 0.42, "pierce": 9, "back": true, "life": 0.5, "x3": {"n": 4, "fan": 0.3}}], [0.18, "sfx", ["swing", 0.8]]]}]},
 	"k-thousand": {"tag": "throw", "t3": "多轉一輪，多射一波", "seq": [
 		{"pose": "float", "aim": "foe", "dur": 1.5, "hover": 1.2, "gloom": 0.55, "inv": [0.0, 1.7], "ev": [[0.0, "sfx", ["iai_charge", 1.1]], [0.0, "orbit", {"n": 12, "r": 2.4, "T": 2.4, "v": 9.0, "tick": 0.25, "dmg": 15, "what": "sword", "el": "steel"}]], "tick": [0.14, "sfx", ["swing", 1.4, -8.0]]},
 		{"pose": "float", "dur": 0.42, "hover": 1.2, "gloom": 0.55, "inv": [0.0, 0.6], "rep": [3, 5], "ev": [[0.1, "fire", {"proj": "dagger", "dmg": 26, "speed": 34.0, "n": 14, "fan": 0.449, "pierce": 2, "home": 3.0, "skull": 0.9}], [0.1, "sfx", ["cut", 1.2, -3.0]], [0.1, "shake", {"k": 0.35}]]},
-		{"anim": "plunge", "dur": 0.8, "a0": 0.12, "a1": 0.3, "dmg": 40, "reach": 2.4, "arc": 3.2, "heavy": true, "inv": [0.0, 0.7], "onland": [["burst", {"r": 5.0, "dmg": 140, "stun": 2.4, "heavy": true, "el": "steel"}], ["sfx", ["iai_break", 1.2, -3.0]]]}]},
+		{"anim": "plunge", "dur": 0.8, "a0": 0.12, "a1": 0.3, "dmg": 40, "reach": 2.4, "arc": 3.2, "heavy": true, "inv": [0.0, 0.7], "onland": [["burst", {"r": 5.0, "dmg": 210, "stun": 2.4, "heavy": true, "el": "steel"}], ["sfx", ["iai_break", 1.2, -3.0]]]}]},
 	# ---------- 術戰士・影與風 ----------
 	"k-image": {"cd": 6.0, "mp": 14, "tag": "shade", "t3": "影子出手更重，敵人變慢", "seq": [
 		{"anim": "l1", "aim": "foe", "dur": 0.42, "a0": 0.1, "a1": 0.2, "dmg": 20, "reach": 1.9, "arc": 1.2, "lunge": 4.0, "glow": "dark", "ev": [
-			[0.08, "clone", {"n": 2, "gap": 0.16, "r": 7.0, "dmg": 32, "el": "dark", "x3": {"dmg": 42, "slow": 3.0}, "xx": {"n": 5, "gap": 0.1}}]]}]},
+			[0.08, "clone", {"n": 2, "gap": 0.16, "r": 7.0, "dmg": 32, "el": "dark", "x3": {"dmg": 42, "slow": 3.0}, "xx": {"n": 5, "gap": 0.1, "dmg": 24}}]]}]},
 	"k-wind": {"cd": 5.0, "mp": 12, "tag": "shade wind thrust", "t3": "貫穿更遠，並擊退", "seq": [
 		{"anim": "stab", "aim": "foe", "dur": 0.5, "a0": 0.12, "a1": 0.24, "dmg": 20, "reach": 2.2, "arc": 0.6, "lunge": 4.0, "glow": "wind", "ev": [
 			[0.14, "fire", {"proj": "air", "dmg": 48, "speed": 38.0, "size": 1.3, "wide": 0.35, "pierce": 9, "life": 0.19, "skull": 0.9, "el": "wind", "x3": {"life": 0.32, "knock": 7.0}}]]}]},
 	"k-dance": {"mp": 20, "tag": "shade", "t3": "延長到十二秒", "seq": [
 		{"pose": "focus", "dur": 0.7, "cancel": 0.5, "gloom": 0.55, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -4.0]], [0.36, "buff", {"k": "shade", "T": 8.0, "x3": {"T": 12.0}}], [0.36, "shock", {"r": 4.0, "el": "dark"}], [0.36, "sfx", ["iai_go", 0.9]],
-			[0.36, "clone", {"n": 6, "gap": 0.08, "r": 8.0, "dmg": 26, "el": "dark"}]]}]},
+			[0.36, "clone", {"n": 6, "gap": 0.08, "r": 8.0, "dmg": 50, "el": "dark"}]]}]},
 	"k-swap": {"cd": 8.0, "mp": 12, "tag": "shade wind", "t3": "換過去的瞬間把敵人打暈", "seq": [
 		{"pose": "dash", "aim": "foe", "dur": 0.16, "inv": [0.0, 0.4], "ev": [[0.06, "swap", {"r": 10.0, "dmg": 30, "el": "wind", "x3": {"stun": 2.0}}]]},
 		{"anim": "stab", "aim": "foe", "dur": 0.46, "a0": 0.08, "a1": 0.2, "dmg": 52, "back": 2.2, "reach": 2.3, "arc": 0.9, "lunge": 6.0, "heavy": true, "glow": "wind"}]},
 	"k-cross": {"cd": 8.0, "mp": 18, "tag": "shade dash", "t3": "交叉的地方炸開", "seq": [
 		{"pose": "dash", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "behind", "el": "dark", "cut": {"dmg": 44}}], [0.04, "clone", {"n": 1, "r": 8.0, "dmg": 44, "el": "dark"}], [0.05, "slash", {"r": 2.4, "tilt": 0.6, "el": "dark"}], [0.05, "slash", {"r": 2.4, "tilt": -0.6, "el": "wind"}], [0.05, "sfx", ["cut", 1.1]]]},
-		{"pose": "dash", "only": "x", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "behind", "skew": 1.0, "el": "dark", "cut": {"dmg": 40}}], [0.04, "clone", {"n": 1, "r": 8.0, "dmg": 40, "el": "dark"}], [0.05, "sfx", ["cut", 1.2]]]},
+		{"pose": "dash", "only": "x", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "behind", "skew": 1.0, "el": "dark", "cut": {"dmg": 28}}], [0.04, "clone", {"n": 1, "r": 8.0, "dmg": 28, "el": "dark"}], [0.05, "sfx", ["cut", 1.2]]]},
 		{"anim": "l3", "aim": "foe", "dur": 0.46, "a0": 0.1, "a1": 0.22, "dmg": 22, "reach": 2.2, "arc": 2.4, "lunge": 2.0, "glow": "dark", "ev": [
 			[0.12, "wave", {"n": 2, "fan": 0.5, "dmg": 34, "size": 1.4, "v": 17.0, "life": 0.5, "roll": 0.5, "el": "wind"}, "x"], [0.14, "burst", {"r": 2.8, "f": 1.0, "dmg": 38, "stun": 1.2, "heavy": true, "el": "dark"}, 3]]}]},
 	"k-ring": {"cd": 16.0, "mp": 24, "tag": "shade", "t3": "九把影刃", "seq": [
 		{"pose": "focus", "dur": 0.46, "cancel": 0.32, "ev": [[0.0, "sfx", ["eye", 0.9]], [0.24, "orbit", {"n": 6, "r": 1.9, "T": 8.0, "tick": 0.36, "dmg": 14, "what": "sword", "el": "dark", "x3": {"n": 9, "dmg": 18}}], [0.24, "shock", {"r": 2.0, "el": "dark"}]]}]},
 	"k-myriad": {"mp": 30, "tag": "shade dash", "t3": "影子更多", "seq": [
 		{"pose": "focus", "aim": "foe", "dur": 0.55, "gloom": 0.65, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 1.0]], [0.42, "gleam"]]},
-		{"pose": "crouch", "dur": 1.15, "gloom": 0.7, "inv": [0.0, 1.3], "ev": [[0.0, "clone", {"n": 16, "gap": 0.065, "r": 12.0, "dmg": 20, "skull": 0.9, "el": "dark", "x3": {"n": 24, "gap": 0.045}}], [0.0, "sfx", ["iai_go", 0.9]]], "tick": [0.12, "sfx", ["cut", 1.4, -6.0]]},
-		{"anim": "dash", "aim": "foe", "dur": 1.0, "a0": 0.08, "a1": 0.24, "dmg": 60, "reach": 3.0, "arc": 2.0, "lunge": 12.0, "heavy": true, "glow": "dark", "gloom": 0.5, "inv": [0.0, 0.8], "ev": [[0.12, "cuts", {"r": 7.0, "f": 0.0, "n": 18, "dmg": 110, "heavy": true, "stun": 2.2, "el": "dark"}], [0.12, "sfx", ["iai_break", 1.1, -3.0]], [0.12, "shake", {"k": 0.9}]]}]},
+		{"pose": "crouch", "dur": 1.15, "gloom": 0.7, "inv": [0.0, 1.3], "ev": [[0.0, "clone", {"n": 16, "gap": 0.065, "r": 12.0, "dmg": 23, "skull": 0.9, "el": "dark", "x3": {"n": 24, "gap": 0.045}}], [0.0, "sfx", ["iai_go", 0.9]]], "tick": [0.12, "sfx", ["cut", 1.4, -6.0]]},
+		{"anim": "dash", "aim": "foe", "dur": 1.0, "a0": 0.08, "a1": 0.24, "dmg": 60, "reach": 3.0, "arc": 2.0, "lunge": 12.0, "heavy": true, "glow": "dark", "gloom": 0.5, "inv": [0.0, 0.8], "ev": [[0.12, "cuts", {"r": 7.0, "f": 0.0, "n": 18, "dmg": 180, "heavy": true, "stun": 2.2, "el": "dark"}], [0.12, "sfx", ["iai_break", 1.1, -3.0]], [0.12, "shake", {"k": 0.9}]]}]},
 }

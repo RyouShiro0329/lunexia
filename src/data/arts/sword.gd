@@ -78,7 +78,7 @@ const ARTS := {
 		{"pose": "guard", "dur": 1.2, "guard": "counter", "cry": "撥開", "hit_to": 1, "end": true, "walk": 1.6, "x3": {"dur": 2.0}},
 		{"anim": "stab", "dur": 0.72, "a0": 0.1, "a1": 0.24, "dmg": 105, "reach": 3.0, "arc": 0.7, "lunge": 9.0, "heavy": true, "stun": 1.8, "counter": true, "inv": [0.0, 0.5], "ev": [[0.08, "sfx", ["iai_go", 1.2, -5.0]]]}]},
 	"s-fly": {"cd": 8.0, "st": 18, "tag": "thrust dash", "t3": "飛得更遠", "seq": [
-		{"anim": "stab", "aim": "foe", "through": true, "dur": 0.72, "a0": 0.14, "a1": 0.42, "dmg": 74, "reach": 2.4, "arc": 0.7, "lunge": 20.0, "heavy": true, "skull": 1.0, "trail": true, "inv": [0.1, 0.42], "x3": {"lunge": 29.0}, "ev": [[0.1, "sfx", ["iai_go", 1.3, -5.0]]]}]},
+		{"anim": "stab", "aim": "foe", "through": true, "dur": 0.72, "a0": 0.14, "a1": 0.42, "dmg": 122, "reach": 2.4, "arc": 0.7, "lunge": 20.0, "heavy": true, "skull": 1.0, "trail": true, "inv": [0.1, 0.42], "x3": {"lunge": 29.0}, "ev": [[0.1, "sfx", ["iai_go", 1.3, -5.0]]]}]},
 	"s-feint": {"cd": 8.0, "st": 12, "tag": "thrust", "t3": "對暈眩的敵人再加五成", "seq": [
 		{"pose": "wind", "of": "l1", "k": 0.95, "aim": "foe", "dur": 0.2, "ev": [[0.1, "sfx", ["swing", 1.3]]]},
 		{"pose": "hop", "dur": 0.24, "inv": [0.0, 0.3], "ev": [[0.0, "hit", {"r": 3.0, "arc": 1.2, "dmg": 6, "stun": 1.2, "blunt": true}], [0.0, "dash", {"d": 2.8, "T": 0.18, "to": "back"}]]},
@@ -87,7 +87,7 @@ const ARTS := {
 		{"pose": "focus", "aim": "foe", "dur": 0.5, "gloom": 0.55, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["iai_charge", 1.4, -4.0]], [0.4, "gleam"]]},
 		{"anim": "stab", "aim": "next", "through": true, "dur": 0.19, "a0": 0.05, "a1": 0.15, "dmg": 28, "reach": 2.8, "arc": 1.0, "lunge": 0.0, "skull": 0.9, "gloom": 0.55, "inv": [0.0, 0.3], "rep": [10, 14], "glow": "gold", "ev": [
 			[0.0, "dash", {"d": 10.0, "T": 0.11, "to": "foe", "stop": 0.7}], [0.09, "slash", {"r": 1.8, "el": "gold"}]]},
-		{"pose": "focus", "dur": 1.2, "cancel": 0.85, "gloom": 0.55, "inv": [0.0, 0.9], "ev": [[0.44, "sfx", ["iai_break", 1.2, -3.0]], [0.44, "cuts", {"r": 8.0, "f": 0.0, "n": 20, "dmg": 150, "heavy": true, "stun": 2.2, "el": "gold"}], [0.44, "shake", {"k": 0.9}]]}]},
+		{"pose": "focus", "dur": 1.2, "cancel": 0.85, "gloom": 0.55, "inv": [0.0, 0.9], "ev": [[0.44, "sfx", ["iai_break", 1.2, -3.0]], [0.44, "cuts", {"r": 8.0, "f": 0.0, "n": 20, "dmg": 210, "heavy": true, "stun": 2.2, "el": "gold"}], [0.44, "shake", {"k": 0.9}]]}]},
 	# ---------- 盾劍士 ----------
 	"s-bash": {"cd": 6.0, "st": 12, "need": "shield", "tag": "shield", "t3": "橫掃一片，並把敵人撞退", "seq": [
 		{"anim": "bash", "dur": 0.55, "a0": 0.14, "a1": 0.28, "dmg": 34, "blunt": true, "stun": 2.2, "reach": 2.1, "arc": 1.2, "lunge": 7.0, "x3": {"arc": 2.6, "reach": 2.6, "knock": 5.0}}]},
@@ -100,29 +100,29 @@ const ARTS := {
 		{"anim": "bash", "dur": 0.9, "a0": 0.12, "a1": 0.62, "dmg": 48, "blunt": true, "stun": 1.0, "reach": 1.8, "arc": 1.3, "lunge": 15.0, "knock": 8.0, "armor": true, "trail": true, "x3": {"stun": 2.8}, "xx": {"dur": 0.62}},
 		{"anim": "edge", "only": "x", "dur": 0.7, "a0": 0.2, "a1": 0.32, "dmg": 20, "blunt": true, "reach": 2.0, "arc": 1.2, "lunge": 3.0, "armor": true, "ev": [[0.24, "burst", {"f": 1.0, "r": 3.4, "dmg": 46, "blunt": true, "lift": 6.0, "heavy": true}]]}]},
 	"s-edge": {"cd": 7.0, "st": 14, "need": "shield", "tag": "shield smash", "t3": "砸出震波，四周一起暈", "seq": [
-		{"anim": "edge", "dur": 0.72, "a0": 0.28, "a1": 0.4, "dmg": 56, "blunt": true, "reach": 1.9, "arc": 0.9, "lunge": 4.0, "heavy": true, "vs": 1.6, "ev": [[0.3, "dust", {"n": 8, "f": 1.2}]], "x3": {"quake": true, "stun": 1.4, "reach": 2.8, "arc": 3.2}}]},
+		{"anim": "edge", "dur": 0.72, "a0": 0.28, "a1": 0.4, "dmg": 74, "blunt": true, "reach": 1.9, "arc": 0.9, "lunge": 4.0, "heavy": true, "vs": 1.6, "ev": [[0.3, "dust", {"n": 8, "f": 1.2}]], "x3": {"quake": true, "stun": 1.4, "reach": 2.8, "arc": 3.2}}]},
 	"s-disc": {"cd": 10.0, "st": 14, "need": "shield", "tag": "shield throw", "t3": "彈六次", "seq": [
-		{"pose": "throw", "left": true, "aim": "foe", "dur": 0.55, "cancel": 0.4, "ev": [[0.17, "fire", {"proj": "shield", "dmg": 48, "speed": 24.0, "blunt": true, "stun": 1.4, "bounce": 3, "back": true, "life": 0.55, "wide": 0.25, "x3": {"bounce": 6}}], [0.17, "sfx", ["swing", 0.6]]]}]},
+		{"pose": "throw", "left": true, "aim": "foe", "dur": 0.55, "cancel": 0.4, "ev": [[0.17, "fire", {"proj": "shield", "dmg": 78, "speed": 24.0, "blunt": true, "stun": 1.4, "bounce": 3, "back": true, "life": 0.55, "wide": 0.25, "x3": {"bounce": 6}}], [0.17, "sfx", ["swing", 0.6]]]}]},
 	"s-fort": {"need": "shield", "tag": "shield smash air", "t3": "最外圈把敵人震上半空", "seq": [
 		{"pose": "leap", "aim": "foe", "dur": 0.62, "gloom": 0.45, "inv": [0.0, 0.7], "ev": [[0.0, "leap", {"v": 10.0, "d": 8.0, "T": 0.58}], [0.0, "sfx", ["jump", 0.6]]]},
 		{"anim": "plunge", "dur": 0.2, "a0": 0.05, "a1": 0.16, "dmg": 30, "blunt": true, "reach": 2.4, "arc": 3.2, "gloom": 0.45, "inv": [0.0, 1.0]},
 		{"anim": "edge", "dur": 1.3, "a0": 0.05, "a1": 0.18, "dmg": 60, "blunt": true, "reach": 2.6, "arc": 3.2, "heavy": true, "gloom": 0.45, "inv": [0.0, 1.0], "ev": [
-			[0.06, "burst", {"r": 4.0, "dmg": 110, "blunt": true, "stun": 2.6, "heavy": true}], [0.06, "sfx", ["crash", 0.6, 4.0]], [0.06, "shake", {"k": 1.2}],
-			[0.34, "burst", {"r": 6.5, "dmg": 110, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.85}], [0.62, "burst", {"r": 9.0, "dmg": 110, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.7, "x3": {"lift": 7.0}}]]}]},
+			[0.06, "burst", {"r": 4.0, "dmg": 148, "blunt": true, "stun": 2.6, "heavy": true}], [0.06, "sfx", ["crash", 0.6, 4.0]], [0.06, "shake", {"k": 1.2}],
+			[0.34, "burst", {"r": 6.5, "dmg": 148, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.85}], [0.62, "burst", {"r": 9.0, "dmg": 148, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.7, "x3": {"lift": 7.0}}]]}]},
 	# ---------- 魔劍士・火 ----------
 	"s-flame": {"cd": 7.0, "mp": 14, "tag": "wave fire", "t3": "火燒得更遠更久", "seq": [
 		{"anim": "sweep", "dur": 0.66, "a0": 0.2, "a1": 0.36, "dmg": 58, "reach": 2.7, "arc": 1.9, "lunge": 4.0, "heavy": true, "burn": 3.0, "glow": "fire", "ev": [
 			[0.24, "field", {"at": "front", "f": 1.9, "r": 1.6, "T": 3.0, "tick": 0.5, "dmg": 8, "burn": 1.0, "el": "fire", "x3": {"r": 2.3, "T": 5.0, "f": 2.4}}], [0.22, "sfx", ["gun", 1.5, -8.0]]]}]},
 	"s-blast": {"cd": 7.0, "mp": 16, "tag": "wave fire dash", "t3": "路線上留下火", "seq": [
 		{"pose": "dash", "dur": 0.22, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "burst", {"r": 2.4, "dmg": 34, "knock": 5.0, "burn": 3.0, "heavy": true, "el": "fire"}], [0.0, "dash", {"d": 6.0, "T": 0.17, "to": "stick", "el": "fire", "cut": {"dmg": 40, "burn": 4.0}}],
-			[0.02, "field", {"at": "self", "r": 1.2, "T": 3.0, "dmg": 7, "burn": 1.0, "el": "fire"}, 3], [0.12, "field", {"at": "self", "r": 1.2, "T": 3.0, "dmg": 7, "burn": 1.0, "el": "fire"}, 3]]},
-		{"pose": "dash", "dur": 0.14, "cancel": 0.04, "ev": [[0.0, "burst", {"r": 3.0, "dmg": 54, "stun": 1.8, "burn": 4.0, "heavy": true, "el": "fire"}, "x"]]}]},
+			[0.02, "field", {"at": "self", "r": 1.2, "T": 3.0, "dmg": 4, "burn": 1.0, "el": "fire"}, 3], [0.12, "field", {"at": "self", "r": 1.2, "T": 3.0, "dmg": 4, "burn": 1.0, "el": "fire"}, 3]]},
+		{"pose": "dash", "dur": 0.14, "cancel": 0.04, "ev": [[0.0, "burst", {"r": 3.0, "dmg": 34, "stun": 1.8, "burn": 4.0, "heavy": true, "el": "fire"}, "x"]]}]},
 	"s-pillar": {"cd": 9.0, "mp": 22, "tag": "wave fire", "t3": "五道火柱", "seq": [
 		{"pose": "stake", "go": 0.26, "aim": "foe", "dur": 0.75, "cancel": 0.55, "ev": [[0.3, "sfx", ["thud", 0.8]], [0.3, "shock", {"r": 1.6, "el": "fire"}],
 			[0.3, "pillar", {"at": "line", "n": 3, "step": 2.0, "gap": 0.13, "r": 1.1, "T": 0.7, "tick": 0.8, "warn": 0.1, "dmg": 72, "lift": 4.0, "burn": 4.0, "heavy": true, "el": "fire", "x3": {"n": 5}}]]}]},
 	"s-hell": {"mp": 35, "tag": "wave fire", "t3": "多一圈：四圈火柱", "seq": [
 		{"pose": "float", "aim": "foe", "dur": 0.7, "gloom": 0.55, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 0.9]], [0.0, "circle", {"r": 3.0, "T": 1.0, "el": "fire"}], [0.5, "gleam"]]},
-		{"pose": "stake", "go": 0.12, "dur": 1.5, "cancel": 1.15, "gloom": 0.55, "inv": [0.0, 1.3], "ev": [[0.16, "sfx", ["crash", 0.7, 2.0]], [0.16, "shake", {"k": 1.0}], [0.16, "burst", {"r": 4.0, "dmg": 100, "stun": 2.0, "burn": 5.0, "heavy": true, "el": "fire"}],
+		{"pose": "stake", "go": 0.12, "dur": 1.5, "cancel": 1.15, "gloom": 0.55, "inv": [0.0, 1.3], "ev": [[0.16, "sfx", ["crash", 0.7, 2.0]], [0.16, "shake", {"k": 1.0}], [0.16, "burst", {"r": 4.0, "dmg": 150, "stun": 2.0, "burn": 5.0, "heavy": true, "el": "fire"}],
 			[0.16, "pillar", {"at": "ring", "n": 6, "rings": 3, "more": 4, "ring": 2.4, "step": 2.3, "gap": 0.22, "r": 1.15, "T": 0.9, "tick": 1.0, "warn": 0.1, "dmg": 120, "lift": 5.0, "burn": 5.0, "heavy": true, "tall": 5.0, "el": "fire", "x3": {"rings": 4}}],
 			[0.5, "field", {"at": "self", "r": 5.0, "T": 4.0, "tick": 0.5, "dmg": 10, "burn": 1.0, "el": "fire"}]]}]},
 }

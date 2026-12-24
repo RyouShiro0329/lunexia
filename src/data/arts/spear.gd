@@ -83,7 +83,7 @@ const ARTS := {
 		{"anim": "l3", "dur": 0.46, "a0": 0.14, "a1": 0.36, "dmg": 36, "blunt": true, "reach": 3.8, "arc": 3.2, "lunge": 0.0, "knock": 3.0, "rep": [2, 3], "ev": [[0.18, "slash", {"r": 3.4}], [0.26, "slash", {"r": 3.4, "a": 2.6}]]},
 		{"anim": "sweep", "dur": 0.6, "a0": 0.12, "a1": 0.26, "dmg": 34, "reach": 3.8, "arc": 2.2, "lunge": 1.0, "knock": 9.0, "heavy": true}]},
 	"p-trip": {"cd": 7.0, "st": 12, "tag": "", "t3": "倒地時間加倍", "seq": [
-		{"anim": "sweep", "low": true, "dur": 0.74, "a0": 0.24, "a1": 0.4, "dmg": 36, "blunt": true, "stun": 1.6, "reach": 3.4, "arc": 1.7, "lunge": 2.0, "x3": {"stun": 3.2}, "ev": [[0.28, "dust", {"n": 8, "f": 1.8}]]}]},
+		{"anim": "sweep", "low": true, "dur": 0.74, "a0": 0.24, "a1": 0.4, "dmg": 48, "blunt": true, "stun": 1.6, "reach": 3.4, "arc": 1.7, "lunge": 2.0, "x3": {"stun": 3.2}, "ev": [[0.28, "dust", {"n": 8, "f": 1.8}]]}]},
 	"p-three": {"cd": 11.0, "st": 24, "tag": "dash thrust", "t3": "五連突", "seq": [
 		{"pose": "lance", "aim": "next", "dur": 0.24, "through": true, "inv": [0.0, 0.3], "rep": [3, 5], "ev": [[0.0, "sfx", ["iai_go", 1.3, -8.0]], [0.0, "dash", {"d": 8.0, "T": 0.16, "to": "behind", "el": "steel", "cut": {"dmg": 46, "heavy": true, "skull": 0.9}}]]},
 		{"pose": "lance", "dur": 0.16, "cancel": 0.04}]},
@@ -100,9 +100,9 @@ const ARTS := {
 		{"pose": "brace", "dur": 1.7, "guard": "soak", "round": true, "release": true, "gloom": 0.35, "x3": {"dur": 2.8}},
 		{"anim": "stab", "dur": 0.9, "a0": 0.12, "a1": 0.34, "dmg": 180, "soak": 3.0, "reach": 4.2, "arc": 0.7, "lunge": 18.0, "skull": 1.2, "heavy": true, "stun": 2.6, "inv": [0.0, 0.6], "trail": true, "glow": "gold", "ev": [[0.06, "sfx", ["iai_go", 0.9]], [0.14, "shake", {"k": 0.8}]]}]},
 	"p-wheel": {"cd": 10.0, "st": 12, "tag": "spin", "t3": "轉得更久：三秒", "seq": [
-		{"pose": "twirl", "dur": 1.8, "cancel": 0.4, "guard": "wall", "release": true, "walk": 2.0, "end": true, "x3": {"dur": 3.0}, "tick": [0.24, "hit", {"r": 2.6, "arc": 1.3, "dmg": 14, "blunt": true, "knock": 3.0}], "tick2": [0.22, "sfx", ["swing", 1.1, -6.0]]}]},
+		{"pose": "twirl", "dur": 1.8, "cancel": 0.4, "guard": "wall", "release": true, "walk": 2.0, "end": true, "x3": {"dur": 3.0}, "tick": [0.24, "hit", {"r": 2.6, "arc": 1.3, "dmg": 20, "blunt": true, "knock": 3.0}], "tick2": [0.22, "sfx", ["swing", 1.1, -6.0]]}]},
 	"p-nail": {"cd": 9.0, "st": 12, "tag": "thrust", "t3": "定身延長到五秒", "seq": [
-		{"anim": "stab", "low": true, "dur": 0.7, "a0": 0.22, "a1": 0.35, "dmg": 48, "root": 3.0, "slow": 5.0, "skull": 1.0, "reach": 3.5, "arc": 0.45, "lunge": 5.0, "heavy": true, "x3": {"root": 5.0, "slow": 8.0}}]},
+		{"anim": "stab", "low": true, "dur": 0.7, "a0": 0.22, "a1": 0.35, "dmg": 66, "root": 3.0, "slow": 5.0, "skull": 1.0, "reach": 3.5, "arc": 0.45, "lunge": 5.0, "heavy": true, "x3": {"root": 5.0, "slow": 8.0}}]},
 	"p-hedge": {"cd": 14.0, "st": 18, "tag": "thrust", "t3": "更寬，撐得更久", "seq": [
 		{"pose": "stake", "go": 0.22, "dur": 0.66, "cancel": 0.48, "ev": [[0.26, "sfx", ["thud", 0.9]], [0.26, "wall", {"what": "spear", "f": 2.4, "n": 4, "T": 5.0, "dmg": 58, "knock": 5.0, "bleed": 4.0, "heavy": true, "x3": {"n": 6, "T": 8.0}}]]}]},
 	"p-myriad": {"tag": "thrust", "t3": "落得更密", "seq": [
@@ -120,7 +120,7 @@ const ARTS := {
 	"p-rend": {"mp": 20, "tag": "earth", "t3": "裂開五道", "seq": [
 		{"pose": "wind", "of": "plunge", "k": 0.8, "aim": "foe", "dur": 0.6, "gloom": 0.45, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge", 0.8]], [0.0, "circle", {"r": 2.4, "T": 0.9, "el": "earth"}], [0.48, "gleam"]]},
 		{"pose": "stake", "go": 0.08, "dur": 1.2, "cancel": 0.9, "gloom": 0.45, "inv": [0.0, 1.0], "ev": [[0.12, "sfx", ["crash", 0.6, 4.0]], [0.12, "shake", {"k": 1.2}], [0.12, "burst", {"r": 3.6, "dmg": 90, "lift": 6.0, "heavy": true, "el": "earth"}],
-			[0.14, "rend", {"n": 3, "fan": 0.44, "d": 10.0, "w": 1.3, "T": 1.4, "v": 28.0, "tall": 2.4, "dmg": 170, "lift": 7.0, "stun": 2.0, "heavy": true, "el": "earth", "x3": {"n": 5, "fan": 0.4}}]]}]},
+			[0.14, "rend", {"n": 3, "fan": 0.44, "d": 10.0, "w": 1.3, "T": 1.4, "v": 28.0, "tall": 2.4, "dmg": 150, "lift": 7.0, "stun": 2.0, "heavy": true, "most": 2, "el": "earth", "x3": {"n": 5, "fan": 0.4}}]]}]},
 	"p-stone": {"cd": 6.0, "mp": 14, "tag": "earth", "t3": "碎石飛散，砸到一大片", "seq": [
 		{"anim": "up", "aim": "foe", "dur": 0.62, "a0": 0.16, "a1": 0.3, "dmg": 20, "reach": 3.0, "arc": 0.8, "lunge": 1.0, "ev": [[0.2, "dust", {"n": 6, "f": 1.2}],
 			[0.24, "fire", {"proj": "rock", "dmg": 40, "speed": 24.0, "size": 1.2, "blunt": true, "heavy": true, "wide": 0.3, "el": "earth", "boom": {"r": 2.2, "dmg": 34, "blunt": true, "stun": 1.2, "el": "earth"}, "x3": {"boom": {"r": 3.8, "dmg": 44, "blunt": true, "stun": 1.8, "el": "earth"}}}]]}]},
@@ -133,6 +133,6 @@ const ARTS := {
 	"p-ruin": {"mp": 35, "tag": "earth", "t3": "石頭更多，範圍更大", "seq": [
 		{"pose": "invoke", "aim": "foe", "dur": 0.9, "gloom": 0.55, "inv": [0.0, 1.0], "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.0, "circle", {"r": 3.4, "T": 1.2, "el": "earth"}], [0.7, "gleam"]]},
 		{"pose": "stake", "go": 0.14, "aim": "foe", "dur": 2.9, "cancel": 2.4, "gloom": 0.55, "inv": [0.0, 2.6], "ev": [[0.18, "sfx", ["crash", 0.6, 3.0]], [0.18, "shake", {"k": 0.9}],
-			[0.2, "rain", {"at": "foe", "r": 6.5, "n": 15, "T": 1.9, "aim": 0.6, "what": "rock", "size": 1.2, "hit_r": 1.7, "dmg": 52, "blunt": true, "stun": 1.2, "heavy": true, "el": "earth", "x3": {"n": 22, "r": 8.5}}],
-			[2.2, "fall", {"at": "foe", "what": "rock", "size": 3.4, "hit_r": 5.0, "warn": 5.0, "down": 0.5, "dmg": 210, "blunt": true, "stun": 3.0, "heavy": true, "el": "earth"}]]}]},
+			[0.2, "rain", {"at": "foe", "r": 6.5, "n": 15, "T": 1.9, "aim": 0.6, "what": "rock", "size": 1.2, "hit_r": 1.7, "dmg": 38, "blunt": true, "stun": 1.2, "heavy": true, "el": "earth", "x3": {"n": 22, "r": 8.5}}],
+			[2.2, "fall", {"at": "foe", "what": "rock", "size": 3.4, "hit_r": 5.0, "warn": 5.0, "down": 0.5, "dmg": 190, "blunt": true, "stun": 3.0, "heavy": true, "el": "earth"}]]}]},
 }

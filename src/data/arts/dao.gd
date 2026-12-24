@@ -68,20 +68,20 @@ const ARTS := {
 	"noto": {"cd": 5.0, "st": 12, "tag": "iai", "t3": "收刀再多一段斬擊", "seq": [
 		{"anim": "l2", "dur": 0.4, "a0": 0.12, "a1": 0.24, "dmg": 26, "reach": 2.2, "arc": 1.3, "lunge": 4.0},
 		{"pose": "noto", "dur": 0.7, "cancel": 0.5, "ev": [[0.0, "sfx", ["iai_slide", 1.2, -6.0]], [0.3, "sfx", ["iai_click"]],
-			[0.33, "cuts", {"r": 3.2, "dmg": 42, "heavy": true, "xx": {"r": 5.0, "n": 13, "f": 2.4, "bleed": 5.0}}], [0.48, "cuts", {"r": 3.6, "dmg": 36, "heavy": true, "xx": {"r": 5.4, "n": 13, "f": 2.4}}, 3]]}]},
+			[0.33, "cuts", {"r": 3.2, "dmg": 42, "heavy": true, "xx": {"r": 5.0, "n": 13, "f": 2.4, "bleed": 5.0}}], [0.48, "cuts", {"r": 3.6, "dmg": 28, "heavy": true, "xx": {"r": 5.4, "n": 13, "f": 2.4}}, 3]]}]},
 	"after": {"cd": 10.0, "st": 8, "tag": "iai", "t3": "架式撐得更久：一秒半", "seq": [
 		{"pose": "stance", "sheathed": true, "dur": 0.95, "guard": "counter", "cry": "後之先", "round": true, "hit_to": 2, "miss_to": 1, "x3": {"dur": 1.5}}, {"pose": "stance", "sheathed": true, "dur": 0.35, "end": true},
 		{"anim": "dash", "dur": 0.72, "a0": 0.08, "a1": 0.24, "dmg": 112, "reach": 3.2, "arc": 2.0, "lunge": 8.0, "heavy": true, "stun": 1.8, "counter": true, "inv": [0.0, 0.5], "ev": [[0.0, "sfx", ["iai_go", 1.0, -4.0]], [0.1, "slash", {"r": 3.0}]]}]},
 	"flash": {"tag": "iai", "t3": "穿得更遠：十四公尺", "seq": [
 		{"pose": "stance", "sheathed": true, "aim": "foe", "dur": 0.7, "gloom": 0.55, "inv": [0.0, 0.7], "ev": [[0.0, "sfx", ["iai_charge"]], [0.55, "gleam"]]},
 		{"pose": "dash", "dur": 0.16, "through": true, "gloom": 0.7, "inv": [0.0, 0.2], "ev": [[0.0, "sfx", ["iai_go"]], [0.0, "mark"], [0.0, "dash", {"d": 10.0, "T": 0.1, "x3": {"d": 14.0}}], [0.12, "trace"]]},
-		{"pose": "noto", "dur": 1.2, "cancel": 0.85, "gloom": 0.6, "inv": [0.0, 0.8], "ev": [[0.05, "sfx", ["iai_slide"]], [0.55, "sfx", ["iai_click"]], [0.62, "line", {"w": 2.0, "dmg": 245, "heavy": true, "stun": 2.2}], [0.62, "sfx", ["iai_break", 1.0, -3.0]], [0.62, "shake", {"k": 0.9}]]}]},
+		{"pose": "noto", "dur": 1.2, "cancel": 0.85, "gloom": 0.6, "inv": [0.0, 0.8], "ev": [[0.05, "sfx", ["iai_slide"]], [0.55, "sfx", ["iai_click"]], [0.62, "line", {"w": 2.0, "dmg": 330, "heavy": true, "stun": 2.2}], [0.62, "sfx", ["iai_break", 1.0, -3.0]], [0.62, "shake", {"k": 0.9}]]}]},
 	"d-ring": {"cd": 8.0, "st": 16, "tag": "iai spin", "t3": "圈更大，並讓敵人流血", "seq": [
 		{"pose": "stance", "sheathed": true, "dur": 0.24, "ev": [[0.0, "sfx", ["iai_slide", 1.2, -7.0]]]},
 		{"anim": "l3", "dur": 0.72, "a0": 0.1, "a1": 0.28, "dmg": 68, "reach": 3.0, "arc": 3.2, "lunge": 1.0, "heavy": true, "glow": "moon", "x3": {"reach": 4.0, "bleed": 4.0},
 			"ev": [[0.1, "slash", {"r": 3.0, "tilt": 0.05, "a": 0.6, "el": "moon"}], [0.14, "slash", {"r": 3.0, "tilt": 0.05, "a": 2.7, "el": "moon"}], [0.18, "slash", {"r": 3.0, "tilt": 0.05, "a": 4.8, "el": "moon"}], [0.12, "sfx", ["iai_go", 1.3, -6.0]]]}]},
 	"tendon": {"cd": 9.0, "st": 12, "tag": "", "t3": "緩慢延長到七秒", "seq": [
-		{"anim": "sweep", "low": true, "dur": 0.72, "a0": 0.26, "a1": 0.4, "dmg": 40, "reach": 2.4, "arc": 1.6, "lunge": 3.5, "slow": 4.0, "skull": 1.0, "x3": {"slow": 7.0, "reach": 2.9}}]},
+		{"anim": "sweep", "low": true, "dur": 0.72, "a0": 0.26, "a1": 0.4, "dmg": 58, "reach": 2.4, "arc": 1.6, "lunge": 3.5, "slow": 4.0, "skull": 1.0, "x3": {"slow": 7.0, "reach": 2.9}}]},
 	"d-swallow": {"cd": 7.0, "st": 16, "tag": "iai", "t3": "再接第三刀橫斬", "seq": [
 		{"anim": "hv", "dur": 0.3, "a0": 0.1, "a1": 0.2, "dmg": 44, "reach": 2.6, "arc": 1.0, "lunge": 7.0, "ev": [[0.12, "slash", {"r": 2.4, "tilt": 1.3}]]},
 		{"anim": "up", "dur": 0.58, "a0": 0.05, "a1": 0.18, "dmg": 60, "reach": 2.8, "arc": 1.2, "lunge": 4.0, "heavy": true, "lift": 5.0, "x3": {"dur": 0.3}, "ev": [[0.07, "slash", {"r": 2.7, "tilt": -1.3}], [0.05, "sfx", ["iai_go", 1.3, -6.0]]]},
@@ -97,13 +97,13 @@ const ARTS := {
 		{"anim": "l2", "aim": "foe", "dur": 0.52, "a0": 0.1, "a1": 0.23, "dmg": 48, "reach": 2.6, "arc": 1.7, "lunge": 4.0, "heavy": true, "x3": {"lift": 5.6}}]},
 	"triple": {"mp": 25, "tag": "iai dash", "loop": [3, 4], "t3": "多一次：四連", "seq": [
 		{"pose": "dash", "dur": 0.17, "through": true, "aim": "next", "gloom": 0.35, "inv": [0.0, 0.5], "ev": [[0.0, "dash", {"d": 11.0, "T": 0.14, "to": "foe", "bolt": true, "el": "bolt"}]]},
-		{"anim": "dash", "dur": 0.34, "a0": 0.05, "a1": 0.18, "dmg": 82, "reach": 2.9, "arc": 2.0, "lunge": 6.0, "heavy": true, "glow": "bolt", "inv": [0.0, 0.34], "ev": [[0.06, "slash", {"r": 2.8, "el": "bolt"}]]}]},
+		{"anim": "dash", "dur": 0.34, "a0": 0.05, "a1": 0.18, "dmg": 124, "reach": 2.9, "arc": 2.0, "lunge": 6.0, "heavy": true, "glow": "bolt", "inv": [0.0, 0.34], "ev": [[0.06, "slash", {"r": 2.8, "el": "bolt"}]]}]},
 	"back": {"cd": 8.0, "st": 14, "tag": "dash", "t3": "命中會暈眩", "seq": [
 		{"pose": "dash", "dur": 0.2, "through": true, "aim": "foe", "inv": [0.0, 0.25], "ev": [[0.0, "dash", {"d": 7.5, "T": 0.16, "to": "behind"}]]},
 		{"anim": "dash", "aim": "foe", "dur": 0.6, "a0": 0.12, "a1": 0.26, "dmg": 54, "back": 1.8, "reach": 2.7, "arc": 1.8, "lunge": 3.0, "heavy": true, "x3": {"stun": 1.8}}]},
 	"chase": {"cd": 7.0, "st": 16, "tag": "air", "t3": "落地帶震波，把敵人震暈", "seq": [
-		{"pose": "leap", "dur": 0.46, "aim": "foe", "inv": [0.0, 0.25], "ev": [[0.0, "leap", {"v": 6.8, "d": 7.0, "T": 0.36}], [0.24, "sfx", ["swing", 1.1]], [0.3, "hit", {"r": 2.6, "arc": 1.7, "dmg": 32, "top": 3.4}], [0.3, "slash", {"r": 2.2, "y": 0.4}]]},
-		{"anim": "plunge", "dur": 0.62, "a0": 0.12, "a1": 0.3, "dmg": 50, "reach": 2.3, "arc": 3.2, "heavy": true, "x3": {"stun": 1.6, "reach": 3.2}}]},
+		{"pose": "leap", "dur": 0.46, "aim": "foe", "inv": [0.0, 0.25], "ev": [[0.0, "leap", {"v": 6.8, "d": 7.0, "T": 0.36}], [0.24, "sfx", ["swing", 1.1]], [0.3, "hit", {"r": 2.6, "arc": 1.7, "dmg": 46, "top": 3.4}], [0.3, "slash", {"r": 2.2, "y": 0.4}]]},
+		{"anim": "plunge", "dur": 0.62, "a0": 0.12, "a1": 0.3, "dmg": 74, "reach": 2.3, "arc": 3.2, "heavy": true, "x3": {"stun": 1.6, "reach": 3.2}}]},
 	"d-chaos": {"cd": 10.0, "st": 20, "tag": "dash", "t3": "衝七次", "seq": [
 		{"pose": "dash", "dur": 0.15, "through": true, "aim": "foe", "inv": [0.0, 0.3], "rep": [5, 7], "ev": [[0.0, "dash", {"d": 7.0, "T": 0.11, "to": "behind", "skew": 1.0, "cut": {"dmg": 24, "skull": 0.8}}], [0.03, "slash", {"r": 2.2}], [0.03, "sfx", ["cut", 1.3, -5.0]]]},
 		{"pose": "dash", "dur": 0.16, "cancel": 0.02}]},
