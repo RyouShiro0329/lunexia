@@ -270,7 +270,7 @@ func _free_level(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 func _put(v: VBoxContainer, id: String, kind: String) -> void:
 	var no := growth.misfit(id)
 	if no != "":
-		v.add_child(UiTheme.label("現在不能帶：%s。" % no, UiTheme.RED))
+		v.add_child(UiTheme.label("現在不能用：%s。" % no, UiTheme.RED))
 	elif kind == "c":
 		v.add_child(UiTheme.button("已經是核心技能" if growth.core() == id else "設成核心技能", _fs, func(): _go(func(): growth.set_core(id)), growth.core() != id))
 	else:
@@ -294,7 +294,9 @@ func loadout(to: Control) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = 1.0
 		b.clip_text = true
-		if i == 4:
+		if id != "" and not growth.fits(id):      # 副手合不來，留在格子裡但放不出來
+			b.add_theme_color_override("font_color", UiTheme.RED)
+		elif i == 4:
 			b.add_theme_color_override("font_color", UiTheme.LIT)
 		row.add_child(b)
 	if not growth.free:

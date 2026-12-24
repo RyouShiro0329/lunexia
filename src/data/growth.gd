@@ -212,29 +212,31 @@ func set_core(id: String) -> void:
 	of().core = id
 	touch()
 
-## 帶不了的原因，空的是可以帶
+## 現在不能用的原因，空的是可以用
 func misfit(id: String) -> String:
+	return clash(id) if Arts.has_art(main, id) and level(id) > 0 else "還沒學會"
+
+## 副手和這一招合不來的原因，空的是合得來
+func clash(id: String) -> String:
 	var a := Arts.art(main, id)
-	if a.is_empty() or level(id) <= 0:
-		return "還沒學會"
 	if a.get("need", "") == "shield" and off() != "shield":
 		return "要在副手拿盾"
-	if a.tag.has("iai") and off() == "shield":
+	if a.get("tag", []).has("iai") and off() == "shield":
 		return "拿著盾就扶不了刀鞘，不能拔刀"
 	return ""
 
 func fits(id: String) -> bool:
 	return id != "" and misfit(id) == ""
 
-## 沒學會或帶不了的招從格子裡拿掉；空格自動補上會的
+## 沒學會的招從格子裡拿掉，空格自動補上會的。只是副手合不來的留著，換回副手就能用
 func tidy() -> void:
 	var d := of()
 	if free and d.job < 0:
 		d.job = 0
 	for i in 4:
-		if not fits(d.slots[i]):
+		if level(d.slots[i]) <= 0 or Arts.node(main, d.slots[i]).kind != "a":
 			d.slots[i] = ""
-	if not fits(d.core):
+	if level(d.core) <= 0 or Arts.node(main, d.core).kind != "c":
 		d.core = ""
 	var l: Array = Arts.moves(main, d.job) + Arts.moves(main, -1) if d.job >= 0 else Arts.moves(main, -1)
 	for id in l:
@@ -282,33 +284,37 @@ func to_dict() -> Dictionary:
 	return d
 
 func from_dict(d: Dictionary) -> void:
-	for w in d.get("data", {}):
-		if not Arts.W.has(w) or not d.data[w] is Dictionary:
+	var all := Saved.map(d, "data")
+	for w in all:
+		if not Arts.W.has(w) or not all[w] is Dictionary:
 			continue
-		var s: Dictionary = d.data[w]
+		var s: Dictionary = all[w]
 		var o := fresh(w)
-		o.lv = clampi(int(s.get("lv", 1)), 1, Arts.MAX_LV)
-		o.xp = maxi(0, int(s.get("xp", 0)))
-		o.job = clampi(int(s.get("job", -1)), -1, Arts.W[w].jobs.size() - 1)
-		o.off = str(s.get("off", "")) if Arts.OFFS.has(str(s.get("off", ""))) and not Weapons.DEFS[w].get("two_hand", false) else ""
-		for id in s.get("got", {}):
+		o.lv = clampi(Saved.num(s, "lv", 1), 1, Arts.MAX_LV)
+		o.xp = maxi(0, Saved.num(s, "xp", 0))
+		o.job = clampi(Saved.num(s, "job", -1), -1, Arts.W[w].jobs.size() - 1)
+		var left_hand := Saved.text(s, "off")
+		o.off = left_hand if Arts.OFFS.has(left_hand) and not Weapons.DEFS[w].get("two_hand", false) else ""
+		var got := Saved.map(s, "got")
+		for id in got:
 			var n := Arts.node(w, id)
 			if not n.is_empty() and (n.job == -1 or n.job == o.job):
-				o.got[id] = clampi(int(s.got[id]), 1, Arts.TOP[n.kind])
+				o.got[id] = clampi(Saved.num(got, id, 1), 1, Arts.TOP[n.kind])
 		if o.job >= 0:
 			o.got[gift(w, o.job)] = maxi(1, o.got.get(gift(w, o.job), 0))
-		var l: Array = s.get("slots", [])
+		var l := Saved.list(s, "slots")
 		for i in mini(4, l.size()):
-			o.slots[i] = str(l[i])
-		o.core = str(s.get("core", ""))
+			o.slots[i] = l[i] if l[i] is String else ""
+		o.core = Saved.text(s, "core")
 		data[w] = o
 		if spent(w) > points(w):      # 改版後點數算法變了就全部退回，不讓人卡住
 			o.got = {first(w): 1}
 			if o.job >= 0:
 				o.got[gift(w, o.job)] = 1
 	free = d.has("stage")
-	for id in d.get("stage", {}):
-		stage[id] = int(d.stage[id])
-	if Arts.W.has(d.get("main", "")):
+	var at := Saved.map(d, "stage")
+	for id in at:
+		stage[id] = Saved.num(at, id, 1)
+	if Arts.W.has(Saved.text(d, "main")):
 		main = d.main
 	touch()

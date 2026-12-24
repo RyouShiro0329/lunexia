@@ -72,5 +72,5 @@ func _offs(to: Control, g: Growth) -> void:
 		to.add_child(UiTheme.label("%s每 %s 秒一次。" % [d.say, Arts.num(d.cd)], UiTheme.DIM))
 	for id in Arts.W[g.main].arts:
 		if g.level(id) > 0 and g.misfit(id) != "":
-			to.add_child(UiTheme.label("「%s」現在不能帶：%s。" % [Arts.name_of(g.main, id), g.misfit(id)], UiTheme.RED))
+			to.add_child(UiTheme.label("「%s」現在不能用：%s。" % [Arts.name_of(g.main, id), g.misfit(id)], UiTheme.RED))
 			break

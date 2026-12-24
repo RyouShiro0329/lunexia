@@ -168,20 +168,23 @@ func to_dict() -> Dictionary:
 	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "coin": coin, "growth": growth.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
-	name = d.get("name", name)
-	level = int(d.get("level", 1))
-	xp = int(d.get("xp", 0))
-	attr_pts = int(d.get("attr_pts", 0))
+	name = Saved.text(d, "name", name)
+	level = maxi(1, Saved.num(d, "level", 1))
+	xp = maxi(0, Saved.num(d, "xp", 0))
+	attr_pts = maxi(0, Saved.num(d, "attr_pts", 0))
 	for k in attrs:
-		attrs[k] = int(d.get("attrs", {}).get(k, 0))
+		attrs[k] = maxi(0, Saved.num(Saved.map(d, "attrs"), k, 0))
 	var back := 0
-	for k in d.get("bag", {}):
+	var has := Saved.map(d, "bag")
+	for k in has:
 		if Items.DEFS.has(k):
-			bag[k] = int(d.bag[k])
+			bag[k] = maxi(0, Saved.num(has, k, count(k)))
 		elif Items.REFUND.has(k):
-			back += Items.REFUND[k] * int(d.bag[k])
+			back += Items.REFUND[k] * maxi(0, Saved.num(has, k, 0))
+	if not Weapons.DEFS.keys().any(owns):      # 不會有空手的人
+		bag.dao = 1
 	if d.has("coin"):
-		coin = int(d.coin)
+		coin = maxi(0, Saved.num(d, "coin", 0))
 	else:      # 0.8 以前的存檔沒有錢也不算戰利品的重量：把以前撿的都換成錢
 		coin = Items.START_COIN
 		for k in Items.LOOT:
@@ -192,20 +195,26 @@ func from_dict(d: Dictionary) -> void:
 	else:
 		_adopt(d)
 	if not owns(growth.main):
-		growth.pick("dao" if owns("dao") else Weapons.DEFS.keys().filter(owns)[0])
+		growth.pick(_spare())
 	if growth.off() != "" and growth.off() != growth.main and not owns(growth.off()):
 		growth.set_off("")
+
+## 手邊隨便一把有的武器，先挑刀
+func _spare() -> String:
+	return "dao" if owns("dao") else Weapons.DEFS.keys().filter(owns)[0]
 
 ## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把當主武器
 func _adopt(d: Dictionary) -> void:
 	old = true
-	var l: Array = d.get("slots", []).filter(func(k): return Weapons.DEFS.has(k) and owns(k))
-	if l.is_empty():
-		return
+	var s := Saved.list(d, "slots")
+	var l := s.filter(func(k): return k is String and Weapons.DEFS.has(k) and owns(k))
+	if l.is_empty():      # 帶的是弩和步槍，兩把都拿掉了：等級算在手邊的刀上
+		l = [_spare()]
 	for k in l:
 		growth.of(k).lv = clampi(level, 1, Arts.MAX_LV)
-	var s: Array = d.slots
-	var hold: String = str(s[clampi(int(d.get("active", 0)), 0, s.size() - 1)])
-	growth.pick(hold if l.has(hold) else l[0])
-	if bool(d.get("shield_on", false)) and owns("shield"):
+	var i := Saved.num(d, "active", 0)
+	growth.pick(s[i] if i >= 0 and i < s.size() and l.has(s[i]) else l[0])
+	if Saved.flag(d, "shield_on") and owns("shield"):
 		growth.set_off("shield")
+		if not growth.fits(growth.slots()[0]):      # 刀一開始只會拔刀斬，拿著盾就一招都放不出來
+			growth.set_off("")

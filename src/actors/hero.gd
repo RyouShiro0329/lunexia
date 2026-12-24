@@ -166,8 +166,9 @@ func blocked(id: String) -> String:
 	var a := def_of(id)
 	if cds.has(id) and not (a.has("read") and buffs.has("read")):
 		return "冷卻中"
-	if a.get("need", "") == "shield" and not has_shield():
-		return "要在副手拿盾"
+	var no := profile.growth.clash(id)
+	if no != "":
+		return no
 	if a.get("need", "") == "arrow" and ammo() <= 0:
 		return "沒有箭"
 	if is_core(id) and ult < core_cost():
@@ -590,8 +591,8 @@ func use_core() -> void:
 		_say("選了職業才有核心技能", "d")
 	elif c != "rift":
 		start(c)
-	elif ult < core_cost():
-		_say("核心還沒集滿", "d")
+	elif blocked(c) != "":
+		_say(blocked(c), "d")
 	else:
 		world.used("rift")
 		begin_iai()
@@ -855,7 +856,7 @@ func _sum(key: String, tags: Array) -> float:
 
 ## 帶著的招式裡有沒有「格擋後變強」的
 func _has_read() -> bool:
-	return profile.growth.slots().any(func(id): return Arts.art(weapon_id(), id).has("read"))
+	return profile.growth.slots().any(func(id): return Arts.art(weapon_id(), id).has("read") and profile.growth.fits(id))
 
 func dodged() -> void:
 	if perk("flow") > 0.0:

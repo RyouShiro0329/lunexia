@@ -274,7 +274,7 @@ func _rules() -> void:
 	g.free = true
 	g.pick("dao")
 	g.set_off("shield")
-	ok(g.misfit("iai") != "" and not g.slots().has("iai"), "拿盾還能帶拔刀招")
+	ok(g.misfit("iai") != "" and not g.fits("iai"), "拿盾還能用拔刀招")
 	g.set_off("")
 	g.put(0, "iai")
 	ok(g.slots()[0] == "iai", "收起盾之後放不回拔刀招")
@@ -374,6 +374,8 @@ func _cases() -> void:
 	_case_grab()
 	_case_tired()
 	_case_rift()
+	_case_saves()
+	_case_swap()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -463,13 +465,78 @@ func _case_rift() -> void:
 		return sum / 6.0
 	var bare: float = hit.call([], false, 40)
 	var trained: float = hit.call(["stance", "d-mist", "calm"], false, 40)
-	var marked: float = hit.call(["stance", "d-mist", "calm"], true, 40)
+	var marked: float = hit.call([], true, 40)      # 不帶會心的被動，數字才不會跳
 	var quick: float = hit.call([], false, 12)
 	var flow: float = hit.call(["flow!"], false, 12)
-	print("次元斬：沒被動 %d、被動點滿 %d、再加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
+	print("次元斬：沒被動 %d、被動點滿 %d、只加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
-	ok(marked > trained * 1.05, "次元斬沒吃到標記")
+	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
+
+## 舊存檔與壞掉的存檔：能救的都要留下來
+func _case_saves() -> void:
+	var load_ := func(d: Dictionary) -> PlayerProfile:
+		var pf := PlayerProfile.hero()
+		pf.from_dict(JSON.parse_string(JSON.stringify(d)))
+		return pf
+	var a: PlayerProfile = load_.call({"level": 7, "bag": {"musket": 1, "crossbow": 1}, "coin": 0, "slots": ["musket", "crossbow"]})
+	ok(a.weapon() == "dao" and a.growth.lv("dao") == 7, "兩把武器都沒了的舊存檔：%s 熟練度 %d，角色 %d 級" % [a.weapon(), a.growth.lv(a.weapon()), a.level])
+	for q in [["dao", ""], ["sword", "shield"]]:
+		a = load_.call({"level": 9, "bag": {"dao": 1, "sword": 1, "bow": 1, "shield": 1}, "coin": 0, "slots": [q[0], "bow"], "active": 0, "shield_on": true})
+		ok(a.off() == q[1] and a.growth.slots()[0] == Growth.first(q[0]) and a.growth.fits(a.growth.slots()[0]), "拿著盾的舊存檔 %s：副手「%s」、格子 %s" % [q[0], a.off(), a.growth.slots()])
+	# 一個欄位壞掉，其他的都要在
+	var good := {"lv": 40, "xp": 5, "job": 1, "got": {"iai": 3, "d-pace": 2}, "slots": ["iai", "", "", ""], "core": "triple", "off": ""}
+	for k in good:
+		for bad in [null, "壞掉", [1], {"a": 1}]:
+			if typeof(bad) == typeof(good[k]) and k != "slots" and k != "got":
+				continue
+			var d := good.duplicate(true)
+			d[k] = bad
+			a = load_.call({"level": 12, "coin": 77, "bag": {"dao": 1, "sword": 1}, "growth": {"main": "sword", "data": {"dao": d, "sword": {"lv": 22, "xp": 0, "job": -1, "got": {}, "slots": [], "core": "", "off": "shield"}}}})
+			var g := a.growth
+			ok(g.lv("sword") == 22 and g.main == "sword" and a.level == 12 and a.coin == 77, "刀的 %s 是 %s 時，其他資料也不見了（單手劍 %d、角色 %d）" % [k, bad, g.lv("sword"), a.level])
+			ok(k == "lv" or g.lv("dao") == 40, "刀的 %s 是 %s 時，熟練度變成 %d" % [k, bad, g.lv("dao")])
+	for k in ["level", "xp", "attr_pts", "attrs", "coin", "name", "bag"]:
+		for bad in [null, [1], {"dao": null}]:
+			var d := {"name": "測試", "level": 12, "xp": 3, "attr_pts": 4, "attrs": {"str": 5}, "coin": 77, "bag": {"dao": 1, "arrow": 9}, "growth": {"main": "dao", "data": {"dao": good.duplicate(true)}}}
+			d[k] = bad
+			a = load_.call(d)
+			ok(a.growth.lv("dao") == 40 and (k == "level" or a.level == 12) and (k == "attrs" or a.attrs.str == 5) and a.owns(a.weapon()), "存檔的 %s 是 %s 時，其他資料也不見了（刀 %d、角色 %d）" % [k, bad, a.growth.lv("dao"), a.level])
+
+	# 寫檔：先寫在旁邊再換過去，換完旁邊那份不能留著，也要能蓋掉前一次的
+	var path: String = Game._path
+	Game._path = "user://case.json"
+	for c in [5, 6]:
+		Game.profiles[0].coin = c
+		Game.save_all()
+		var x = JSON.parse_string(FileAccess.get_file_as_string(Game._path))
+		ok(x is Dictionary and x.version == Game.VERSION and x.profile.coin == c and not FileAccess.file_exists(Game._path + ".new"), "存檔沒有寫好")
+	DirAccess.remove_absolute(Game._path)
+	Game._path = path
+
+## 換副手再換回來，格子裡的招要原封不動；帶不了的時候按下去要說原因
+func _case_swap() -> void:
+	var p = main.player
+	use("dao", "iai", 10)
+	var g := grow()
+	g.set_off("")
+	for i in 4:
+		g.put(i, ["iai", "noto", "lift", "after"][i])
+	g.set_core("flash")
+	var was: Array = g.slots().duplicate()
+	g.set_off("shield")
+	go()
+	tick(4)
+	p.press_slot(0)
+	tick(3)
+	ok(p.art == "", "拿著盾還能拔刀")
+	ok(p.blocked("iai") != "" and p.blocked("lift") == "", "拿著盾：拔刀「%s」、挑斬「%s」" % [p.blocked("iai"), p.blocked("lift")])
+	main.input.ult = true
+	tick(3)
+	main.input.ult = false
+	ok(p.art == "" and p.state != "iai", "拿著盾還能放一閃")
+	g.set_off("")
+	ok(g.slots() == was and g.core() == "flash", "換副手再換回來，格子變成 %s、核心 %s" % [g.slots(), g.core()])
 
 ## 每個場地都跑二十秒，照按四招、核心、副手和普攻
 func _fields(ws: Array) -> void:

@@ -59,10 +59,12 @@ func save_all() -> void:
 	var s := JSON.stringify({"version": VERSION, "at": Time.get_unix_time_from_system(), "settings": settings, "profile": profiles[0].to_dict(), "quest": quest_save})
 	if _js != null:
 		_js.put(s)
-	var f := FileAccess.open(_path, FileAccess.WRITE)
+	var f := FileAccess.open(_path + ".new", FileAccess.WRITE)      # 先寫在旁邊再換過去：寫到一半被系統關掉，原本那份還在
 	if f != null:
-		f.store_string(s)
+		var whole := f.store_string(s)
 		f.close()
+		if whole:
+			DirAccess.rename_absolute(_path + ".new", _path)
 
 ## 讀檔。瀏覽器裡有兩份（引擎的檔案與立即寫入的那份），用比較新的
 func load_all() -> void:
@@ -77,13 +79,13 @@ func load_all() -> void:
 	if d.is_empty():
 		return
 	first_run = false
+	var kept := Saved.map(d, "settings")
 	for k in settings:
-		if d.get("settings", {}).has(k):
-			settings[k] = d.settings[k]
-	if d.has("profile"):
+		if kept.has(k) and (typeof(kept[k]) == typeof(settings[k]) or kept[k] is float and settings[k] is int):
+			settings[k] = kept[k]
+	if d.get("profile") is Dictionary:
 		profiles[0].from_dict(d.profile)
-	if typeof(d.get("quest")) == TYPE_DICTIONARY:
-		quest_save = d.quest
+	quest_save = Saved.map(d, "quest")
 
 func reset_progress() -> void:
 	quest_save = {}

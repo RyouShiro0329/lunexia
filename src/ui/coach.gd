@@ -70,7 +70,7 @@ func _pick(p: Hero) -> String:
 			return "guard" if warn else ""
 		if not _done("art"):
 			return "art"
-		if not _done("ult") and p.core_id() != "" and p.ult >= p.core_cost():
+		if not _done("ult") and p.core_id() != "" and p.blocked(p.core_id()) == "":
 			return "ult"
 		if not _done("eye") and p.who == "ryohaku" and p.mp > 40.0:
 			return "eye"

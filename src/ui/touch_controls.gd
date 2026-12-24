@@ -423,7 +423,7 @@ func _button(k: String, wave: float) -> void:
 			pic = id
 			name = "" if id == "" else Arts.name_of(p.profile.growth.main, id)
 			fill = p.ult / p.core_cost() if p.ult < p.core_cost() else -1.0
-			weak = fill >= 0.0
+			weak = fill >= 0.0 or id != "" and p.blocked(id) != ""
 		"s1", "s2", "s3", "s4":
 			pic = id
 			name = "空" if id == "" else Arts.name_of(p.profile.growth.main, id)
@@ -435,7 +435,7 @@ func _button(k: String, wave: float) -> void:
 	_disc(c, r, pic, name, on, col, 0.66 if k == "attack" else 0.72)
 	if k == "core":
 		pen.ring(c, r - 4.5 * a, 1.0 * a, Color(UiTheme.GOLD, 0.45))
-		if fill < 0.0 and id != "":      # 集滿了，一圈一圈發光
+		if fill < 0.0 and id != "" and not weak:      # 集滿了，一圈一圈發光
 			pen.ring(c, r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
 	if fill >= 0.0:
 		pen.ring(c, r - 2.4 * a, 2.5 * a, UiTheme.LIT if k != "eye" else UiTheme.BLUE, fill)
