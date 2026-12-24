@@ -8,6 +8,8 @@ class Stub:
 			print("    橫幅：", t)
 	var world
 	var hud := H.new()
+	func _start(_multi: bool, _saved: Dictionary = {}) -> void:
+		world.reset()
 
 var ok := 0
 var bad := 0
@@ -109,6 +111,13 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	b.p.hurt(pb, {"dmg": 5.0, "root": 3.0, "burn": 3.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
 	tick.call(15)
 	check("乙的定身與燃燒在房主那邊生效", a.w.ails.has(prey, "root") and a.w.ails.has(prey, "burn"))
+	a.w.ails.clear()
+	tick.call(60)
+	var one := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	b.p.hurt(pb, {"dmg": 5.0, "slow": 5.0}, Vector2(0, 1), one, false, true)
+	b.p.hurt(pb, {"dmg": 5.0, "slow": 1.0}, Vector2(0, 1), one, false, true)      # 同一格裡又來一個短的，會併成一筆
+	tick.call(60)
+	check("短的緩慢不會蓋掉長的", a.w.ails.has(prey, "slow"))
 	var core0: float = b.p.ult
 	b.w.sandbox.core = false
 	b.p.ult = 0.0
@@ -118,6 +127,8 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	b.w.sandbox.nocd = true
 	g.main = "dagger"
 	g.choose(Arts.node("dagger", "k-hide").job)
+	prey.pos = Vector2(60, -60)      # 移走，不然會衝過來打斷潛影
+	prey.home = prey.pos
 	for how in ["時間到", "一出手"]:
 		b.p.set_state("idle")
 		b.p.pos = at
@@ -171,6 +182,66 @@ func _stall(a: Dictionary, b: Dictionary, tick: Callable, at: Vector2) -> void:
 	for e in l:
 		e.hp = 0.0
 		e.set_state("dead")
+
+## 委託結算：每個人只領一次、房主也看得到結算、晚進房的不補報酬、誰按「再來一次」都是大家一起重來。
+## 三支手機的時鐘故意弄不準：乙慢十分鐘、丙快五分鐘，都不能把房主和進度搶走
+func _quest(add: Callable, tick: Callable) -> void:
+	var l: Array = []
+	var skew := [0.0, -600000.0, 300000.0]
+	var enter := func(i: int) -> void:
+		l[i].n.link.skew = skew[i]
+		l[i].n.join("5678")
+		l[i].n.main._start(true)
+		tick.call(45)
+	for i in 3:
+		var x: Dictionary = add.call(i)
+		x.fin = 0
+		x.p.profile.coin = 0
+		x.w.finished.connect(func(win): x.fin += int(win))
+		l.append(x)
+	var say := func() -> String: return "、".join(l.map(func(x): return "%s 階段 %d 錢 %d 結算 %d" % [x.p.profile.name, x.w.quest.stage, x.p.profile.coin, x.fin]))
+	enter.call(0)
+	l[0].w.quest._advance(1)
+	enter.call(1)
+	check("時鐘慢的人晚進房，不會搶走房主", l[0].n.is_host() and not l[1].n.is_host())
+	check("也不會把進度變回零", l[0].w.quest.stage == 1 and l[1].w.quest.stage == 1, say.call())
+	l[0].w.quest._advance(4)
+	tick.call(20)
+	l[1].w.quest._turn_in()
+	tick.call(20)
+	check("乙去回報，兩個人都拿到一次報酬、都看到結算", [0, 1].all(func(i): return l[i].w.quest.stage == 5 and l[i].p.profile.coin == 450 and l[i].fin == 1), say.call())
+	enter.call(2)
+	check("打完才進房的人不補報酬，但看得到「再來一次」", l[2].w.quest.stage == 5 and l[2].p.profile.coin == 0 and l[2].fin == 1 and l[0].n.is_host(), say.call())
+	l[2].n.leave()
+	tick.call(5)
+	enter.call(2)
+	check("退出再進也不補", l[2].p.profile.coin == 0, say.call())
+	var ids: Array = l[0].n._enemies().map(func(e): return e[0])
+	for id in ids:
+		l[0].w.enemy_by_id(id).hp = 0.0
+		l[0].w.enemy_by_id(id).set_state("dead")
+	tick.call(20)
+	var gone: bool = ids.size() > 0 and ids.all(func(id): return not l[1].w.enemy_by_id(id).alive())
+	l[1].n.again()
+	tick.call(20)
+	check("乙按再來一次，三個人一起重來", l.all(func(x): return x.w.quest.stage == 0), say.call())
+	tick.call(30)
+	check("重來之後沒有人多領", l[0].p.profile.coin == 450 and l[1].p.profile.coin == 450 and l[2].p.profile.coin == 0, say.call())
+	var near: Array = l[0].n._enemies()
+	check("打死的敵人重來之後都活過來，三個人看到的一樣", gone and near.size() > 0 and l.all(func(x): return near.all(func(e): return x.w.enemy_by_id(e[0]) != null and x.w.enemy_by_id(e[0]).alive())), "死 %d 隻，重來之後附近 %d 隻" % [ids.size(), near.size()])
+	l[0].w.quest._advance(4)
+	tick.call(20)
+	l[0].w.quest._turn_in()
+	tick.call(20)
+	check("第二場各領一次", l[0].p.profile.coin == 900 and l[1].p.profile.coin == 900 and l[2].p.profile.coin == 450, say.call())
+	l[0].n.leave()
+	tick.call(20)
+	check("房主離開，剛好一個人接手", int(l[1].n.is_host()) + int(l[2].n.is_host()) == 1)
+	l[2].n.again()
+	tick.call(20)
+	check("換了房主還是能一起重來", l[1].w.quest.stage == 0 and l[2].w.quest.stage == 0 and l[1].p.profile.coin == 900, say.call())
+	for x in l:
+		x.n.leave()
 
 func _ready() -> void:
 	NetTransport.fake = true
@@ -370,6 +441,8 @@ func _ready() -> void:
 	tick.call(60)
 	check("房主離開後由乙接手", b.n.is_host() and b.n.count() == 1 and b.w.enemies.all(func(e): return not e.ghost))
 	check("老獵人改由乙推進，只有一個", b.w.buddies.size() == 1 and crew.call(b).size() == 1 and b.w.players.size() == 2)
+	b.n.leave()
+	_quest(add, tick)
 	_done()
 
 func _done() -> void:

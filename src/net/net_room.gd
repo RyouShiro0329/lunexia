@@ -2,9 +2,10 @@ class_name NetRoom
 extends Node
 ## 多人連線。原則：
 ## 1. 每個人只決定自己的角色；自己有沒有被打中由自己的畫面判斷，網路慢也不會覺得冤枉。
-## 2. 敵人由房主推進，其他人播放收到的狀態。最早進房的人是房主，他離開就換下一位接手。
+## 2. 敵人由房主推進，其他人播放收到的狀態。房主離開才換人接手，由剩下的人裡最早進房的當。
 ## 3. 委託安排的 NPC 由房主推進，跟著房主的狀態一起送，其他人只播放。
 ## 4. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
+## 5. 委託階段聽房主的。報酬只在親眼看到「打完」的那一刻付一次；「再來一次」誰都可以按，由房主帶大家一起重來。
 
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
@@ -19,15 +20,17 @@ var main
 var world
 var link := NetTransport.new()
 var code := ""
-var joined := 0.0                ## 進房時間，用來決定誰是房主
-var peers := {}                  ## 對方 -> {j, actor, buf, ev, name, off, gear, crew：同伴編號 -> {actor, buf}}
+var joined := 0.0                ## 進房時間，房主離開時最早進房的接手
+var peers := {}                  ## 對方 -> {j, since 從什麼時候開始當房主（沒在當是 INF）, actor, buf, ev, name, off, gear, crew：同伴編號 -> {actor, buf}}
 var clock := 0.0
 var _send := 0.0
 var _ev: Array = []              ## 自己最近的事件：[編號, 時刻, 內容…]
 var _en := 0
 var _sent := 0                   ## 送出過的最後一個事件編號，還沒送的傷害可以併成一筆
 var _host := true
-var _qdirty := false
+var _since := 0.0                ## 自己從什麼時候開始當房主
+var _lead := ""                  ## 現在的房主，空的就是自己
+var _redo := false               ## 房主重新開始了，這一格收完資料就跟著重來
 var _snap := {}                  ## 房主送來的敵人：編號 -> [{t, d}]
 var _status := ""
 var _quest_seen := -1
@@ -54,6 +57,9 @@ func join(c: String) -> void:
 	joined = link.now()
 	clock = 0.0
 	_host = true
+	_since = 0.0
+	_lead = ""
+	_redo = false
 	_ev.clear()
 	_snap.clear()
 	_quest_seen = -1
@@ -115,15 +121,41 @@ func step(dt: float) -> void:
 		link.send(JSON.stringify(_state()))
 	if not _host:
 		_play_enemies(dt)
+	if _redo:
+		_redo = false
+		_quest_seen = -1
+		_snap.clear()
+		main._start(true)
+
+## 「再來一次」：由房主重新開始，其他人看到了就一起重來
+func again() -> void:
+	if _host:
+		main._start(true)
+	else:
+		_event(["a"])
+
+## 現在的房主是誰，空的是自己。已經在當的人繼續當；一個都沒有（房主離開了）才由最早進房的接手。
+## 剛進房的人還沒聽到別人之前也以為自己是房主，所以兩個人都在當時，當得久的留下。
+## 不能只比誰早進房：那是各人手機自己的時鐘，不準的人晚進來會把房主和進度搶走
+func _leader() -> String:
+	var all := {"": {"since": _since if _host else INF, "j": joined, "id": link.me()}}
+	for k in peers:
+		all[k] = {"since": peers[k].since, "j": peers[k].j, "id": k}
+	var on: Array = all.keys().filter(func(k): return not is_inf(all[k].since))
+	var l: Array = all.keys() if on.is_empty() else on
+	return l.reduce(func(a, b): return a if _before(all[a], all[b]) else b)
+
+func _before(a: Dictionary, b: Dictionary) -> bool:
+	if not is_inf(a.since) and absf(a.since - b.since) > 1.0:
+		return a.since < b.since
+	return a.j < b.j or (a.j == b.j and a.id < b.id)
 
 func _elect() -> void:
 	var was := _host
-	_host = true
-	for k in peers:
-		var j: float = peers[k].j
-		if j < joined or (j == joined and k < link.me()):
-			_host = false
+	_lead = _leader()
+	_host = _lead == ""
 	if _host and not was:      # 接手當房主：從目前看到的敵人繼續推進
+		_since = clock
 		for e in world.enemies:
 			e.ghost = false
 		if world.enemies.is_empty():
@@ -153,6 +185,7 @@ func _state() -> Dictionary:
 	elif p.state == "atk":
 		d["a"] = _swing(p)
 	if _host:
+		d["h"] = snappedf(clock - _since, 0.1)
 		if not world.buddies.is_empty():
 			d["b"] = world.buddies.map(func(b): return [b.me.cid, _pose(b.me), b.me.profile.active, _swing(b.me) if b.me.state == "atk" else null])
 		d["e"] = _enemies()
@@ -223,7 +256,9 @@ func send_hit(e, info: Dictionary) -> void:
 		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
 			v[4] += int(info.dmg)
 			v[6] |= how
-			v[7].merge(ail, true)
+			for k in ail:      # 短的不能蓋掉長的
+				if absf(ail[k]) > absf(v[7].get(k, 0.0)):
+					v[7][k] = ail[k]
 			return
 	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail])
 
@@ -251,17 +286,18 @@ func _receive(k: String, d: Dictionary) -> void:
 		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
 		a.remote = true
 		a.tag = pf.name
-		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "gear": "", "crew": {}}
+		peers[k] = {"j": 0.0, "since": INF, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "gear": "", "crew": {}}
 		main.hud.banner("%s 加入了" % pf.name, 2.0)
 	var o: Dictionary = peers[k]
 	o.j = float(d.get("j", 0.0))
+	o.since = clock - float(d.h) if d.has("h") else INF
 	var c := float(d.get("c", 0.0))
 	# 對方時鐘換算成自己的：取延遲最小的那次，慢慢跟
 	var off := clock - c
 	o.off = off if fresh or absf(off - o.off) > 1.0 else (off if off < o.off else lerpf(o.off, off, 0.02))
 	if d.get("p") is Array and d.p.size() >= 16:
 		_push(o, c + o.off, d.p, d.get("a"), d.get("r"))
-	_sync_crew(o, d.get("b", []) if _is_host_peer(k) else [], c + o.off)
+	_sync_crew(o, d.get("b", []) if k == _lead else [], c + o.off)
 	var sl := JSON.stringify(d.get("s", []))
 	if sl != o.gear and d.get("s") is Array and d.s.size() == 3 and Arts.W.has(d.s[0]) and Arts.OFFS.has(d.s[1]):
 		o.gear = sl
@@ -273,7 +309,7 @@ func _receive(k: String, d: Dictionary) -> void:
 					_handle(o, e)
 				o.ev = maxi(o.ev, int(e[0]))
 	# 房主附帶的敵人與任務
-	if not _host and d.get("e") is Array and _is_host_peer(k):
+	if k == _lead and d.get("e") is Array:
 		for e in d.e:
 			if e is Array and e.size() >= 11:
 				var id := int(e[0])
@@ -325,12 +361,6 @@ func _sync_crew(o: Dictionary, l, t: float) -> void:
 			world.remove_player(o.crew[id].actor)
 			o.crew.erase(id)
 
-func _is_host_peer(k: String) -> bool:
-	for q in peers:
-		if peers[q].j < peers[k].j:
-			return false
-	return peers[k].j < joined
-
 func _handle(o: Dictionary, e: Array) -> void:
 	match str(e[1]):
 		"h":
@@ -355,22 +385,34 @@ func _handle(o: Dictionary, e: Array) -> void:
 			world.hazards.from_net(e.slice(2))
 		"q":
 			if _host and int(e[2]) > world.quest.stage and int(e[2]) <= 5:
-				world.quest._advance(int(e[2]))
+				if int(e[2]) == 5:
+					world.quest._turn_in()
+				else:
+					world.quest._advance(int(e[2]))
+		"a":
+			if _host and world.quest.stage == 5:
+				_redo = true
 
 func _sync_quest(q: Array) -> void:
 	var s := int(q[0])
-	world.quest.count = int(q[1])
-	if s != world.quest.stage:
-		if world.quest.sync(s):
-			world.banner(world.quest.title(), 3.0)
-			if s == 5:
-				world.finished.emit(true)
-		elif _quest_seen < 0:
-			world.quest.stage = s
-		if world.quest.stage >= 4:
-			world.cave.set_gate(false)
-			world.cave.set_seal(false)
+	var was := _quest_seen
 	_quest_seen = s
+	world.quest.count = int(q[1])
+	if was < 0:      # 剛進房：直接接上現在的階段。已經打完的只看結算，不補報酬
+		world.quest.stage = s
+		if s == 5:
+			world.finished.emit(true)
+	elif was == 5 and s < 5:
+		_redo = true
+	elif s < was:
+		world.quest.stage = s
+	elif world.quest.sync(s):
+		world.banner(world.quest.title(), 3.0)
+		if s == 5:
+			world.finished.emit(true)
+	if world.quest.stage >= 4:
+		world.cave.set_gate(false)
+		world.cave.set_seal(false)
 
 ## 其他玩家：在兩份狀態之間內插
 func puppet(p: PlayerActor, dt: float) -> void:
