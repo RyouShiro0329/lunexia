@@ -354,6 +354,19 @@ func _hud() -> void:
 	await _wait(1.0)
 	await _save("hud_c")
 
+## 換上一把武器，沒有就送一把。off 是 null 就不動副手；job 有給就把熟練度拉到能選職業
+func _wear(id: String, off = null, job: int = -1) -> void:
+	var pf: PlayerProfile = main.player.profile
+	for k in [id, off]:
+		if k != null and k != "" and not pf.owns(k):
+			pf.bag[k] = 1
+	pf.equip(id)
+	if off != null:
+		pf.equip_off(off)
+	if job >= 0:
+		pf.growth.of(id).lv = maxi(pf.growth.of(id).lv, Arts.GATE[1])
+		pf.growth.choose(job)
+
 func _save(n: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -376,17 +389,13 @@ func _poses() -> void:
 	var p: PlayerActor = main.player
 	var inp: PlayerInput = main.input
 	inp.cam_yaw = 0.0
-	for id in ["sword", "dao", "greatsword", "dagger", "bow", "crossbow", "musket"]:
-		p.profile.slots = [id, "bow" if id != "bow" else "dao"]
-		p.profile.active = 0
-		p.profile.shield_on = id == "sword"
-		p.profile.changed.emit()
+	for id in Arts.ORDER:
+		_wear(id, "shield" if id == "sword" else null)
 		var melee := Weapons.is_melee(id)
 		for k in 7:
 			inp.move = Vector2.ZERO
 			inp.attack = false
 			inp.block = false
-			p.loaded[id] = true
 			p.st = 100.0
 			p.pos = Vector2(Forest.path_x(-14.0), -14.0)
 			p.dir = Vector2(0, 1)
@@ -404,15 +413,14 @@ func _poses() -> void:
 						inp.block = true
 					else:
 						inp.attack = true
-					_run(10 if melee else (26 if id == "bow" else 3))
+					_run(10 if melee else 26)
 				3:
 					if melee:
 						inp.attack = true
 						_run(2)
 						inp.attack = false
 						_run(int(p.wdef().light[0].a1 * 30.0) - 2)
-					else:
-						p.loaded[id] = false
+					else:      # 弓：拉到一半
 						inp.attack = true
 						_run(14)
 				4:
@@ -433,7 +441,7 @@ func _poses() -> void:
 func _menu() -> void:
 	main.player.profile.gain_xp(200)
 	main._open_menu()
-	for t in ["bag", "attr", "skill", "set"]:
+	for t in ["bag", "weapon", "skill", "attr", "set"]:
 		main.menu.tab = t
 		main.menu._refresh()
 		await _wait(0.3)
@@ -441,10 +449,24 @@ func _menu() -> void:
 
 ## 模擬在補給處整理行囊
 func _kit(mode: String) -> void:
-	var d := {"bandage": 4}
-	d[{"bow": "arrow", "crossbow": "bolt", "musket": "bullet"}.get(mode, "arrow")] = 30 if mode == "bow" else (16 if mode in ["musket", "crossbow"] else 20)
-	main.player.profile.set_supplies(d)
+	main.player.profile.set_supplies({"bandage": 4, "arrow": 60 if mode == "bow" else 0})
 	main.world.quest.on_packed(main.player)
+
+## 有招式好了就放：先看核心，再從第一格找起。回傳有沒有按
+func _cast() -> bool:
+	var p: Hero = main.player
+	if not p.state in ["idle", "run"]:
+		return false
+	var c := p.core_id()
+	if c != "" and c != "rift" and p.blocked(c) == "":
+		p.use_core()
+		return true
+	for i in 4:
+		var id: String = p.profile.growth.slots()[i]
+		if id != "" and p.blocked(id) == "":
+			main.input.art = i
+			return true
+	return false
 
 ## 自動操作：有敵人就打，沒有就往 goal 走。回傳目前的對手
 func _brain(mode: String, goal: Vector2) -> Variant:
@@ -485,7 +507,7 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 	var d := dv.length()
 	main.cam.yaw = atan2(dv.x, dv.y)
 	inp.cam_yaw = main.cam.yaw
-	var reach: float = e.radius + 1.25
+	var reach: float = 9.0 if mode == "staff" else e.radius + (2.2 if mode == "spear" else 1.25)
 	# 像一般玩家那樣看地面預警：震波用跳的，紅圈往外閃
 	for h in w.hazards._l:
 		var hv := p.pos - Vector2(h.c.x, h.c.z)
@@ -517,6 +539,8 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 		elif d > reach:
 			inp.move = Vector2(0, 1)
 			inp.attack = false
+		elif _cast():
+			inp.attack = false
 		elif p.st > 28.0 and p.state in ["idle", "run", "atk"]:
 			inp.attack = not inp.attack
 		if p.hp < 45.0 and p.profile.count("bandage") > 0 and d > 6.0:
@@ -529,10 +553,10 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 		elif d > 20.0:
 			inp.move = Vector2(0, 1)
 			inp.attack = false
-		elif mode == "bow":
-			inp.attack = p.state != "draw" or p.draw_t < 0.95
+		elif d < 12.0 and _cast():
+			inp.attack = false
 		else:
-			inp.attack = not inp.attack if p.state in ["idle", "run"] else false
+			inp.attack = p.state != "draw" or p.draw_t < 0.95
 	return e
 
 func _listen() -> void:
@@ -547,24 +571,31 @@ func _fight() -> void:
 	var w: GameWorld = main.world
 	_listen()
 	var mode := arg.get_slice("=", 2) if arg.count("=") > 1 else "dao"
-	p.profile.slots[0] = mode
-	p.profile.shield_on = mode == "sword"
-	p.profile.active = 0
-	p.profile.changed.emit()
+	_wear(mode, "shield" if mode == "sword" else null)
 	_kit(mode)
 	p.pos = Vector2(Forest.path_x(-15.0), -15.0)
 	p.warp()
 	var last := ""
+	var at := p.pos
+	var stuck := 0.0
+	var side := 1.0
 	while w.time < 200.0 and p.alive() and w.kills < 7:
 		await get_tree().process_frame
 		var foe = _brain(mode, Vector2.INF)
+		stuck += 1.0 / 30.0 if p.state == "run" and p.pos.distance_to(at) < 0.05 or stuck < 0.0 else -stuck
+		at = p.pos
+		if stuck > 1.0:      # 被樹或石頭擋住：往旁邊走一秒，還不行就換邊
+			stuck = -1.0
+			side = -side
+		if stuck < 0.0 and p.state in ["idle", "run"]:
+			main.input.move = Vector2(side, 0.25)
 		if arg.count("=") > 2 and foe != null:
 			var s := "%s | %s %s hp%d d%.1f y%.1f" % [p.state, foe.kind, foe.state, foe.hp, foe.pos.distance_to(p.pos), foe.y - p.y]
 			if s.left(24) != last:
 				last = s.left(24)
 				print("%.1f %s st%d hp%d arr%d" % [w.time, s, p.st, p.hp, p.ammo()])
 	print("EVENTS ", events)
-	print("RESULT mode=%s t=%.0f alive=%s hp=%d kills=%d level=%d" % [mode, w.time, p.alive(), p.hp, w.kills, p.profile.level])
+	print("RESULT mode=%s t=%.0f alive=%s hp=%d kills=%d level=%d 熟練度=%d" % [mode, w.time, p.alive(), p.hp, w.kills, p.profile.level, p.profile.growth.lv()])
 
 ## 從指定地點自動玩幾秒，配合 --write-movie 錄影。film=地點=秒數[=武器]
 func _film() -> void:
@@ -591,9 +622,7 @@ func _film() -> void:
 	p.warp()
 	p.profile.gain_xp(500)
 	if arms != "dao":
-		p.profile.slots[0] = arms
-		p.profile.active = 0
-		p.profile.changed.emit()
+		_wear(arms)
 		_kit(arms)
 	if spot in ["hunt", "wolf"]:
 		var n := 0
@@ -631,10 +660,7 @@ func _play() -> void:
 	var w: GameWorld = main.world
 	_listen()
 	var mode := arg.get_slice("=", 2) if arg.count("=") > 1 else "dao"
-	p.profile.slots[0] = mode
-	p.profile.active = 0
-	p.profile.shield_on = false
-	p.profile.changed.emit()
+	_wear(mode, "")
 	w.quest.accept("source")
 	_kit(mode)
 	var win := [false]
@@ -746,7 +772,7 @@ func _play() -> void:
 				stuck = 0.0
 		last = p.pos
 	print("EVENTS ", events)
-	print("RESULT mode=%s win=%s t=%.0f deaths=%d kills=%d level=%d stage=%d teleports=%d chest=%s" % [mode, win[0], w.time, deaths[0], w.kills, p.profile.level, w.quest.stage, tele, w.quest.chest_open])
+	print("RESULT mode=%s win=%s t=%.0f deaths=%d kills=%d level=%d 熟練度=%d stage=%d teleports=%d chest=%s" % [mode, win[0], w.time, deaths[0], w.kills, p.profile.level, p.profile.growth.lv(), w.quest.stage, tele, w.quest.chest_open])
 
 ## 長按放開才出重擊：檢查蓄力中與放開後的狀態
 func _heavy() -> void:
@@ -793,10 +819,8 @@ func _charge() -> void:
 	for e in main.world.enemies:
 		e.pos = Vector2(60, 60)
 	side = true
-	for id in ["sword", "dagger", "dao", "greatsword"]:
-		p.profile.slots[0] = id
-		p.profile.active = 0
-		p.profile.changed.emit()
+	for id in Arts.ORDER.filter(Weapons.is_melee):
+		_wear(id)
 		var out_s := []
 		for hold in [0.1, 0.5, 1.3, 2.2]:
 			p.st = p.profile.max_st()
@@ -1357,8 +1381,8 @@ func _loop() -> void:
 	_stand(Village.COUNTER, 0.0)
 	ck.call("補給處前面可以買東西", main._spot() == "pack")
 	main._act()
-	g._load_kit({"bandage": 8, "arrow": 30, "bolt": 20, "bullet": 16})
-	ck.call("錢不夠就買不下去", g._cost() <= pf.coin and g._load() <= Items.CAP, "花 %d 帶 %s" % [g._cost(), g._d])
+	g._load_kit({"bandage": 8, "arrow": 60})
+	ck.call("錢不夠就買不下去", g._cost() <= pf.coin and g._d.arrow < 60 and g._load() <= Items.CAP, "花 %d 帶 %s" % [g._cost(), g._d])
 	g._load_kit({"bandage": 5, "arrow": 30})
 	g._close(true)
 	ck.call("付錢帶走", pf.coin == 0 and pf.count("bandage") == 5 and pf.count("arrow") == 30, "剩 %d" % pf.coin)
@@ -1368,17 +1392,39 @@ func _loop() -> void:
 	g._close(true)
 	ck.call("放回去照剩下的數量退錢，不會多退", pf.coin == 47, pf.coin)
 	pf.coin = 5000
+	pf.add("hide", 4)
 	main._act()
-	g._load_kit({"bandage": 8, "arrow": 30, "bolt": 20, "bullet": 16})
-	ck.call("有錢也不能超過負重", g._load() <= Items.CAP, "%d／%d %s" % [g._load(), Items.CAP, g._d])
+	g._load_kit({"bandage": 8, "arrow": 60})
+	ck.call("有錢也不能超過負重", g._load() <= Items.CAP and g._d.arrow < 60, "%d／%d %s" % [g._load(), Items.CAP, g._d])
 	g._close(false)
+	pf.add("hide", -4)
 	ck.call("按離開不算數", pf.coin == 5000 and pf.count("bandage") == 0)
 	ck.call("買武器", pf.buy("sword") and pf.count("sword") == 1 and pf.coin == 5000 - Items.GEAR.sword.price and not pf.buy("sword"))
+	pf.equip("greatsword")
+	ck.call("沒買的武器換不上", pf.weapon() == "dao")
+	pf.buy("greatsword")
 	pf.set_supplies({"bandage": 3, "arrow": 20})
 	var w0 := pf.weight()
-	pf.equip(1, "sword")
-	ck.call("換上比較重的武器，負重跟著變", pf.weight() == w0 + Items.GEAR.sword.w - Items.GEAR.bow.w, "%d → %d" % [w0, pf.weight()])
-	pf.equip(1, "bow")
+	pf.equip("greatsword")
+	ck.call("換上比較重的武器，負重跟著變", pf.weight() == w0 + Items.GEAR.greatsword.w - Items.GEAR.dao.w and p.weapon_id() == "greatsword", "%d → %d" % [w0, pf.weight()])
+	pf.equip_off("sword")
+	ck.call("雙手武器不能拿副手", pf.off() == "" and p.off_id() == "")
+	pf.equip("dao")
+	pf.equip_off("sword")
+	ck.call("單手武器可以拿副手，副手也算重量", pf.off() == "sword" and p.off_id() == "sword" and pf.weight() == w0 + Items.GEAR.sword.w, "%d → %d" % [w0, pf.weight()])
+	pf.equip_off("")
+	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
+	main._open_menu()
+	main.menu._open_tab("weapon")
+	var swap := func() -> int: return main.menu._body.get_child(0).find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size()
+	var outside: int = swap.call()
+	main.menu.close()
+	_stand(w.forest.start, 0.0)
+	main._open_menu()
+	main.menu._open_tab("weapon")
+	ck.call("武器只能在村裡換", swap.call() > outside, "能按的鍵：村裡 %d、野外 %d" % [swap.call(), outside])
+	main.menu.close()
+	q.ready = false
 	# 剝取
 	w.remove_buddies()
 	for e in w.enemies:
@@ -1392,6 +1438,7 @@ func _loop() -> void:
 	pig.hp = 1.0
 	pig.take_hit({"dmg": 50.0, "dir": Vector2(0, 0.01), "src": p})
 	ck.call("打倒不會自動拿到素材", not pig.alive() and pf.loot().is_empty())
+	ck.call("用哪把武器打倒，那把的熟練度才會漲", pf.growth.of("dao").xp > 0 and pf.growth.of("greatsword").xp == 0 and pf.growth.of("sword").xp == 0, "打刀 %d" % pf.growth.of("dao").xp)
 	await _wait(1.5)
 	ck.call("屍體旁邊可以剝", w.corpse_near(p) == pig, pig.pos.distance_to(p.pos))
 	main.input.use = 0.2
@@ -1433,6 +1480,10 @@ func _loop() -> void:
 	pf.add("hide", -pf.count("hide"))
 	# 存檔接續
 	var coin := pf.coin
+	pf.growth.gain("dao", 1680)      # 剛好 15 級
+	pf.growth.choose(1)
+	pf.equip_off("dagger" if pf.owns("dagger") else "sword")
+	var kept: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots().duplicate(), pf.growth.left()]
 	q.save()
 	Game.quest_save = {}
 	Game.load_all()
@@ -1443,6 +1494,8 @@ func _loop() -> void:
 	await _wait(0.2)
 	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("bandage") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
 	ck.call("讀檔後打倒的不會復活", alive.call("boar") == 4 and w.dead_ids.size() == 1, alive.call("boar"))
+	var back: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots(), pf.growth.left()]
+	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 15 and kept[1] == 1 and kept[3] != "" and back == kept, back)
 	# 倒下
 	pf.add("tusk", 4)
 	_stand(w.forest.camp + Vector2(1.5, 0), 0.0)
@@ -1530,9 +1583,16 @@ func _loop() -> void:
 			await get_tree().process_frame
 		ck.call(c[0], p.hp < pf.max_hp(), "%.1f 秒，野豬在 %s %s" % [w.time - t0, b.pos, b.state])
 	# 舊存檔
-	var old := PlayerProfile.new()
+	var old := PlayerProfile.hero()
 	old.from_dict({"level": 3, "bag": {"sword": 1, "musket": 1, "dao": 1, "bow": 1, "tusk": 5, "bandage": 2}, "slots": ["sword", "musket"]})
-	ck.call("0.8 的存檔：武器保留、戰利品換成錢", old.count("musket") == 1 and old.loot().is_empty() and old.coin == Items.START_COIN + 5 * Items.LOOT.tusk.sell and old.slots == ["sword", "musket"], old.coin)
+	ck.call("0.8 的存檔：武器保留、戰利品換成錢、步槍照價退錢", old.count("musket") == 0 and old.owns("sword") and old.loot().is_empty() and old.coin == Items.START_COIN + 5 * Items.LOOT.tusk.sell + Items.REFUND.musket and old.weapon() == "sword" and old.growth.lv("sword") == 3 and old.growth.lv("bow") == 1, "%d 主武器 %s" % [old.coin, old.weapon()])
+	old = PlayerProfile.hero()
+	old.from_dict({"level": 9, "xp": 40, "attr_pts": 2, "attrs": {"vit": 3, "end": 1, "str": 4, "dex": 0}, "skill_pts": 3, "skills": {"iai": 1}, "bag": {"dao": 1, "bow": 1, "crossbow": 1, "bolt": 7, "shield": 1, "arrow": 12, "pelt": 2}, "coin": 300, "slots": ["dao", "crossbow"], "active": 1, "shield_on": true})
+	ck.call("0.10 的存檔：等級、屬性、錢、背包都在，弩與弩箭退錢", old.level == 9 and old.attrs.str == 4 and old.attrs.spi == 0 and old.attr_pts == 2 and old.count("arrow") == 12 and old.count("pelt") == 2 and old.coin == 300 + Items.REFUND.crossbow + 7 * Items.REFUND.bolt, old.coin)
+	ck.call("0.10 的存檔：拿著弩就改拿另一把，盾留在副手，熟練度從角色等級開始", old.weapon() == "dao" and old.off() == "shield" and old.growth.lv("dao") == 9 and old.growth.left("dao") == 8, "%s＋%s 熟練度 %d" % [old.weapon(), old.off(), old.growth.lv("dao")])
+	old = PlayerProfile.hero()
+	old.from_dict({"level": 5, "bag": {"musket": 1, "crossbow": 1}, "coin": 0, "slots": ["musket", "crossbow"]})
+	ck.call("只帶步槍與弩的存檔：拿回起始的打刀，不會空手", old.weapon() == "dao" and old.owns("dao") and old.coin == Items.REFUND.musket + Items.REFUND.crossbow, old.weapon())
 	q.from_dict({"stage": 2, "count": 3, "x": 0.0, "z": -34.0})
 	ck.call("0.8 的委託進度接成主線", q.contract == "source" and q.stage == 2)
 	print("RESULT 通過 %d 失敗 %d" % n)
@@ -1621,7 +1681,7 @@ func _rift() -> void:
 	main.cam.yaw = 0.35
 	main.cam.step(0.0, p, main.view.cam, 0.0, true)
 	main.coach.reset()
-	Game.settings.hints = ["move", "attack", "guard", "ult", "eye", "jump"]
+	Game.settings.hints = Coach.TIPS.keys()
 	if not boss:
 		var i := 0
 		for e in w.enemies:
@@ -1647,6 +1707,7 @@ func _rift() -> void:
 func _iai_rules() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
+	w.quest.accept("source")      # 主線才有巨熊
 	w.remove_buddies()
 	var ok := func(name: String, v: bool) -> void: print("  %s %s" % ["通過" if v else "失敗", name])
 	var go := func(n: int) -> void:
@@ -1659,13 +1720,24 @@ func _iai_rules() -> void:
 	for e in w.enemies:
 		if e.kind == "boar" and boar == null and e.pos.x < Cave.X0:
 			boar = e
-	boar.pos = p.pos + Vector2(0, 6)
-	p.profile.slots = ["bow", "dao"]
-	p.profile.active = 0
-	p.profile.changed.emit()
+	boar.pos = p.pos + Vector2(0, 90)
+	_wear("bow")
 	main.input.ult = true
 	go.call(12)
-	ok.call("拿弓時自動換成打刀並進入蓄力", p.state == "iai" and p.weapon_id() == "dao")
+	ok.call("核心跟著武器走：拿弓、沒選職業時放不出次元斬，劍勢不扣", p.state != "iai" and p.weapon_id() == "bow" and p.ult >= 100.0)
+	main.input.ult = false
+	go.call(12)
+	_wear("dao", "shield")
+	main.input.ult = true
+	go.call(12)
+	ok.call("拿著盾扶不了刀鞘，不能拔刀", p.state != "iai" and p.ult >= 100.0)
+	main.input.ult = false
+	go.call(12)
+	_wear("dao", "")
+	main.input.ult = true
+	go.call(12)
+	ok.call("換成打刀就能蓄力", p.state == "iai")
+	boar.pos = p.pos + Vector2(0, 6)
 	main.input.roll = 0.2
 	go.call(2)
 	ok.call("翻滾取消，劍勢不扣", p.state != "iai" and p.ult >= 100.0)
@@ -1691,16 +1763,26 @@ func _iai_rules() -> void:
 	go.call(2)
 	main.input.ult = false
 	go.call(40)
-	p.profile.slots = ["musket", "dao"]
-	p.profile.active = 0
-	p.profile.changed.emit()
-	p.set_state("reload")
-	p.reload_t = 0.0
-	go.call(3)
+	_wear("bow", null, 0)
+	p.profile.set_supplies({"arrow": 40})
+	main.input.attack = true
+	go.call(8)
+	st0 = p.state
+	main.input.ult = true
+	go.call(2)
+	ok.call("拉弓中按核心會立刻放下弓弦出招（%s → %s）" % [st0, p.art], st0 == "draw" and p.art == Growth.gift("bow", 0) and p.ult < 100.0)
+	main.input.attack = false
+	main.input.ult = false
+	go.call(150)
+	p.ult = 100.0
+	_wear("dao", "")
+	main.input.attack = true
+	go.call(12)
 	st0 = p.state
 	main.input.ult = true
 	go.call(3)
-	ok.call("裝填中按大招會立刻放下裝填開始蓄力（%s → %s）" % [st0, p.state], st0 == "reload" and p.state == "iai")
+	ok.call("蓄重擊時按核心會立刻開始蓄次元斬（%s → %s）" % [st0, p.state], st0 == "ready" and p.state == "iai")
+	main.input.attack = false
 	main.input.roll = 0.2
 	go.call(2)
 	main.input.ult = false
@@ -1757,12 +1839,13 @@ func _iai_rules() -> void:
 	ok.call("對頭目有效但不會秒殺（%d → %d）" % [b0, bear.hp], bear.hp < b0 - 80.0 and bear.hp > bear.max_hp * 0.6)
 	print("RESULT 劍勢 %.0f 生命 %.0f" % [p.ult, p.hp])
 
-## 弓弩命中率：野豬站在森林各處不動，主角從不同方向與距離瞄準射擊，數射中幾發、幾發被地面擋下
+## 弓的命中率：野豬站在森林各處不動，主角與老獵人從不同方向與距離瞄準射擊，數射中幾發、幾發被地面擋下
 func _shots() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
 	main.set_process(false)
-	w.remove_buddies()
+	w.quest.accept("source")
+	var hunter: PlayerActor = w.buddy_of("hunter").me
 	var boar = null
 	for e in w.enemies:
 		if e.kind == "boar" and boar == null and e.pos.x < Cave.X0:
@@ -1771,10 +1854,10 @@ func _shots() -> void:
 		if e != boar:
 			e.pos += Vector2(0, 400)
 	seed(7)
-	for id in ["bow", "crossbow"]:
-		p.profile.slots = [id, "dao"]
-		p.profile.active = 0
-		p.profile.changed.emit()
+	_wear("bow")
+	for who in [p, hunter]:      # 玩家的箭走 ArtFx，同伴的箭走 Projectiles，兩邊都要量
+		var me: PlayerActor = who
+		me.mark = boar
 		var n := 0
 		var hit := 0
 		var ground := 0
@@ -1786,29 +1869,33 @@ func _shots() -> void:
 			if b.y < -12.0 or b.y > 38.0 or absf(b.x - Forest.path_x(b.y)) > 12.0 or w.forest.blocked(a, Forest.height(a.x, a.y) + 1.0) or w.forest.blocked(b, Forest.height(b.x, b.y) + 0.5):
 				continue
 			n += 1
-			p.pos = a
-			p.warp()
-			p.set_state("idle")
+			me.pos = a
+			me.warp()
+			me.set_state("idle")
 			boar.pos = b
 			boar.y = Forest.height(b.x, b.y)
 			boar.hp = 1e6
-			main.input.cam_yaw = atan2(b.x - a.x, b.y - a.y)
-			p.profile.set_supplies({"arrow": 30, "bolt": 30})
+			me.input.cam_yaw = atan2(b.x - a.x, b.y - a.y)
+			me.profile.set_supplies({"arrow": 30})
 			w.projectiles.clear()
-			p._fire(p.wdef(), 1.0)
+			w.fxs.clear()
+			me._fire(me.wdef(), 1.0)
+			var fly: Array = w.projectiles._l if me.bot else w.fxs._l.shot
 			for i in 60:
 				w.projectiles.step(1.0 / 60.0)
-				if boar.hp < 1e6 or w.projectiles._l.is_empty() or w.projectiles._l[0].stuck > 0.0:
+				w.fxs.step(1.0 / 60.0)
+				fly = w.projectiles._l if me.bot else w.fxs._l.shot
+				if boar.hp < 1e6 or fly.is_empty() or fly[0].stuck > 0.0:
 					break
 			if boar.hp < 1e6:
 				hit += 1
-			elif not w.projectiles._l.is_empty() and w.projectiles._l[0].p.y < Forest.height(w.projectiles._l[0].p.x, w.projectiles._l[0].p.z) + 0.2:
+			elif not fly.is_empty() and fly[0].p.y < Forest.height(fly[0].p.x, fly[0].p.z) + 0.2:
 				ground += 1
 			else:
 				other += 1
-		print("RESULT %s 射中 %d／%d　射進地面 %d　被樹或岩石擋住 %d" % [id, hit, n, ground, other])
+		print("RESULT %s 射中 %d／%d　射進地面 %d　被樹或岩石擋住 %d" % ["老獵人" if me.bot else "玩家", hit, n, ground, other])
 
-## 掉幀測試：狂按換武器、狂按裝填、放次元斬。每段開始時印 MARK，外部量每格時間
+## 掉幀測試：狂按副手、狂放招式、拉弓連射、放次元斬。每段開始時印 MARK，外部量每格時間
 func _spam() -> void:
 	var p: PlayerActor = main.player
 	main._home = false
@@ -1819,33 +1906,41 @@ func _spam() -> void:
 		if e.pos.x < Cave.X0:
 			e.pos += Vector2(0, 120)
 			e.home = e.pos
-	p.profile.slots[1] = "musket"
-	p.profile.changed.emit()
+	_wear("dao", "sword")
 	await _wait(1.5)
 	print("MARK 站著不動")
 	await _wait(3.0)
-	print("MARK 狂按換武器")
+	print("MARK 狂按副手鍵")
 	for i in 24:
 		main.input.swap = 0.2
 		await _wait(0.12)
-	print("MARK 沒子彈狂按開槍")
-	while p.weapon_id() != "musket":
-		main.input.swap = 0.2
-		await _wait(0.2)
-	p.profile.set_supplies({"bullet": 0})
+	main.world.sandbox.nocd = true
+	for id in Arts.ORDER:
+		_wear(id, null, 0)
+		p.profile.growth.free = true
+		p.profile.growth.touch()
+		p.profile.set_supplies({"arrow": 60})
+		await _wait(0.4)
+		print("MARK 狂放招式：%s" % Items.name_of(id))
+		for i in 16:
+			main.input.art = i % 4
+			await _wait(0.15)
+	main.world.sandbox.nocd = false
+	p.profile.growth.free = false
+	_wear("bow")
+	p.profile.set_supplies({"arrow": 0})
+	print("MARK 沒箭狂按攻擊")
 	for i in 24:
 		main.input.attack = i % 2 == 0
 		await _wait(0.1)
-	print("MARK 狂按裝填")
-	p.profile.set_supplies({"bullet": 12})
+	print("MARK 拉弓連射")
+	p.profile.set_supplies({"arrow": 40})
 	for i in 24:
 		main.input.attack = i % 2 == 0
-		main.input.swap = 0.2 if i % 4 == 3 else 0.0
 		await _wait(0.1)
 	main.input.attack = false
-	while p.weapon_id() != "dao":
-		main.input.swap = 0.2
-		await _wait(0.3)
+	_wear("dao", "")
+	await _wait(0.8)
 	var i := 0
 	for e in main.world.enemies:
 		if e.pos.x < Cave.X0 and e.kind in ["boar", "wolf"]:

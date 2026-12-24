@@ -37,7 +37,7 @@
 
 ## 四、測試
 1. `tools/check.sh`：腳本能否編譯。
-2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=sword`，另有 greatsword、dao、dagger、bow、crossbow、musket。
+2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=dao`，另有 sword、greatsword、spear、dagger、bow、fist、staff。
 3. 完整流程：`godot --headless --fixed-fps 30 -- --dev=play=dao`（委託從頭跑到尾）、`--dev=loop`（遠征規則逐條檢查）、`--dev=trip=boar`（自動跑一趟遠征，可換 wolf）、`--dev=resume`（存檔接續）與 `godot --headless --fixed-fps 30 res://tools/net_test.tscn`（連線規則）。
 4. 改到畫面時用 `tools/run_local.sh` 截圖並親眼看過。
 5. 動到更新或聲音：`tools/update_test.sh`（下載、換版、壞檔、斷電、退回）、`godot --headless -- --dev=sound`（Android 版用到的聲音都有檔案、播得出來）。

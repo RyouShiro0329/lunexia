@@ -460,8 +460,9 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 		tick(6)
 		var p = main.player
 		p.press(id)
+		tick()
 		var total := 0.0
-		for s in p.seq if p.seq.size() > 0 else Arts.art(w, id).seq:
+		for s in p.seq:
 			total += s.dur * (s.rep[1 if lv >= 10 else 0] if s.has("rep") else 1)
 		var n := 10
 		var sheet: Image

@@ -58,7 +58,7 @@ jobs:
       - name: 自動對戰
         run: |
           set -e
-          for m in sword greatsword dao dagger bow crossbow musket; do
+          for m in dao sword greatsword spear dagger bow fist staff; do
             out=$(timeout 300 godot --headless --fixed-fps 30 -- --dev=fight=$m 2>&1 || true)
             echo "$out" | grep -E "RESULT|EVENTS" || { echo "::error::$m 沒有跑完"; exit 1; }
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::$m 對戰中有腳本錯誤"; exit 1; fi
