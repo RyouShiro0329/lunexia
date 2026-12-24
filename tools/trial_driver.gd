@@ -678,11 +678,12 @@ func _case_leap() -> void:
 			var e = w.add_enemy(w.make_enemy(q[2] if q.size() > 2 else "boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
 			e.max_hp = 99999.0
 			e.hp = 99999.0
-			l.append({"e": e, "at": e.pos, "last": e.hp, "each": [], "when": [], "up": 0.0, "down": -1.0})
+			l.append({"e": e, "at": e.pos, "last": e.hp, "each": [], "when": [], "far": [], "up": 0.0, "down": -1.0})
 		cast("m-leap")
-		var r := {"l": l, "T": 0.0, "air": 0.0, "high": 0.0, "far": 0.0, "slam": -1.0, "slams": 0, "walk": 0.0, "bare": 0, "moons": 0}
+		var r := {"l": l, "T": 0.0, "air": 0.0, "high": 0.0, "far": 0.0, "slam": -1.0, "slams": 0, "walk": 0.0, "turn": 0.0, "bare": 0, "moons": 0, "pull": 0}
 		var flying := false
 		var land := Vector2.ZERO
+		var way := Vector2.ZERO
 		for k in 260:
 			for o in l:
 				if not loose:
@@ -691,7 +692,7 @@ func _case_leap() -> void:
 				o.e.yaw = atan2(o.e.pos.x - p.pos.x, o.e.pos.y - p.pos.y)
 			if p.art != "":
 				p.ctx["crit"] = 0.0
-			p.input.move = Vector2(0, 1) if r.slam >= 0.0 else Vector2.ZERO
+			p.input.move = Vector2(0.8, 1) if r.slam >= 0.0 else Vector2.ZERO
 			p.input.roll = 0.28 if r.slam >= 0.0 and p.art != "" else 0.0
 			tick()
 			if p.art != "":
@@ -703,12 +704,15 @@ func _case_leap() -> void:
 					r.slam = r.T
 					r.slams += 1
 					land = p.pos
+					way = p.dir
 					r.far = land.distance_to(from)
 				elif r.slam >= 0.0:
-					r.walk = maxf(r.walk, p.pos.distance_to(land)) if not p.cur.has("again") else r.walk
+					r.walk = maxf(r.walk, p.pos.distance_to(land))
+					r.turn = maxf(r.turn, absf(way.angle_to(p.dir)))
 				flying = not p.on_ground
 				r.high = maxf(r.high, p.y - Forest.height(p.pos.x, p.pos.y))
 			r.moons = maxi(r.moons, p.moons.size())
+			r.pull = maxi(r.pull, f.rubble.pulls.size())
 			ok(f._l.wave.is_empty() and f._l.shot.is_empty(), "躍月第 %d 級放出會飛的東西" % lv)
 			for o in l:
 				o.up = maxf(o.up, o.e.hover)
@@ -717,6 +721,7 @@ func _case_leap() -> void:
 				if o.e.hp < o.last:
 					o.each.append(roundf(o.last - o.e.hp))
 					o.when.append(snappedf(r.T, 0.01))
+					o.far.append(snappedf(o.e.pos.distance_to(p.pos), 0.1))
 				o.last = o.e.hp
 		p.input.move = Vector2.ZERO
 		p.input.roll = 0.0
@@ -744,16 +749,32 @@ func _case_leap() -> void:
 	var r15: Dictionary = run.call(15, {}, -1, [[0, 2.0], [0.5, 7.0], [3.4, 6.0], [0, 9.6]])
 	ok(cut.call(r15) == [3, 1, 0, 0], "躍月第 15 級的地裂該往前走一條線：%s" % [cut.call(r15)])
 	ok(cut.call(run.call(10, {}, -1, [[0, 2.0], [0.5, 7.0]])) == [2, 0], "躍月第 15 級以前地面就裂出去了")
-	# 三躍連砸三次，前兩下比較輕；墜月跳得最高、砸得最痛，卡得也最久，第 15 級往四面八方裂
-	var three: Dictionary = run.call(10, {}, 0, [[0, 2.0]])
-	ok(three.slams == 3 and cut.call(three) == [6] and three.bare == 0 and three.l[0].each[1] < l1.l[0].each[1] * 2.0, "三躍該砸三次：%d 次、%s" % [three.slams, three.l[0].each])
+	# 掀月只跳一次，砸進土裡之後把前面整塊地掀翻：站在上面的先挨一下，地翻過去再砸在更前面的身上；站在旁邊與背後的只吃得到原本的震波
 	var one: Dictionary = run.call(10, {}, -1, [[0, 2.0]])
+	var spots := [[0, 2.0], [0, 5.6], [2.9, 2.6], [0, -2.6]]
+	var bare: Array = cut.call(run.call(10, {}, -1, spots))
+	var pry: Dictionary = run.call(10, {}, 0, spots)
+	ok(pry.slams == 1 and cut.call(pry) == [bare[0] + 1, bare[1] + 1, bare[2], bare[3]], "掀月該只跳一次，地塊只打得到正前方：%d 次、%s，原本是 %s 下" % [pry.slams, pry.l.map(func(o): return o.each), bare])
+	ok(pry.l[1].when[-1] - pry.l[0].when[-1] > 0.3, "整塊地該先翻過去才砸到更前面的：隔了 %.2f 秒" % (pry.l[1].when[-1] - pry.l[0].when[-1]))
+	# 代價：站在原地比原本多一秒以上，推桿與翻滾都沒用，也不能轉向
+	ok(pry.l[0].when[2] - pry.l[0].when[1] < 1.1, "掀月砸進土裡之後拖了 %.2f 秒才掀起來" % (pry.l[0].when[2] - pry.l[0].when[1]))
+	var lone: float = run.call(10, {}, 0, [[0, 24.0]]).turn      # 附近沒有敵人可以對準的時候，推桿最容易把人轉過去
+	ok(pry.walk < 0.05 and maxf(pry.turn, lone) < 0.02 and pry.T - pry.slam > one.T - one.slam + 0.8, "掀月掀的時候該不能動也不能轉向：走了 %.2f 公尺、轉了 %.2f 弧度、卡 %.2f 對 %.2f 秒" % [pry.walk, maxf(pry.turn, lone), pry.T - pry.slam, one.T - one.slam])
+	# 小型敵人跟著整塊地被掀到前面，再被蓋住；頭目太重掀不動，地在牠身上撞碎，兩下一樣會痛
+	var toss: Dictionary = run.call(10, {}, 0, [[0, 2.0]], true)
+	var tl: Dictionary = toss.l[0]
+	ok(toss.pull == 1 and tl.each.size() == 4 and tl.up > 0.6 and tl.far[3] > tl.far[2] + 1.0 and tl.e.hover <= 0.0, "掀月該把野豬連地一起掀到前面再蓋住：%s、掀高 %.1f、離人 %s 公尺" % [tl.each, tl.up, tl.far])
+	var stuck: Dictionary = run.call(10, {}, 0, [[0, 3.0, "bear"]], true)
+	ok(stuck.l[0].up < 0.1 and stuck.pull == 0 and stuck.l[0].each.size() >= 3 and stuck.l[0].when[-1] < stuck.slam + 1.8, "巨熊太重，掀月該掀不動但是兩下都痛：掀高 %.1f、%s" % [stuck.l[0].up, stuck.l[0].each])
+	ok(cut.call(run.call(15, {}, 0, [[0, 2.0], [0, 9.0], [3.4, 9.0]])) == [3, 1, 0] and cut.call(run.call(10, {}, 0, [[0, 2.0], [0, 9.0]])) == [3, 0], "掀月第 15 級，地砸下去之後該再往前裂一條線")
+	# 墜月跳得最高、砸得最痛，第 15 級往四面八方裂
 	var drop: Dictionary = run.call(10, {}, 1, [[0, 2.0], [4.4, 2.6]])
 	ok(drop.high > one.high * 1.6 and drop.bare == 0 and cut.call(drop) == [2, 1] and drop.l[0].each[1] > one.l[0].each[1] * 1.5 and drop.T - drop.slam > one.T - one.slam + 0.1, "墜月該跳更高、砸更痛、卡更久：%.1f 對 %.1f 公尺、%s 對 %s、%.2f 對 %.2f 秒" % [drop.high, one.high, drop.l[0].each, one.l[0].each, drop.T - drop.slam, one.T - one.slam])
 	var five: Array = run.call(15, {}, 1, [[0, 2.0]]).l[0].each
 	ok(five.size() == 3 and five[2] < r15.l[0].each[2] * 1.6, "墜月五道地裂，同一隻只該再吃一下：%s 對一道的 %s" % [five, r15.l[0].each])
 	for alt in 2:      # 還沒練到 10 級時二選一不算數
-		ok(run.call(5, {}, alt, [[0, 2.0]]).slams == 1 and absf(run.call(5, {}, alt, [[0, 2.0]]).high - l1.high) < 0.2, "躍月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
+		var r5: Dictionary = run.call(5, {}, alt, [[0, 2.0]])
+		ok(r5.slams == 1 and cut.call(r5) == [2] and absf(r5.high - l1.high) < 0.2, "躍月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
 	# 被動：長鋒震得更開、穿月愈砍愈痛、聚魔砍中回魔力、月輪極意近身砍中會多出月刃、月牙極意不加影子
 	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 2.0], [4.4, 2.6]])) == [2, 1] and cut.call(run.call(1, {}, -1, [[0, 2.0], [4.4, 2.6]])) == [2, 0], "長鋒沒有讓躍月震得更開")
 	var row := [[0.0, 1.8], [1.1, 1.8], [-0.9, 1.9], [0.4, 2.3], [-0.3, 2.3]]
@@ -812,6 +833,28 @@ func _case_leap() -> void:
 	p.set_state("down")
 	tick(60)
 	ok(e.hover <= 0.0 and f.rubble.l.is_empty() and f.wakes.l.is_empty(), "躍月被打倒之後，野豬還浮在 %.1f 公尺" % e.hover)
+	# 掀到一半被打倒：地落回去，誰都不會受傷，也不會留在畫面上。離線也一樣
+	for gone in [false, true]:
+		p.set_state("idle")
+		only("m-leap", 10, {}, 0)
+		f.clear()
+		e.pos = p.pos + p.dir * 2.0
+		cast("m-leap")
+		for k in 90:
+			tick()
+			if not f.slabs.l.is_empty() and f.slabs.l[0].t > 0.2:
+				break
+		ok(f.slabs.l.size() == 1 and f.slabs.l[0].phase == 0, "掀月沒有開始掀")
+		var had: float = e.hp
+		if gone:
+			w.players.erase(p)
+			for k in 40:
+				f.slabs.step(1.0 / 30.0)
+			w.players.append(p)
+		else:
+			p.set_state("down")
+			tick(40)
+		ok(e.hp == had and f.slabs.l.is_empty(), "掀到一半%s，地還是翻了：敵人少了 %.0f" % ["離線" if gone else "被打倒", had - e.hp])
 	p.set_state("idle")
 	only("m-leap", 15, {"m-flow": 5}, -1)
 	# 別人放的：自己的畫面不晃、不頓、不回魔力，敵人也不由自己這邊扣血；光還是看得到
@@ -821,13 +864,21 @@ func _case_leap() -> void:
 	p.mp = 50.0
 	e.pos = p.pos + p.dir * 2.0
 	var h0: float = e.hp
+	f.rush = 0.0
 	f.rubble.add(p, p.ctx, {"k": "scoop", "r": 2.2, "dmg": 60.0, "T": 0.5})
 	f.rubble.add(p, p.ctx, {"k": "chop", "f": 1.75, "s": -0.62, "w": 0.7, "dmg": 60.0})
 	f.rubble.add(p, p.ctx, {"k": "boom", "earth": true, "r": 4.0, "dmg": 60.0, "el": "moon"})
 	f.rubble.add(p, p.ctx, {"k": "rift", "f": 1.75, "n": 5, "d": 4.4, "v": 17.0, "w": 0.8, "dmg": 60.0, "el": "moon"})
-	for k in 60:
+	p.state = "atk"
+	f.rubble.add(p, p.ctx, {"k": "flip", "f": 0.95, "r": 2.4, "wait": 0.1, "dmg": 60.0, "lift": 5.4, "drop": {"dmg": 60.0}})
+	var flat := false
+	for k in 90:
 		f.rubble.step(1.0 / 30.0)
-	ok(w.shake == 0.0 and w._hold <= 0.0 and p.mp == 50.0 and e.hp == h0 and f.rubble.l.is_empty(), "別人放躍月，自己這邊晃 %.2f、頓 %.2f 秒、魔力 %.0f、敵人少了 %.0f" % [w.shake, w._hold, p.mp, h0 - e.hp])
+		f.slabs.step(1.0 / 30.0)
+		flat = flat or f.slabs.l.any(func(o): return o.phase == 2)
+	p.state = "idle"
+	ok(flat and f.slabs.l.is_empty(), "別人放掀月，自己這邊沒看到地翻過去")
+	ok(w.shake == 0.0 and w._hold <= 0.0 and f.rush == 0.0 and p.mp == 50.0 and e.hp == h0 and f.rubble.l.is_empty(), "別人放躍月，自己這邊晃 %.2f、頓 %.2f 秒、魔力 %.0f、敵人少了 %.0f" % [w.shake, w._hold, p.mp, h0 - e.hp])
 	p.remote = false
 	# 光黏著劍走，回標題時擦乾淨
 	only("m-leap", 15, {}, -1)
@@ -839,8 +890,10 @@ func _case_leap() -> void:
 		tick()
 		seen = seen or f.wakes.l.any(func(o): return o.p.size() > 3)
 	ok(seen, "躍月的劍沒有留下光")
+	f.rubble.add(p, p.ctx, {"k": "flip", "f": 0.95, "r": 2.4, "wait": 0.4, "dmg": 60.0, "drop": {"dmg": 60.0}})
+	var node: Node = f.slabs.l[0].n
 	f.clear()
-	ok(f.rubble.l.is_empty() and f.wakes.l.is_empty() and f.rubble.carry.is_empty() and f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，躍月還留在畫面上")
+	ok(node.is_queued_for_deletion() and f.slabs.l.is_empty() and f.rubble.l.is_empty() and f.wakes.l.is_empty() and f.rubble.carry.is_empty() and f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，躍月還留在畫面上")
 	p.set_state("idle")
 	w.shake = 0.0
 
