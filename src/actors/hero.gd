@@ -10,7 +10,7 @@ const CORE := Color(1.0, 0.98, 0.93)
 const OFF := {      # 副手鍵的動作：做完就回到主武器，不能強化
 	"shield": {"seq": [{"anim": "bash", "dur": 0.5, "a0": 0.12, "a1": 0.26, "dmg": 18, "blunt": true, "stun": 1.7, "reach": 2.0, "arc": 1.2, "lunge": 6.0}]},
 	"sword": {"seq": [{"anim": "l1", "left": true, "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 42, "reach": 2.0, "arc": 1.2, "lunge": 4.5}]},
-	"dagger": {"seq": [{"pose": "throw", "left": true, "dur": 0.34, "cancel": 0.24, "ev": [[0.12, "fire", {"proj": "dagger", "dmg": 30, "speed": 30.0, "skull": 0.8}]]}]},
+	"dagger": {"tag": ["light", "off", "throw"], "seq": [{"pose": "throw", "left": true, "dur": 0.34, "cancel": 0.24, "ev": [[0.12, "fire", {"proj": "dagger", "dmg": 30, "speed": 30.0, "skull": 0.8}]]}]},
 }
 const BUTT := {      # 沒有副手時的動作
 	"dao": {"anim": "butt", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 16, "blunt": true, "stun": 0.9, "reach": 1.7, "arc": 1.0, "lunge": 5.0},
@@ -203,11 +203,10 @@ func start(id: String) -> bool:
 	mp -= a.get("mp", 0) * _thrift(a)
 	var plus := perks("dmg", tags) + 5.0 * adv
 	var pw := Arts.power(lv) * _attr(tags) * _grip()
-	if a.has("read") and buffs.has("read"):
-		pw *= a.read
-	elif buffs.has("read"):
+	if buffs.has("read"):      # 反擊斬、盾擊自己的倍率之外，看破反擊照樣加
+		pw *= a.get("read", 1.0)
 		plus += perk("read")
-	buffs.erase("read")
+		buffs.erase("read")
 	var flow: bool = tags.has("iai") and buffs.has("flow")
 	if flow:
 		plus += perk("flow")
@@ -758,24 +757,22 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		info.ail = ail
 	return info
 
-## 對手現在的狀態讓傷害加多少 %
+## 對手現在的狀態讓傷害加多少 %。"slow|root" 是緩慢或定身，兩種都中也只加一次
 func _on(e, d: Vector2) -> float:
-	var v := 0.0
-	var a: Ailments = world.ails
-	if a.has(e, "mark"):
-		v += 20.0
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark"]:
-		if perk("vs", k) > 0.0 and a.has(e, k):
-			v += perk("vs", k)
-	if e.stun_state():
-		v += perk("vs", "stun")
-	if a.lifted(e):
-		v += perk("vs", "lift")
-	if e.boss:
-		v += perk("vs", "boss")
-	if d.dot(e.facing()) > 0.2:
-		v += perk("vs", "back")
+	var v := 20.0 if world.ails.has(e, "mark") else 0.0
+	for k in profile.growth.tags("vs"):
+		for s in k.split("|"):
+			if _seems(e, s, d):
+				v += perk("vs", k)
+				break
 	return v
+
+func _seems(e, k: String, d: Vector2) -> bool:
+	match k:
+		"stun": return e.stun_state()
+		"boss": return e.boss
+		"back": return d.dot(e.facing()) > 0.2
+	return world.ails.has(e, k)
 
 ## 以 c 為中心，半徑 r 內全部打到。arc 是正面半角，不給就是整圈
 func around(c: Vector2, h: Dictionary, skip = null) -> int:
@@ -823,7 +820,7 @@ func take_hit(info: Dictionary) -> String:
 	if state != "dead" and inv <= 0.0 and art != "" and cur.has("guard"):
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
 			return _guarded(info)
-	var tags: Array = ctx.get("tags", []) if art != "" or state == "atk" else []
+	var tags: Array = ["heavy"] if state == "ready" else (ctx.get("tags", []) if art != "" or state == "atk" else [])
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags))
 	info = info.duplicate()
 	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)

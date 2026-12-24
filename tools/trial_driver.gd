@@ -378,6 +378,7 @@ func _cases() -> void:
 	_case_rift()
 	_case_saves()
 	_case_swap()
+	_case_words()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -539,6 +540,73 @@ func _case_swap() -> void:
 	ok(p.art == "" and p.state != "iai", "拿著盾還能放一閃")
 	g.set_off("")
 	ok(g.slots() == was and g.core() == "flash", "換副手再換回來，格子變成 %s、核心 %s" % [g.slots(), g.core()])
+
+## 說明怎麼寫，算起來就要怎麼算
+func _case_words() -> void:
+	var p = main.player
+	var w = main.world
+	# 沉腰：蓄力途中也要減傷，站著不動就沒有
+	var loss := func(st: String, k: int) -> float:
+		use("greatsword", Growth.first("greatsword"), 1)
+		grow().stage["g-mass"] = k
+		grow().touch()
+		go()
+		tick(4)
+		w.sandbox.god = false
+		p.hp = p.profile.max_hp()
+		p.inv = 0.0
+		p.set_state(st)
+		p.take_hit({"dmg": 40.0, "dir": Vector2.UP, "src": w.enemies[0]})
+		w.sandbox.god = true
+		return p.profile.max_hp() - p.hp
+	var a: float = loss.call("ready", 0)
+	var b: float = loss.call("ready", 10)
+	ok(is_equal_approx(b, a * 0.7), "沉腰：蓄力途中受傷 %.1f，學滿之後 %.1f" % [a, b])
+	ok(is_equal_approx(loss.call("idle", 10), a), "沉腰：沒在蓄力也減傷")
+	# 「緩慢或定身的敵人傷害 +N%」：兩種都中也只加一次
+	for m in Arts.ORDER:
+		for id in Arts.W[m].order:
+			var n := Arts.node(m, id)
+			if n.kind != "p" or n.fx[0][0] != "vs" or not n.say.contains("或"):
+				continue
+			use(m, Growth.first(m), 1)
+			grow().of(m).job = maxi(0, n.job)
+			grow().stage[id] = 10
+			grow().touch()
+			var e = foe("boar", 3.0)
+			w.ails.of[e] = {"slow": 9.0, "root": 9.0, "burn": 9.0, "bleed": 9.0}
+			e.set_state("stun")
+			var v: float = p._on(e, -e.facing())
+			ok(is_equal_approx(v, n.fx[0][2] * 10), "%s：說明是 +%s%%，全部狀態都中時加了 %s%%" % [n.name, Arts.num(n.fx[0][2] * 10), Arts.num(v)])
+	# 看破反擊：下一招剛好是反擊斬也要加
+	var pw := func(k: int) -> float:
+		use("sword", "s-ripo", 1)
+		grow().stage["s-read"] = k
+		grow().touch()
+		go()
+		tick(4)
+		p.buff("read", 5.0)
+		p.press("s-ripo")
+		tick(2)
+		return p.ctx.pw
+	a = pw.call(0)
+	b = pw.call(10)
+	ok(is_equal_approx(b, a * 1.4), "看破反擊：反擊斬的倍率 %.2f，學滿之後 %.2f" % [a, b])
+	# 副手擲短劍是投擲，看技巧
+	var by := func(k: String) -> float:
+		use("sword", Growth.first("sword"), 1)
+		grow().set_off("dagger")
+		p.profile.attrs[k] = 20
+		go()
+		tick(4)
+		p.press_off()
+		tick(2)
+		p.profile.attrs[k] = 0
+		return p.ctx.pw
+	a = by.call("str")
+	b = by.call("dex")
+	ok(b > a * 1.5, "副手擲短劍：力量 20 時 %.2f 倍、技巧 20 時 %.2f 倍" % [a, b])
+	grow().set_off("")
 
 ## 每一頁在各種手機尺寸都要放得下
 func _pages() -> void:

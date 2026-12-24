@@ -266,6 +266,10 @@ func touch() -> void:
 	refresh()
 	changed.emit()
 
+## 這種效果現在有哪些標籤
+func tags(key: String) -> Array:
+	return _fx[key].keys() if _fx.has(key) else []
+
 func sum(key: String, tag: String = "") -> float:
 	return _fx[key].get(tag, 0.0) if _fx.has(key) else 0.0
 
