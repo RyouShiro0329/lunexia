@@ -179,6 +179,7 @@ window.LunAudio = (() => {
   const files = {};
   for (const b in REC) files[b] = fetch('sfx/' + b + '.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
   for (const b in files) files[b].catch(() => {});
+  if (typeof window !== 'undefined') window.LunSfxReady = Promise.allSettled(Object.values(files));      // 載入畫面等錄音都下載完才收起來
   // 解碼後切成一段一段。mp3 開頭會被塞進長度不定的空白，靠檔頭的脈衝找到真正的起點
   async function loadRec(c) {
     for (const b in REC) {

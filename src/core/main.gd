@@ -18,7 +18,8 @@ var board_page: BoardPage
 var _home := true                ## 目前在村莊裡
 var act_btn: Button              ## 站在公告欄或補給處前面才出現
 var menu: Menu
-var update_bar: UpdateBar
+var update_page: UpdatePage
+var loader := Preloader.new()
 var bag_btn: TextureButton
 var page: Control                ## 標題、結算等覆蓋畫面
 var page_kind := ""
@@ -91,8 +92,11 @@ func _ready() -> void:
 	touch.ordered.connect(func(what): Sfx.play("ui"); world.order(what))
 	touch.edit_done.connect(func(): bag_btn.visible = playing; touch.enabled = true)
 	ui.add_child(menu)
-	update_bar = UpdateBar.new()
-	ui.add_child(update_bar)
+	update_page = UpdatePage.new()
+	ui.add_child(update_page)
+	update_page.settled.connect(_on_prepared)
+	loader.finished.connect(_on_prepared)
+	add_child(loader)
 	net = NetRoom.new(self)
 	add_child(net)
 	world.float_text.connect(hud.add_float)
@@ -112,7 +116,7 @@ func _ready() -> void:
 	_layout()
 	_warm_up()
 	_show_title()
-	update_bar.updater.check()
+	update_page.check()
 	_confirm_boot()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dev"):
@@ -189,7 +193,7 @@ func _layout() -> void:
 	act_btn.size = act_btn.custom_minimum_size
 	act_btn.position = Vector2(_area.x / 2 - act_btn.size.x / 2, minf(_area.y * 0.62, _area.y - 134 * u))
 	touch.layout(_area, _fs)
-	update_bar.layout(_area, _fs)
+	update_page.layout(_area, _fs)
 	bag_btn.size = Vector2.ONE * 34 * u
 	bag_btn.position = Vector2(_area.x - 46 * u, 10 * u)
 	Sfx.refresh()
@@ -211,7 +215,7 @@ func _clear_page() -> void:
 		page.queue_free()
 		page = null
 	page_kind = ""
-	update_bar.allowed = false
+	update_page.allowed = false
 
 ## 覆蓋畫面：大標、說明、按鈕
 func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Array, dim: float = 0.55) -> VBoxContainer:
@@ -313,6 +317,11 @@ func _show_title() -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 6 * u
 	v.add_child(sp)
+	if not prepared():
+		_title_progress(v, w)
+		ui.add_child(page)
+		update_page.show_on_top()
+		return
 	var box := GridContainer.new()
 	box.columns = _title_cols()
 	v.add_child(box)
@@ -323,7 +332,37 @@ func _show_title() -> void:
 		b.custom_minimum_size = Vector2(_fs * 11, _fs * 2.7)
 		box.add_child(b)
 	ui.add_child(page)
-	update_bar.show_on_top()
+	update_page.show_on_top()
+
+## 檔案都讀進來、也查過有沒有新版了，才能開始
+func prepared() -> bool:
+	return loader.done and update_page.ready_to_play
+
+func _on_prepared() -> void:
+	if prepared() and page_kind == "title":
+		_show_title()
+
+## 還沒準備好的時候，按鈕的位置放進度
+func _title_progress(v: Control, w: float) -> void:
+	var l := _line(v, "", _fs, UiTheme.BODY, 2)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.custom_minimum_size.x = w
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.custom_minimum_size = Vector2(_fs * 14, _fs * 0.5)
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bar.add_theme_stylebox_override("background", UiTheme.box(UiTheme.PANEL, UiTheme.FINE, 1, 0))
+	bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.GOLD, UiTheme.GOLD, 0, 0))
+	v.add_child(bar)
+	var tick := func():
+		bar.value = loader.ratio()
+		var say := "檢查更新中" if loader.done else "載入遊戲檔案 %d%%" % (loader.ratio() * 100)
+		if l.say != say:
+			l.tell(say)
+	tick.call()
+	get_tree().process_frame.connect(tick)
+	page.tree_exiting.connect(func(): get_tree().process_frame.disconnect(tick))
 
 func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
 	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
