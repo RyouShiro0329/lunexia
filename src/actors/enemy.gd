@@ -340,8 +340,9 @@ func impact(info: Dictionary) -> void:
 		push += d * 0.6 * (0.25 if boss else 1.0)
 		return
 	flash = 1.0
-	world.hitstop(0.12 if heavy else 0.06)
-	world.add_shake(0.35 if heavy else 0.16)
+	if not info.get("remote", false):      # 連線時別人打中的：看得到火花與血，自己的畫面不頓也不晃
+		world.hitstop(0.12 if heavy else 0.06)
+		world.add_shake(0.35 if heavy else 0.16)
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
 	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲

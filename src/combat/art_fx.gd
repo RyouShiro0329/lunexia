@@ -71,6 +71,15 @@ func _add(k: String, o: Dictionary) -> Dictionary:
 	_l[k].append(o)
 	return o
 
+## 一個人最多留 most 個，多的收掉最舊的。朋友放的不算在自己頭上
+func _cap(k: String, by, most: int) -> void:
+	var l: Array = _l[k]
+	var own := range(l.size()).filter(func(i): return l[i].by == by)
+	if own.size() > most:
+		for r in l[own[0]].get("rocks", []):
+			_free_rock(r)
+		l.remove_at(own[0])
+
 ## 以 p 為中心、貼著地面的一圈點
 func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 	var l := PackedVector3Array()
@@ -88,8 +97,7 @@ func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 
 func trap(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("trap", {"by": by, "c": c, "p": p, "d": d, "h": h})
-	if _l.trap.size() > 4:
-		_l.trap.pop_front()
+	_cap("trap", by, 4)
 
 func mine(by, c: Dictionary, p: Vector2, fuse: float, h: Dictionary) -> void:
 	_add("mine", {"by": by, "c": c, "p": p, "fuse": fuse, "h": h})
@@ -130,8 +138,7 @@ func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 
 func wall(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("wall", {"by": by, "c": c, "p": p, "d": d, "h": h, "rocks": [], "hit": []})
-	if _l.wall.size() > 2:
-		_l.wall.pop_front()
+	_cap("wall", by, 2)
 
 func orbit(by, c: Dictionary, h: Dictionary) -> void:
 	_l.orbit = _l.orbit.filter(func(o): return o.by != by or o.c.id != c.id)
@@ -476,7 +483,8 @@ func _shots(dt: float) -> void:
 			if e != null:
 				var to: Vector3 = (e.at() + Vector3(0, e.height * 0.55, 0) - o.p).normalized()
 				o.v = o.v.normalized().slerp(to, 1.0 - exp(-h.home * dt)) * sp if o.v.normalized().dot(to) > -0.98 else o.v
-		if o.back:
+		var home: bool = o.back      # 已經在往回飛
+		if home:
 			var to: Vector3 = o.by.ground() + Vector3(0, 1.0, 0) - o.p
 			o.v = to.normalized() * sp
 			if to.length() < 0.9:
@@ -528,9 +536,9 @@ func _shots(dt: float) -> void:
 					if o.proj not in SOLID:
 						spray(o.p, 6, 2.5, el(h))
 					break
-			if done or o.back:
+			if done or o.back != home:
 				break
-			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y):
+			if not home and (o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y)):
 				if h.has("field"):
 					field(o.by, o.c, p2, h.field)
 				if h.has("boom"):
@@ -1048,9 +1056,9 @@ func _walls(_dt: float) -> void:
 		var a: Vector2 = o.p - side * n * 0.48
 		var b: Vector2 = o.p + side * n * 0.48
 		for e in world.enemies:
-			if not e.alive() or e.flying or absf(e.y - o.by.y) > 2.0:
-				continue
 			var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.pos, a, b)
+			if not e.alive() or e.flying or absf(e.y - Forest.height(q.x, q.y)) > 2.0:
+				continue
 			var v: Vector2 = e.pos - q
 			if v.length() > e.radius + 0.35:
 				continue
@@ -1108,7 +1116,10 @@ func _rends(_dt: float) -> void:
 			spray(Forest.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
 			o.by.quake(0.22)
 		for e in world.enemies:
-			if not h.get("show", false) and e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
+			if h.get("show", false) or not e.alive() or o.hit.has(e) or o.at <= 0.0:
+				continue
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip)
+			if near.distance_to(e.pos) < h.w + e.radius and absf(e.y - Forest.height(near.x, near.y)) < 2.6:
 				o.hit.append(e)
 				if not _shared(o, e, "rend"):
 					_hurt(o, e, o.d)

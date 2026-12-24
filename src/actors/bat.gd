@@ -212,9 +212,15 @@ func jerk(side: float) -> void:
 func impact(info: Dictionary) -> void:
 	q = null
 	var d: Vector2 = info.dir
+	if info.get("soft", false):      # 連續的小傷害：不頓格也不搖畫面
+		flash = maxf(flash, 0.6)
+		world.fx.sparks(at(), 2)
+		push += d * 0.6
+		return
 	flash = 1.0
-	world.hitstop(0.05)
-	world.add_shake(0.12)
+	if not info.get("remote", false):
+		world.hitstop(0.05)
+		world.add_shake(0.12)
 	var shaft: bool = info.get("proj", "") == "arrow"
 	Sfx.at("arrow_hit" if shaft else "cut", at(), 1.2, 6.0 if shaft else 0.0)
 	world.fx.impact(at(), false, not info.get("ranged", false), info.get("rift", false))

@@ -68,18 +68,17 @@ func layout(area: Vector2, fs: int) -> void:
 		var e: Array = TALL[k] if tall and TALL.has(k) else BASE[k]
 		_btn[k] = {"c": Vector2(area.x - e[0] * a if e[0] > 0 else -e[0] * a, area.y - e[1] * a), "r": BASE[k][2] * a}
 	# 套用玩家自訂的位置與大小
-	var custom: Dictionary = Game.settings.get("layout", {})
-	for k in custom:
-		var v: Array = custom[k]
-		if v.size() != 3:
+	for k in ["stick"] + _btn.keys():
+		var v := _placed(k)
+		if v.is_empty():
 			continue
-		var c := Vector2(float(v[0]) * area.x, float(v[1]) * area.y)
+		var c := Vector2(v[0] * area.x, v[1] * area.y)
 		if k == "stick":
 			_stick_c = c
-			_stick_r = 62 * _a * float(v[2])
-		elif _btn.has(k):
+			_stick_r = 62 * _a * v[2]
+		else:
 			_btn[k].c = c
-			_btn[k].r = _btn[k].r * float(v[2])
+			_btn[k].r *= v[2]
 	if editing:
 		_build_bar()
 	_sig = []
@@ -102,18 +101,20 @@ func _build_bar() -> void:
 		_bar.add_child(UiTheme.button(e[0], _fs, e[1], true, 5.0))
 	add_child(_bar)
 
-func _custom() -> Dictionary:
-	return Game.settings.get("layout", {}).duplicate(true)
+## 玩家自訂過的位置與大小：[x 比例, y 比例, 倍率]。沒調過或存檔壞掉就是空的
+func _placed(k: String) -> Array:
+	var v = Game.settings.layout.get(k)
+	return v if v is Array and v.size() == 3 and v.all(func(n): return n is float or n is int) else []
 
 func _store(k: String, c: Vector2, scale: float) -> void:
-	var d := _custom()
+	var d: Dictionary = Game.settings.layout.duplicate(true)
 	d[k] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
 	Game.settings.layout = d
 	layout(_area, _fs)
 
 func _scale_of(k: String) -> float:
-	var v = Game.settings.get("layout", {}).get(k)
-	return float(v[2]) if v != null else 1.0
+	var v := _placed(k)
+	return 1.0 if v.is_empty() else float(v[2])
 
 func _center_of(k: String) -> Vector2:
 	return _stick_c if k == "stick" else _btn[k].c

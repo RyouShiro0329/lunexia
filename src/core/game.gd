@@ -85,6 +85,8 @@ func load_all() -> void:
 			settings[k] = kept[k]
 	if d.get("profile") is Dictionary:
 		profiles[0].from_dict(d.profile)
+		if profiles[0].old:      # 0.10 以前沒有招式鍵，自訂的位置會壓到新按鍵：重新用預設的排法
+			settings.layout = {}
 	quest_save = Saved.map(d, "quest")
 
 func reset_progress() -> void:

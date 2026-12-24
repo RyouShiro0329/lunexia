@@ -168,6 +168,7 @@ func to_dict() -> Dictionary:
 	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "coin": coin, "growth": growth.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
+	old = false
 	name = Saved.text(d, "name", name)
 	level = maxi(1, Saved.num(d, "level", 1))
 	xp = maxi(0, Saved.num(d, "xp", 0))

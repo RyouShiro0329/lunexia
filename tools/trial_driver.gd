@@ -379,6 +379,7 @@ func _cases() -> void:
 	_case_saves()
 	_case_swap()
 	_case_words()
+	_case_things()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -514,6 +515,21 @@ func _case_saves() -> void:
 		Game.save_all()
 		var x = JSON.parse_string(FileAccess.get_file_as_string(Game._path))
 		ok(x is Dictionary and x.version == Game.VERSION and x.profile.coin == c and not FileAccess.file_exists(Game._path + ".new"), "存檔沒有寫好")
+	# 0.10 以前的按鍵不一樣，自訂位置會壓到新按鍵：讀舊存檔時重新用預設排法。新存檔的要留著，壞掉的跳過
+	var put := func(profile: Dictionary, layout: Dictionary) -> void:
+		var f := FileAccess.open(Game._path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"version": "x", "profile": profile, "settings": {"layout": layout}}))
+		f.close()
+		Game.load_all()
+	var mine := {"attack": [0.5, 0.5, 1.2]}
+	put.call({"level": 7, "bag": {"dao": 1, "bow": 1}, "coin": 0, "slots": ["dao", "bow"]}, mine)
+	ok(Game.settings.layout.is_empty(), "舊存檔的按鍵位置還留著：%s" % Game.settings.layout)
+	put.call(PlayerProfile.hero().to_dict(), {"attack": [0.5, 0.5, 1.2], "block": null, "roll": [1], "jump": ["a", {}, null], "stick": "x"})
+	var t: TouchControls = main.touch
+	t.layout(Vector2(1000, 500), 12)
+	ok(t._btn.attack.c.is_equal_approx(Vector2(500, 250)) and t._btn.jump.c.x > 500.0 and t._scale_of("jump") == 1.0, "按鍵位置：攻擊 %s、跳躍 %s" % [t._btn.attack.c, t._btn.get("jump")])
+	Game.settings.layout = {}
+	t.layout(main._area, main._fs)
 	DirAccess.remove_absolute(Game._path)
 	Game._path = path
 
@@ -607,6 +623,74 @@ func _case_words() -> void:
 	b = by.call("dex")
 	ok(b > a * 1.5, "副手擲短劍：力量 20 時 %.2f 倍、技巧 20 時 %.2f 倍" % [a, b])
 	grow().set_off("")
+
+## 放在地上的、飛出去的東西
+func _case_things() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	use("sword", Growth.first("sword"), 1)
+	go()
+	tick(4)
+	var c := {"pw": 1.0, "tags": ["light"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
+	var at: Vector2 = p.pos
+	var up := func() -> int: return f._rocks.filter(func(r): return r.kind == "slab" and r.n.visible).size()
+	# 第三面石牆擠掉第一面，石板也要一起收
+	f.clear()
+	for i in 3:
+		f.wall(p, c, at + Vector2(0, 5 + i * 2), Vector2(0, 1), {"T": 6.0, "n": 3, "dmg": 1.0})
+		tick(6)
+	ok(f._l.wall.size() == 2 and up.call() == 6, "放第三面石牆後：牆 %d 面、石板 %d 塊" % [f._l.wall.size(), up.call()])
+	# 牆與陷阱的上限一人一份，朋友放的不會擠掉自己的
+	var q = w.add_player(PlayerProfile.hero(), PlayerInput.new(), "maggie")
+	q.pos = at + Vector2(3, 0)
+	f.clear()
+	for by in [p, q]:
+		for i in 2:
+			f.wall(by, c, at + Vector2(0, 5 + i * 2), Vector2(0, 1), {"T": 6.0, "n": 3, "dmg": 1.0})
+		for i in 4:
+			f.trap(by, c, at + Vector2(i * 2 - 4, 12), Vector2(0, 1), {"r": 1.0, "dmg": 1.0, "T": 20.0})
+	ok(f._l.wall.size() == 4 and f._l.trap.size() == 8, "兩個人各放兩面牆、四個陷阱，剩下 %d 面、%d 個" % [f._l.wall.size(), f._l.trap.size()])
+	w.remove_player(q)
+	# 放出去之後，施放者跳起來或走到別的高度，照樣打得到
+	for k in ["wall", "rend"]:
+		f.clear()
+		var e = foe("boar", 3.0)
+		e.home = e.pos
+		var h0: float = e.hp
+		var d: Vector2 = (e.pos - at).normalized()
+		if k == "wall":
+			f.wall(p, c, e.pos, d, {"T": 1.0, "n": 3, "dmg": 10.0})
+		else:
+			f.rend(p, c, at, d, {"d": 8.0, "w": 0.8, "v": 20.0, "dmg": 10.0})
+		for i in 20:
+			p.y = Forest.height(p.pos.x, p.pos.y) + 5.0
+			f.step(1.0 / 30.0)
+		ok(e.hp < h0, "%s：施放者跳起來就打不到" % k)
+	p.y = Forest.height(p.pos.x, p.pos.y)
+	# 飛盾飛回來要和飛出去一樣快
+	f.clear()
+	foe("boar", 40.0)
+	f.shot(p, c, "shield", p.ground() + Vector3(0, 1.2, 0), Vector3(p.dir.x, 0, p.dir.y) * 24.0, {"dmg": 1.0, "back": true, "life": 0.5}, 0.0)
+	var o: Dictionary = f._l.shot[0]
+	var fast := [0.0, 0.0]
+	for i in 60:
+		var a: Vector3 = o.p
+		var was: bool = o.back
+		f.step(1.0 / 30.0)
+		if f._l.shot.is_empty():
+			break
+		if o.back == was:
+			fast[int(was)] = maxf(fast[int(was)], o.p.distance_to(a) * 30.0)
+	ok(fast[1] > fast[0] * 0.9, "飛盾出去每秒 %.1f 公尺，回來 %.1f" % fast)
+	f.clear()
+	# 連線時別人打中敵人：自己的畫面不頓也不晃
+	for kind in ["boar", "bat"]:
+		var e = foe(kind, 3.0)
+		w._hold = 0.0
+		w.shake = 0.0
+		e.apply_hit(5, {"dir": Vector2(0, 1), "src": p, "heavy": true, "remote": true})
+		ok(w._hold == 0.0 and w.shake == 0.0, "別人打中%s，自己的畫面頓了 %.2f 秒、晃 %.2f" % [e.kind, w._hold, w.shake])
 
 ## 每一頁在各種手機尺寸都要放得下
 func _pages() -> void:

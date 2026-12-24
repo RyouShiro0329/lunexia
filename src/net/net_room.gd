@@ -9,6 +9,7 @@ extends Node
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
 const EVENT_KEEP := 1.6
+const ROOM := 2600               ## 一份狀態最多幾個字元，超過就丟掉最舊的事件（平台的上限是 4 KiB）
 const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve", "art"]
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
@@ -145,7 +146,6 @@ func _state() -> Dictionary:
 		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
 		"p": _pose(p),
 		"s": [g.main, g.off(), g.job()],
-		"v": _ev.map(func(e): return [e[0]] + e.slice(2)),
 	}
 	_sent = _en
 	if p.art != "":      # 招式的動作與特效兩邊都有資料，只要說是哪一招的第幾個動作
@@ -163,7 +163,20 @@ func _state() -> Dictionary:
 			if e.alive() and e.id < 40:
 				mask |= 1 << e.id
 		d["k"] = mask
+	d["v"] = _recent(ROOM - JSON.stringify(d).length())
 	return d
+
+## 最近的事件，從新的開始放，放到 room 個字元為止。網路卡住時對方只看得到最新一份狀態，所以留得越多越不會漏
+func _recent(room: int) -> Array:
+	var l: Array = []
+	for i in range(_ev.size() - 1, -1, -1):
+		var e: Array = [_ev[i][0]] + _ev[i].slice(2)
+		room -= JSON.stringify(e).length() + 1
+		if room < 0:
+			_ev = _ev.slice(i + 1)
+			break
+		l.push_front(e)
+	return l
 
 func _pose(p: PlayerActor) -> Array:
 	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
@@ -196,23 +209,23 @@ func _enemies() -> Array:
 func _event(a: Array) -> void:
 	_en += 1
 	_ev.append([_en, clock] + a)
-	if _ev.size() > 14:
-		_ev.pop_front()
 
-## 自己砍中房主管的敵人。旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
+## 自己砍中房主管的敵人：[h, 編號, 傷害, 方向幾度, 1 重擊＋2 不是連續的小傷害, 異常狀態]。
+## 旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
 func send_hit(e, info: Dictionary) -> void:
+	var how := int(info.get("heavy", false)) + 2 * int(not info.get("soft", false))
+	var got: Dictionary = info.get("ail", {"stun": info.get("stun", 0.0)})
 	var ail := {}
-	for k in info.get("ail", {}):
-		ail[k] = snappedf(info.ail[k], 0.1)
+	for k in got:
+		if absf(got[k]) >= 0.05 and (k != "dot" or got.has("burn") or got.has("bleed")):
+			ail[k] = snappedf(got[k], 0.1)
 	for v in _ev:
 		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
 			v[4] += int(info.dmg)
-			v[7] = maxi(v[7], int(info.get("heavy", false)))
-			v[8] = maxf(v[8], snappedf(info.get("stun", 0.0), 0.1))
-			v[9].merge(ail, true)
-			v[10] = mini(v[10], int(info.get("soft", false)))
+			v[6] |= how
+			v[7].merge(ail, true)
 			return
-	_event(["h", e.id, int(info.dmg), snappedf(info.dir.x, 0.01), snappedf(info.dir.y, 0.01), int(info.get("heavy", false)), snappedf(info.get("stun", 0.0), 0.1), ail, int(info.get("soft", false))])
+	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail])
 
 ## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
 func send_react(e, what: String) -> void:
@@ -323,15 +336,15 @@ func _handle(o: Dictionary, e: Array) -> void:
 		"h":
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
-				if x != null and x.alive():
-					var info := {"dir": Vector2(e[4], e[5]), "heavy": int(e[6]) == 1, "stun": float(e[7]), "src": o.actor, "dmg": float(e[3]), "remote": true}
-					if e.size() >= 10 and e[8] is Dictionary:
-						info.soft = int(e[9]) == 1
-						if not e[8].is_empty():
-							info.ail = {}
-							for k in AIL:
-								if e[8].has(k):
-									info.ail[k] = clampf(float(e[8][k]), -AIL[k], AIL[k])
+				if x != null and x.alive() and e.size() >= 7 and e[6] is Dictionary:
+					var how := int(e[5])
+					var ail := {}
+					for k in AIL:
+						if e[6].has(k):
+							ail[k] = clampf(float(e[6][k]), -AIL[k], AIL[k])
+					var info := {"dir": Vector2.from_angle(deg_to_rad(float(e[4]))), "heavy": how & 1 == 1, "soft": how & 2 == 0, "stun": ail.get("stun", 0.0), "src": o.actor, "dmg": float(e[3]), "remote": true}
+					if not ail.is_empty():
+						info.ail = ail
 					x.apply_hit(clampi(int(e[3]), 1, 9999), info)
 		"r":
 			if _host:

@@ -131,6 +131,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 			b.p.input.attack = false
 		tick.call(16 if how == "一出手" else 330)
 		check("乙潛影，甲那邊也藏起來，%s就解除" % how, on and not b.p.hidden() and not ra.hidden() and ra.buffs.is_empty() == b.p.buffs.is_empty(), "藏 %s、之後乙 %s 甲 %s" % [on, b.p.hidden(), ra.hidden()])
+	_stall(a, b, tick, at)
 	prey.hp = 0.0
 	prey.set_state("dead")
 	b.w.sandbox.nocd = false
@@ -138,6 +139,38 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	g.pick("dao")
 	b.p.set_state("idle")
 	tick.call(10)
+
+## 網路卡住半秒：乙用範圍連擊打六隻，傷害一點都不能漏，狀態也不能太大
+func _stall(a: Dictionary, b: Dictionary, tick: Callable, at: Vector2) -> void:
+	var l: Array = []
+	for i in 6:
+		var e: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(i * 2 - 5, 6), 0))
+		e.max_hp = 90000.0
+		e.hp = 90000.0
+		l.append(e)
+	tick.call(30)
+	var c := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	var lb := l.map(func(e): return b.w.enemy_by_id(e.id))
+	var big := 0
+	var told := [0]      # 乙畫面上跳出來的傷害
+	var hear := func(_p, t, _k): told[0] += int(t.get_slice(" ", t.get_slice_count(" ") - 1))
+	b.w.float_text.connect(hear)
+	for i in 15:
+		for e in lb:
+			b.p.hurt(e, {"dmg": 10.0, "slow": 2.0}, Vector2(0, 1), c, false, true)
+		for x in [a, b]:
+			x.w._hold = 0.0
+			x.w.step(1.0 / 30.0)
+		b.n.step(1.0 / 30.0)      # 甲這半秒什麼都沒收到
+		big = maxi(big, NetTransport._hub["1234"][b.n.link.me()].length())
+	b.w.float_text.disconnect(hear)
+	tick.call(30)
+	var lose: float = l.reduce(func(s, e): return s + 90000.0 - e.hp, 0.0)
+	check("網路卡半秒，範圍連擊的傷害不會漏", told[0] > 400 and lose >= told[0], "乙看到 %d、房主扣 %d" % [told[0], lose])
+	check("連擊時狀態不超過 4 KiB", big < 3600, "最大 %d 位元組" % big)
+	for e in l:
+		e.hp = 0.0
+		e.set_state("dead")
 
 func _ready() -> void:
 	NetTransport.fake = true
