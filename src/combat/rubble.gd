@@ -7,18 +7,23 @@ extends RefCounted
 ##   plow   接下來 T 秒，劍尖碰到地面就犁出一道溝、翻起土塊
 ##   bite   劍尖砸進土裡：裂痕、土塊、塵土 {w 多重, n 幾塊石頭；有 dmg 就炸到 r 公尺內的敵人}
 ##   crater 整把劍砸進地面：大片裂痕、石板立起來 {f 往前, s 往左, w 多重, n 幾塊石頭, ring 石頭多遠}
-##   boom   一圈光往外炸開 {r, blaze 火光多高, wait 幾秒後才炸, high 上下打得到多高, 其他是命中欄位}
+##   boom   一圈光往外炸開 {r, blaze 火光多高, earth 不放光圈、改成一圈泥土往外掀, f 往前, s 往左, wait 幾秒後才炸, high 上下打得到多高, 其他是命中欄位}
+##   scoop  貼著地撩上來，砍到 r 公尺內眼前與右邊的敵人 {命中欄位}；有 lift 就把小型的一起帶上半空，T 秒內跟著人走，頭目太重帶不動
+##   chop   整把劍劈在地上：從人到劍尖這條線上的敵人 {f 劍尖往前多遠, s 往左多遠, w 線多粗, 命中欄位}
+##   rift   地面從劍尖往前裂開，石塊沿著裂縫依序立起來 {f, s 從哪裡裂, d 多遠, v 多快, w 多粗, n 幾道, 命中欄位}
 ##   park   一輪月刃留在原地自己轉 {T 轉幾秒, n 割幾下, r, last 收尾炸開的 boom 欄位, 其他是命中欄位}，出招的人可以走開
 
 const HIGH := 0.95
 const TIP := 1.5                 ## 劍身多長
 const SOIL := [Color("5b4330"), Color("443122"), Color("7a6248")]
 const FADE := 0.55
+const STEP := 0.80               ## 裂縫每隔幾公尺立一塊石頭
 
 var fx: ArtFx
 var l: Array = []
 var pulls: Array = []
 var plows: Array = []
+var carry: Array = []            ## 被劍撩起來、跟著人一起在半空的敵人
 
 func _init(f: ArtFx) -> void:
 	fx = f
@@ -27,6 +32,7 @@ func clear() -> void:
 	l.clear()
 	pulls.clear()
 	plows.clear()
+	carry.clear()
 
 func add(by, c: Dictionary, h: Dictionary) -> void:
 	var o := {"by": by, "c": c, "h": h, "k": h.k, "t": 0.0, "p": by.pos, "y": by.y, "d": by.dir, "yaw": atan2(by.dir.x, by.dir.y), "beat": 0, "hit": 0, "done": false, "gone": 0.0, "slope": Vector2.ZERO}
@@ -45,8 +51,38 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 				_hit(o, e, h.merged({"gash": Vector3(0, 1, 0)}), v.normalized() if v.length() > 0.05 else o.d, true)
 		_break(by, Vector2(x.x, x.z), h.get("w", 1.0), h.get("n", 0), 0.34)
 		return
+	var tip: Vector2 = by.pos + by.dir * h.get("f", 0.0) + Vector2(by.dir.y, -by.dir.x) * h.get("s", 0.0)
 	if h.k == "crater":
-		_break(by, by.pos + by.dir * h.get("f", 0.0) + Vector2(by.dir.y, -by.dir.x) * h.get("s", 0.0), h.get("w", 2.0), h.get("n", 7), h.get("ring", 1.0))
+		_break(by, tip, h.get("w", 2.0), h.get("n", 7), h.get("ring", 1.0))
+		return
+	if h.k == "scoop":
+		for e in _near(o, h.r):
+			var v: Vector2 = e.pos - o.p
+			if v.length() > 0.8 and (v / v.length()).dot(o.d.rotated(0.5)) < -0.2:      # 左後方掃不到
+				continue
+			_hit(o, e, h.merged({"gash": Vector3(-o.d.y * 0.3, 1.0, o.d.x * 0.3)}), o.d, false)
+			_sip(by)
+			if h.has("lift") and not e.boss and not e.ghost:
+				carry.append({"e": e, "by": by, "p": by.pos, "T": h.T})
+		return
+	if h.k == "chop":
+		for e in _near(o, 4.0):
+			if Geometry2D.get_closest_point_to_segment(e.pos, by.pos, tip).distance_to(e.pos) - e.radius < h.w:
+				_hit(o, e, h.merged({"gash": Vector3(0, -1, 0)}), o.d, false)
+				_sip(by)
+		return
+	if h.k == "rift":
+		var met := []      # 好幾道裂縫從同一個地方出去，一隻只吃一下
+		for i in h.get("n", 1):
+			var d: Vector2 = o.d.rotated(TAU * i / h.get("n", 1))
+			var at: Array = [Forest.ground(tip.x, tip.y)]
+			for j in range(1, int(h.d / STEP) + 1):
+				var q := tip + d * STEP * j + Vector2(-d.y, d.x) * (0.16 if j % 2 == 0 else -0.16)
+				var g := Forest.ground(q.x, q.y)
+				if absf(g.y - at[-1].y) > 0.6 or fx.world.forest.blocked(q, g.y + 0.5):      # 裂到牆腳就停
+					break
+				at.append(g)
+			l.append(o.merged({"p": tip, "d": d, "at": at, "hits": met}, true))
 		return
 	if h.k == "tug":
 		var to: Vector2 = by.pos + by.dir * h.get("f", 1.8)
@@ -56,6 +92,7 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 				v = v.limit_length(minf(h.get("m", 1.0), maxf(0.0, v.length() - e.radius * 0.6))) + Vector2(by.dir.y, -by.dir.x) * h.get("side", 0.0)
 				pulls.append({"e": e, "v": v, "t": 0.0, "T": 0.20})
 		return
+	o.p = tip
 	l.append(o)
 
 func step(dt: float) -> void:
@@ -69,6 +106,15 @@ func step(dt: float) -> void:
 			fx.world.fx.dust(q.e.pos.x, q.e.pos.y, 1, 0.40)
 		if q.t >= q.T:
 			pulls.remove_at(i)
+	for i in range(carry.size() - 1, -1, -1):
+		var q: Dictionary = carry[i]
+		q.T -= dt
+		if q.T <= 0.0 or not q.e.alive() or not fx.world.players.has(q.by):
+			carry.remove_at(i)
+			continue
+		var to: Vector2 = q.by.pos + q.by.dir * 1.35      # 掛在劍上帶到面前，落地時剛好在劍刃底下
+		fx._drag(q.e, q.e.pos + q.by.pos - q.p + (to - q.e.pos) * (1.0 - exp(-4.0 * dt)))
+		q.p = q.by.pos
 	for i in range(plows.size() - 1, -1, -1):
 		if not _plow(plows[i], dt):
 			plows.remove_at(i)
@@ -77,6 +123,10 @@ func step(dt: float) -> void:
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		o.t += dt
+		if o.k == "rift":
+			if not _rift(o):
+				l.remove_at(i)
+			continue
 		if o.done:
 			o.gone += dt
 		if o.gone > FADE + 0.35:
@@ -88,7 +138,7 @@ func step(dt: float) -> void:
 		if not o.done and o.t >= o.h.get("wait", 0.0):
 			o.done = true
 			_blast(o, o.h)
-		if o.done:
+		if o.done and not o.h.has("earth"):
 			_bloom(o, o.h.r, Reap.GLOW)
 
 func _near(o: Dictionary, r: float) -> Array:
@@ -99,7 +149,12 @@ func _hit(o: Dictionary, e, h: Dictionary, d: Vector2, soft: bool) -> void:
 	var by = o.by
 	o.hit += 1
 	var more: float = 0.0 if by.remote else by.perk("pierce") * mini(o.hit - 1, 3 + int(by.perk("piercen")))
-	by.hurt(e, h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), d, o.c, e.pos.distance_to(by.pos) - e.radius > o.h.r + 0.5, soft)
+	by.hurt(e, h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), d, o.c, e.pos.distance_to(by.pos) - e.radius > o.h.get("r", 4.0) + 0.5, soft)
+
+## 劍刃砍中一個敵人就回魔力（聚魔第 5 級），震到的不算
+func _sip(by) -> void:
+	if not by.remote:
+		by.mp = minf(100.0, by.mp + by.perk("wavemp"))
 
 # ---------- 地面 ----------
 ## 劍尖拖過地面：犁出一道溝，土塊往劍走的方向翻起來
@@ -137,10 +192,10 @@ func _clod(p: Vector3, v: Vector3, s: float) -> void:
 	fx.world.fx.add(p + Vector3(0, 0.05, 0), v, s, randf_range(0.5, 1.0), fx.world.fx.lit(SOIL[randi() % 3] if randf() < 0.72 else Fx.LEAF, p.x, p.z), -15.0, 0.2, 0.0, false)
 
 ## 地面被砸壞：以 c 為中心往四面裂開，土塊飛起來；n 塊石板立起來圍成一圈
-func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
+func _break(by, c: Vector2, k: float, n: int, ring: float, loud: bool = true) -> void:
 	var g := Forest.ground(c.x, c.y)
 	var cr: Array = []
-	var m := 4 + roundi(1.6 * k)
+	var m := 4 + roundi(1.6 * k) if loud else 0      # 沿著一條線裂過去的時候，裂痕由那條線自己畫
 	for i in roundi(7.0 * k):      # 中間整片土翻開，愈外面愈碎
 		var f := sqrt(randf())
 		var s := Vector2.from_angle(randf() * TAU) * f * 0.42 * k
@@ -160,7 +215,8 @@ func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
 				break
 			cr.append([a, b, 0.045 * sqrt(k) * (1.0 - float(j) / far), 0.012 * j])
 			a = b
-	fx._mark({"k": "scar", "t": 0.0, "T": 3.0, "bare": true, "l": cr, "el": ArtFx.el({"el": "moon"})})
+	if loud:
+		_crack(cr)
 	for i in roundi(13.0 * k):
 		var d := Vector2.from_angle(randf() * TAU)
 		_clod(g + Vector3(d.x, 0, d.y) * randf_range(0.0, 0.35 * k), Vector3(d.x * randf_range(0.8, 2.6) * k, randf_range(2.6, 5.2) * sqrt(k), d.y * randf_range(0.8, 2.6) * k), randf_range(0.07, 0.17) * sqrt(k))
@@ -171,10 +227,46 @@ func _break(by, c: Vector2, k: float, n: int, ring: float) -> void:
 			var s := Vector2.from_angle((i + randf_range(-0.25, 0.25)) * TAU / n)
 			st.append([c + s * ring * randf_range(0.85, 1.2), 0.0, s])
 		fx.spikes(by, {}, st, {"show": true, "el": "earth", "T": 0.9, "size": 0.34 + 0.10 * k})
+	if not loud:
+		return
 	by.snd("crash", 0.50, 1.0)
 	by.snd("thud", 0.50, 3.0)
 	by.snd("stomp", 0.55, 2.0)
 	by.quake(minf(1.2, 0.55 * k))
+
+## 裂縫一路往前竄，每到一段就掀起一塊石頭；裂到誰腳下誰就被頂一下。裂縫底下透出一點月光，跟著石頭一起熄掉
+func _rift(o: Dictionary) -> bool:
+	var h: Dictionary = o.h
+	var at: Array = o.at
+	while o.beat < at.size() and o.t * h.v >= o.beat * STEP:
+		var g: Vector3 = at[o.beat]
+		if o.beat > 0:
+			_crack([[at[o.beat - 1] + Vector3(0, 0.05, 0), g + Vector3(0, 0.05, 0), 0.17 * (1.0 - 0.6 * o.beat / at.size()), 0.0]])
+			var c := Vector2(g.x, g.z)
+			var side := Vector2(-o.d.y, o.d.x) * (1.0 if o.beat % 2 == 0 else -1.0)
+			_break(o.by, c, 1.1, 0, 0.0, false)
+			fx.spikes(o.by, {}, [[c + side * 0.36, 0.0, (side + o.d * 0.35).normalized()]], {"show": true, "el": "earth", "T": 1.1, "size": 0.66 + 0.05 * o.beat})      # 石板一左一右往外翻
+			if o.beat % 2 == 1:
+				o.by.snd("stomp", 0.62 + 0.03 * o.beat, -1.0)
+				o.by.quake(0.35)
+			for e in _near(o, h.d + 0.5):
+				if not o.hits.has(e) and e.pos.distance_to(Vector2(g.x, g.z)) - e.radius < h.w:
+					o.hits.append(e)
+					_hit(o, e, h.merged({"gash": Vector3(0, 1, 0)}), o.d, false)
+		o.beat += 1
+	var n := 0
+	for i in at.size():
+		var t: float = o.t - i * STEP / h.v
+		if t <= 0.0 or t > 0.50:
+			continue
+		var s := Vector3(-o.d.y, 0, o.d.x) * 0.05
+		fx.bm.rung(at[i] - Vector3(0, 0.1, 0) + s, at[i] + Vector3(o.d.x * 0.25, h.get("tall", 1.5), o.d.y * 0.25), i * 0.9, Vector2(t, 0.30), Color(Reap.GLOW, 1.0), n > 0)
+		n += 1
+	return o.t < at.size() * STEP / h.v + 0.5
+
+## 裂痕：一段一段的 [起點, 終點, 多粗, 晚幾秒]
+func _crack(s: Array) -> void:
+	fx._mark({"k": "scar", "t": 0.0, "T": 3.0, "bare": true, "l": s, "el": ArtFx.el({"el": "moon"})})
 
 ## 炸開：圈子裡的全部往外震
 func _blast(o: Dictionary, h: Dictionary) -> void:
@@ -184,6 +276,9 @@ func _blast(o: Dictionary, h: Dictionary) -> void:
 	for e in got:
 		var v: Vector2 = e.pos - o.p
 		_hit(o, e, h.merged({"gash": Vector3(v.x, 0.6, v.y).normalized()}), v.normalized() if v.length() > 0.05 else o.d, false)
+	if h.has("earth"):
+		_heave(o, h.r)
+		return
 	by.snd("crash", 0.62, 1.0)
 	by.snd("iai_break", 0.8, -3.0)
 	by.quake(1.0)
@@ -194,6 +289,21 @@ func _blast(o: Dictionary, h: Dictionary) -> void:
 		var a := randf() * TAU
 		var d := Vector2(sin(a), cos(a))
 		fx.world.fx.add(_at(o, d * randf_range(0.4, 1.6), 0.4), Vector3(d.x * randf_range(5, 12), randf_range(1.5, 7.0), d.y * randf_range(5, 12)), randf_range(0.05, 0.14), randf_range(0.4, 0.9), Fx.LEAF if randf() < 0.4 else (Color.WHITE if randf() < 0.5 else ArtFx.el(o.h)[1]), -8.0, 1.0)
+
+## 泥土往四面八方掀出去：愈外面愈矮，最外面剩一圈塵土，看得出震到多遠
+func _heave(o: Dictionary, r: float) -> void:
+	fx.gust(o.p, o.d, 1.3)
+	fx.rush = maxf(fx.rush, 0.4)
+	for i in roundi(26.0 * r):
+		var d := Vector2.from_angle(randf() * TAU)
+		var f := sqrt(randf())
+		var q: Vector2 = o.p + d * r * f * 0.8
+		_clod(Vector3(q.x, Forest.height(q.x, q.y), q.y), Vector3(d.x * 3.4, lerpf(6.4, 2.2, f) * randf_range(0.6, 1.0), d.y * 3.4), lerpf(0.19, 0.08, f) * randf_range(0.7, 1.2))
+	for i in roundi(7.0 * r):
+		var d := Vector2.from_angle((i + randf()) * TAU / roundi(7.0 * r))
+		for f in [0.55, 0.95]:
+			var q: Vector2 = o.p + d * r * f
+			fx.world.fx.dust(q.x, q.y, 1, 0.5)
 
 ## 炸開的光：一圈寬氣流往外推，後面跟著一圈往外倒的爆焰
 func _bloom(o: Dictionary, r: float, col: Color) -> void:

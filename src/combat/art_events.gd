@@ -62,6 +62,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
 		"rubble":      # 重劍砸地
 			w.fxs.rubble.add(p, p.ctx, p.widen(o) if o.has("r") else o)
+		"wake":      # 劍走到哪裡，光就留在哪裡
+			w.fxs.wakes.add(p, o)
 		"sweep":     # 全身橫掃的大圈刀光
 			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
 		"bloom":     # 一圈月牙往外綻開
@@ -325,7 +327,7 @@ static func dash(p: Hero, o: Dictionary) -> void:
 	Sfx.play("dodge", 1.3, -4.0)
 	p.world.fx.dust(p.pos.x, p.pos.y, 5, 0.4)
 
-## 跳起來：v 起跳速度、d 水平多遠、T 幾秒內到。to：foe 敵人面前、back 後躍、front 往前、over 越過敵人
+## 跳起來：v 起跳速度、d 水平多遠、T 幾秒內到。to：foe 敵人面前（gap 離牠的身體多遠）、back 後躍、front 往前、over 越過敵人
 static func leap(p: Hero, o: Dictionary) -> void:
 	p.on_ground = false
 	p.vy = o.v
@@ -339,7 +341,8 @@ static func leap(p: Hero, o: Dictionary) -> void:
 			if e != null and e.pos.distance_to(p.pos) > 0.05:
 				d = (e.pos - p.pos).normalized()
 				p.dir = d
-				l = clampf(p.pos.distance_to(e.pos) - 1.1, 0.4, o.d) if how == "foe" else p.pos.distance_to(e.pos) + e.radius + 1.4
+				var gap: float = e.radius + o.gap if o.has("gap") else 1.1
+				l = clampf(p.pos.distance_to(e.pos) - gap, 0.0 if o.has("gap") else 0.4, o.d) if how == "foe" else p.pos.distance_to(e.pos) + e.radius + 1.4
 	p._leap_t = maxf(o.T, 2.0 * o.v / PlayerActor.GRAV)
 	p._leap = d * l / (p._leap_t if how == "back" else o.T)
 	p.body.sqv += 0.9

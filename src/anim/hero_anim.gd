@@ -106,6 +106,13 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			wr = f[1]
 			thr = 0.07
 			stp = 0.11
+			if nm in ["hoist", "cleave"] and p.y - Forest.height(p.pos.x, p.pos.y) > 0.10:      # 離地了：左膝提起、右腳拖在後面，往下劈時兩腳往前伸
+				var dn := smoothstep(1.0, 1.7, k) if nm == "cleave" else 0.0
+				feet = "free"
+				fl = v(3.0, lerpf(3.6, 0.8, dn), lerpf(3.0, 5.4, dn))
+				fr = v(-3.0, lerpf(1.6, 1.4, dn), lerpf(-4.6, -2.0, dn))
+				pl = lerpf(0.5, -0.2, dn)
+				pr = lerpf(1.0, 0.6, dn)
 			if f.size() > 2:      # 踢技：離地的那隻腳由姿勢決定
 				toes = [f[2], f[3]]
 			if k >= 1.95 and not p.stomp:

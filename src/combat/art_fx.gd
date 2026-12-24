@@ -30,6 +30,7 @@ var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var rakes := Rake.new(self)      ## 貼著地面往前刨的爪痕
 var rubble := Rubble.new(self)   ## 重劍砸地：犁溝、裂痕、土塊、炸開的光
+var wakes := Wake.new(self)      ## 劍走過的地方留下的光
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -66,6 +67,7 @@ func clear() -> void:
 	reaps.l.clear()
 	rakes.l.clear()
 	rubble.clear()
+	wakes.l.clear()
 	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
@@ -482,6 +484,7 @@ func step(dt: float) -> void:
 	reaps.step(dt)
 	rakes.step(dt)
 	rubble.step(dt)
+	wakes.step(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)

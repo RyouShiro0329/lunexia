@@ -1311,7 +1311,7 @@ func _local(d: Vector2) -> Vector2:
 # ---------- 刀光 ----------
 func _step_trail(dt: float) -> void:
 	var id := weapon_id()
-	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
+	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
 		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
 		var l: float = BLADE_LEN[id]
 		var big := 1.22 if atk.get("heavy", false) else 1.08

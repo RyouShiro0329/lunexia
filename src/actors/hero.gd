@@ -54,6 +54,7 @@ var _tk := [0.0, 0.0]
 var _dash := {}
 var _leap := Vector2.ZERO        ## 跳躍時的水平速度
 var _leap_t := 0.0
+var _high := 0.0                ## 從多高開始往下劈
 var _mark := Vector3.ZERO
 var _seen: Array = []
 var _half := false
@@ -298,7 +299,9 @@ func _enter() -> void:
 	_tk = [0.0, 0.0]
 	_said = 0
 	since_fire = 9.0
-	_leap_t = 0.0
+	_high = 0.0
+	if not cur.has("dive"):      # 空中重劈接在起跳後面，往前的力道還在
+		_leap_t = 0.0
 	var h: bool = cur.get("half", false)
 	var f: bool = cur.get("flip", false)
 	if h != _half or f != _flip:
@@ -459,6 +462,8 @@ func _tick_events(now: float, dt: float) -> bool:
 	return true
 
 func _tick_art(dt: float) -> void:
+	if cur.has("dive"):
+		_dive(dt)
 	var now := t + dt
 	gloom = cur.get("gloom", 0.0)
 	since_fire += dt
@@ -510,6 +515,20 @@ func _tick_art(dt: float) -> void:
 		return
 	if now >= dur and not (cur.get("anim", "") == "plunge" and not on_ground):
 		_next()
+
+## 空中的重劈：在最高點把劍甩到背後（a0 之前），再連人帶劍掉下來。劍揮到哪裡看離地多高，所以人落地的那一瞬間劍剛好砸進土裡
+func _dive(dt: float) -> void:
+	if on_ground:
+		return
+	if t + dt < atk.a0:
+		vy = maxf(vy, -cur.get("sink", 1.0))
+		return
+	var h := y - Forest.height(pos.x, pos.y)
+	if _high <= 0.0:
+		_high = maxf(h, 0.3)
+		vy = minf(vy, -cur.dive)
+	vy -= 45.0 * dt
+	t = lerpf(atk.a0, atk.a1 - 0.01, clampf(1.0 - h / _high, 0.0, 1.0)) - dt
 
 ## 原本的步伐每格會煞車，先把煞車的量補回來
 func _drive(v: Vector2, dt: float) -> void:
@@ -736,6 +755,8 @@ func _move(dt: float) -> void:
 		y = lerpf(y, Forest.height(pos.x, pos.y) + cur.hover, 1.0 - exp(-5.0 * dt))
 		vnow = Vector2.ZERO
 		return
+	if _leap_t > 0.0 and not on_ground and state == "atk" and cur.get("fly", false):      # 揮砍中的步伐由招式決定，起跳往前的力道要自己帶著
+		vcur = _leap
 	if cur.get("hang", false) and not on_ground:      # 在空中慢慢落下
 		vy = maxf(vy, -1.4)
 	if cur.get("through", false) and state in ["art", "atk"]:      # 穿過敵人，沿路碰到的都算
@@ -784,6 +805,8 @@ func _along(a: Vector2, b: Vector2, w: float, h: Dictionary) -> void:
 
 func _land(gy: float) -> void:
 	super(gy)
+	if art != "" and _high > 0.0 and state == "atk":
+		t = atk.a1
 	if art != "" and cur.has("onland") and state == "atk":
 		_land_events()
 
@@ -847,7 +870,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		if h.has(k):
 			info[k] = h[k]
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	for k in ["bleed", "burn"]:
