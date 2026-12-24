@@ -1341,7 +1341,8 @@ func _crew() -> void:
 	ck.call("標題畫面只有麥琪", w.buddies.size() == 1 and w.buddies[0].me.cid == "maggie")
 	print("RESULT 通過 %d 失敗 %d" % n)
 
-## App 圖示：了白的半身像。存成 assets/icon/ 底下的 fg.png（前景，透明底）、bg.png（底色）、icon.png（舊手機用的整張）
+## App 圖示：了白的半身像，背景全透明（主人 2026-12-24 選的）。存成 assets/icon/ 底下的 fg.png（前景）、bg.png（底層，整張透明）、icon.png（舊手機用的整張）。
+## Android 8 以後的系統會先塗黑再疊圖層，所以手機桌面上看到的是黑底
 func _icon() -> void:
 	var v := SubViewport.new()
 	v.size = Vector2i(432, 432)
@@ -1379,14 +1380,8 @@ func _icon() -> void:
 		await RenderingServer.frame_post_draw
 	var fg := v.get_texture().get_image()
 	fg.convert(Image.FORMAT_RGBA8)
-	var bg := Image.create(432, 432, false, Image.FORMAT_RGBA8)      # 深褐底、中央一點火光色，和標題畫面同色系
-	for y in 432:
-		for x in 432:
-			var k := clampf(1.0 - Vector2(x - 216, y - 200).length() / 250.0, 0.0, 1.0)
-			bg.set_pixel(x, y, UiTheme.BG.lerp(Color("7a4a22"), floorf(k * 7.0) / 7.0))
-	var full := bg.duplicate() as Image
-	full.blend_rect(fg, Rect2i(0, 0, 432, 432), Vector2i.ZERO)
-	full = full.get_region(Rect2i(72, 72, 288, 288))
+	var bg := Image.create_empty(432, 432, false, Image.FORMAT_RGBA8)      # 不給底層的話，Godot 會塞自己的預設圖
+	var full := fg.get_region(Rect2i(72, 72, 288, 288))
 	full.resize(192, 192, Image.INTERPOLATE_LANCZOS)
 	DirAccess.make_dir_recursive_absolute(out)
 	fg.save_png(out + "/fg.png")
