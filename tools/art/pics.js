@@ -140,40 +140,40 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     x.fill(shape(0.5, 0.94));
     x.restore();
   };
-  // 沿著折線走的實心箭頭，tail 是尾巴的粗細比例。只給動作按鍵用，要一眼看出方向
-  const arrow = (x, pts, w, col, tail) => {
-    const P = new Path2D(), L = [], R = [], n = pts.length - 1;
-    const dir = (i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-    };
-    pts.forEach(([u, v], i) => {
-      const [c, s] = dir(i), k = w / 2 * (tail + (1 - tail) * i / n);
-      L.push([u - s * k, v + c * k]);
-      R.unshift([u + s * k, v - c * k]);
-    });
-    const [u, v] = pts[n], [c, s] = dir(n), h = w * 1.15;
-    [...L, [u - s * h, v + c * h], [u + c * h * 1.5, v + s * h * 1.5], [u + s * h, v - c * h], ...R].forEach((p) => P.lineTo(...p));
-    P.closePath();
+  // 發光的人影：移動用的按鍵專用，深色底配單一顏色的光，縮小後最好認（主人 2026-12-24 要求參考《龍之谷》的圖示語彙，姿勢自己畫）
+  const shine = (x, name, col, { s, cx, cy, rot = 0 }) => {
+    const c = paper(), y = c.getContext('2d');
+    y.translate(cx, cy);
+    y.rotate(rot * RAD);
+    y.filter = 'grayscale(1) brightness(1.5) contrast(1.5)';
+    y.drawImage(img[name], -s / 2, -s / 2, s, s);
+    y.resetTransform();
+    y.filter = 'none';
+    y.globalCompositeOperation = 'source-atop';      // 暗部染色、亮部留白，手腳交疊處才分得開
+    y.globalAlpha = 0.5;
+    y.fillStyle = '#fff';
+    y.fillRect(0, 0, S, S);
+    y.globalAlpha = 1;
+    y.globalCompositeOperation = 'multiply';
+    const g = y.createLinearGradient(0, cy - s * 0.4, 0, cy + s * 0.5);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(1, col);
+    y.fillStyle = g;
+    y.fillRect(0, 0, S, S);
+    y.globalCompositeOperation = 'destination-in';
+    y.translate(cx, cy);
+    y.rotate(rot * RAD);
+    y.drawImage(img[name], -s / 2, -s / 2, s, s);
+    const f = filled(c, col);
     x.save();
-    glow(x, P, col, 18);
-    x.lineJoin = 'round';
-    x.lineWidth = 12;
-    x.strokeStyle = 'rgba(4,8,12,.75)';
-    x.stroke(P);
-    x.fillStyle = col;
-    x.fill(P);
-    x.clip(P);
-    x.filter = 'blur(5px)';      // 左上亮、右下暗，看起來有厚度
-    x.lineWidth = 9;
-    for (const [d, c] of [[-4, 'rgba(0,30,50,.3)'], [4, '#fff']]) {
-      x.save();
-      x.translate(d, d);
-      x.strokeStyle = c;
-      x.stroke(P);
-      x.restore();
+    x.globalCompositeOperation = 'screen';
+    for (const b of [18, 6]) {
+      x.filter = `blur(${b}px)`;
+      x.drawImage(f, 0, 0);
+      x.drawImage(f, 0, 0);
     }
     x.restore();
+    x.drawImage(c, 0, 0);
   };
   const sparks = (x, n, col, cx = 256, cy = 256, r0 = 90, r1 = 235) => {
     x.save();
@@ -253,8 +253,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   const MOON = ['#5566c8', '#232a6b', '#080919'];
   const WARM = ['#a8743a', '#4a2c17', '#120b07'];
   const RED = ['#701018', '#250609', '#070203'];
-  const WIND = ['#1b7fb0', '#0b3f66', '#041019'];
-  const LEAF = ['#3f8f4a', '#174a2c', '#05140c'];
+  const NIGHT = ['#2c3040', '#12141d', '#050609'];
   const VOID = ['#7a3fb0', '#2b1150', '#07030f'];
   const PALE = '#8fa8ff';
   const LILAC = '#b9b4ff';
@@ -309,15 +308,15 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
 
   // ---------- 圖示：有底的，畫滿整個圓 ----------
   const FULL = {
-    roll: (x) => {      // 翻滾：抱膝的人，外圈一道轉圈的箭頭
-      backdrop(x, WIND);
-      arrow(x, [...Array(41)].map((_, i) => [256 + Math.cos((135 + i * 5.9) * RAD) * 176, 256 + Math.sin((135 + i * 5.9) * RAD) * 176]), 46, '#9df2ff', 0.3);
-      thing(x, 'tumble', { s: 262, cx: 246, cy: 268, rot: 42, bright: 1.35 });
+    roll: (x) => {      // 翻滾：頭下腳上滾過去，外圈兩道轉圈的光
+      backdrop(x, NIGHT);
+      for (const a of [-60, 120]) slash(x, 256, 256, 184, a, a + 140, 42, '#46b4ff');
+      shine(x, 'tumble', '#6cc8ff', { s: 282, cx: 256, cy: 256 });
     },
-    jump: (x) => {      // 跳躍：騰空的人，後面一支往上的大箭頭
-      backdrop(x, LEAF);
-      arrow(x, [[256, 470], [256, 360], [256, 238]], 112, '#dcff8a', 0.8);
-      thing(x, 'leap', { s: 335, cx: 252, cy: 292, bright: 1.35 });
+    jump: (x) => {      // 跳躍：騰空的人，腳下一圈離地的光
+      backdrop(x, NIGHT);
+      for (const a of [-170, 10]) slash(x, 256, 396, 145, a, a + 160, 40, '#ffae2e', 0.3);
+      shine(x, 'leap', '#ffbf47', { s: 312, cx: 256, cy: 232 });
     },
     eye: (x) => {
       backdrop(x, RED);
