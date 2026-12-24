@@ -1,15 +1,26 @@
 class_name UiTheme
-## 介面外觀：深褐底、米色字、黃色標重點、紅色標危險，直角邊框，像素字型。
+## 介面外觀：近黑半透明底、暗金細線、明體、直角，照《往日餘暉》《零號病例》。
+## 圖示是一張線條圖集，由 tools/art/icons.js 產生；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
 
-const BG := Color("16130f")
+const BG := Color(0.040, 0.038, 0.034)
+const GLASS := Color(0.040, 0.038, 0.034, 0.80)      ## 整頁面板的底
+const PANEL := Color(0.060, 0.056, 0.048, 0.62)
+const SEL := Color(0.196, 0.173, 0.118, 0.86)
+const LINE := Color("8d7a51")
+const FINE := Color(0.553, 0.478, 0.318, 0.42)
 const INK := Color("efe6cc")
-const DIM := Color("a99f84")
-const LINE := Color("57503f")
-const OLIVE := Color("b9b48c")
-const RED := Color("e0412e")
-const YELLOW := Color("f0c04c")
-const GREEN := Color("9bd27a")
-static var font: Font = preload("res://assets/fonts/fusion-pixel-12px.woff2")
+const BODY := Color("d3cfc3")
+const DIM := Color("a89f86")
+const GOLD := Color("d2b579")
+const LIT := Color("ffda91")
+const RED := Color("d0705f")
+const GREEN := Color("a9c98a")
+const BLUE := Color("8fc3dd")
+const IDS := preload("res://src/ui/icon_ids.gd").IDS
+const ICONS := preload("res://assets/ui/arts.png")
+const COLS := 12
+const CELL := 64
+static var font: Font = preload("res://assets/fonts/serif.woff2")
 
 ## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字或新字級，整張貼圖都要重傳一次，手機會卡
 static var _warmed := 0
@@ -25,17 +36,34 @@ static func warm(fs: int) -> void:
 			ts.font_render_glyph(rid, Vector2i(s[0], 0), g)
 			ts.font_render_glyph(rid, Vector2i(s[0], maxi(2, s[0] / 4)), g)
 
-## 字級一律是 12 的整數倍
+## 字級一律是 12 的整數倍。直拿時寬度本來就少，寧可小一級，一行至少放得下 28 個字。
+## 平板與摺疊機接近正方形，照短邊算字會大得像招牌，所以長邊也要放得下 52 個字
 static func font_size(area: Vector2) -> int:
-	return 12 * max(1, roundi(min(area.x, area.y) / 340.0))
+	var k := floori(area.x / 340.0) if area.x < area.y else roundi(area.y / 340.0)
+	return 12 * maxi(1, mini(k, floori(maxf(area.x, area.y) / 630.0)))
 
-static func box(bg: Color, border: Color, w: int = 2) -> StyleBoxFlat:
+# ---------- 圖示 ----------
+static func region(id: String) -> Rect2:
+	var i := maxi(0, IDS.find(id))
+	return Rect2(i % COLS * CELL, i / COLS * CELL, CELL, CELL)
+
+static func icon(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) -> void:
+	ci.draw_texture_rect_region(ICONS, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), region(id), col)
+
+static func tex(id: String) -> AtlasTexture:
+	var t := AtlasTexture.new()
+	t.atlas = ICONS
+	t.region = region(id)
+	return t
+
+# ---------- 元件 ----------
+static func box(bg: Color, border: Color, w: int = 1, pad: int = 5) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(w)
 	s.set_corner_radius_all(0)
-	s.set_content_margin_all(w * 3)
+	s.set_content_margin_all(pad)
 	s.anti_aliasing = false
 	return s
 
@@ -44,21 +72,105 @@ static func make(fs: int) -> Theme:
 	t.default_font = font
 	t.default_font_size = fs
 	var u: int = max(1, fs / 12)
-	t.set_stylebox("normal", "Button", box(Color(BG, 0.9), LINE, 2 * u))
-	t.set_stylebox("hover", "Button", box(Color(BG, 0.9), OLIVE, 2 * u))
-	t.set_stylebox("pressed", "Button", box(OLIVE, OLIVE, 2 * u))
-	t.set_stylebox("disabled", "Button", box(Color(BG, 0.6), Color(LINE, 0.5), 2 * u))
+	var p := 5 * u
+	t.set_stylebox("normal", "Button", box(PANEL, FINE, u, p))
+	t.set_stylebox("hover", "Button", box(PANEL, LINE, u, p))
+	t.set_stylebox("pressed", "Button", box(SEL, GOLD, u, p))
+	t.set_stylebox("hover_pressed", "Button", box(SEL, GOLD, u, p))
+	t.set_stylebox("disabled", "Button", box(Color(PANEL, 0.35), Color(FINE, 0.2), u, p))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", INK)
 	t.set_color("font_hover_color", "Button", INK)
-	t.set_color("font_pressed_color", "Button", BG)
-	t.set_color("font_disabled_color", "Button", DIM)
-	t.set_color("font_color", "Label", INK)
-	t.set_stylebox("normal", "LineEdit", box(Color(BG, 0.95), OLIVE, 2 * u))
-	t.set_stylebox("focus", "LineEdit", box(Color(BG, 0.95), YELLOW, 2 * u))
-	t.set_color("font_color", "LineEdit", INK)
-	t.set_color("font_placeholder_color", "LineEdit", DIM)
-	t.set_stylebox("panel", "PanelContainer", box(Color(BG, 0.95), LINE, 2 * u))
+	t.set_color("font_pressed_color", "Button", LIT)
+	t.set_color("font_hover_pressed_color", "Button", LIT)
+	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6))
+	t.set_color("font_color", "Label", BODY)
+	t.set_stylebox("panel", "PanelContainer", box(GLASS, FINE, u, 8 * u))
 	t.set_constant("separation", "VBoxContainer", 4 * u)
 	t.set_constant("separation", "HBoxContainer", 6 * u)
+	t.set_constant("h_separation", "HFlowContainer", 6 * u)
+	t.set_constant("v_separation", "HFlowContainer", 5 * u)
+	t.set_constant("h_separation", "GridContainer", 5 * u)
+	t.set_constant("v_separation", "GridContainer", 5 * u)
+	var bar := StyleBoxFlat.new()
+	bar.bg_color = FINE
+	bar.set_content_margin_all(1.5 * u)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(k, "VScrollBar", bar)
+	for k in ["scroll", "scroll_focus"]:
+		t.set_stylebox(k, "VScrollBar", StyleBoxEmpty.new())
 	return t
+
+static func label(text: String, col: Color = BODY, wrap: bool = true) -> Label:
+	var l := WrapLabel.new(text) if wrap else Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", col)
+	return l
+
+## 大一級的標題
+static func head(text: String, fs: int, col: Color = LIT) -> Label:
+	var l := label(text, col, false)
+	l.add_theme_font_size_override("font_size", fs * 3 / 2)
+	return l
+
+static func button(text: String, fs: int, cb: Callable, on: bool = true, wide: float = 4.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = not on
+	b.custom_minimum_size = Vector2(fs * wide, fs * 2.6)
+	b.pressed.connect(func(): Sfx.play("ui"); cb.call())
+	return b
+
+## 選中會亮著的按鈕
+static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float = 4.0) -> Button:
+	var b := button(text, fs, cb, true, wide)
+	b.toggle_mode = true
+	b.button_pressed = now
+	return b
+
+## 左右內距縮到最小的按鈕，給很窄的格子用
+static func slim(b: Button, fs: int) -> Button:
+	var u: int = maxi(1, fs / 12)
+	for e in [["normal", PANEL, FINE], ["hover", PANEL, LINE], ["pressed", SEL, GOLD], ["disabled", Color(PANEL, 0.35), Color(FINE, 0.2)]]:
+		var s := box(e[1], e[2], u, 5 * u)
+		s.content_margin_left = u
+		s.content_margin_right = u
+		b.add_theme_stylebox_override(e[0], s)
+	return b
+
+## 按鈕左邊放圖示
+static func with_icon(b: Button, id: String) -> Button:
+	b.icon = tex(id)
+	b.expand_icon = true
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	return b
+
+static func picture(id: String, size: float, col: Color) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex(id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	t.custom_minimum_size = Vector2.ONE * size
+	t.modulate = col
+	return t
+
+## 裡面可以上下捲動的一欄。w 是 0 就吃掉剩下的寬度
+static func column(parent: Control, w: float = 0.0) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.x = w
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if w <= 0.0:
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	return v
+
+## 清掉容器裡的東西。正在處理點擊的那一格也可能在裡面，所以先藏起來，晚一點才刪
+static func empty(c: Node) -> void:
+	for k in c.get_children():
+		k.visible = false
+		k.queue_free()

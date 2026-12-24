@@ -2,23 +2,26 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.10.0"
+const VERSION := "0.11.0"
 const MAX_PLAYERS := 4
-const SAVE_PATH := "user://save.json"
 
 signal settings_changed
 
 var profiles: Array = []          ## PlayerProfile；第 0 個是本機玩家
 var quest_save := {}              ## 單人委託進行到哪裡，空的表示沒有可接續的
+var first_run := true             ## 這台裝置還沒有存檔
 var in_cave := false              ## 音效要不要加洞穴回音
 var settings := {"px": 0, "mute": false, "nomusic": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}}      ## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：震動；px：畫面行數，0＝自動；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]
 
 var _js: JavaScriptObject = null
+var _path := "user://save.json"
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_js = JavaScriptBridge.get_interface("LunSave")
-	profiles.append(PlayerProfile.new())
+		if _js != null and str(_js.slot()) != "lunexia-hd":      # 試玩頁和測試頁各用各的紀錄，不蓋到平常玩的
+			_path = "user://%s.json" % str(_js.slot())
+	profiles.append(PlayerProfile.hero())
 	load_all()
 	profiles[0].changed.connect(save_soon)
 
@@ -56,15 +59,17 @@ func save_all() -> void:
 	var s := JSON.stringify({"version": VERSION, "at": Time.get_unix_time_from_system(), "settings": settings, "profile": profiles[0].to_dict(), "quest": quest_save})
 	if _js != null:
 		_js.put(s)
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(_path + ".new", FileAccess.WRITE)      # 先寫在旁邊再換過去：寫到一半被系統關掉，原本那份還在
 	if f != null:
-		f.store_string(s)
+		var whole := f.store_string(s)
 		f.close()
+		if whole:
+			DirAccess.rename_absolute(_path + ".new", _path)
 
 ## 讀檔。瀏覽器裡有兩份（引擎的檔案與立即寫入的那份），用比較新的
 func load_all() -> void:
 	var d := {}
-	var src: Array = [FileAccess.get_file_as_string(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else ""]
+	var src: Array = [FileAccess.get_file_as_string(_path) if FileAccess.file_exists(_path) else ""]
 	if _js != null:
 		src.append(str(_js.take()))
 	for s in src:
@@ -73,17 +78,21 @@ func load_all() -> void:
 			d = x
 	if d.is_empty():
 		return
+	first_run = false
+	var kept := Saved.map(d, "settings")
 	for k in settings:
-		if d.get("settings", {}).has(k):
-			settings[k] = d.settings[k]
-	if d.has("profile"):
+		if kept.has(k) and (typeof(kept[k]) == typeof(settings[k]) or kept[k] is float and settings[k] is int):
+			settings[k] = kept[k]
+	if d.get("profile") is Dictionary:
 		profiles[0].from_dict(d.profile)
-	if typeof(d.get("quest")) == TYPE_DICTIONARY:
-		quest_save = d.quest
+		if profiles[0].old:      # 0.10 以前沒有招式鍵，自訂的位置會壓到新按鍵：重新用預設的排法
+			settings.layout = {}
+	quest_save = Saved.map(d, "quest")
 
 func reset_progress() -> void:
 	quest_save = {}
-	var p := PlayerProfile.new()
-	profiles[0].from_dict(p.to_dict())
-	profiles[0].bag = p.bag
+	var fresh := PlayerProfile.hero().to_dict()
+	profiles[0].bag.clear()
+	profiles[0].growth.data.clear()
+	profiles[0].from_dict(fresh)
 	profiles[0].changed.emit()

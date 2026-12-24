@@ -31,6 +31,8 @@ static func apply(p: PlayerActor, dt: float) -> void:
 	var pl := 0.0
 	var pr := 0.0
 	var look := false
+	var toes: Array = []            # 踢技時兩隻腳的位置（左、右），欄位見 Fists.sample
+	var walking := s in ["idle", "run", "block", "draw", "shot", "ready"]
 	# 加減速與轉彎的傾斜
 	var fw := Vector2(sin(ry), cos(ry))
 	var vf := vn.dot(fw)
@@ -42,7 +44,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 	b.lean.y = lerpf(b.lean.y, clampf(-p.turn * spd * 0.055, -0.38, 0.38), k8)
 	b.spin = 0.0
 	match s:
-		"idle", "run", "block", "draw", "reload", "shot", "ready":
+		"idle", "run", "block", "draw", "shot", "ready":
 			_loco(p, b, g, style, spd, vf, vs, time, dt)
 			clip = "loco_" + style
 			look = true
@@ -62,16 +64,15 @@ static func apply(p: PlayerActor, dt: float) -> void:
 					wr = Vector2(-3.0, -3.0) * U
 			elif s == "ready":
 				var a: Dictionary = Weapons.heavy_attack(p.wdef(), maxi(1, p.charge_stage))
-				var f := Swings.sample(_name(a), 0.8, g)
+				var f := _swing(p, g, a, 0.8, style)
 				g.r += v(sin(time * 47.0), cos(time * 53.0), 0) * 0.07 * (1.0 + p.charge_stage)
 				g.hp.y -= 0.02 * p.charge_stage
-				_left(g, style, p)
 				clip = "ready%d" % maxi(1, p.charge_stage)
 				blend = 0.2
 				look = false
 				wl = f[0]
 				wr = f[1]
-			elif s == "draw" or (s == "shot" and style == "bow"):
+			elif s == "draw" or s == "shot":
 				_bow(p, b, g, p.draw_t if s == "draw" else 0.0, s == "shot", t)
 				clip = "bow" if s == "draw" else "bowshot"
 				blend = 0.15 if s == "draw" else 0.04
@@ -79,35 +80,24 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				if spd < 0.5:
 					wl = Vector2(2.0, 3.4) * U
 					wr = Vector2(-2.6, -3.0) * U
-			elif s == "shot":
-				_gun(p, b, g, t)
-				clip = "gun"
-				blend = 0.05
-				look = false
-			elif s == "reload":
-				var u := sin(t * 9.0)
-				g.tr = IK.eul(20, 6, 0)
-				g.ne = IK.eul(22, -4, 0)
-				g.r = v(-3.6, 1.6, 6.2)
-				g.rq = IK.aim(Vector3(0.62, 0.62, 0.45), Vector3(-0.3, 0.7, -0.6))
-				g.l = v(1.2 + u * 1.2, 4.6 + u * 2.2, 7.4)
-				clip = "reload"
-				look = false
 		"atk":
 			var a: Dictionary = p.atk
 			var nm := _name(a)
 			var k := Swings.axis(t, a)
-			var f := Swings.sample(nm, k, g)
-			if nm == "bash":
-				_bash(g, k)
-			else:
-				_left(g, style, p)
-				if nm == "l3":
-					b.spin = TAU * smoothstep(0.85, 1.95, k)
-				if k > 2.45:      # 收招時融回備戰姿勢
-					var r := Pose.new()
-					_loco(p, b, r, style, spd, vf, vs, time, 0.0)
-					g.mix(r, smoothstep(2.45, 3.0, k))
+			var f := _swing(p, g, a, k, style)
+			if nm == "l3":
+				b.spin = TAU * smoothstep(0.85, 1.95, k)
+			elif a.has("spin"):      # 整個人跟著轉幾圈
+				b.spin = TAU * a.spin * smoothstep(0.8, 2.1, k)
+			var hold: float = a.get("keep", 2.45)      # 大招斬完停在那個姿勢久一點
+			if k > hold and not nm in ["bash", "edge"]:      # 收招時融回備戰姿勢
+				var r := Pose.new()
+				_loco(p, b, r, style, spd, vf, vs, time, 0.0)
+				g.mix(r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
+			if a.get("low", false):      # 壓低身子砍腿
+				g.hp.y -= 2.2 * U
+				g.r.y -= 2.4 * U
+				g.l.y -= 2.4 * U
 			if style == "dg":      # 短劍動作幅度小
 				g.hp *= 0.8
 			clip = "atk%d" % p.combo_n
@@ -116,6 +106,8 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			wr = f[1]
 			thr = 0.07
 			stp = 0.11
+			if f.size() > 2:      # 踢技：離地的那隻腳由姿勢決定
+				toes = [f[2], f[3]]
 			if k >= 1.95 and not p.stomp:
 				p.stomp = true
 				b.sqv -= 1.5 if a.get("heavy", false) else 0.7
@@ -248,6 +240,19 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			clip = "carve"
 			blend = 0.18
 			look = false
+		"art":      # 招式自己擺的姿勢（ArtPoses）
+			var o: Dictionary = p.call("art_pose", b, g, style, vf, vs, time, dt)
+			clip = o.clip
+			blend = o.blend
+			wl = o.wl
+			wr = o.wr
+			walking = o.get("cycle", false)
+			if o.has("fl"):
+				feet = "free"
+				fl = o.fl
+				fr = o.fr
+				pl = o.get("pl", 0.0)
+				pr = o.get("pr", 0.0)
 	# 看向目標：頭轉過去，身體不動
 	var lk := Vector2.ZERO
 	if look and p.look_at != Vector3.ZERO:
@@ -268,7 +273,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 		var k := 1.0 - exp(-26.0 * dt)
 		rp.put(x * fr, ry, pr, k)
 		lp.put(x * fl, ry, pl, k)
-	elif spd > 0.55 and s in ["idle", "run", "block", "draw", "reload", "shot", "ready"]:
+	elif spd > 0.55 and walking:
 		var f := 1.22 + 0.30 * spd
 		var beta := lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
 		var h := lerpf(0.05, 0.13, clampf(spd / RUN, 0.0, 1.0))
@@ -282,9 +287,45 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				p.on_step(l.p)
 	else:
 		b.ph = 0.0 if lp.t < rp.t else 0.5
-		rp.stand(dt, at, vel, ry, wr, -0.16, lp.down or lp.t > 0.6, thr, stp)
-		lp.stand(dt, at, vel, ry, wl, 0.16, rp.down or rp.t > 0.6, thr, stp)
+		if toes.is_empty():
+			rp.stand(dt, at, vel, ry, wr, -0.16, lp.down or lp.t > 0.6, thr, stp)
+			lp.stand(dt, at, vel, ry, wl, 0.16, rp.down or rp.t > 0.6, thr, stp)
+		else:
+			var x := b.root.transform
+			var k := 1.0 - exp(-34.0 * dt)
+			for i in 2:
+				var q: Vector4 = toes[1 - i]
+				b.legs[i].put(x * Vector3(q.x, q.y, q.z), ry + b.spin, q.w, k)
 	b.apply(dt, clip, blend)
+
+## 揮砍與拳腳共用：把動作 a 在 k 的姿勢寫進 g。回傳兩腳站位 [左, 右]，踢技另外多兩格腳的位置
+static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: String) -> Array:
+	var nm := _name(a)
+	var f: Array
+	var free := Fists.has(nm)
+	if free:
+		f = Fists.sample(nm, k, g)
+		if style != "fs":      # 手上拿著武器時踢人：武器橫在身側
+			g.rq = IK.aim(Vector3(0.18, 0.60, 0.78), Vector3.UP)
+			g.lq = IK.aim(Vector3(-0.18, 0.60, 0.78), Vector3.UP)
+	else:
+		f = Swings.sample(nm, k, g)
+		if nm == "bash":
+			_bash(g, k)
+		elif nm == "edge":
+			_edge(g, k)
+		else:
+			_left(g, style, p)
+	if a.get("left", false):
+		Swings.mirror(g)
+		if free:
+			f = [Vector4(-f[1].x, f[1].y, f[1].z, f[1].w), Vector4(-f[0].x, f[0].y, f[0].z, f[0].w)]
+		else:
+			f = [Vector2(-f[1].x, f[1].y), Vector2(-f[0].x, f[0].y)]
+	if free:
+		var l: Array = [Vector2(f[0].x, f[0].z), Vector2(f[1].x, f[1].z)]
+		return l + f if nm in Fists.KICKS and k < 2.7 else l
+	return f
 
 static func _name(a: Dictionary) -> String:
 	return a.get("anim", "l1")
@@ -340,6 +381,12 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 			g.rq = IK.aim(Vector3(-0.24, 0.62 + 0.02 * bounce, -0.75), Vector3(0.1, -0.7, -0.6))
 			g.l = (g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 6.0 * U).lerp(g.l, mv * 0.85)
 			g.hp.y -= 0.04 * (1.0 - mv)
+		"sp":      # 長槍：後手在腰側，前手順著槍桿往前
+			g.r = v(-5.4, -0.4 + 0.15 * br, 0.2).lerp(v(-6.4, -0.6, 0.2 + 1.0 * c), mv)
+			g.rq = IK.aim(Vector3(0.26, 0.20, 0.94), Vector3.UP).slerp(IK.aim(Vector3(0.14, 0.34, 0.93), Vector3.UP), mv)
+			_shaft(g)
+			g.hp.y -= 0.04 * (1.0 - mv)
+			g.tr = g.tr * IK.eul(0, -12 * (1.0 - mv), 0)
 		"1h", "dg":
 			var low := style == "dg"
 			g.r = v(-6.0, 0.6 + 0.15 * br, 5.8).lerp(v(-7.8, -0.6, 0.6 + 2.4 * c), mv)
@@ -349,16 +396,32 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 				g.lq = IK.aim(Vector3(-0.3, 0.42, 0.86), Vector3.UP)
 				g.hp.y -= 0.06 * (1.0 - mv)
 				g.hr = g.hr * IK.eul(8 * (1.0 - mv), 0, 0)
+			elif p.dual():
+				_other(g, br, c, mv)
 			elif not p.has_shield():
 				g.l = v(7.0, 0.4, 2.6).lerp(g.l, mv)
 			g.hp.y -= 0.03 * (1.0 - mv)
+		"fs":      # 拳：左肩朝前，兩拳護在臉前
+			var hop := 0.25 * sin(time * 5.2) * (1.0 - mv)
+			g.r = v(-3.6, 6.0 + hop, 5.0).lerp(run_r, mv)
+			g.l = v(3.0, 7.2 + hop, 7.6).lerp(run_l, mv)
+			g.rp = Vector3(-0.45, -1.0, -0.2).lerp(g.rp, mv)
+			g.lp = Vector3(0.45, -1.0, -0.2).lerp(g.lp, mv)
+			g.hp.y += (0.3 * absf(sin(time * 2.6)) - 1.3) * U * (1.0 - mv)
+			g.hr = g.hr * IK.eul(4 * (1.0 - mv), -18 * (1.0 - mv), 0)
+			g.tr = g.tr * IK.eul(6 * (1.0 - mv), -12 * (1.0 - mv), 0)
+			g.ne = IK.eul(-6 * (1.0 - mv), 28 * (1.0 - mv), 0) * g.ne
+		"st":      # 法杖：站著時拄在身側，跑的時候斜提著
+			g.r = v(-7.4, 1.4 + 0.12 * br, 4.6).lerp(v(-7.8, -0.4, 0.8 + 2.0 * c), mv)
+			g.rq = IK.aim(Vector3(0.10, 0.97, 0.20), Vector3(0, -0.2, 0.97)).slerp(IK.aim(Vector3(0.10, 0.50, 0.86), Vector3.UP), mv)
+			if p.dual():
+				_other(g, br, c, mv)
+			elif not p.has_shield():
+				g.l = v(6.6, 0.2 + 0.1 * br, 3.0).lerp(g.l, mv)
+			g.hp.y -= 0.01 * (1.0 - mv)
 		"bow":
 			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c), mv)
 			g.lq = IK.aim(Vector3(-0.35, 0.72, 0.60), Vector3(0, 0.5, -0.8))
-		"gun":
-			g.r = v(-5.0, 0.2, 3.4).lerp(v(-5.4, 0.4, 2.4 + c), mv)
-			g.rq = IK.aim(Vector3(0.62, 0.42, 0.66), Vector3(-0.3, 0.9, -0.3))
-			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * 8.4 * U
 	if p.has_shield() and style != "none":
 		g.l = v(5.4, 1.9, 6.6).lerp(v(7.2, 0.8, 2.8 - 1.4 * c), mv)
 		g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.4), mv))
@@ -371,6 +434,11 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 		g.rp = Vector3(-0.8, 0.2, -0.4)
 	if mv > 0.0:
 		g.hr = g.hr * IK.eul(0, 0, -clampf(vs * 2.0, -8.0, 8.0) * mv)
+
+## 左手也拿著武器時的備戰姿勢
+static func _other(g: Pose, br: float, c: float, mv: float) -> void:
+	g.l = v(6.4, 0.2 + 0.15 * br, 4.8).lerp(v(7.6, -0.4, 0.6 - 2.4 * c), mv)
+	g.lq = IK.aim(Vector3(-0.24, 0.30, 0.92), Vector3.UP).slerp(IK.aim(Vector3(0.16, 0.05, -0.98), Vector3.UP), mv)
 
 ## 居合：壓低重心、身體往刀鞘那側扭，右手握柄、左手扶鞘口，臉仍看著前方
 static func _iai_stance(p: PlayerActor, b: Body, g: Pose, c: float, time: float) -> void:
@@ -426,13 +494,21 @@ static func _left(g: Pose, style: String, p: PlayerActor) -> void:
 	g.lp = Vector3(0.8, -0.35, -0.6)
 	if style == "2h" or style == "gs":
 		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * (4.2 if style == "2h" else 6.0) * U
+	elif style == "sp" or style == "half":
+		_shaft(g)
 	elif p.has_shield():
 		g.l = v(6.0, 1.8, 4.6)
 		g.lq = _shield(Vector3(0.8, 0.1, 0.7))
+	elif style == "st" and not p.dual():      # 法杖：左手握在後半段
+		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 5.6 * U
 	else:
 		var y := g.tr.get_euler().y
 		g.l = v(7.6, 1.6, 2.6 - 6.0 * y)
 		g.lq = IK.aim(Vector3(0.1, 0.35, 0.9), Vector3.UP)
+
+## 前手扶著槍桿（或劍刃中段）。往前刺出去時手沿著桿子滑回來，不會搆不到
+static func _shaft(g: Pose) -> void:
+	g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * clampf(12.0 - g.r.z / U, 3.0, 9.5) * U
 
 static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 	g.hp.y -= 0.06
@@ -454,10 +530,28 @@ static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 		g.rq = IK.aim(Vector3(0.72, 0.68, 0.1), Vector3(0, 0.1, -1))
 		g.l = v(1.6, 4.8, 8.2 - rc)
 		g.lq = IK.aim(Vector3(-0.72, 0.68, 0.1), Vector3(0, 0.1, -1))
+	elif style == "fs":      # 兩臂並在臉前
+		g.r = v(-2.0, 7.8, 7.4 - rc)
+		g.l = v(2.2, 8.2, 7.0 - rc)
+		g.rp = Vector3(-0.3, -1.0, 0.2)
+		g.lp = Vector3(0.3, -1.0, 0.2)
+	elif p.dual():      # 兩把武器交叉
+		g.r = v(-2.2, 4.6, 8.2 - rc)
+		g.rq = IK.aim(Vector3(0.62, 0.74, 0.22), Vector3(0, 0.1, -1))
+		g.l = v(2.2, 4.4, 8.6 - rc)
+		g.lq = IK.aim(Vector3(-0.62, 0.74, 0.22), Vector3(0, 0.1, -1))
+	elif style == "st":
+		g.r = v(-4.4, 6.0, 7.6 - rc)
+		g.rq = IK.aim(Vector3(0.95, 0.28, 0.06), Vector3(0.1, -0.2, -1))
+		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * 8.6 * U
 	elif style == "gs":
 		g.r = v(-4.2, 8.4, 6.8 - rc)
 		g.rq = IK.aim(Vector3(0.36, -0.92, 0.1), Vector3(0, 0, 1))
 		g.l = v(1.6, 2.6, 8.4 - rc)
+	elif style == "sp":
+		g.r = v(-6.2, 1.6, 5.6 - rc)
+		g.rq = IK.aim(Vector3(0.80, 0.58, 0.10), Vector3(0.1, -0.2, -1))
+		_shaft(g)
 	else:
 		g.r = v(-6.0, 5.4, 7.0 - rc)
 		g.rq = IK.aim(Vector3(0.96, 0.26, 0.06), Vector3(0.1, -0.2, -1))
@@ -473,6 +567,17 @@ static func _bash(g: Pose, k: float) -> void:
 	g.ne = IK.eul(-14 * sw, lerpf(-34 * w, 34, sw), 0)
 	g.l = v(4.4, 3.6, 5.0).lerp(v(1.0, 5.2, 11.4), sw).lerp(v(5.4, 1.9, 6.6), rc)
 	g.lq = _shield(Vector3(0.1, 0.12, 1))
+	g.r = v(-7.8, 0.4, -0.6)
+	g.rq = IK.aim(Vector3(-0.2, 0.4, 0.9), Vector3.UP)
+
+## 盾緣下砸：盾舉過頭，用邊緣劈下去
+static func _edge(g: Pose, k: float) -> void:
+	var w := smoothstep(0.0, 0.85, k)
+	var sw := smoothstep(1.0, 1.9, k)
+	var rc := smoothstep(2.3, 3.0, k)
+	g.l = v(5.4, 1.9, 6.6).lerp(v(3.4, 12.0, 3.6), w).lerp(v(1.4, -2.4, 9.4), sw).lerp(v(5.4, 1.9, 6.6), rc)
+	g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.15), maxf(w - rc, 0.0)))
+	g.lp = Vector3(0.9, 0.2, -0.4)
 	g.r = v(-7.8, 0.4, -0.6)
 	g.rq = IK.aim(Vector3(-0.2, 0.4, 0.9), Vector3.UP)
 
@@ -495,19 +600,6 @@ static func _bow(p: PlayerActor, b: Body, g: Pose, d: float, shot: bool, t: floa
 	g.rq = tb * IK.aim(dir, Vector3.UP)
 	if d >= 1.0:
 		g.r += v(sin(p.world.time * 41.0), cos(p.world.time * 37.0), 0) * 0.08
-
-static func _gun(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
-	var rc := 1.0 - smoothstep(0.0, 0.32, t)
-	g.hr = IK.eul(-5 * rc, -14, 0)
-	g.tr = IK.eul(2 - 12 * rc, -24, 0)
-	g.ne = IK.eul(2 + 8 * rc, 34, 4)
-	b.frame(g)
-	var dir := Vector3(0, 0.02 + 0.35 * rc, 1).normalized()
-	var tb := b.T.basis.get_rotation_quaternion().inverse()
-	var at: Vector3 = b.T * (b.sh[0] + v(1.2, -0.6, 0)) + dir * (6.0 - 2.4 * rc) * U
-	g.r = b.chest(at)
-	g.rq = tb * IK.aim(dir, Vector3.UP)
-	g.l = b.chest(at + dir * 8.0 * U + Vector3(0, -0.4, 0) * U)
 
 static func _climb(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
 	var c: float = p.cph

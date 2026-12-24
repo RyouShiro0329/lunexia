@@ -31,6 +31,8 @@ var wander := Vector2.ZERO
 var wander_t := 0.0
 var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
+var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
+var last_at := -9.0
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
@@ -108,7 +110,7 @@ func step(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 5.0)
 	var old := pos
 	if state != "dead" and not ghost:
-		if target == null or not target.alive() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
+		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
 		think(dt)
 	elif ghost and alive():
@@ -117,7 +119,7 @@ func step(dt: float) -> void:
 	push *= exp(-8.0 * dt)
 	if not ghost:
 		if push.length() > 0.05:
-			pos = world.walk(pos, pos + push * dt, y, radius)[0]
+			shift(pos + push * dt)
 		y = lerpf(y, Forest.height(pos.x, pos.y), 1.0 - exp(-20.0 * dt))
 	vel = (pos - old) / maxf(dt, 0.004)
 	if vel.length() > 25.0:
@@ -162,10 +164,16 @@ func on_step(p: Vector3) -> void:
 func face(ty: float, turn: float, dt: float) -> void:
 	yaw += clampf(angle_difference(yaw, ty), -turn * dt, turn * dt)
 
-func go(dir: Vector2, sp: float, dt: float) -> Array:
-	var r: Array = world.walk(pos, pos + dir * sp * dt, y, radius)
-	if not Village.inside(r[0], radius + 0.5):      # 進不了村莊
+## 移到 to：自己走、被打退、被招式推拉都用這個。進不了村莊，已經在門口裡面的只能往外走
+func shift(to: Vector2) -> Array:
+	var r: Array = world.walk(pos, to, y, radius)
+	var m := radius + 0.5
+	if not Village.inside(r[0], m) or Village.inside(pos, m) and r[0].y > pos.y:
 		pos = r[0]
+	return r
+
+func go(dir: Vector2, sp: float, dt: float) -> Array:
+	var r := shift(pos + dir * sp * dt)
 	for o in world.enemies:      # 同伴之間保持距離
 		if o == self or not o.alive() or o.flying != flying:
 			continue
@@ -225,24 +233,32 @@ func take_hit(info: Dictionary) -> void:
 		var i := info.duplicate()
 		i.dmg = dmg
 		world.net_hit(self, i)
+		last_by = info.get("src")
+		last_at = world.time
+		if last_by != null and not info.get("rift", false):
+			last_by.gain_ult(minf(dmg, hp) * 0.09)
 		impact(info)
+		if info.has("ail"):
+			world.ails.afflict(self, info.ail, info.dir, info.get("src"))
 		return
 	apply_hit(dmg, info)
 
 ## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
 func measure(info: Dictionary) -> Array:
 	var d: Vector2 = info.dir
-	var src = info.get("src")
 	var w := weak(info, -d.dot(facing()))
 	var mul: float = w[0]
 	var txt: String = w[1]
 	var col: String = w[2]
+	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
+		mul = maxf(mul, 1.0) * 1.25
 	if stun_state() or state == "skid" or state == "flinch":
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"
-		if src != null and src.profile.has_skill("execute"):
-			mul += 0.5
+	if info.get("crit", false):
+		txt = "會心"
+		col = "y"
 	if info.get("counter", false):
 		txt = "反擊"
 		col = "y"
@@ -262,6 +278,8 @@ func jerk(side: float) -> void:
 ## 真正扣血與反應（單人、房主）
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	var by = info.get("src")
+	if info.get("spare", false):      # 還抓在手上、後面還要再摔：留一口氣，最後一摔才會倒
+		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
 		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
 	var heavy: bool = info.get("heavy", false)
@@ -278,6 +296,20 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
 	else:
 		on_hurt(heavy, info)
+	if alive() and info.has("ail"):
+		world.ails.afflict(self, info.ail, info.dir, by)
+
+## 燃燒、流血慢慢扣血：不會打斷動作
+func drain(dmg: int, by, col: String) -> void:
+	if not alive():
+		return
+	world.say(at() + Vector3(randf_range(-0.3, 0.3), height + 0.1, 0), str(dmg), col)
+	hp -= dmg
+	flash = maxf(flash, 0.35)
+	if hp <= 0.0:
+		hp = 0.0
+		die({"dir": Vector2.ZERO, "src": by})
+		world.on_enemy_killed(self, by)
 
 ## 其他玩家格擋的結果
 func react(what: String) -> void:
@@ -308,15 +340,24 @@ func on_ghost_state() -> void:
 func impact(info: Dictionary) -> void:
 	var d: Vector2 = info.dir
 	var heavy: bool = info.get("heavy", false)
+	if info.get("soft", false):      # 連續的小傷害（旋風、火牆）：不頓格也不搖畫面
+		flash = maxf(flash, 0.6)
+		world.fx.sparks(at() + Vector3(0, height * 0.6, 0), 2)
+		push += d * 0.6 * (0.25 if boss else 1.0)
+		return
 	flash = 1.0
-	world.hitstop(0.12 if heavy else 0.06)
-	world.add_shake(0.35 if heavy else 0.16)
+	if not info.get("remote", false):      # 連線時別人打中的：看得到火花與血，自己的畫面不頓也不晃
+		world.hitstop(info.get("stop", 0.12 if heavy else 0.06))
+		world.add_shake(0.35 if heavy else 0.16)
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
-	var shaft: bool = info.get("proj", "") in ["arrow", "bolt"]      # 箭與弩箭是釘進去的悶響，不是刀聲
+	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
 	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
-	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false))
+	if info.has("gash"):      # 被大範圍斬擊掃過，畫切口就好，星芒會蓋住出招的人
+		world.fxs.gash(at() + Vector3(0, height * 0.55, 0), info.gash, radius + 0.75, ArtFx.EL[info.el][0] if ArtFx.EL.has(info.get("el", "")) else Color.WHITE)
+	else:
+		world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false), info.get("el", ""))
 	if not info.get("blunt", false):
 		world.fx.blood(c, 12 if heavy else 7, d)
 	if randf() < (0.8 if heavy else 0.35):

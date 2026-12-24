@@ -2,29 +2,35 @@ class_name NetRoom
 extends Node
 ## 多人連線。原則：
 ## 1. 每個人只決定自己的角色；自己有沒有被打中由自己的畫面判斷，網路慢也不會覺得冤枉。
-## 2. 敵人由房主推進，其他人播放收到的狀態。最早進房的人是房主，他離開就換下一位接手。
+## 2. 敵人由房主推進，其他人播放收到的狀態。房主離開才換人接手，由剩下的人裡最早進房的當。
 ## 3. 委託安排的 NPC 由房主推進，跟著房主的狀態一起送，其他人只播放。
 ## 4. 砍中敵人、完美格擋等事件放進狀態裡的短清單（帶編號），對方依編號處理一次。
+## 5. 委託階段聽房主的。報酬只在親眼看到「打完」的那一刻付一次；「再來一次」誰都可以按，由房主帶大家一起重來。
 
 const RATE := 15.0
 const LAG := 0.13                ## 其他人的畫面晚這麼久播放，換取平順
 const EVENT_KEEP := 1.6
-const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve"]
+const ROOM := 2600               ## 一份狀態最多幾個字元，超過就丟掉最舊的事件（平台的上限是 4 KiB）
+const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve", "art"]
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
+const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0}      ## 收得下的異常狀態與上限
 
 var main
 var world
 var link := NetTransport.new()
 var code := ""
-var joined := 0.0                ## 進房時間，用來決定誰是房主
-var peers := {}                  ## 對方 -> {j, actor, buf, ev, name, off, slots, crew：同伴編號 -> {actor, buf, slots}}
+var joined := 0.0                ## 進房時間，房主離開時最早進房的接手
+var peers := {}                  ## 對方 -> {j, since 從什麼時候開始當房主（沒在當是 INF）, actor, buf, ev, name, off, gear, crew：同伴編號 -> {actor, buf}}
 var clock := 0.0
 var _send := 0.0
 var _ev: Array = []              ## 自己最近的事件：[編號, 時刻, 內容…]
 var _en := 0
+var _sent := 0                   ## 送出過的最後一個事件編號，還沒送的傷害可以併成一筆
 var _host := true
-var _qdirty := false
+var _since := 0.0                ## 自己從什麼時候開始當房主
+var _lead := ""                  ## 現在的房主，空的就是自己
+var _redo := false               ## 房主重新開始了，這一格收完資料就跟著重來
 var _snap := {}                  ## 房主送來的敵人：編號 -> [{t, d}]
 var _status := ""
 var _quest_seen := -1
@@ -51,6 +57,9 @@ func join(c: String) -> void:
 	joined = link.now()
 	clock = 0.0
 	_host = true
+	_since = 0.0
+	_lead = ""
+	_redo = false
 	_ev.clear()
 	_snap.clear()
 	_quest_seen = -1
@@ -93,6 +102,7 @@ func step(dt: float) -> void:
 	clock += dt
 	_status = link.status()
 	if _status != "on":
+		_since = clock      # 還在等連線（或斷線重連）的時間不算當過房主，不然會搶走別人的
 		return
 	for m in link.poll():
 		var k: String = str(m[0])
@@ -112,15 +122,41 @@ func step(dt: float) -> void:
 		link.send(JSON.stringify(_state()))
 	if not _host:
 		_play_enemies(dt)
+	if _redo:
+		_redo = false
+		_quest_seen = -1
+		_snap.clear()
+		main._start(true)
+
+## 「再來一次」：由房主重新開始，其他人看到了就一起重來
+func again() -> void:
+	if _host:
+		main._start(true)
+	else:
+		_event(["a"])
+
+## 現在的房主是誰，空的是自己。已經在當的人繼續當；一個都沒有（房主離開了）才由最早進房的接手。
+## 剛進房的人還沒聽到別人之前也以為自己是房主，所以兩個人都在當時，當得久的留下。
+## 不能只比誰早進房：那是各人手機自己的時鐘，不準的人晚進來會把房主和進度搶走
+func _leader() -> String:
+	var all := {"": {"since": _since if _host else INF, "j": joined, "id": link.me()}}
+	for k in peers:
+		all[k] = {"since": peers[k].since, "j": peers[k].j, "id": k}
+	var on: Array = all.keys().filter(func(k): return not is_inf(all[k].since))
+	var l: Array = all.keys() if on.is_empty() else on
+	return l.reduce(func(a, b): return a if _before(all[a], all[b]) else b)
+
+func _before(a: Dictionary, b: Dictionary) -> bool:
+	if not is_inf(a.since) and absf(a.since - b.since) > 1.0:
+		return a.since < b.since
+	return a.j < b.j or (a.j == b.j and a.id < b.id)
 
 func _elect() -> void:
 	var was := _host
-	_host = true
-	for k in peers:
-		var j: float = peers[k].j
-		if j < joined or (j == joined and k < link.me()):
-			_host = false
+	_lead = _leader()
+	_host = _lead == ""
 	if _host and not was:      # 接手當房主：從目前看到的敵人繼續推進
+		_since = clock
 		for e in world.enemies:
 			e.ghost = false
 		if world.enemies.is_empty():
@@ -135,18 +171,22 @@ func _elect() -> void:
 
 # ---------- 送出 ----------
 func _state() -> Dictionary:
-	var p: PlayerActor = world.players[0]
+	var p: Hero = world.players[0]
+	var g := p.profile.growth
 	while _ev.size() > 0 and clock - _ev[0][1] > EVENT_KEEP:
 		_ev.pop_front()
 	var d := {
 		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
 		"p": _pose(p),
-		"s": [p.profile.slots[0], p.profile.slots[1], p.profile.active],
-		"v": _ev.map(func(e): return [e[0]] + e.slice(2)),
+		"s": [g.main, g.off(), g.job()],
 	}
-	if p.state == "atk":
+	_sent = _en
+	if p.art != "":      # 招式的動作與特效兩邊都有資料，只要說是哪一招的第幾個動作
+		d["r"] = [p.art, p._i, p.serial, p.tier, p.adv, p.apex()]
+	elif p.state == "atk":
 		d["a"] = _swing(p)
 	if _host:
+		d["h"] = snappedf(clock - _since, 0.1)
 		if not world.buddies.is_empty():
 			d["b"] = world.buddies.map(func(b): return [b.me.cid, _pose(b.me), b.me.profile.active, _swing(b.me) if b.me.state == "atk" else null])
 		d["e"] = _enemies()
@@ -157,10 +197,23 @@ func _state() -> Dictionary:
 			if e.alive() and e.id < 40:
 				mask |= 1 << e.id
 		d["k"] = mask
+	d["v"] = _recent(ROOM - JSON.stringify(d).length())
 	return d
 
+## 最近的事件，從新的開始放，放到 room 個字元為止。網路卡住時對方只看得到最新一份狀態，所以留得越多越不會漏
+func _recent(room: int) -> Array:
+	var l: Array = []
+	for i in range(_ev.size() - 1, -1, -1):
+		var e: Array = [_ev[i][0]] + _ev[i].slice(2)
+		room -= JSON.stringify(e).length() + 1
+		if room < 0:
+			_ev = _ev.slice(i + 1)
+			break
+		l.push_front(e)
+	return l
+
 func _pose(p: PlayerActor) -> Array:
-	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.profile.shield_on) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on) + (8 * p.moons.size() if p is Hero else 0), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
 
 func _swing(p: PlayerActor) -> Array:
 	var a := p.atk
@@ -190,12 +243,25 @@ func _enemies() -> Array:
 func _event(a: Array) -> void:
 	_en += 1
 	_ev.append([_en, clock] + a)
-	if _ev.size() > 14:
-		_ev.pop_front()
 
-## 自己砍中房主管的敵人
+## 自己砍中房主管的敵人：[h, 編號, 傷害, 方向幾度, 1 重擊＋2 不是連續的小傷害, 異常狀態]。
+## 旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
 func send_hit(e, info: Dictionary) -> void:
-	_event(["h", e.id, int(info.dmg), snappedf(info.dir.x, 0.01), snappedf(info.dir.y, 0.01), int(info.get("heavy", false)), snappedf(info.get("stun", 0.0), 0.1)])
+	var how := int(info.get("heavy", false)) + 2 * int(not info.get("soft", false))
+	var got: Dictionary = info.get("ail", {"stun": info.get("stun", 0.0)})
+	var ail := {}
+	for k in got:
+		if absf(got[k]) >= 0.05 and (k != "dot" or got.has("burn") or got.has("bleed")):
+			ail[k] = snappedf(got[k], 0.1)
+	for v in _ev:
+		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
+			v[4] += int(info.dmg)
+			v[6] |= how
+			for k in ail:      # 短的不能蓋掉長的
+				if absf(ail[k]) > absf(v[7].get(k, 0.0)):
+					v[7][k] = ail[k]
+			return
+	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail])
 
 ## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
 func send_react(e, what: String) -> void:
@@ -216,29 +282,27 @@ func _receive(k: String, d: Dictionary) -> void:
 		if peers.size() + 1 >= Game.MAX_PLAYERS:
 			return
 		world.make_room()
-		var pf := PlayerProfile.new()
+		var pf := PlayerProfile.hero()
 		pf.name = str(d.get("n", "旅人")).left(12)
 		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
 		a.remote = true
 		a.tag = pf.name
-		peers[k] = {"j": 0.0, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "slots": "", "crew": {}}
+		peers[k] = {"j": 0.0, "since": INF, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "gear": "", "crew": {}}
 		main.hud.banner("%s 加入了" % pf.name, 2.0)
 	var o: Dictionary = peers[k]
 	o.j = float(d.get("j", 0.0))
+	o.since = clock - float(d.h) if d.has("h") else INF
 	var c := float(d.get("c", 0.0))
 	# 對方時鐘換算成自己的：取延遲最小的那次，慢慢跟
 	var off := clock - c
 	o.off = off if fresh or absf(off - o.off) > 1.0 else (off if off < o.off else lerpf(o.off, off, 0.02))
 	if d.get("p") is Array and d.p.size() >= 16:
-		_push(o, c + o.off, d.p, d.get("a"))
-	_sync_crew(o, d.get("b", []) if _is_host_peer(k) else [], c + o.off)
+		_push(o, c + o.off, d.p, d.get("a"), d.get("r"))
+	_sync_crew(o, d.get("b", []) if k == _lead else [], c + o.off)
 	var sl := JSON.stringify(d.get("s", []))
-	if sl != o.slots and d.get("s") is Array and d.s.size() == 3 and Weapons.DEFS.has(d.s[0]) and Weapons.DEFS.has(d.s[1]):
-		o.slots = sl
-		var pf: PlayerProfile = o.actor.profile
-		pf.slots = [d.s[0], d.s[1]]
-		pf.active = clampi(int(d.s[2]), 0, 1)
-		pf.changed.emit()
+	if sl != o.gear and d.get("s") is Array and d.s.size() == 3 and Arts.W.has(d.s[0]) and Arts.OFFS.has(d.s[1]):
+		o.gear = sl
+		o.actor.profile.growth.puppet(d.s[0], d.s[1], int(d.s[2]))
 	if d.get("v") is Array:
 		for e in d.v:
 			if e is Array and e.size() > 1 and int(e[0]) > o.ev:
@@ -246,7 +310,7 @@ func _receive(k: String, d: Dictionary) -> void:
 					_handle(o, e)
 				o.ev = maxi(o.ev, int(e[0]))
 	# 房主附帶的敵人與任務
-	if not _host and d.get("e") is Array and _is_host_peer(k):
+	if k == _lead and d.get("e") is Array:
 		for e in d.e:
 			if e is Array and e.size() >= 11:
 				var id := int(e[0])
@@ -267,11 +331,11 @@ func _receive(k: String, d: Dictionary) -> void:
 			_sync_quest(d.q)
 
 ## 收下一筆姿勢。第一筆直接站到那裡
-func _push(o: Dictionary, t: float, p: Array, a) -> void:
+func _push(o: Dictionary, t: float, p: Array, a, r = null) -> void:
 	if o.buf.is_empty():
 		o.actor.pos = Vector2(p[0], p[1]) * 0.01
 		o.actor.warp()
-	o.buf.append({"t": t, "p": p, "a": a})
+	o.buf.append({"t": t, "p": p, "a": a, "r": r})
 	if o.buf.size() > 12:
 		o.buf.pop_front()
 
@@ -298,19 +362,21 @@ func _sync_crew(o: Dictionary, l, t: float) -> void:
 			world.remove_player(o.crew[id].actor)
 			o.crew.erase(id)
 
-func _is_host_peer(k: String) -> bool:
-	for q in peers:
-		if peers[q].j < peers[k].j:
-			return false
-	return peers[k].j < joined
-
 func _handle(o: Dictionary, e: Array) -> void:
 	match str(e[1]):
 		"h":
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
-				if x != null and x.alive():
-					x.apply_hit(clampi(int(e[3]), 1, 9999), {"dir": Vector2(e[4], e[5]), "heavy": int(e[6]) == 1, "stun": float(e[7]), "src": o.actor, "dmg": float(e[3]), "remote": true})
+				if x != null and x.alive() and e.size() >= 7 and e[6] is Dictionary:
+					var how := int(e[5])
+					var ail := {}
+					for k in AIL:
+						if e[6].has(k):
+							ail[k] = clampf(float(e[6][k]), -AIL[k], AIL[k])
+					var info := {"dir": Vector2.from_angle(deg_to_rad(float(e[4]))), "heavy": how & 1 == 1, "soft": how & 2 == 0, "stun": ail.get("stun", 0.0), "src": o.actor, "dmg": float(e[3]), "remote": true}
+					if not ail.is_empty():
+						info.ail = ail
+					x.apply_hit(clampi(int(e[3]), 1, 9999), info)
 		"r":
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
@@ -320,22 +386,34 @@ func _handle(o: Dictionary, e: Array) -> void:
 			world.hazards.from_net(e.slice(2))
 		"q":
 			if _host and int(e[2]) > world.quest.stage and int(e[2]) <= 5:
-				world.quest._advance(int(e[2]))
+				if int(e[2]) == 5:
+					world.quest._turn_in()
+				else:
+					world.quest._advance(int(e[2]))
+		"a":
+			if _host and world.quest.stage == 5:
+				_redo = true
 
 func _sync_quest(q: Array) -> void:
 	var s := int(q[0])
-	world.quest.count = int(q[1])
-	if s != world.quest.stage:
-		if world.quest.sync(s):
-			world.banner(world.quest.title(), 3.0)
-			if s == 5:
-				world.finished.emit(true)
-		elif _quest_seen < 0:
-			world.quest.stage = s
-		if world.quest.stage >= 4:
-			world.cave.set_gate(false)
-			world.cave.set_seal(false)
+	var was := _quest_seen
 	_quest_seen = s
+	world.quest.count = int(q[1])
+	if was < 0:      # 剛進房：直接接上現在的階段。已經打完的只看結算，不補報酬
+		world.quest.stage = s
+		if s == 5:
+			world.finished.emit(true)
+	elif was == 5 and s < 5:
+		_redo = true
+	elif s < was:
+		world.quest.stage = s
+	elif world.quest.sync(s):
+		world.banner(world.quest.title(), 3.0)
+		if s == 5:
+			world.finished.emit(true)
+	if world.quest.stage >= 4:
+		world.cave.set_gate(false)
+		world.cave.set_seal(false)
 
 ## 其他玩家：在兩份狀態之間內插
 func puppet(p: PlayerActor, dt: float) -> void:
@@ -363,8 +441,18 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.y = lerpf(a[2], c[2], u) * 0.01
 	p.yaw = lerp_angle(a[3] * 0.01, c[3] * 0.01, u)
 	p.dir = p.facing()
-	var n: Array = c if u > 0.5 else a
+	var now: Dictionary = s1 if u > 0.5 else s0
+	var n: Array = now.p
+	var h: Hero = p as Hero
+	if h != null:
+		if now.r is Array and now.r.size() >= 5:
+			h.far_apex = int(now.r[5]) if now.r.size() > 5 else 0
+			h.mimic(str(now.r[0]), int(now.r[1]), int(now.r[2]), int(now.r[3]), int(now.r[4]))
+		elif h.art != "":
+			h._clean()
 	var st: String = PST[clampi(int(n[4]), 0, PST.size() - 1)]
+	if st == "art" and (h == null or h.art == ""):
+		st = "idle"
 	var tt: float = n[5] * 0.01
 	if st != p.state or int(n[10]) != p.combo_n:
 		p.state = st
@@ -378,17 +466,22 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.spd = p.vnow.length()
 	p.on_ground = not st in ["air", "climb", "mantle"]
 	var fl := int(n[11])
-	if (fl & 1 == 1) != p.armed or (fl & 2 == 2) != p.profile.shield_on:
+	if (fl & 1 == 1) != p.armed:
 		p.armed = fl & 1 == 1
-		p.profile.shield_on = fl & 2 == 2
 		p._place_weapons()
 	p.eye_on = fl & 4 == 4
+	if h != null:
+		h.sneak = fl & 2 == 2
+		h.moons.resize((fl >> 3) & 3)
+		h.moons.fill(1.0)
 	p.charge_stage = int(n[12])
 	p.draw_t = n[13] * 0.01
 	p.aid = n[14] * 0.01
 	p.cph = n[15] * 0.01
-	var at2 = (s1 if u > 0.5 else s0).a
-	if at2 is Array and at2.size() >= 6:
+	var at2 = now.a
+	if h != null and h.art != "":
+		h.mimic_step(dt)
+	elif at2 is Array and at2.size() >= 6:
 		p.atk = {"anim": str(at2[0]), "dur": at2[1], "a0": at2[2], "a1": at2[3], "heavy": int(at2[4]) == 1, "blunt": int(at2[5]) == 1}
 	elif st == "atk" and p.atk.is_empty():
 		p.state = "idle"
@@ -434,7 +527,7 @@ func _play_enemies(dt: float) -> void:
 		if st == "dead":
 			e.hp = 0.0
 			e.die({"dir": -e.facing()})
-			world.on_enemy_killed(e, null)
+			world.on_enemy_killed(e, e.last_by if world.time - e.last_at < 1.5 else null)      # 剛剛是自己打的就算自己收掉的
 		elif st != e.state or tt < e.t - 0.3:
 			e.set_state(st)
 			e.t = tt

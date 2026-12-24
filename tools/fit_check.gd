@@ -1,0 +1,173 @@
+class_name FitCheck
+## 介面檢查：把一頁裡看得到的按鈕與文字走過一遍，列出超出畫面、或字被切掉的。正式版與試玩版的自動測試共用
+
+## 要看的手機尺寸：直拿、橫拿、摺疊機與平板
+## 1020 寬與 850 高是字級剛好往上跳一級、最擠的情形
+const SIZES := [[1080, 2400], [1206, 2622], [1260, 2800], [1290, 2796], [1190, 2532], [720, 1600], [1440, 3120], [1020, 2200], [1840, 2208],
+	[2400, 1080], [2622, 1206], [1600, 720], [2532, 1190], [915, 412], [2400, 850], [2208, 1840], [2560, 1600]]
+
+static func bad(root: Control, area: Vector2) -> Array:
+	var l: Array = []
+	_walk(root, Rect2(Vector2.ZERO, area), false, l)
+	return l
+
+## 戰鬥畫面上的字：把最長的提示、台詞、公告、地名和頭目血條一起放上去，不能超出畫面、互相蓋住、壓到按鍵
+static func words(main) -> Array:
+	var hud: Hud = main.hud
+	var l: Array = []
+	var u: float = main._fs / 12.0
+	var long := func(a: String, b: String) -> bool: return a.length() > b.length()
+	var tips := Coach.TIPS.values().map(func(t): return t[0])
+	var says := []
+	for c in Companions.DEFS.values():
+		for t in c.say.values():
+			says.append([c.name, t])
+	tips.sort_custom(long)
+	says.sort_custom(func(a, b): return a[1].length() > b[1].length())
+	var had := [hud.hint, hud._boss, hud.player.buffs]
+	hud.hint = tips[0]
+	hud._say = says[0]
+	hud.player.buffs = {"hard": 5.0, "read": 5.0}
+	for boss in main.world.enemies.filter(func(e): return e.boss).slice(0, 1) + [null]:
+		for title in ["", "針葉林獵場"]:
+			hud._boss = boss
+			hud._boss_a = 1.0 if boss != null else 0.0
+			hud._title = title
+			hud._title_t = 1.0 if title != "" else 0.0
+			hud._banner = "雙手劍熟練度 120　可用技能點 100"
+			hud._banner_t = 1.0
+			hud._say_t = 1.0
+			hud._low = main.touch.gap >= hud.fs * 9
+			UiPaint.seen = []
+			hud._pen.begin()
+			hud._draw_status()
+			hud._draw_compass()
+			hud._draw_boss()
+			hud._draw_words()
+			var seen: Array = UiPaint.seen.filter(func(t): return not t[1].ends_with(" 公尺") and not t[1] in ["北", "西", "南", "東"])
+			UiPaint.seen = null
+			if boss != null:
+				var w := minf(main._area.x * 0.42, 420 * u)
+				seen.append([Rect2(main._area.x / 2 - w / 2, 49 * u, w, 10 * u), "頭目血條"])
+			for i in seen.size():
+				var r: Rect2 = seen[i][0]
+				var say: String = seen[i][1].left(12)
+				if not Rect2(Vector2.ZERO, main._area).encloses(r):
+					l.append("「%s」超出畫面" % say)
+				for b in main.ui.find_children("*", "BaseButton", true, false):
+					if (b == main.act_btn or b.is_visible_in_tree()) and r.intersects(b.get_global_rect()):
+						l.append("「%s」和按鈕「%s」重疊" % [say, b.text if b is Button else "背包"])
+				for j in i:
+					if r.intersects(seen[j][0]):
+						l.append("「%s」和「%s」重疊" % [say, seen[j][1].left(12)])
+				for k in main.touch._btn:
+					var b: Dictionary = main.touch._btn[k]
+					if k != "use" and b.c.distance_to(b.c.clamp(r.position, r.end)) < b.r:
+						l.append("「%s」壓到按鍵 %s" % [say, k])
+	hud.hint = had[0]
+	hud._boss = had[1]
+	hud.player.buffs = had[2]
+	hud._boss_a = 0.0
+	hud._title_t = 0.0
+	hud._banner_t = 0.0
+	hud._say_t = 0.0
+	var once: Array = []
+	for t in l:
+		if not t in once:
+			once.append(t)
+	return once
+
+## 連續命中：兩個站在一起的敵人輪流挨打、夾著異常狀態，傷害數字任何時候都不能疊成一團，也不能堆得太高
+static func floats(main) -> Array:
+	var hud: Hud = main.hud
+	var at: Vector3 = main.player.ground() + Vector3(0, 1.4, 0) + Vector3(main.player.dir.x, 0, main.player.dir.y) * 2.5
+	var deep := 0.0
+	var tall := 0.0
+	var pair := ""
+	hud._floats.clear()
+	for i in 75:
+		if i % 4 == 0:
+			hud.add_float(at, "破綻 %d" % (1000 + i), "y")
+		if i % 6 == 0:
+			hud.add_float(at + Vector3(0.7, 0, 0), str(2000 + i), "")
+		if i % 15 == 0:
+			hud.add_float(at + Vector3(0, 0.7, 0), "流血", "r")
+			hud.add_float(at + Vector3(0, 0.7, 0), "暈眩", "y")
+		UiPaint.seen = []
+		hud.step(1.0 / 30.0)
+		var seen: Array = UiPaint.seen.filter(func(t): return t[1].begins_with("破綻") or t[1] in ["流血", "暈眩"] or t[1].begins_with("20") and t[1].length() == 4)
+		UiPaint.seen = null
+		for a in seen.size():
+			for b in a:
+				var o: Rect2 = seen[a][0].intersection(seen[b][0])
+				if minf(o.size.x, o.size.y) > deep:
+					deep = minf(o.size.x, o.size.y)
+					pair = "「%s」和「%s」" % [seen[a][1], seen[b][1]]
+		for f in hud._floats:
+			tall = maxf(tall, f.o)
+	hud._floats.clear()
+	var l: Array = []
+	if deep > hud.fs * 0.2:
+		l.append("%s疊在一起 %.1f 字" % [pair, deep / hud.fs])
+	if tall > hud.fs * 14:
+		l.append("傷害數字被頂高了 %.1f 字" % (tall / hud.fs))
+	return l
+
+## 按鍵下面的字：招式名最長四個字，不能壓到別的鍵、別的字，也不能超出畫面
+static func labels(main) -> Array:
+	var t: TouchControls = main.touch
+	var fs: float = main._fs
+	var say := {"off": "槍尾掃", "order": "進攻", "item": "繃帶 8", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
+	var l: Array = []
+	var r := {}
+	for k in t._btn:
+		if k in ["s1", "s2", "s3", "s4", "core"] or say.has(k):
+			var w := UiPaint.width(say.get(k, "盾牆反擊"), main._fs)
+			var b: Dictionary = t._btn[k]
+			r[k] = Rect2(b.c.x - w / 2, b.c.y + b.r + fs * 0.1, w, fs)
+	for k in r:
+		if not Rect2(Vector2.ZERO, main._area).encloses(r[k]):
+			l.append("鍵 %s 的字超出畫面" % k)
+		if t._stick_r * 0.95 > t._stick_c.distance_to(t._stick_c.clamp(r[k].position, r[k].end)):
+			l.append("鍵 %s 的字壓到搖桿" % k)
+		for j in t._btn:
+			var b: Dictionary = t._btn[j]
+			var deep: float = b.r - b.c.distance_to(b.c.clamp(r[k].position, r[k].end))
+			if j != k and deep > fs * 0.3:
+				l.append("鍵 %s 的字壓到鍵 %s，%.1f 字" % [k, j, deep / fs])
+			if r.has(j) and j < k and r[k].intersects(r[j].grow(-fs * 0.1)):
+				l.append("鍵 %s 和 %s 的字重疊" % [k, j])
+	return l
+
+## room 是現在可以用的範圍；free 是在可以上下捲動的東西裡面，高度不用管
+static func _walk(c: Control, room: Rect2, free: bool, l: Array) -> void:
+	if not c.visible or c.is_queued_for_deletion():
+		return
+	var r := c.get_global_rect()
+	if c is Button or c is Label:
+		var say: String = c.text.replace("\n", "／").left(16)
+		if r.position.x < room.position.x - 1.0 or r.end.x > room.end.x + 1.0:
+			l.append("「%s」左右超出 %d" % [say, maxf(room.position.x - r.position.x, r.end.x - room.end.x)])
+		elif not free and (r.position.y < room.position.y - 1.0 or r.end.y > room.end.y + 1.0):
+			l.append("「%s」上下超出 %d" % [say, maxf(room.position.y - r.position.y, r.end.y - room.end.y)])
+		elif c is Button or not c is WrapLabel:
+			var f := c.get_theme_font("font")
+			var fs := c.get_theme_font_size("font_size")
+			var w := 0.0
+			for line in c.text.split("\n"):
+				w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			if c is Button:
+				w += c.get_theme_stylebox("normal").get_minimum_size().x + (fs if c.icon != null else 0)
+			if w > r.size.x + 1.0 and c.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				l.append("「%s」字被切掉 %d" % [say, w - r.size.x])
+	if c is ScrollContainer:
+		if not free and (r.position.y < room.position.y - 1.0 or r.end.y > room.end.y + 1.0):
+			l.append("捲動區上下超出 %d" % maxf(room.position.y - r.position.y, r.end.y - room.end.y))
+		var inside: float = c.get_children().filter(func(k): return k is Control and k.visible).reduce(func(m, k): return maxf(m, k.size.y), 0.0)
+		if inside > r.size.y + 1.0 and r.size.y < 60.0 * minf(room.size.x, room.size.y) / 412.0:
+			l.append("捲動區只剩 %d 高" % r.size.y)
+		room = Rect2(maxf(r.position.x, room.position.x), room.position.y, minf(r.end.x, room.end.x) - maxf(r.position.x, room.position.x), room.size.y)
+		free = true
+	for k in c.get_children():
+		if k is Control:
+			_walk(k, room, free, l)

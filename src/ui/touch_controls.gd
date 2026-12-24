@@ -1,70 +1,90 @@
 class_name TouchControls
 extends Control
-## 觸控搖桿與按鍵，也接鍵盤。把操作寫進本機玩家的 PlayerInput。
+## 觸控搖桿與按鍵，也接鍵盤。把操作寫進本機玩家的 PlayerInput，招式直接告訴 Hero。
 ## 攻擊鍵只回報「按住與否」，輕擊或重擊由角色依按住的時間判斷。
+## 畫面分三層：底下是圓盤與圈，中間是圖示，上面是冷卻秒數與招式名稱。
+
+signal edit_done
+signal ordered(what: String)     ## 對同伴下指令
+
+const MOUSE_ID := 1000           ## 把真正的滑鼠當成一根手指
+const ORDERS := {"follow": ["跟緊", "follow"], "attack": ["進攻", "attack"], "hold": ["守住", "hold"]}      ## 指令 -> 名稱、圖示
+const DARK := Color(0.04, 0.038, 0.034)
+## 按鍵：離右下角（負的是離左下角）多遠、離底邊多遠、半徑、固定的圖示、固定的名稱。單位是短邊的 1/420
+const BASE := {
+	"attack": [74, 74, 46, "atk", ""], "block": [172, 48, 31, "block", ""], "roll": [160, 128, 32, "roll", ""], "jump": [82, 172, 31, "jump", ""],
+	"s1": [248, 54, 31, "", ""], "s2": [238, 132, 31, "", ""], "s3": [208, 213, 31, "", ""], "s4": [134, 246, 31, "", ""],
+	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
+	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
+}
+const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
+const BUTT_ICON := {"dao": "w-katana", "sword": "w-sword", "greatsword": "w-great", "spear": "w-spear", "dagger": "w-fist", "bow": "foot", "fist": "foot", "staff": "w-staff"}      ## 沒拿副手時那顆鍵的圖
 
 var input: PlayerInput
 var cam: FollowCamera
-var player: PlayerActor
+var player: Hero
 var enabled := true
+var editing := false             ## 正在調整按鍵位置
+var marks: Array = []            ## 操作提示要圈起來的按鍵
+var skip: Array = []             ## 不要出現的按鍵（試玩版用）
+var gap := 0.0                   ## 最底下那排按鍵之間，從畫面正中往兩邊各空多寬。提示與台詞寫在這裡
 var _a := 1.0
-var _btn := {}                   ## 名稱 -> {c 圓心, r 半徑, col 底色}
+var _btn := {}                   ## 名稱 -> {c 圓心, r 半徑}
 var _stick_c := Vector2.ZERO
 var _stick_r := 60.0
 var _stick_v := Vector2.ZERO
 var _touch := {}                 ## 觸控編號 -> 用途
 var _fs := 12
-var editing := false             ## 正在調整按鍵位置
 var _area := Vector2.ZERO
 var _sel := ""
 var _bar: HBoxContainer
 var _pen: UiPaint
+var _over: Control
+var _top: UiPaint
 var _sig := []                   ## 上次畫的內容，沒變就不重畫
 var _body := false               ## 腳邊有屍體可以剝，剝取鍵才出現
-var marks: Array = []            ## 操作提示要圈起來的按鍵
 var _open := 0.0                 ## 指令選單還開著幾秒
-const ORDERS := {"follow": ["跟緊", "follow", Color("3f5244")], "attack": ["進攻", "attack", Color("8e2b20")], "hold": ["守住", "block", Color("5a5540")]}      ## 指令 -> 名稱、圖示、底色
-
-signal edit_done
-signal ordered(what: String)     ## 對同伴下指令
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pen = UiPaint.new(self)
+	_over = Control.new()
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_over)
+	_top = UiPaint.new(_over)
 
 func layout(area: Vector2, fs: int) -> void:
 	_fs = fs
 	_area = area
-	_a = min(area.x, area.y) / 420.0
-	var a := _a
-	_stick_c = Vector2(96 * a, area.y - 96 * a)
-	_stick_r = 62 * a
-	_btn = {
-		"attack": {"c": Vector2(area.x - 74 * a, area.y - 74 * a), "r": 49 * a, "label": "攻擊", "col": Color("8e2b20")},
-		"block": {"c": Vector2(area.x - 171 * a, area.y - 50 * a), "r": 35 * a, "label": "格擋", "col": Color("5a5540")},
-		"roll": {"c": Vector2(area.x - 158 * a, area.y - 132 * a), "r": 35 * a, "label": "翻滾", "col": Color("3f5244")},
-		"jump": {"c": Vector2(area.x - 78 * a, area.y - 169 * a), "r": 35 * a, "label": "跳躍", "col": Color("3b4f63")},
-		"eye": {"c": Vector2(area.x - 238 * a, area.y - 102 * a), "r": 31 * a, "label": "魔眼", "col": Color("5b2338")},
-		"ult": {"c": Vector2(area.x - 226 * a, area.y - 176 * a), "r": 36 * a, "label": "次元斬", "col": Color("27407e")},
-		"item": {"c": Vector2(area.x - 143 * a, area.y - 211 * a), "r": 28 * a, "label": "繃帶", "col": Color("33302a")},
-		"use": {"c": Vector2(area.x - 258 * a, area.y - 44 * a), "r": 28 * a, "label": "剝取", "col": Color("6b4a1e")},
-		"swap": {"c": Vector2(area.x - 48 * a, area.y - 246 * a), "r": 28 * a, "label": "換武器", "col": Color("33302a")},
-		"order": {"c": Vector2(48 * a, area.y - 218 * a), "r": 28 * a, "label": "指令", "col": Color("33302a")},
-	}
-	# 套用玩家自訂的位置與大小
-	var custom: Dictionary = Game.settings.get("layout", {})
-	for k in custom:
-		var v: Array = custom[k]
-		if v.size() != 3:
+	_a = minf(minf(area.x, area.y) / 420.0, maxf(area.x, area.y) / 746.0)      # 平板與摺疊機接近正方形，照短邊算會太大
+	_stick_c = Vector2(96 * _a, area.y - 96 * _a)
+	_stick_r = 62 * _a
+	_btn = {}
+	var tall := area.x < area.y
+	var a := _a * (0.86 if tall else 1.0)
+	for k in BASE:
+		if k in skip:
 			continue
-		var c := Vector2(float(v[0]) * area.x, float(v[1]) * area.y)
+		var e: Array = TALL[k] if tall and TALL.has(k) else BASE[k]
+		_btn[k] = {"c": Vector2(area.x - e[0] * a if e[0] > 0 else -e[0] * a, area.y - e[1] * a), "r": BASE[k][2] * a}
+	# 套用玩家自訂的位置與大小
+	for k in ["stick"] + _btn.keys():
+		var v := _placed(k)
+		if v.is_empty():
+			continue
+		var c := Vector2(v[0] * area.x, v[1] * area.y)
 		if k == "stick":
 			_stick_c = c
-			_stick_r = 62 * a * float(v[2])
-		elif _btn.has(k):
+			_stick_r = 62 * _a * v[2]
+		else:
 			_btn[k].c = c
-			_btn[k].r = _btn[k].r * float(v[2])
+			_btn[k].r *= v[2]
+	gap = area.x / 2
+	for b in _btn.keys().filter(func(k): return k != "use").map(func(k): return _btn[k]) + [{"c": _stick_c, "r": _stick_r}]:
+		if b.c.y + b.r > area.y - 95 * fs / 12.0:
+			gap = minf(gap, absf(b.c.x - area.x / 2) - b.r)
+	gap -= 12 * fs / 12.0
 	if editing:
 		_build_bar()
 	_sig = []
@@ -84,25 +104,27 @@ func _build_bar() -> void:
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bar.position.y = 8 * _fs / 12.0
 	for e in [["縮小", func(): _scale_sel(0.9)], ["放大", func(): _scale_sel(1.1)], ["全部重設", _reset_layout], ["完成", _finish_edit]]:
-		var b := Button.new()
-		b.text = e[0]
-		b.custom_minimum_size = Vector2(_fs * 4.5, _fs * 2.8)
-		b.pressed.connect(e[1])
-		_bar.add_child(b)
+		_bar.add_child(UiTheme.button(e[0], _fs, e[1], true, 5.0))
 	add_child(_bar)
 
-func _custom() -> Dictionary:
-	return Game.settings.get("layout", {}).duplicate(true)
+## 直拿和橫拿的按鍵分開記，不然轉個方向會互相壓到
+func _side(k: String) -> String:
+	return "tall " + k if _area.x < _area.y else k
+
+## 玩家自訂過的位置與大小：[x 比例, y 比例, 倍率]。沒調過或存檔壞掉就是空的
+func _placed(k: String) -> Array:
+	var v = Game.settings.layout.get(_side(k))
+	return v if v is Array and v.size() == 3 and v.all(func(n): return n is float or n is int) else []
 
 func _store(k: String, c: Vector2, scale: float) -> void:
-	var d := _custom()
-	d[k] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
+	var d: Dictionary = Game.settings.layout.duplicate(true)
+	d[_side(k)] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
 	Game.settings.layout = d
 	layout(_area, _fs)
 
 func _scale_of(k: String) -> float:
-	var v = Game.settings.get("layout", {}).get(k)
-	return float(v[2]) if v != null else 1.0
+	var v := _placed(k)
+	return 1.0 if v.is_empty() else float(v[2])
 
 func _center_of(k: String) -> Vector2:
 	return _stick_c if k == "stick" else _btn[k].c
@@ -112,7 +134,10 @@ func _scale_sel(f: float) -> void:
 		_store(_sel, _center_of(_sel), _scale_of(_sel) * f)
 
 func _reset_layout() -> void:
-	Game.settings.layout = {}
+	var d: Dictionary = Game.settings.layout.duplicate(true)
+	for k in ["stick"] + _btn.keys():
+		d.erase(_side(k))
+	Game.settings.layout = d
 	layout(_area, _fs)
 
 func _finish_edit() -> void:
@@ -141,8 +166,7 @@ func _edit_pointer(id: int, pressed: bool, p: Vector2) -> void:
 		_sel = best
 		_touch[id] = "edit"
 
-const MOUSE_ID := 1000           ## 把真正的滑鼠當成一根手指
-
+# ---------- 輸入 ----------
 func _input(ev: InputEvent) -> void:
 	if input == null or (not enabled and not editing):
 		return
@@ -173,24 +197,22 @@ func _input(ev: InputEvent) -> void:
 		if _touch.has(MOUSE_ID):
 			_moved(MOUSE_ID, _local(ev.position), ev.relative)
 	elif ev is InputEventKey and not ev.echo:
-		match ev.keycode:
-			KEY_J: input.attack = ev.pressed
-			KEY_K: input.block = ev.pressed
-			KEY_R: input.ult = ev.pressed
-			KEY_SPACE:
-				if ev.pressed: input.jump = 0.22
-			KEY_SHIFT:
-				if ev.pressed: input.roll = 0.28
-			KEY_E:
-				if ev.pressed: input.eye = 0.28
-			KEY_H:
-				if ev.pressed: input.item = 0.28
-			KEY_F:
-				if ev.pressed: input.use = 0.28
-			KEY_Q:
-				if ev.pressed: input.swap = 0.28
-			KEY_1, KEY_2, KEY_3:
-				if ev.pressed and _crew(): ordered.emit(ORDERS.keys()[ev.keycode - KEY_1])
+		_key(ev.keycode, ev.pressed)
+
+const KEYS := {KEY_J: "attack", KEY_K: "block", KEY_R: "core", KEY_SPACE: "jump", KEY_SHIFT: "roll", KEY_E: "eye", KEY_H: "item", KEY_F: "use", KEY_Q: "off",
+	KEY_1: "s1", KEY_2: "s2", KEY_3: "s3", KEY_4: "s4"}
+
+func _key(code: int, pressed: bool) -> void:
+	var at := [KEY_Z, KEY_X, KEY_C].find(code)
+	if at >= 0 and pressed and _crew():
+		ordered.emit(ORDERS.keys()[at])
+	var k: String = KEYS.get(code, "")
+	if k == "" or k in skip:
+		return
+	if pressed:
+		_press(k)
+	else:
+		_let_go(k)
 
 func _local(p: Vector2) -> Vector2:
 	return get_global_transform().affine_inverse() * p
@@ -199,47 +221,77 @@ func _local(p: Vector2) -> Vector2:
 func _crew() -> bool:
 	return player != null and not player.world.buddies.is_empty()
 
+## 現在看得到、按得到的鍵
+func _shown(k: String) -> bool:
+	return editing or (k != "use" or _body) and (k != "order" or _crew()) and not _under_orders(k)
+
+## 指令選單打開時，被選項蓋到的鍵先收起來
+func _under_orders(k: String) -> bool:
+	if _open > 0.0 and k != "order":
+		for i in ORDERS.size():
+			if _order_c(i).distance_to(_btn[k].c) < _btn.order.r + _btn[k].r:
+				return true
+	return false
+
 ## 指令選單第 i 個選項的圓心：從指令鍵往畫面中央排開
 func _order_c(i: int) -> Vector2:
 	var b: Dictionary = _btn.order
-	return b.c + Vector2((1.0 if b.c.x < _area.x / 2 else -1.0) * b.r * 2.35 * (i + 1), 0)
+	return b.c + Vector2((1.0 if b.c.x < _area.x / 2 else -1.0) * b.r * 2.5 * (i + 1), 0)
+
+## 按鍵 k 上面是哪一招
+func art_at(k: String) -> String:
+	match k:
+		"core": return player.core_id()
+		"off": return "off:" + player.off_id()
+		"s1", "s2", "s3", "s4": return player.profile.growth.slots()[int(k[1]) - 1]
+	return ""
+
+func _press(k: String) -> void:
+	match k:
+		"attack": input.attack = true
+		"block": input.block = true
+		"core": input.ult = true
+		"roll": input.roll = 0.28
+		"jump": input.jump = 0.22
+		"eye": input.eye = 0.28
+		"item": input.item = 0.28
+		"use": input.use = 0.28
+		"off": input.swap = 0.28
+		"order": _open = 0.0 if _open > 0.0 else 4.0
+		_: input.art = int(k[1]) - 1
+
+func _let_go(k: String) -> void:
+	match k:
+		"attack": input.attack = false
+		"block": input.block = false
+		"core": input.ult = false
 
 ## 一根手指按下或放開。每根手指從按下到放開只做一件事
 func _pointer(id: int, pressed: bool, p: Vector2) -> void:
-	if pressed:
-		var use := "cam"
-		for k in _btn:
-			if p.distance_to(_btn[k].c) < _btn[k].r * 1.15 and (k != "use" or _body) and (k != "order" or _crew()):
-				use = k
-		if _open > 0.0:
-			for i in ORDERS.size():
-				if p.distance_to(_order_c(i)) < _btn.order.r * 1.15:
-					use = "pick"
-					_open = 0.0
-					ordered.emit(ORDERS.keys()[i])
-		if use == "cam" and p.distance_to(_stick_c) < _stick_r * 2.0 and not _touch.values().has("stick"):
-			use = "stick"
-		_touch[id] = use
-		match use:
-			"attack": input.attack = true
-			"block": input.block = true
-			"roll": input.roll = 0.28
-			"jump": input.jump = 0.22
-			"eye": input.eye = 0.28
-			"ult": input.ult = true
-			"item": input.item = 0.28
-			"swap": input.swap = 0.28
-			"use": input.use = 0.28
-			"order": _open = 0.0 if _open > 0.0 else 4.0
-			"stick": _set_stick(p)
-	else:
-		var use: String = _touch.get(id, "")
+	if not pressed:
+		var was: String = _touch.get(id, "")
 		_touch.erase(id)
-		match use:
-			"attack": input.attack = false
-			"block": input.block = false
-			"ult": input.ult = false
-			"stick": _stick_v = Vector2.ZERO
+		if was == "stick":
+			_stick_v = Vector2.ZERO
+		_let_go(was)
+		return
+	var use := "cam"
+	for k in _btn:
+		if p.distance_to(_btn[k].c) < _btn[k].r * 1.12 and _shown(k):
+			use = k
+	if _open > 0.0:
+		for i in ORDERS.size():
+			if p.distance_to(_order_c(i)) < _btn.order.r * 1.2:
+				use = "pick"
+				_open = 0.0
+				ordered.emit(ORDERS.keys()[i])
+	if use == "cam" and p.distance_to(_stick_c) < _stick_r * 2.0 and not _touch.values().has("stick"):
+		use = "stick"
+	_touch[id] = use
+	if use == "stick":
+		_set_stick(p)
+	elif _btn.has(use):
+		_press(use)
 
 func _moved(id: int, p: Vector2, rel: Vector2) -> void:
 	var use: String = _touch.get(id, "")
@@ -276,124 +328,143 @@ func _process(dt: float) -> void:
 	if kb != Vector2.ZERO:
 		v = kb.normalized()
 	input.move = v if enabled and not editing else Vector2.ZERO
-	if visible:
+	if visible and player != null:
 		_refresh()
 
-## 畫面上的東西有變才重畫
+# ---------- 畫面 ----------
+## 有東西變了才重畫
 func _refresh() -> void:
-	_body = player != null and player.alive() and (player.state == "carve" or player.world.corpse_near(player) != null)
-	var sig := [_body, _open > 0.0, player.world.buddies[0].order if _crew() else "", _stick_v, _touch.values(), editing, _sel, marks, Engine.get_process_frames() / 2 if marks.size() > 0 else 0]
-	if player != null:
-		sig.append_array([player.profile.weapon(), player.is_loaded(), player.ammo(), player.profile.count("bandage"), roundi(player.mp), player.eye_on, player.eye_lock > 0.0, player.charge, player.charge_stage, int(player.ult), Engine.get_process_frames() / 3 if player.ult >= 100.0 and player.who == "ryohaku" else 0])
+	var p := player
+	var g: Growth = p.profile.growth
+	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
+	var ready: bool = p.ult >= p.core_cost()
+	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
+		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("bandage"), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
+	for k in p.cds:
+		sig.append(ceili(p.cds[k][0] * 10.0))
 	if sig != _sig:
 		_sig = sig
 		_paint()
+
+## 這一招現在特別值得按：拔刀免蓄勢，或格擋後變強的招
+func _hot(id: String) -> bool:
+	if id == "" or id.begins_with("off:"):
+		return false
+	var a := player.def_of(id)
+	return a.has("read") and player.buffs.has("read") or a.tag.has("iai") and player.buffs.has("flow")
 
 func _paint() -> void:
 	var a := _a
 	var pen := _pen
 	pen.begin()
-	# 搖桿：像羅盤的外圈
-	pen.disc(_stick_c, _stick_r, Color(UiTheme.BG, 0.26))
-	pen.ring(_stick_c, _stick_r, 2 * a, Color(UiTheme.INK, 0.30))
-	for i in 4:
-		var d := Vector2.from_angle(i * PI / 2)
-		var half := Vector2(3, 1.5) * a if i % 2 == 0 else Vector2(1.5, 3) * a
-		pen.rect(Rect2(_stick_c + d * (_stick_r - 6 * a) - half, half * 2.0), Color(UiTheme.INK, 0.55))
+	_top.begin()
+	pen.disc(_stick_c, _stick_r, Color(DARK, 0.30))
+	pen.ring(_stick_c, _stick_r, 1.25 * a, Color(UiTheme.GOLD, 0.45))
 	var kc := _stick_c + _stick_v * _stick_r * 0.62
-	pen.disc(kc, 24 * a, Color(UiTheme.BG, 0.65))
-	pen.disc(kc, 19 * a, Color(UiTheme.OLIVE, 0.85))
-	pen.ring(kc, 24 * a, 2 * a, Color(UiTheme.INK, 0.6))
+	pen.disc(kc, 23 * a, Color(DARK, 0.72))
+	pen.ring(kc, 23 * a, 1.25 * a, Color(UiTheme.GOLD, 0.8))
+	pen.ring(kc, 17 * a, 1.0 * a, Color(UiTheme.GOLD, 0.3))
 	if editing:
 		if _sel == "stick":
-			pen.ring(_stick_c, _stick_r + 4 * a, 3 * a, UiTheme.YELLOW)
+			pen.ring(_stick_c, _stick_r + 4 * a, 2 * a, UiTheme.LIT)
 		var hint := "拖曳按鍵調整位置，點選後可放大縮小"
 		var hw := UiPaint.width(hint, _fs)
-		pen.rect(Rect2(_area.x / 2 - hw / 2 - _fs * 0.4, _fs * 4.3, hw + _fs * 0.8, _fs * 1.5), Color(UiTheme.BG, 0.9))
-		pen.text(Vector2(_area.x / 2 - hw / 2, _fs * 5.4), hint, _fs, UiTheme.YELLOW, false, 1.0, Color.TRANSPARENT)
+		pen.rect(Rect2(_area.x / 2 - hw / 2 - _fs * 0.4, _fs * 4.3, hw + _fs * 0.8, _fs * 1.5), Color(DARK, 0.9))
+		pen.text(Vector2(_area.x / 2 - hw / 2, _fs * 5.4), hint, _fs, UiTheme.LIT, false, 1.0, Color.TRANSPARENT)
+	var wave := fmod(Time.get_ticks_msec() * 0.001, 1.2) / 1.2
 	for k in marks:
-		var wave := fmod(Time.get_ticks_msec() * 0.001, 1.1) / 1.1
-		pen.ring(_center_of(k), (_stick_r if k == "stick" else float(_btn[k].r)) + (2.0 + 16.0 * wave) * a, 4 * a, Color(UiTheme.YELLOW, 1.0 - wave))
-	var melee := true
-	var w := {}
-	if player != null:
-		w = player.wdef()
-		melee = w.type == "melee"
+		if k == "stick" or _btn.has(k):
+			pen.ring(_center_of(k), (_stick_r if k == "stick" else float(_btn[k].r)) + (2.0 + 16.0 * wave) * a, 4 * a, Color(UiTheme.LIT, 1.0 - wave))
 	for k in _btn:
-		if k == "ult" and player != null and player.who != "ryohaku":
-			continue
-		if (k == "use" and not _body or k == "order" and not _crew()) and not editing:
-			continue
-		var b: Dictionary = _btn[k]
-		var icon: String = "rift" if k == "ult" else k
-		var label := ""
-		var off := false
-		var fill := -1.0
-		if player != null:
-			if k == "attack" and not melee:
-				icon = "bow"
-				label = "" if (w.type == "bow" or player.is_loaded()) else "裝填"
-				if player.ammo() <= 0 and not player.is_loaded():
-					off = true
-			elif k == "block" and not melee:
-				off = true
-			elif k == "item":
-				label = str(player.profile.count("bandage"))
-				off = player.profile.count("bandage") <= 0
-			elif k == "order":
-				var o: Array = ORDERS[player.world.buddies[0].order if _crew() else "follow"]
-				icon = o[1] if _open <= 0.0 else "order"
-				label = o[0] if _open <= 0.0 else "指令"
-			elif k == "use":
-				label = "剝取"
-				if player.state == "carve":
-					fill = player.charge
-			elif k == "ult":
-				fill = player.ult / 100.0
-				off = player.ult < 100.0
-			elif k == "eye":
-				fill = player.mp / 100.0
-				off = player.eye_lock > 0.0 or (player.mp < 12.0 and not player.eye_on)
-		var on: bool = _touch.values().has(k) or (k == "eye" and player != null and player.eye_on)
-		var col: Color = b.col
-		if off:
-			col = Color("2a2620")
-		pen.disc(b.c, b.r, Color(UiTheme.BG, 0.62))
-		pen.disc(b.c, b.r - 4 * a, Color(col.lightened(0.25) if on else col, 0.80))
-		pen.ring(b.c, b.r, 2 * a, Color(UiTheme.INK, 0.75 if on else 0.38))
-		if k == "ult" and not off and player != null:      # 滿了會一圈一圈發光
-			var wave := fmod(Time.get_ticks_msec() * 0.001, 1.4) / 1.4
-			pen.ring(b.c, b.r + 9.0 * wave * a, 3 * a, Color(0.62, 0.80, 1.0, 0.9 * (1.0 - wave)))
-			pen.disc(b.c, b.r - 4 * a, Color(0.36, 0.55, 1.0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.005)))
-		if fill >= 0.0:
-			pen.ring(b.c, b.r - 3 * a, 4 * a, Color("6fb7ee") if not off else UiTheme.DIM, fill)
-		if k == "attack" and player != null and player.state != "carve" and (player.charge > 0.0 or player.charge_stage > 0):
-			pen.ring(b.c, b.r - 5 * a, 5 * a, UiTheme.YELLOW, player.charge)
-			var n := player.charge_max      # 蓄力段數：每段一格，蓄滿的塗黃
-			for i in n:
-				var pc: Vector2 = b.c + Vector2((i - (n - 1) / 2.0) * 16 * a, -b.r - 12 * a)
-				pen.rect(Rect2(pc - Vector2(6, 6) * a, Vector2(12, 12) * a), UiTheme.BG)
-				pen.rect(Rect2(pc - Vector2(4, 4) * a, Vector2(8, 8) * a), UiTheme.YELLOW if i < player.charge_stage else Color("3a342a"))
-		if editing and k == _sel:
-			pen.ring(b.c, b.r + 4 * a, 3 * a, UiTheme.YELLOW)
-		pen.icon(icon, b.c, maxf(1.0, roundf(b.r * 1.05 / 14.0)), UiTheme.DIM if off else (Color("ff5a5a") if k == "eye" and on else UiTheme.INK.darkened(0.12)))
-		if label != "":
-			var lw := UiPaint.width(label, _fs)
-			var lp: Vector2 = b.c + (Vector2(b.r * 0.62, b.r * 0.80) if k == "item" else Vector2(-lw / 2, b.r + _fs * 0.9))
-			pen.rect(Rect2(lp + Vector2(-_fs * 0.2, -_fs * 0.9), Vector2(lw + _fs * 0.4, _fs * 1.15)), Color(UiTheme.BG, 0.85))
-			pen.text(lp, label, _fs, UiTheme.DIM if off else UiTheme.INK, false, 1.0, Color.TRANSPARENT)
+		if _shown(k):
+			_button(k, wave)
 	if _open > 0.0:      # 指令選單
 		var now: String = player.world.buddies[0].order
 		for i in ORDERS.size():
 			var id: String = ORDERS.keys()[i]
-			var o: Array = ORDERS[id]
-			var c := _order_c(i)
-			var r: float = _btn.order.r
-			pen.disc(c, r, Color(UiTheme.BG, 0.75))
-			pen.disc(c, r - 4 * a, Color(o[2], 0.92))
-			pen.ring(c, r, 2 * a, UiTheme.YELLOW if id == now else Color(UiTheme.INK, 0.6))
-			pen.icon(o[1], c, maxf(1.0, roundf(r * 1.05 / 14.0)), UiTheme.INK)
-			var lw := UiPaint.width(o[0], _fs)
-			var lp := c + Vector2(-lw / 2, r + _fs * 0.9)
-			pen.rect(Rect2(lp + Vector2(-_fs * 0.2, -_fs * 0.9), Vector2(lw + _fs * 0.4, _fs * 1.15)), Color(UiTheme.BG, 0.85))
-			pen.text(lp, o[0], _fs, UiTheme.INK, false, 1.0, Color.TRANSPARENT)
+			_disc(_order_c(i), _btn.order.r, ORDERS[id][1], ORDERS[id][0], id == now, UiTheme.LIT if id == now else UiTheme.INK)
+
+## 一顆圓鍵：底、細圈、圖示、下面的字
+func _disc(c: Vector2, r: float, pic: String, name: String, on: bool, col: Color, big: float = 0.72) -> void:
+	_pen.disc(c, r, Color(UiTheme.SEL if on else DARK, 0.82 if on else 0.60))
+	_pen.ring(c, r - 0.6 * _a, 1.2 * _a, Color(UiTheme.GOLD, 0.95 if on else 0.62))
+	if pic != "":
+		_pen.icon(pic, c, r * big, col)
+	if name != "":
+		_top.text(c + Vector2(0, r + _fs * 0.95), name, _fs, col, true)
+
+func _button(k: String, wave: float) -> void:
+	var a := _a
+	var pen := _pen
+	var p := player
+	var c: Vector2 = _btn[k].c
+	var r: float = _btn[k].r
+	var id := art_at(k)
+	var pic: String = BASE[k][3]
+	var name: String = BASE[k][4]
+	var melee: bool = p.wdef().type == "melee"
+	var on: bool = _touch.values().has(k) or id != "" and p.art == id
+	var weak := false
+	var fill := -1.0
+	match k:
+		"attack":
+			if not melee:
+				pic = "aim"
+				name = "%d 支" % p.ammo()
+				weak = p.ammo() <= 0
+		"block":
+			weak = not melee
+			if p.has_shield():
+				pic = "w-shield"
+		"item":
+			name = "繃帶 %d" % p.profile.count("bandage")
+			weak = p.profile.count("bandage") <= 0
+		"eye":
+			on = on or p.eye_on
+			fill = p.mp / 100.0
+			weak = p.eye_lock > 0.0 or p.mp < 12.0 and not p.eye_on
+		"use":
+			fill = p.charge if p.state == "carve" else -1.0
+		"order":
+			if _crew() and _open <= 0.0:
+				pic = ORDERS[p.world.buddies[0].order][1]
+				name = ORDERS[p.world.buddies[0].order][0]
+		"off":
+			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.profile.growth.main]
+			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.profile.growth.main][0]
+			weak = p.blocked(id) != ""
+		"core":
+			pic = id
+			name = "" if id == "" else Arts.name_of(p.profile.growth.main, id)
+			fill = p.ult / p.core_cost() if p.ult < p.core_cost() else -1.0
+			weak = fill >= 0.0 or id != "" and p.blocked(id) != ""
+		"s1", "s2", "s3", "s4":
+			pic = id
+			name = "空" if id == "" else Arts.name_of(p.profile.growth.main, id)
+			weak = id == "" or p.blocked(id) != ""
+	var hot := _hot(id)
+	if hot:
+		weak = false
+	var col := Color(UiTheme.DIM, 0.5) if weak else (UiTheme.LIT if k == "core" or on else UiTheme.INK)
+	_disc(c, r, pic, name, on, col, 0.66 if k == "attack" else 0.72)
+	if k == "core":
+		pen.ring(c, r - 4.5 * a, 1.0 * a, Color(UiTheme.GOLD, 0.45))
+		if fill < 0.0 and id != "" and not weak:      # 集滿了，一圈一圈發光
+			pen.ring(c, r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
+	if fill >= 0.0:
+		pen.ring(c, r - 2.4 * a, 2.5 * a, UiTheme.LIT if k != "eye" else UiTheme.BLUE, fill)
+	if k == "attack" and p.state != "carve" and (p.charge > 0.0 or p.charge_stage > 0):
+		pen.ring(c, r - 4 * a, 3 * a, UiTheme.LIT, p.charge)
+		for i in p.charge_max:      # 蓄力段數：每段一格，蓄滿的點亮
+			var pc := c + Vector2((i - (p.charge_max - 1) / 2.0) * 15 * a, -r - 10 * a)
+			pen.diamond(pc, Vector2(5, 5) * a, DARK)
+			pen.diamond(pc, Vector2(3.6, 3.6) * a, UiTheme.LIT if i < p.charge_stage else Color("4a4232"))
+	if hot:
+		pen.ring(c, r + 3.5 * a, 2.5 * a, UiTheme.LIT)
+	if editing and k == _sel:
+		pen.ring(c, r + 4 * a, 2 * a, UiTheme.LIT)
+	if p.cds.has(id) and not hot:
+		var cd: Array = p.cds[id]
+		_top.disc(c, r - 1.5 * a, Color(0.02, 0.02, 0.02, 0.62))
+		_top.ring(c, r - 2.2 * a, 2.5 * a, UiTheme.GOLD, 1.0 - cd[0] / cd[1])
+		_top.text(c + Vector2(0, _fs * 0.5), "%.1f" % cd[0] if cd[0] < 3.0 else str(ceili(cd[0])), _fs * 3 / 2, UiTheme.INK, true)

@@ -1,0 +1,1801 @@
+extends Node
+## 八種武器與招式的自動測試、截圖。用法：
+##   godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves[:武器,武器]   每一招第 1 級與第 10 級（含進階）放給靶子；新版技能樹是每 5 級一次、二選一兩邊都放
+##   --trial=solo[:武器]   同上，但場上只有一個靶子，比較打頭目時的傷害
+##   --trial=cut[:武器]    每一招放到一半被打，要能復原
+##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
+##   --trial=cases         以前出過的毛病，確認沒有再犯
+##   --trial=fields        每個場地、每把武器亂按二十秒
+##   --trial=bear[:武器]   打巨熊
+##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
+##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
+##   --trial=pages         每一頁在各種手機尺寸都放得下
+##   --trial=ui            介面截圖
+
+## 本來就不直接造成傷害的招：增益、位移、只撞暈
+const SOFT := ["m-edge", "hard", "step", "s-wall", "k-hide", "b-gaze", "p-rock", "w-blink"]
+
+var main
+var arg := ""
+var bad := 0
+var out := OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "user://"
+
+func _ready() -> void:
+	await get_tree().create_timer(0.2).timeout
+	main._start(false)
+	await get_tree().process_frame
+	main.set_process(false)
+	var rest := arg.get_slice(":", 1) if ":" in arg else ""
+	var ws: Array = Array(rest.split(",")) if rest != "" else Arts.ORDER
+	match arg.get_slice(":", 0):
+		"moves": _moves(ws)
+		"solo": _moves(ws, true)
+		"cut": _cut(ws)
+		"rules": _rules()
+		"cases": _cases()
+		"fields": _fields(ws)
+		"bear": _bear(ws)
+		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
+		"film": await _film(rest, int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
+		"pages": await _pages()
+		"ui": await _ui()
+	print("［試玩版］問題 %d 件" % bad)
+	get_tree().quit(1 if bad > 0 else 0)
+
+func ok(c: bool, s: String) -> void:
+	if not c:
+		bad += 1
+		print("✗ ", s)
+
+func tick(n: int = 1) -> void:
+	for i in n:
+		main.world._hold = 0.0
+		main.world._slow = 0.0
+		main.world.step(1.0 / 30.0)
+
+func grow() -> Growth:
+	return main.player.profile.growth
+
+func weapon_of(id: String) -> String:
+	if OS.get_environment("WEAPON") != "":      # 三把武器共用的魔劍士招，指定用哪一把看
+		return OS.get_environment("WEAPON")
+	for w in Arts.ORDER:
+		if Arts.has_art(w, id) and (w == "greatsword" or not Arts.has_art("greatsword", id)):      # 共用的魔劍士招用雙手劍看
+			return w
+	return ""
+
+## 換上這把武器與這一招：lv 級，第 10 級時連進階一起；alt 是二選一選哪個，-1 是還沒開。被動、動作、極意全部歸零，數字才看得出招式本身
+func use(w: String, id: String, lv: int, alt: int = -1) -> void:
+	var g := grow()
+	g.free = true
+	g.main = w
+	var n := Arts.node(w, id)
+	g.of(w).job = maxi(0, n.job)
+	g.stage.clear()
+	for k in Arts.W[w].order:
+		var m := Arts.node(w, k)
+		if m.kind in ["p", "b", "e"]:
+			g.stage[k] = 0
+		elif m.kind == "x":
+			g.stage[k] = 5 if lv >= 10 else 0
+		elif m.kind == "s":
+			g.stage[k] = int(alt >= 0 and m.of == id)
+			g.of(w).pick[k] = maxi(0, alt)
+	g.stage[id] = lv
+	g.of(w).off = "shield" if Arts.art(w, id).get("need", "") == "shield" else ("dagger" if w == "dagger" else "")
+	g.touch()
+	if n.kind == "c":
+		g.set_core(id)
+	else:
+		g.put(0, id)
+
+func go() -> void:
+	main.world.go("dummy")
+	for e in main.world.enemies:      # 靶子往前擺一點，近戰才打得到
+		e.pos.y -= 1.7
+		e.home = e.pos
+
+## 出招。次元斬要按住再放開
+func cast(id: String) -> void:
+	if id == "rift":
+		main.input.ult = true
+		tick(40)
+		main.input.ult = false
+	else:
+		main.player.press(id)
+
+func idle() -> bool:
+	return main.player.art == "" and not main.player.state in ["iai", "atk", "art"]
+
+func clean(what: String) -> void:
+	var p = main.player
+	ok(not p._half and not p._flip and p.held == null and p._dash.is_empty(), "%s：動作沒有復原（%s）" % [what, p.state])
+
+## 一招有哪幾種樣子要試：[等級, 二選一選哪個]
+func forms(w: String, id: String) -> Array:
+	var n := Arts.node(w, id)
+	if not n.has("grid"):
+		return [[1, -1], [10, -1]]
+	var l := [1, 5, 10, 15].filter(func(k): return k <= n.top).map(func(k): return [k, -1])
+	return l + ([[n.top, 0], [n.top, 1]] if Arts.art(w, id).has("split") else [])
+
+func _moves(ws: Array, solo: bool = false) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for id in Arts.W[m].arts:
+			var n := Arts.node(m, id)
+			var line: String = "%-10s %-10s %s%s%s　" % [m, id, "通用" if n.job < 0 else "職%d" % (n.job + 1), ["", "選", "一", "二", "三"][n.stage], "核" if n.kind == "c" else ""] + n.name
+			for q in forms(m, id):
+				var lv: int = q[0]
+				var what: String = "%d級" % lv + ["", "前", "後"][q[1] + 1]
+				use(m, id, lv, q[1])
+				ok(grow().fits(id), "%s 帶不了：%s" % [id, grow().misfit(id)])
+				go()
+				if solo:
+					for e in w.enemies.slice(1):
+						e.root().queue_free()
+						w.enemies.erase(e)
+				tick(6)
+				var hp := 0.0
+				var hits := 0
+				var last := {}
+				var each := {}      # 每隻各吃了多少：最多的那隻就是單體傷害
+				for e in w.enemies:
+					last[e] = e.hp
+					each[e] = 0.0
+				var secs := -1.0
+				var began := false
+				var struck := 0
+				cast(id)
+				for i in 480:
+					tick()
+					if p.art == id and p.cur.has("guard") and p.t > 0.12 and struck < 2 and i % 8 == 0:      # 架式要有人來打
+						struck += 1
+						p.inv = 0.0
+						p.take_hit({"dmg": 20.0, "dir": (p.pos - w.enemies[0].pos).normalized(), "src": w.enemies[0], "heavy": false})
+					for e in w.enemies:
+						if e.hp < last[e]:
+							hp += last[e] - e.hp
+							each[e] = each.get(e, 0.0) + last[e] - e.hp
+							hits += 1
+						last[e] = e.hp
+					began = began or not idle()
+					if began and idle() and secs < 0.0:
+						secs = i / 30.0 + (1.33 if id == "rift" else 0.0)
+					if secs >= 0.0 and i / 30.0 > secs + (7.0 if hp <= 0.0 else 3.5):
+						break
+				ok(began, "%s 第%s：放不出來（%s）" % [id, what, p.blocked(id)])
+				ok(secs >= 0.0, "%s 第%s：16 秒內沒有結束（%s、第 %d 個動作）" % [id, what, p.state, p._i])
+				ok(hp > 0.0 or id in SOFT, "%s 第%s：沒有打到" % [id, what])
+				clean("%s 第%s" % [id, what])
+				line += "　│%s %5d 傷害 單體 %4d　%2d 下 %.1f 秒" % [what, hp, each.values().max(), hits, secs]
+			print(line)
+		for o in ([""] if Weapons.DEFS[m].get("two_hand", false) else Arts.OFFS.keys()):      # 副手鍵
+			use(m, Arts.moves(m, -1)[0], 1)
+			grow().set_off(o)
+			go()
+			tick(6)
+			var hp0 := 0.0
+			for e in w.enemies:
+				hp0 += e.hp
+			p.press_off()
+			tick(45)
+			var hp1 := 0.0
+			for e in w.enemies:
+				hp1 += e.hp
+			ok(hp1 < hp0, "副手 %s＋%s 沒有打到" % [m, o])
+			ok(p.weapon_id() == m and p.state in ["idle", "run"], "副手 %s＋%s 沒有回到主武器（%s）" % [m, o, p.state])
+			print("副手 %s＋%s　%d" % [m, o if o != "" else "沒拿", hp0 - hp1])
+
+## 每招放到一半被打、被中斷，都要能復原
+func _cut(ws: Array) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for id in Arts.W[m].arts:
+			if id == "rift":
+				continue
+			var split: bool = Arts.art(m, id).has("split")
+			for cut in [3, 9, 18, 40]:
+				w.sandbox.god = true
+				use(m, id, 15 if Arts.node(m, id).top == 15 else 10, cut / 9 % 2 if split else -1)
+				go()
+				tick(4)
+				p.press(id)
+				tick(cut)
+				p.inv = 0.0
+				p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "heavy": true})
+				var n := 0
+				while (p.art != "" or not p.state in ["idle", "run"]) and n < 480:
+					tick()
+					n += 1
+				ok(n < 480, "%s 第 %d 格被打之後卡住（%s、%s）" % [id, cut, p.state, p.art])
+				clean("%s 第 %d 格被打" % [id, cut])
+		print("中斷 %s：%d 招" % [m, Arts.W[m].arts.size()])
+
+func foe(kind: String, d: float) -> Variant:
+	main.world.auto = false
+	for e in main.world.enemies:
+		e.root().queue_free()
+	main.world.enemies.clear()
+	main.world.ails.clear()
+	var p = main.player
+	return main.world.add_enemy(main.world.make_enemy(kind, p.pos + p.facing() * d, 0))
+
+## 新版的職業頁（兩條路線）：剛選職業、熟練度 15 時的規則。回傳花了幾點
+func _rule_paths(m: String) -> int:
+	var g := grow()
+	var j := g.job()
+	var at := {}      # [排, 欄] -> id
+	for k in Arts.page(m, j):
+		at[[Arts.node(m, k).row, Arts.node(m, k).x]] = k
+	var a: String = at[[0, 0]]
+	var b: String = at[[1, 0]]
+	ok(g.core() == "" and Growth.gifts(m, j) == [a, at[[0, 3]]], "%s 兩條路線的第一招都要送（%s）" % [m, Growth.gifts(m, j)])
+	ok(g.why(b) == "熟練度 20 開放", "%s 第二排的門檻：%s" % [m, g.why(b)])
+	g.of().lv = 20
+	g.learn(a)
+	ok(g.level(a) == 2 and g.why(b) == "「%s」要練到 3 級" % Arts.name_of(m, a), "%s 上一格 2 級時：%s" % [m, g.why(b)])
+	g.learn(a)
+	ok(g.why(b) == "", "%s 上一格 3 級還是不能點：%s" % [m, g.why(b)])
+	g.of().lv = 15
+	return 2
+
+## 新版的點數：兩條路線、極意、二選一、一鍵配點、存檔
+func _rule_plan() -> void:
+	var g := grow()
+	var icons: Array = preload("res://src/ui/icon_ids.gd").IDS
+	for m in Arts.ORDER:
+		for k in Arts.W[m].order:
+			ok(Arts.icon_of(m, k) in icons, "%s 的 %s 缺圖示 %s" % [m, k, Arts.icon_of(m, k)])
+			var n := Arts.node(m, k)
+			if n.has("grid") and n.kind in ["a", "c"]:      # 每 5 級都要有看得到的變化，說明也要寫
+				for i in range(2, n.top / 5 + 2):
+					ok(Arts.art(m, k).has("t%d" % i), "%s 第 %d 級沒寫多了什麼" % [k, (i - 1) * 5])
+		for j in 3:
+			if not Arts.is_grid(m, j):
+				continue
+			var all := Arts.page(m, -1) + Arts.page(m, j)
+			var full := [0, 0, 0]      # 通用頁、兩條路線
+			for k in all:
+				var n := Arts.node(m, k)
+				full[n.side + 1] += n.top
+				for q in n.pre:
+					ok(Arts.node(m, q).gate <= n.gate and Arts.node(m, q).x == n.x, "%s 的前置 %s 不在同一欄或更晚才開" % [k, q])
+			ok(full == [84, 108, 108], "%s 每一頁點滿要的點數 %s，和文件寫的 84、108、108 不同" % [m, full])
+			ok(2 * (Arts.ESSENCE + 1) > Arts.MAX_LV - 1, "%s 滿級拿得到兩個極意" % m)
+			g.pick(m)
+			for side in 2:
+				var top: String = all.filter(func(k): return Arts.node(m, k).kind == "e" and Arts.node(m, k).side == side)[0]
+				var other: String = all.filter(func(k): return Arts.node(m, k).kind == "e" and Arts.node(m, k).side != side)[0]
+				for lv in [15, 20, 30, 45, 70, 90, 120, 150]:
+					g.data[m] = Growth.fresh(m)
+					g.of().lv = lv
+					g.choose(j)
+					g.plan(side)
+					ok(g.left() >= 0 and g.spent() == g.points() - g.left(), "%s %d 級一鍵配點後剩 %d" % [m, lv, g.left()])
+					ok(g.left() == 0 or not all.any(func(k): return g.why(k) == "" and Arts.node(m, k).side != 1 - side), "%s %d 級一鍵配點剩 %d 點沒點完" % [m, lv, g.left()])
+					ok(not g.slots().slice(0, mini(4, 2 + int(lv >= 20))).has("") and (lv < 30 or g.core() != ""), "%s %d 級一鍵配點後的格子 %s、核心 %s" % [m, lv, g.slots(), g.core()])
+					ok(lv < 30 or Arts.node(m, g.core()).side == side, "%s 一鍵配點帶錯核心 %s" % [m, g.core()])
+					ok((g.level(top) == 1) == (lv >= 120), "%s %d 級一鍵配點：極意 %d 級（這條投了 %d 點）" % [m, lv, g.level(top), g.paid(side)])
+				ok(g.level(other) == 0 and g.why(other) != "", "%s 滿級還能再點另一個極意" % m)
+				# 剩下的點數全部改投另一邊，也不夠
+				g.wipe_page(false)
+				var moved := true
+				while moved:
+					moved = false
+					for k in Arts.page(m, j):
+						if g.why(k) == "" and Arts.node(m, k).side != side:
+							g.learn(k)
+							moved = true
+				ok(g.level(other) == 0 and g.level(top) == 1, "%s 把通用頁的點數改投另一邊，兩個極意都拿到了（%d、%d）" % [m, g.paid(0), g.paid(1)])
+				# 存檔讀回來要一樣，二選一選哪個也要記得
+				for k in all:
+					if Arts.node(m, k).kind == "s":
+						g.choose_alt(k, 1)
+				var h := Growth.new()
+				h.from_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+				ok(h.of(m) == g.of(m), "%s 存檔讀回來不一樣：%s／%s" % [m, h.of(m), g.of(m)])
+			# 二選一：原本那一招要 10 級，選哪個隨時可以換，不用再花點數
+			for k in all.filter(func(q): return Arts.node(m, q).kind == "s"):
+				var n := Arts.node(m, k)
+				g.data[m] = Growth.fresh(m)
+				g.of().lv = 150
+				g.choose(j)
+				for i in 8:      # 把這一欄走通，只有原本那一招停在 9 級
+					for q in Arts.page(m, j):
+						if Arts.node(m, q).x == n.x and Arts.node(m, q).row < n.row:
+							g.learn(q, (9 if q == n.of else (10 if Arts.art(m, q).has("split") else 3)) - g.level(q))
+				ok(g.why(k) == "「%s」要練到 10 級" % Arts.name_of(m, n.of), "%s 的門檻：%s" % [k, g.why(k)])
+				ok(g.extra(n.of) == 0, "%s 還沒開就有變化" % k)
+				g.learn(n.of)
+				g.learn(k)
+				var spent := g.spent()
+				ok(g.level(k) == 1 and g.extra(n.of) == 1, "%s 學了沒有作用（%s）" % [k, g.why(k)])
+				g.choose_alt(k, 1)
+				ok(g.extra(n.of) == 2 and g.spent() == spent, "%s 換另一種還要花點數" % k)
+				g.choose_alt(k, -1)
+				var back := Growth.new()
+				back.from_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+				ok(g.extra(n.of) == 0 and g.level(k) == 1 and back.of(m).pick == g.of().pick, "%s 切不回原本的打法" % k)
+	# 改版前的存檔：每一格都點滿也讀得進來，等級夾到新的上限，條件不合的退掉
+	var old := {"g-sweep": 10, "g-grip": 10, "g-up": 10, "g-guard": 10, "g-step": 10, "m-flow": 10, "m-edge": 10, "m-half": 10, "m-dance": 10, "g-full": 10, "m-claw": 10, "g-halfx": 5, "g-wheel": 10, "g-tide": 10, "m-leap": 10, "g-clawx": 5, "g-eclipse": 10, "m-moon": 10, "zzz": 3}
+	for lv in [15, 40, 90, 150]:
+		var h := Growth.new()
+		h.from_dict(JSON.parse_string(JSON.stringify({"main": "greatsword", "data": {"greatsword": {"lv": lv, "xp": 0, "job": 2, "got": old, "slots": ["m-half", "m-claw", "g-wheel", "m-edge"], "core": "m-dance", "off": ""}}})))
+		ok(h.spent() <= h.points() and h.job() == 2 and h.lv() == lv, "%d 級的舊存檔讀進來花了 %d 點" % [lv, h.spent()])
+		for k in h.of().got:
+			ok(h.level(k) <= h.top(k) and (h.lack(k) == "" or h._given("greatsword", k) == 1) and Arts.node("greatsword", k).gate <= lv, "%d 級的舊存檔留著不合條件的 %s" % [lv, k])
+		ok(h.slots()[0] == "m-half", "%d 級的舊存檔格子 %s" % [lv, h.slots()])
+
+func _rules() -> void:
+	var g := grow()
+	var p = main.player
+	var w = main.world
+	# ---- 熟練度與職業 ----
+	g.free = false
+	g.stage.clear()
+	for m in Arts.ORDER:
+		g.data[m] = Growth.fresh(m)
+		g.pick(m)
+		var first := Growth.first(m)
+		ok(g.level(first) == 1 and g.slots()[0] == first and g.left() == 0, "%s 一開始要會一招、沒有點數" % m)
+		ok(g.why(Arts.page(m, 0)[0]) == "先選這個職業", "%s 沒選職業就能點職業頁" % m)
+		g.choose(1)
+		ok(g.job() == -1, "%s 熟練度 1 就能選職業" % m)
+		var xp := 0
+		while g.lv() < 15:
+			xp += 10
+			g.gain(m, 10)
+		ok(xp >= 1680 and xp < 1700, "%s 到 15 級用了 %d 經驗" % [m, xp])
+		ok(g.left() == 14, "%s 15 級該有 14 點，實際 %d" % [m, g.left()])
+		var cost := 0      # 在最後一個職業花了幾點
+		for j in 3:
+			var gift := Growth.gift(m, j)
+			g.set_off("shield" if Arts.art(m, gift).get("need", "") == "shield" else "")
+			g.choose(j)
+			ok(g.job() == j and Growth.gifts(m, j).all(func(k): return g.level(k) == 1) and g.left() == 14, "%s 選職業 %d 後不對（%d、剩 %d）" % [m, j, g.job(), g.left()])
+			ok(g.title() == Arts.W[m].jobs[j].names[0], "%s 職業名稱不對：%s" % [m, g.title()])
+			if Arts.is_grid(m, j):
+				cost = _rule_paths(m)
+				continue
+			cost = 4
+			ok(g.core() == gift, "%s 選職業 %d 後的核心是 %s" % [m, j, g.core()])
+			var a: String = Arts.page(m, j)[1]
+			ok(g.why(a) != "", "%s 沒學前置就能點 %s" % [m, a])
+			g.learn(Arts.page(m, j)[0])
+			ok(g.why(a) == "", "%s 學了前置還是不能點 %s：%s" % [m, a, g.why(a)])
+			g.learn(a, 3)
+			ok(g.level(a) == 3 and g.left() == 10 and g.slots().has(a), "%s 點三級後不對（%d 級、剩 %d）" % [m, g.level(a), g.left()])
+			ok(g.why(Arts.page(m, j)[4]) == "熟練度 30 開放", "%s 一轉的門檻：%s" % [m, g.why(Arts.page(m, j)[4])])
+		ok(g.spent_on_job() == cost, "%s 換職業會退 %d 點" % [m, g.spent_on_job()])
+		var more: String = Arts.page(m, -1).filter(func(k): return k != first and g.why(k) == "")[0]
+		g.learn(more, 2)
+		g.choose(0)
+		ok(g.left() == 12 and g.level(more) == 2 and g.of().lv == 15, "%s 換職業要只退職業頁、熟練度不變（剩 %d）" % [m, g.left()])
+		# 照順序一直點到沒點：150 級也點不滿
+		g.of().lv = Arts.MAX_LV
+		var moved := true
+		while moved:
+			moved = false
+			for k in Arts.page(m, -1) + Arts.page(m, 0):
+				if g.why(k) == "":
+					g.learn(k)
+					moved = true
+		var full := 0
+		for k in Arts.page(m, -1) + Arts.page(m, 0):
+			full += Arts.node(m, k).top
+		ok(g.left() == 0 and g.spent() == 149, "%s 150 級花了 %d、剩 %d" % [m, g.spent(), g.left()])
+		ok(full == (204 if Arts.is_grid(m, -1) else 190), "%s 通用頁加第一個職業全部點滿要 %d 點，和文件寫的不同" % [m, full])
+		ok(g.core() != "" and not g.slots().has(""), "%s 點完之後格子還有空的" % m)
+		# 存檔再讀回來要一樣
+		var h := Growth.new()
+		h.from_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+		ok(h.of(m) == g.of(m) and h.main == m, "%s 存檔讀回來不一樣：%s／%s" % [m, h.of(m), g.of(m)])
+		g.wipe_page(true)
+		ok(g.spent_on_job() == 0 and g.level(Growth.gift(m, 0)) == 1, "%s 收回職業頁不對" % m)
+		g.wipe_page(false)
+		ok(g.spent() == 0 and g.level(first) == 1, "%s 收回通用頁後還花著 %d 點" % [m, g.spent()])
+	_rule_plan()
+	print("一把武器和一個職業全部點滿要 188 點（新版 300 點），150 級有 149 點")
+	# 前置收掉時，靠它的也要一起退；壞掉的存檔不能讓人卡住
+	var broke := Growth.new()
+	broke.from_dict({"main": "dao", "data": {"dao": {"lv": 3, "xp": 0, "job": 2, "got": {"iai": 10, "nothing": 3}, "slots": ["iai", "zzz", "", ""], "core": "zzz", "off": "gun"}, "musket": {"lv": 9}}})
+	ok(broke.spent("dao") <= broke.points("dao") and broke.off() == "" and not broke.data.has("musket") and not broke.slots().has("zzz"), "壞掉的存檔沒有修好")
+	# ---- 副手 ----
+	g.free = true
+	g.pick("dao")
+	g.set_off("shield")
+	ok(g.misfit("iai") != "" and not g.fits("iai"), "拿盾還能用拔刀招")
+	g.set_off("")
+	g.put(0, "iai")
+	ok(g.slots()[0] == "iai", "收起盾之後放不回拔刀招")
+	g.pick("greatsword")
+	g.set_off("shield")
+	ok(g.off() == "", "雙手劍拿得了盾")
+	g.pick("sword")
+	var need: Array = Arts.W.sword.arts.keys().filter(func(k): return Arts.art("sword", k).get("need", "") == "shield")
+	g.choose(Arts.node("sword", need[0]).job)
+	g.set_off("")
+	ok(g.misfit(need[0]) == "要在副手拿盾", "沒拿盾也能用盾招")
+	# ---- 異常狀態 ----
+	w.sandbox.god = false
+	use("sword", Growth.first("sword"), 1)
+	w.go("dummy")
+	var ctx := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	var e = foe("boar", 2.0)
+	tick(2)
+	p.hurt(e, {"dmg": 5.0, "lift": 6.0, "heavy": true}, p.dir, ctx)
+	var top := 0.0
+	for i in 40:
+		tick()
+		top = maxf(top, e.hover)
+	ok(top > 0.8, "沒有把野豬打上半空（%.2f）" % top)
+	tick(60)
+	ok(e.hover == 0.0, "野豬沒有落地")
+	e = foe("boar", 8.0)
+	var from: Vector2 = e.pos
+	p.hurt(e, {"dmg": 1.0, "root": 3.0}, Vector2.ZERO, ctx)
+	tick(60)
+	ok(e.pos.distance_to(from) < 0.05, "定身的敵人還在動 %.2f" % e.pos.distance_to(from))
+	for q in [["boar", 3.0], ["wolf", 1.0]]:
+		e = foe(q[0], 6.0)
+		p.hurt(e, {"dmg": 5.0, "stun": q[1], "blunt": true, "heavy": true}, Vector2.DOWN, ctx)
+		var n := 0
+		while e.stun_state() and n < 300:
+			tick()
+			n += 1
+		ok(absf(n / 30.0 - q[1]) < 0.2, "%s 該暈 %.1f 秒，實際 %.2f" % [q[0], q[1], n / 30.0])
+	for q in ["burn", "bleed"]:
+		e = foe("boar", 12.0)
+		var hp1: float = e.hp
+		p.hurt(e, {"dmg": 1.0, q: 3.0}, Vector2.DOWN, ctx)
+		tick(120)
+		ok(hp1 - e.hp > 10.0, "%s 三秒只扣了 %.1f" % [q, hp1 - e.hp])
+	e = foe("boar", 6.0)
+	var dealt := []
+	for q in [{}, {"crack": 5.0}, {"mark": 5.0}]:
+		w.ails.clear()
+		if not q.is_empty():
+			p.hurt(e, q.merged({"dmg": 0.0}), Vector2.DOWN, ctx)
+		var hp2: float = e.hp
+		p.hurt(e, {"dmg": 20.0, "skull": 1.0, "back": 1.0}, Vector2.DOWN, ctx)
+		dealt.append(hp2 - e.hp)
+	ok(dealt[1] > dealt[0] and dealt[2] > dealt[0], "破甲或標記沒有讓傷害變高：%s" % [dealt])
+	# 強體：挨打不中斷、傷害減半
+	w.go("dummy")
+	tick(3)
+	e = foe("boar", 5.0)
+	p.buff("hard", 5.0)
+	p.inv = 0.0
+	var hp: float = p.hp
+	ok(p.take_hit({"dmg": 20.0, "dir": Vector2.UP, "src": e, "heavy": false}) == "hit" and p.state != "hurt" and absf(hp - p.hp - 10.0) < 0.1, "強體沒作用（%s，少 %.1f）" % [p.state, hp - p.hp])
+	# 冷卻、魔力、核心量表
+	w.sandbox.core = false
+	for id in Arts.moves("greatsword", -1).slice(0, 1):
+		use("greatsword", id, 1)
+		go()
+		tick(3)
+		p.press(id)
+		tick(8)
+		ok(p.blocked(id) == "冷卻中", "%s 放完沒有冷卻" % id)
+	var c := Growth.gift("greatsword", 0)      # 傭兵還是舊版的頁面，第 5 級核心 85% 就能放
+	use("greatsword", c, 1)
+	go()
+	p.ult = 60.0
+	ok(p.blocked(c) == "核心還沒集滿", "核心 60% 就能放")
+	p.ult = 86.0
+	ok(p.blocked(c) != "", "第 1 級的核心 86% 就能放")
+	use("greatsword", c, 5)
+	p.ult = 86.0
+	ok(p.blocked(c) == "", "第 5 級的核心 86%% 還不能放：%s" % p.blocked(c))
+	w.sandbox.core = true
+	# 倒下會重來
+	w.sandbox.god = false
+	w.go("boar")
+	p.inv = 0.0
+	p.hp = 1.0
+	p.take_hit({"dmg": 50.0, "dir": Vector2.DOWN, "src": w.enemies[0], "heavy": true})
+	ok(p.state == "dead", "沒有倒下")
+	tick(80)
+	ok(p.alive() and p.hp > 50.0, "倒下後沒有重來")
+
+# ---------- 以前出過的毛病 ----------
+func _cases() -> void:
+	main.world.sandbox.god = true
+	_case_grab()
+	_case_tired()
+	_case_rift()
+	_case_saves()
+	_case_swap()
+	_case_words()
+	_case_things()
+	_case_basics()
+	_case_moon()
+	_case_half()
+	_case_traps()
+
+## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
+func _case_grab() -> void:
+	var p = main.player
+	var w = main.world
+	for id in Arts.moves("fist", 1) + ["f-forge"]:
+		if not Arts.art("fist", id).seq.any(func(d): return d.has("hold")):
+			continue
+		for how in ["自己摔死", "別人打死"]:
+			use("fist", id, 10)
+			go()
+			tick(5)
+			var e = foe("wolf", 1.6)
+			w.kills = 0
+			e.hp = 20.0 if how == "自己摔死" else e.max_hp
+			cast(id)
+			var dead := -1
+			var back := false
+			for i in 240:
+				tick()
+				if how == "別人打死" and p.held == e and e.alive():
+					e.apply_hit(9999, {"dir": Vector2.UP, "src": null})
+				if not e.alive() and dead < 0:
+					dead = i
+				back = back or dead >= 0 and e.alive()
+			ok(dead >= 0, "%s（%s）：敵人沒死" % [id, how])
+			ok(not back, "%s（%s）：死掉的敵人又活過來" % [id, how])
+			ok(w.kills == 1, "%s（%s）：一隻算了 %d 次" % [id, how, w.kills])
+			clean(id)
+
+## 沒耐力時放開重擊，不能每一格都射一發
+func _case_tired() -> void:
+	var p = main.player
+	var l: Array = main.world.fxs._l.shot
+	var l2: Array = main.world.fxs._l.wave
+	for q in [["staff", ""], ["dao", "blade"], ["sword", "blade"], ["greatsword", "blade"]]:
+		use(q[0], Growth.first(q[0]), 1)
+		go()
+		tick(5)
+		if q[1] != "":
+			for b in Arts.BUFF:
+				if Arts.BUFF[b].has("blade"):
+					p.buffs[b] = 99.0
+					break
+		var swings: int = p.combo_n
+		var shots := 0
+		for i in 300:
+			p.input.attack = i % 19 < 17      # 比耐力回復得快
+			for o in l + l2:
+				o.old = true
+			tick()
+			shots += (l + l2).filter(func(o): return not o.has("old")).size()
+		p.input.attack = false
+		swings = p.combo_n - swings
+		ok(swings > 5, "%s 重擊只出了 %d 下" % [q[0], swings])
+		ok(shots <= swings, "%s 揮 %d 下卻射了 %d 發" % [q[0], swings, shots])
+		print("重擊 %s：十秒 %d 下、%d 發" % [q[0], swings, shots])
+
+## 次元斬也要吃被動、增益、標記；借勢時放開就是滿蓄
+func _case_rift() -> void:
+	var p = main.player
+	var w = main.world
+	var hit := func(perks: Array, mark: bool, hold: int) -> float:
+		var sum := 0.0
+		seed(11)      # 傷害有 ±8% 的亂數，每一組都用同一串才比得準
+		for i in 6:
+			use("dao", "rift", 10)
+			for k in perks:
+				if k != "flow!":
+					grow().stage[k] = 10
+			grow().touch()
+			go()
+			tick(4)
+			var e = w.enemies[0]
+			if "flow!" in perks:
+				p.buff("flow", 5.0)
+			if mark:
+				w.ails.afflict(e, {"mark": 9.0}, Vector2.ZERO, p)
+			var h: float = e.hp
+			var low := h
+			main.input.ult = true
+			tick(hold)
+			main.input.ult = false
+			for k in 100:
+				tick()
+				low = minf(low, e.hp)
+			sum += h - low
+		return sum / 6.0
+	var bare: float = hit.call([], false, 40)
+	var trained: float = hit.call(["stance", "d-mist", "calm"], false, 40)
+	var marked: float = hit.call([], true, 40)      # 不帶會心的被動，數字才不會跳
+	var quick: float = hit.call([], false, 12)
+	var flow: float = hit.call(["flow!"], false, 12)
+	print("次元斬：沒被動 %d、被動點滿 %d、只加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
+	ok(trained > bare * 1.35, "次元斬沒吃到被動")
+	ok(marked > bare * 1.1, "次元斬沒吃到標記")
+	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
+	randomize()
+
+## 舊存檔與壞掉的存檔：能救的都要留下來
+func _case_saves() -> void:
+	var load_ := func(d: Dictionary) -> PlayerProfile:
+		var pf := PlayerProfile.hero()
+		pf.from_dict(JSON.parse_string(JSON.stringify(d)))
+		return pf
+	var a: PlayerProfile = load_.call({"level": 7, "bag": {"musket": 1, "crossbow": 1}, "coin": 0, "slots": ["musket", "crossbow"]})
+	ok(a.weapon() == "dao" and a.growth.lv("dao") == 7, "兩把武器都沒了的舊存檔：%s 熟練度 %d，角色 %d 級" % [a.weapon(), a.growth.lv(a.weapon()), a.level])
+	for q in [["dao", ""], ["sword", "shield"]]:
+		a = load_.call({"level": 9, "bag": {"dao": 1, "sword": 1, "bow": 1, "shield": 1}, "coin": 0, "slots": [q[0], "bow"], "active": 0, "shield_on": true})
+		ok(a.off() == q[1] and a.growth.slots()[0] == Growth.first(q[0]) and a.growth.fits(a.growth.slots()[0]), "拿著盾的舊存檔 %s：副手「%s」、格子 %s" % [q[0], a.off(), a.growth.slots()])
+	# 一個欄位壞掉，其他的都要在
+	var good := {"lv": 40, "xp": 5, "job": 1, "got": {"iai": 3, "d-pace": 2}, "slots": ["iai", "", "", ""], "core": "triple", "off": ""}
+	for k in good:
+		for bad in [null, "壞掉", [1], {"a": 1}]:
+			if typeof(bad) == typeof(good[k]) and k != "slots" and k != "got":
+				continue
+			var d := good.duplicate(true)
+			d[k] = bad
+			a = load_.call({"level": 12, "coin": 77, "bag": {"dao": 1, "sword": 1}, "growth": {"main": "sword", "data": {"dao": d, "sword": {"lv": 22, "xp": 0, "job": -1, "got": {}, "slots": [], "core": "", "off": "shield"}}}})
+			var g := a.growth
+			ok(g.lv("sword") == 22 and g.main == "sword" and a.level == 12 and a.coin == 77, "刀的 %s 是 %s 時，其他資料也不見了（單手劍 %d、角色 %d）" % [k, bad, g.lv("sword"), a.level])
+			ok(k == "lv" or g.lv("dao") == 40, "刀的 %s 是 %s 時，熟練度變成 %d" % [k, bad, g.lv("dao")])
+	for k in ["level", "xp", "attr_pts", "attrs", "coin", "name", "bag"]:
+		for bad in [null, [1], {"dao": null}]:
+			var d := {"name": "測試", "level": 12, "xp": 3, "attr_pts": 4, "attrs": {"str": 5}, "coin": 77, "bag": {"dao": 1, "arrow": 9}, "growth": {"main": "dao", "data": {"dao": good.duplicate(true)}}}
+			d[k] = bad
+			a = load_.call(d)
+			ok(a.growth.lv("dao") == 40 and (k == "level" or a.level == 12) and (k == "attrs" or a.attrs.str == 5) and a.owns(a.weapon()), "存檔的 %s 是 %s 時，其他資料也不見了（刀 %d、角色 %d）" % [k, bad, a.growth.lv("dao"), a.level])
+
+	# 寫檔：先寫在旁邊再換過去，換完旁邊那份不能留著，也要能蓋掉前一次的
+	var path: String = Game._path
+	Game._path = "user://case.json"
+	for c in [5, 6]:
+		Game.profiles[0].coin = c
+		Game.save_all()
+		var x = JSON.parse_string(FileAccess.get_file_as_string(Game._path))
+		ok(x is Dictionary and x.version == Game.VERSION and x.profile.coin == c and not FileAccess.file_exists(Game._path + ".new"), "存檔沒有寫好")
+	# 0.10 以前的按鍵不一樣，自訂位置會壓到新按鍵：讀舊存檔時重新用預設排法。新存檔的要留著，壞掉的跳過
+	var put := func(profile: Dictionary, layout: Dictionary) -> void:
+		var f := FileAccess.open(Game._path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"version": "x", "profile": profile, "settings": {"layout": layout}}))
+		f.close()
+		Game.load_all()
+	var mine := {"attack": [0.5, 0.5, 1.2]}
+	put.call({"level": 7, "bag": {"dao": 1, "bow": 1}, "coin": 0, "slots": ["dao", "bow"]}, mine)
+	ok(Game.settings.layout.is_empty(), "舊存檔的按鍵位置還留著：%s" % Game.settings.layout)
+	put.call(PlayerProfile.hero().to_dict(), {"attack": [0.5, 0.5, 1.2], "block": null, "roll": [1], "jump": ["a", {}, null], "stick": "x"})
+	var t: TouchControls = main.touch
+	t.layout(Vector2(1000, 500), 12)
+	ok(t._btn.attack.c.is_equal_approx(Vector2(500, 250)) and t._btn.jump.c.x > 500.0 and t._scale_of("jump") == 1.0, "按鍵位置：攻擊 %s、跳躍 %s" % [t._btn.attack.c, t._btn.get("jump")])
+	Game.settings.layout = {}
+	t.layout(main._area, main._fs)
+	DirAccess.remove_absolute(Game._path)
+	Game._path = path
+
+## 換副手再換回來，格子裡的招要原封不動；帶不了的時候按下去要說原因
+func _case_swap() -> void:
+	var p = main.player
+	use("dao", "iai", 10)
+	var g := grow()
+	g.set_off("")
+	for i in 4:
+		g.put(i, ["iai", "noto", "lift", "after"][i])
+	g.set_core("flash")
+	var was: Array = g.slots().duplicate()
+	g.set_off("shield")
+	go()
+	tick(4)
+	p.press_slot(0)
+	tick(3)
+	ok(p.art == "", "拿著盾還能拔刀")
+	ok(p.blocked("iai") != "" and p.blocked("lift") == "", "拿著盾：拔刀「%s」、挑斬「%s」" % [p.blocked("iai"), p.blocked("lift")])
+	main.input.ult = true
+	tick(3)
+	main.input.ult = false
+	ok(p.art == "" and p.state != "iai", "拿著盾還能放一閃")
+	g.set_off("")
+	ok(g.slots() == was and g.core() == "flash", "換副手再換回來，格子變成 %s、核心 %s" % [g.slots(), g.core()])
+
+## 雙手劍，全部被動與動作歸零，只打開 on 裡的 {id: 等級}
+func only(id: String, lv: int, on: Dictionary, alt: int = -1) -> void:
+	use("greatsword", id, lv, alt)
+	for k in on:
+		grow().stage[k] = on[k]
+	grow().touch()
+	go()
+	tick(4)
+	main.player.mp = 100.0
+	main.player.st = main.player.profile.max_st()
+
+## 通用頁的四種動作：學了才有，沒學照舊
+func _case_basics() -> void:
+	var p = main.player
+	var i: PlayerInput = p.input
+	for have in [0, 1]:
+		var word: String = ["沒學", "學了"][have]
+		# 衝刺斬：跑起來按攻擊
+		only("g-sweep", 1, {"g-rush": have})
+		tick(60)      # 上一輪的動作要先收完
+		for e in main.world.enemies:
+			e.pos = p.pos + Vector2(0, 30)
+		i.cam_yaw = 0.0
+		i.move = Vector2(0, 1)
+		tick(20)
+		i.attack = true
+		tick(2)
+		i.attack = false      # 放開才算輕擊，按住是蓄力
+		tick(2)
+		i.move = Vector2.ZERO
+		ok(p.state == "atk" and (p.atk.get("name", "") == "衝刺斬") == (have == 1), "%s衝刺斬，跑步中攻擊是「%s」（%s）" % [word, p.atk.get("name", ""), p.state])
+		tick(60)
+		i.attack = true
+		tick(2)
+		i.attack = false
+		tick(2)
+		ok(p.state == "atk" and p.atk.get("name", "") != "衝刺斬", "站著攻擊也變成衝刺斬")
+		# 連翻：第二次只耗一半，第三次不行
+		only("g-sweep", 1, {"g-chain": have})
+		var times := []
+		var st0: float = p.st
+		for k in 40:
+			i.roll = 0.28
+			var t0: float = p.t
+			var was: String = p.state
+			tick()
+			if p.state == "roll" and (was != "roll" or p.t < t0):
+				times.append(k)
+		i.roll = 0.0
+		ok(times.size() >= 2 and (times[1] - times[0] < 13) == (have == 1), "%s連翻，第二次翻滾隔了 %s 格" % [word, times])
+		ok(have == 0 or times.size() < 3 or times[2] - times[1] > 13, "連翻可以一直翻下去：%s" % [times])
+		ok(p.st < st0, "翻滾不耗耐力")
+		# 受身與起身斬：被打倒的時候
+		for q in [["g-tech", "roll"], ["g-rising", "atk"]]:
+			only("g-sweep", 1, {q[0]: have})
+			p.inv = 0.0
+			p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "down": true})
+			ok(p.state == "down", "沒有被打倒（%s）" % p.state)
+			tick(2 if q[1] == "roll" else 10)
+			for k in 3:
+				if q[1] == "roll":
+					i.roll = 0.28
+				else:
+					i.attack = true
+				tick()
+			i.attack = false
+			i.roll = 0.0
+			tick(2)
+			ok((p.state == q[1]) == (have == 1), "%s %s，倒地時按下去變成 %s" % [word, q[0], p.state])
+	# 體幹：爬起來比較快
+	var up := func(k: int) -> int:
+		only("g-sweep", 1, {"g-trunk": k})
+		p.inv = 0.0
+		p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": main.world.enemies[0], "down": true})
+		var n := 0
+		while p.state == "down" and n < 200:
+			tick()
+			n += 1
+		return n
+	var a: int = up.call(0)
+	var b: int = up.call(5)
+	ok(b < a * 0.8, "體幹：爬起來要 %d 格，學滿 %d 格" % [a, b])
+
+## 魔劍士容易漏掉的交界：倍率不重複乘、增益不留到下一把武器、推不進村莊、快結束時按鍵也照樣放
+func _case_traps() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	var i: PlayerInput = p.input
+	var swing := func():
+		i.attack = true
+		tick(2)
+		i.attack = false
+	# 近戰打倒敵人只回 8 點，核心只回 30 點，不能再乘上恢復速度
+	only("m-half", 1, {"g-full": 5, "m-flow": 5})
+	tick(60)
+	var e = foe("boar", 1.6)
+	e.hp = 1.0
+	p.mp = 50.0
+	swing.call()
+	var most := 0.0
+	for k in 20:
+		var m0: float = p.mp
+		tick()
+		most = maxf(most, p.mp - m0)
+	ok(not e.alive() and most > 7.9 and most < 9.0, "近戰打倒敵人那一格多了 %.1f 點魔力，該是 8 點加一點點自然恢復" % most)
+	only("m-dance", 1, {"g-tide": 5})
+	tick(60)
+	p.mp = 50.0
+	p.ult = 100.0
+	i.ult = true
+	tick(2)
+	i.ult = false
+	tick()
+	ok(p.art == "m-dance" and absf(p.mp - 64.0) < 1.0, "潮汐滿級放核心：50 點變成 %.1f，該是 64" % p.mp)
+	# 跑很久之後停下來，馬上就是普通攻擊
+	only("g-sweep", 1, {"g-rush": 1})
+	tick(60)
+	foe("boar", 30.0)
+	for k in 150:
+		i.move = Vector2(0, 1 if k / 20 % 2 == 0 else -1)      # 來回跑，才不會撞到岩壁爬上去
+		w.enemies[0].pos = p.pos + Vector2(0, 12.0)      # 附近有對手才不會收刀
+		tick()
+	i.move = Vector2.ZERO
+	tick(12)
+	swing.call()
+	tick(2)
+	ok(p.state == "atk" and p.atk.get("name", "") != "衝刺斬", "跑五秒、站定 0.4 秒再攻擊，還是「%s」（%s）" % [p.atk.get("name", ""), p.state])
+	# 附刃的強化不會留給別的刃
+	ArtEvents.run(p, "buff", {"k": "edge", "T": 8.0, "each": true, "big": true})
+	ArtEvents.run(p, "buff", {"k": "gust", "T": 8.0})
+	ok(not p.edge.get("each", false) and not p.edge.get("big", false) and p._blade() == "wind", "換成風刃之後還留著附刃的強化：%s、%s" % [p.edge, p._blade()])
+	# 附刃放出去的也是劍氣，也是月屬性
+	var edge := func(on: Dictionary) -> Dictionary:
+		only("m-edge", 1, on)
+		tick(60)
+		f.clear()
+		foe("boar", 12.0)
+		cast("m-edge")
+		tick(24)
+		for k in 3:
+			swing.call()
+			for j in 24:
+				tick()
+				if not f._l.wave.is_empty():
+					return f._l.wave[0].c
+		return {"pw": 0.0, "crit": 0.0}
+	var c0: Dictionary = edge.call({})
+	var c1: Dictionary = edge.call({"m-flow": 5, "g-full": 5, "m-keen": 5})
+	ok(absf(c1.pw / maxf(0.01, c0.pw) - 1.35) < 0.02 and c1.crit > 12.0, "附刃的劍氣：學滿被動之後倍率 %.2f → %.2f、會心 %.1f" % [c0.pw, c1.pw, c1.crit])
+	# 合爪第 15 級也有變化
+	var claws := []
+	for lv in [10, 15]:
+		only("m-claw", lv, {}, 1)
+		f.clear()
+		cast("m-claw")
+		var n := 0
+		var was := 0
+		for k in 45:
+			tick()
+			n += maxi(0, f._l.wave.size() - was)
+			was = f._l.wave.size()
+		claws.append(n)
+	ok(claws[1] > claws[0], "合爪第 10、15 級各放出 %s 道" % [claws])
+	# 推不進村莊
+	only("m-half", 1, {})
+	f.clear()
+	e = foe("boar", 3.0)
+	e.pos = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 3.0)
+	e.y = Forest.height(e.pos.x, e.pos.y)
+	p.ctx = {"pw": 0.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
+	f.wave(p, p.ctx, Vector3(e.pos.x, e.y + 0.9, e.pos.y + 1.5), Vector2(0, -1), {"dmg": 1.0, "size": 3.0, "v": 6.0, "life": 2.0, "wheel": true, "shove": 8.0, "gap": 0.3, "el": "moon"})
+	for k in 60:
+		f.step(1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius), "月輪把野豬推進村莊：%s（村界 %.1f）" % [e.pos, Village.wall_z(e.pos.x)])
+	# 站在門口裡面的野豬走得出來，也不會被打退進去
+	e.home = Vector2(Village.gate_x(), Village.wall_z(Village.gate_x()) + 12.0)
+	e.pos.y = Village.wall_z(e.pos.x) + 0.2
+	for k in 30:
+		e.go(Vector2(0, 1), 3.0, 1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius + 0.5), "野豬卡在村莊門口走不出來：%s" % e.pos)
+	e.push = Vector2(0, -30.0)
+	for k in 30:
+		e.step(1.0 / 30.0)
+	ok(not Village.inside(e.pos, e.radius), "野豬被打退進村莊：%s" % e.pos)
+	# 變慢的敵人一樣推得動
+	var push := func(slow: bool) -> float:
+		only("g-wheel", 10, {}, 0)
+		f.clear()
+		var q = foe("boar", 3.0)
+		q.max_hp = 9999.0
+		q.hp = 9999.0
+		var at: Vector2 = q.pos
+		cast("g-wheel")
+		for k in 80:
+			if slow:
+				w.ails.afflict(q, {"slow": 2.0}, Vector2.ZERO)
+			tick()
+		return q.pos.distance_to(at)
+	var d0: float = push.call(false)
+	var d1: float = push.call(true)
+	ok(d0 > 2.0 and d1 > d0 * 0.7, "巨輪推普通的 %.1f 公尺、變慢的 %.1f 公尺" % [d0, d1])
+	# 長鋒對月影、月環、借月放出去的月牙都有效；駐月停得更遠
+	var fly := func(id: String, lv: int, on: Dictionary, alt: int, n: int, which: Callable) -> Dictionary:
+		only(id, lv, on, alt)
+		f.clear()
+		foe("boar", 4.0).max_hp = 9999.0
+		w.enemies[0].hp = 9999.0
+		cast(id)
+		for k in n:
+			tick()
+			if id == "m-borrow" and k == 8:
+				p.inv = 0.0
+				p.take_hit({"dmg": 1.0, "dir": Vector2.DOWN, "src": w.enemies[0]})
+			for o in f._l.wave:
+				if which.call(o.h):
+					return o.h
+		return {"size": 0.0, "life": 0.0}
+	for q in [["流月月影", "m-slip", 15, -1, 40, func(h): return h.dmg == 26], ["月環", "m-ring", 15, -1, 260, func(_h): return true], ["借月", "m-borrow", 10, -1, 40, func(_h): return true]]:
+		var a: Dictionary = fly.call(q[1], q[2], {}, q[3], q[4], q[5])
+		var b: Dictionary = fly.call(q[1], q[2], {"m-long": 5}, q[3], q[4], q[5])
+		ok(a.size > 0.0 and b.size > a.size * 1.1 and b.life > a.life * 1.3, "長鋒對%s：大小 %.2f → %.2f、時間 %.2f → %.2f" % [q[0], a.size, b.size, a.life, b.life])
+	var s0: Dictionary = fly.call("g-wheel", 10, {}, 1, 40, func(h): return h.has("stay"))
+	var s1: Dictionary = fly.call("g-wheel", 10, {"m-long": 5}, 1, 40, func(h): return h.has("stay"))
+	ok(s1.stay[0] > s0.stay[0] * 1.3 and s1.stay[1] == s0.stay[1], "長鋒對駐月：%s → %s" % [s0.stay, s1.stay])
+	# 極意的影子不再多回一次魔力
+	only("m-half", 1, {"m-flow": 5, "m-apex": 1})
+	f.clear()
+	foe("boar", 3.0)
+	p.mp = 50.0
+	f.wave(p, {"pw": 1.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}, p.ground() + Vector3(0, 0.95, 0), p.dir, {"dmg": 1.0, "size": 2.4, "v": 16.0, "life": 0.7, "el": "moon"})
+	for k in 40:
+		f.step(1.0 / 30.0)
+	ok(is_equal_approx(p.mp, 51.0), "聚魔滿級加極意：打中一個回了 %.1f 點" % (p.mp - 50.0))
+	# 沒耐力時連翻不會倒賺；受身不會讓無敵變短
+	only("g-sweep", 1, {"g-chain": 1})
+	tick(60)
+	p.st = 24.0
+	var again := false
+	for k in 16:
+		i.roll = 0.28
+		var st0: float = p.st
+		tick()
+		ok(p.st <= st0 + 0.01, "連翻的時候耐力從 %.1f 變成 %.1f" % [st0, p.st])
+		again = again or p._rolls == 2
+	i.roll = 0.0
+	ok(again and p.st < 0.1, "剩 2 點耐力也要翻得出第二次，翻完該是 0，實際 %.1f" % p.st)
+	only("g-sweep", 1, {"g-tech": 1})
+	tick(60)
+	p.inv = 0.0
+	p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "down": true})
+	tick(2)
+	i.roll = 0.28
+	tick(2)
+	i.roll = 0.0
+	ok(p.state == "roll" and p.inv > 1.0, "受身之後無敵只剩 %.2f 秒，不受身有 1.3 秒" % p.inv)
+	# 借月第 15 級：快結束時按攻擊或翻滾，月光照樣放
+	for key in ["attack", "roll"]:
+		only("m-borrow", 15, {})
+		tick(60)
+		e = foe("boar", 3.0)
+		cast("m-borrow")
+		tick(2)
+		var n := 0
+		while p.art == "m-borrow" and p._i == 0 and n < 80:
+			tick()
+			n += 1
+			if p.t > 1.5 and p._i == 0:
+				i.set(key, true if key == "attack" else 0.28)
+		i.set(key, false if key == "attack" else 0.0)
+		ok(p.art == "m-borrow" and p._i == 2, "借月快結束時按%s，變成 %s 的第 %d 個動作" % [key, p.art, p._i])
+	# 舊的等級設定超過新的上限
+	only("g-sweep", 1, {"g-grip": 10})
+	ok(grow().level("g-grip") == grow().top("g-grip"), "g-grip 變成 %d／%d 級" % [grow().level("g-grip"), grow().top("g-grip")])
+	f.clear()
+	p.moons.clear()
+
+## 弦月：原地蓄力、往前掃開一大片，不會有東西飛出去。範圍、先後、等級變化、二選一、被動都要跟說明一樣
+func _case_half() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 敵人擺在 [正面往右幾度, 幾公尺]，放一次，回傳每隻第幾格第一次被打、總共被打幾次、少多少血
+	var run := func(lv: int, on: Dictionary, alt: int, at: Array) -> Array:
+		only("m-half", lv, on, alt)
+		f.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		var from: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy("boar", from + face.rotated(deg_to_rad(q[0])) * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			l.append({"e": e, "at": e.pos, "last": e.hp, "first": -1, "n": 0, "sum": 0.0, "each": []})
+		cast("m-half")
+		var held := false
+		for k in 100:
+			for o in l:
+				o.e.push = Vector2.ZERO      # 釘在原地，只看範圍
+				o.e.pos = o.at
+				o.e.yaw = atan2(-face.x, -face.y)
+			p.dir = face      # 只看範圍，不讓他轉去瞄準最近的那一隻
+			p.ctx["crit"] = 0.0      # 不看運氣
+			tick()
+			ok(f._l.wave.is_empty(), "弦月第 %d 級放出會飛的劍氣" % lv)
+			for o in l:
+				if o.e.hp < o.last:
+					o.n += 1
+					o.each.append(o.last - o.e.hp)
+					o.sum += o.last - o.e.hp
+					o.first = k if o.first < 0 else o.first
+					o.last = o.e.hp
+			held = held or w._hold > 0.0
+			ok(w._hold <= 0.0 or f.reaps.l.all(func(o): return o.u <= 0.0 or o.u >= 1.0), "弦月第 %d 級刀還在掃，畫面就頓住了" % lv)
+			ok(not held or l.any(func(o): return o.n > 0), "弦月第 %d 級還沒打到人畫面就先頓住" % lv)
+		if not at.any(func(q): return q[1] < 1.5):      # 貼身的敵人釘在原地會把人擠開，那不算招式自己在動
+			ok(p.pos.distance_to(from) < 0.1, "弦月（第 %d 級、敵人在 %s）是原地的招式，卻移動了 %.2f 公尺" % [lv, at, p.pos.distance_to(from)])
+		return l
+	var cut := func(l: Array) -> Array: return l.map(func(o): return o.n)
+	# 前方一百八十度整片都打得到，貼身的也打得到；背後遠的、太遠的打不到；從左邊開始一個接一個
+	var l1: Array = run.call(1, {}, -1, [[80, 5.0], [40, 5.5], [0, 5.5], [-40, 5.5], [-80, 5.0], [0, 1.4], [180, 4.6], [0, 8.6]])
+	ok(cut.call(l1) == [2, 2, 2, 2, 2, 2, 0, 0], "弦月第 1 級該斬一下、光刃再炸一下，實際各打中 %s" % [cut.call(l1)])
+	ok(l1[4].first < l1[2].first and l1[2].first < l1[0].first, "弦月沒有從左掃到右：%s" % [l1.map(func(o): return o.first)])
+	ok(l1.slice(0, 5).all(func(o): return o.each[0] > o.each[1] * 1.5), "弦月該是斬的那一下比光刃痛：%s" % [l1.map(func(o): return o.each)])
+	# 只斬眼前，貼在背後的打不到；整刀要在六格（0.2 秒）以內從頭掃到尾，中途不能頓
+	ok(l1[0].first - l1[4].first <= 6, "弦月從左掃到右花了 %d 格，太慢" % (l1[0].first - l1[4].first))
+	var rear: Array = run.call(1, {}, -1, [[180, 1.6], [150, 1.6], [-150, 1.6], [0, 5.5]])
+	ok(cut.call(rear) == [0, 0, 0, 2], "弦月不該打到背後：%s" % [cut.call(rear)])
+	ok(cut.call(run.call(5, {}, -1, [[0, 8.2], [180, 5.2]])) == [2, 0] and cut.call(run.call(1, {}, -1, [[0, 8.2]])) == [0], "弦月第 5 級的範圍沒有變大")
+	var l3: Array = run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])
+	ok(cut.call(l3) == [4, 4, 0] and l3[1].first < l3[0].first, "弦月第 10 級該反方向再斬一次、再炸一次：%s" % [cut.call(l3)])
+	var l4: Array = run.call(15, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])
+	ok(cut.call(l4) == [4, 4, 0] and l4[0].each[3] > l3[0].each[3] * 2.0, "弦月第 15 級最後一排光刃該更痛：%s／%s" % [l4[0].each, l3[0].each])
+	# 光刃站著的時候走進去會被打到，已經在散了就不會；別人放的弦月不能讓自己的畫面晃
+	for q in [[0.30, true], [0.62, false]]:
+		only("m-half", 1, {})
+		f.clear()
+		var e = foe("boar", 5.0)
+		var h0: float = e.hp
+		cast("m-half")
+		var after := 99.0      # 斬完幾秒了
+		for i in 90:
+			var o = null if f.reaps.l.is_empty() else f.reaps.l[0]
+			if o != null and o.u >= 1.0:
+				after = o.t - o.h.T - o.h.wall.T
+			elif o == null and after < 99.0:
+				break
+			e.pos = p.pos + p.dir * (5.0 if after < 99.0 and after >= q[0] + 0.1 else 20.0)
+			e.y = Forest.height(e.pos.x, e.pos.y)
+			tick()
+		ok((e.hp < h0) == q[1], "弦月的光刃炸起 %.2f 秒後才走進去，該%s被打到" % [q[0] + 0.1, "" if q[1] else "不"])
+	only("m-half", 1, {})
+	cast("m-half")
+	p.remote = true
+	f.clear()
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.1, "wall": {"T": 0.0, "run": 0.1, "stay": 0.1, "tall": 3.0, "dmg": 1.0}})
+	p.world.shake = 0.0
+	p.world._hold = 0.0
+	var near = foe("boar", 3.0)      # 就站在範圍裡：傷害、頓格、魔力都由出招的人那邊算，這邊只有畫面
+	p.mp = 50.0
+	for i in 12:
+		f.reaps.step(1.0 / 30.0)
+	ok(p.world.shake == 0.0, "別人放弦月，自己的畫面晃了 %.2f" % p.world.shake)
+	ok(p.world._hold <= 0.0 and p.mp == 50.0 and near.hp == near.max_hp, "別人放弦月，自己這邊頓了 %.2f 秒、魔力 %.0f、敵人少了 %.0f" % [p.world._hold, p.mp, near.max_hp - near.hp])
+	# 隊友揮到一半離線：光要自己散掉，不能永遠停在畫面上
+	f.clear()
+	p.state = "atk"
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.13})
+	p.t = f.reaps.l[0].a0 + 0.05      # 剛好揮到一半，之後沒有人再推進他的動作
+	f.reaps.step(1.0 / 30.0)
+	w.players.erase(p)
+	for i in 40:
+		f.reaps.step(1.0 / 30.0)
+	ok(f.reaps.l.is_empty(), "隊友揮到一半離線，弦月的光一直留在畫面上")
+	w.players.append(p)
+	p.remote = false
+	p.set_state("idle")
+	f.clear()
+	# 回標題時最後一格的光要擦掉
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.1})
+	f.step(0.1)
+	ok(f.sm._am.get_surface_count() == 1, "弦月的光沒有畫出來")
+	f.clear()
+	ok(f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，弦月的光還留在畫面上")
+	# 還沒練到 10 級時二選一不算數，照原本的打法
+	for lv in [1, 5]:
+		for alt in 2:
+			ok(cut.call(run.call(lv, {}, alt, [[0, 4.0], [180, 3.0]])) == [2, 0], "弦月第 %d 級選了第 %d 種變化，該照原本的打法" % [lv, alt + 1])
+	# 代價：從蓄力到斬完都不能走、不能翻滾逃掉；斬完才接得了下一個動作
+	for lv in [1, 10]:
+		foe("boar", 30.0)
+		tick(60)      # 等上一段測試的招放完
+		only("m-half", lv, {})
+		f.clear()
+		foe("boar", 4.0)
+		p.input.move = Vector2.ZERO
+		cast("m-half")
+		tick(2)
+		var stood: Vector2 = p.pos
+		var locked := 0
+		var slid := 0.0
+		for k in 90:
+			p.input.move = Vector2(1, 0)
+			p.input.roll = 0.28
+			tick()
+			if p.art != "m-half":
+				break
+			locked += 1
+			slid = maxf(slid, p.pos.distance_to(stood))
+		p.input.move = Vector2.ZERO
+		p.input.roll = 0.0
+		tick(30)
+		ok(slid < 0.1, "弦月第 %d 級出招時還能走，滑了 %.2f 公尺" % [lv, slid])
+		ok(locked >= (34 if lv == 1 else 54), "弦月第 %d 級只鎖住 %d 格就能翻滾逃掉" % [lv, locked])
+		print("弦月第 %d 級：鎖住 %.2f 秒，滑動 %.2f 公尺" % [lv, locked / 30.0, slid])
+	# 斬擊的氣流與爆焰真的有畫出東西
+	only("m-half", 1, {})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-half")
+	var most := 0
+	for k in 60:
+		tick()
+		most = maxi(most, mini(f.sm.V.size(), f.bm.V.size()))
+	ok(most > 40, "弦月：斬擊或爆焰沒有畫出來")
+	# 雙交打得到天上的（在 _case_moon）；滿月前後左右都打得到，而且只斬一次
+	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "雙交該斬兩刀，第二刀帶光刃")
+	var lb: Array = run.call(10, {}, 1, [[90, 4.0], [0, 4.0], [-90, 4.0], [180, 4.0]])
+	ok(cut.call(lb) == [2, 2, 2, 2], "滿月該前後左右各斬一下、炸一下：%s" % [cut.call(lb)])
+	# 長鋒範圍變大、穿月愈砍愈痛、極意多一道四成的影子、聚魔打中一個回 1 點
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 7.9]])) == [2] and cut.call(run.call(1, {}, -1, [[0, 7.9]]))[0] < 2, "長鋒沒有把弦月的範圍變大")
+	var row := [[-60, 4.0], [-20, 4.0], [20, 4.0], [60, 4.0]]
+	var lt: Array = run.call(1, {"m-thru": 4}, -1, row).map(func(o): return o.each[0])
+	ok(lt[2] > lt[0] and lt[3] > lt[1], "穿月：每砍過一個要更痛，由左到右是 %s" % [lt])      # 傷害有 ±8% 的亂數，隔一個比才準
+	# 一格就掃完四隻，而且名單的順序和刀的方向相反：還是要照刀經過的先後算
+	only("m-half", 1, {"m-thru": 4})
+	f.clear()
+	foe("boar", 30.0).root().queue_free()
+	w.enemies.clear()
+	var four := []
+	for a in [60, 20, -20, -60]:
+		var d4: Vector2 = p.dir.rotated(deg_to_rad(a))
+		var e4 = w.add_enemy(w.make_enemy("boar", p.pos + d4 * 4.0, 0))
+		e4.yaw = atan2(-d4.x, -d4.y)      # 都面向玩家，打中的部位才一樣
+		e4.max_hp = 99999.0
+		e4.hp = 99999.0
+		four.append(e4)
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-half", "soak": 0.0, "crit": 0.0, "hid": false}
+	ArtEvents.run(p, "reap", {"dmg": 1000.0, "r": 6.0, "w": 1.66, "T": 0.01, "turn": -1.0, "el": "moon"})
+	f.step(1.0 / 30.0)
+	lt = four.map(func(o): return 99999.0 - o.hp)
+	ok(lt[3] > 0.0 and lt[1] > lt[3] and lt[0] > lt[2], "穿月：同一格掃到四隻時先後算反了，由左到右是 %s" % [[lt[3], lt[2], lt[1], lt[0]]])
+	ok(cut.call(run.call(1, {"m-apex": 1}, -1, [[0, 4.0]])) == [3], "月牙極意：弦月該多一道影子")
+	only("m-half", 1, {"m-apex": 1})      # 重擊會讓對方露出破綻、第二下更痛，所以用輕的比倍率
+	var es = foe("boar", 3.0)
+	es.max_hp = 99999.0
+	es.hp = 99999.0
+	f.clear()
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-half", "soak": 0.0, "crit": 0.0, "hid": false}
+	ArtEvents.run(p, "reap", {"dmg": 1000.0, "r": 5.0, "w": 1.6, "T": 0.13, "el": "moon"})
+	var each := []
+	for k in 40:
+		var hp0: float = es.hp
+		f.step(1.0 / 30.0)
+		if es.hp < hp0:
+			each.append(hp0 - es.hp)
+	ok(each.size() == 2 and absf(each[1] / each[0] - 0.4) < 0.08, "月牙極意：影子該是四成傷害，實際 %s" % [each])
+	for q in [[{}, 0.0], [{"m-flow": 5}, 1.0], [{"m-flow": 5, "m-apex": 1}, 1.0]]:
+		only("m-half", 1, q[0])
+		f.clear()
+		foe("boar", 3.0).hp = 9999.0
+		p.mp = 50.0
+		ArtEvents.run(p, "reap", {"dmg": 1.0, "r": 5.0, "w": 1.6, "T": 0.13, "el": "moon"})
+		for k in 40:
+			f.step(1.0 / 30.0)
+		ok(is_equal_approx(p.mp, 50.0 + q[1]), "弦月打中一個（%s）回了 %.1f 點魔力，該是 %.0f 點" % [q[0], p.mp - 50.0, q[1]])
+
+## 新版魔劍士：每個被動、極意、二選一說的都要真的發生
+func _case_moon() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 只放一道劍氣，敵人排成一直線，回傳每一隻吃了多少
+	var line := func(on: Dictionary, h: Dictionary, far: Array, kind: String = "boar") -> Array:
+		only("m-half", 1, on)
+		f.clear()
+		for e in w.enemies:
+			e.root().queue_free()
+		w.enemies.clear()
+		w.ails.clear()
+		w.auto = false
+		p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-half", "soak": 0.0, "crit": 0.0, "hid": false}
+		var l := []
+		for d in far:
+			l.append(w.add_enemy(w.make_enemy(kind, p.pos + p.dir * d, 0)))
+		var hp := l.map(func(e): return e.hp)
+		seed(5)
+		ArtEvents.run(p, "wave", h)
+		for i in 60:
+			f.step(1.0 / 30.0)
+		var out := []
+		for k in l.size():
+			out.append(hp[k] - l[k].hp)
+		return out
+	var plain := {"dmg": 20.0, "size": 2.4, "v": 16.0, "life": 0.7, "roll": 0.0, "el": "moon"}
+	var base: Array = line.call({}, plain, [3.0, 5.0, 7.0, 9.0])
+	ok(base.min() > 0.0 and base.max() - base.min() <= 3.0, "劍氣沒有貫穿一整排：%s" % [base])
+	var thru: Array = line.call({"m-thru": 4}, plain, [3.0, 5.0, 7.0, 9.0])
+	ok(thru[1] > thru[0] and thru[2] > thru[1] and thru[3] > thru[2], "穿月：每貫穿一個要更痛，實際 %s" % [thru])
+	var far1: Array = line.call({}, plain, [14.5])
+	var far2: Array = line.call({"m-long": 5}, plain, [14.5])
+	ok(far1[0] <= 0.0 and far2[0] > 0.0, "長鋒：十四公尺半外原本 %s、學滿 %s" % [far1, far2])
+	var echo: Array = line.call({"m-apex": 1}, plain, [4.0])
+	ok(absf(echo[0] / base[0] - 1.4) < 0.08, "月牙極意：原本 %s，加上影子 %s，應該是 1.4 倍" % [base[0], echo[0]])
+	p.mp = 0.0
+	var mp0 := []
+	for k in [0, 5]:
+		only("m-half", 1, {"m-flow": k})
+		p.mp = 10.0
+		var l: Array = line.call({"m-flow": k}, plain, [3.0, 5.0, 7.0])
+		mp0.append(p.mp)
+		ok(l.min() > 0.0, "聚魔：劍氣沒打到")
+	# line 會把魔力補滿再放，所以改成直接看劍氣命中時加了多少
+	only("m-half", 1, {"m-flow": 5})
+	p.mp = 50.0
+	p.ctx = {"pw": 1.0, "tags": ["wave"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
+	foe("boar", 3.0)
+	f.clear()
+	ArtEvents.run(p, "wave", plain)
+	for i in 30:
+		f.step(1.0 / 30.0)
+	ok(is_equal_approx(p.mp, 51.0), "聚魔滿級：打中一個該回 1 點魔力，實際 %.1f" % (p.mp - 50.0))
+	# 高度：一般的打不到天上的蝙蝠，雙交打得到
+	for q in [[-1, false], [0, true]]:
+		only("m-half", 10, {}, q[0])
+		f.clear()
+		var e = foe("bat", 6.0)
+		e.hover = 3.4
+		var h0: float = e.hp
+		var calm: String = e.state
+		cast("m-half")
+		for i in 90:
+			if e.hp == h0:      # 讓牠一直停在天上，不要自己俯衝下來挨打
+				e.state = calm
+				e.t = 0.0
+			e.hover = 3.4
+			e.pos = p.pos + p.dir * 6.0 if i < 14 else e.pos
+			tick()
+		ok((e.hp < h0) == q[1], "弦月%s打天上的蝙蝠：少了 %.0f" % ["（雙交）" if q[1] else "", h0 - e.hp])
+	# 駐月往中間拖
+	only("g-wheel", 10, {}, 1)
+	f.clear()
+	foe("boar", 3.0)      # 正前方的靶子，讓月輪往前飛；看的是旁邊那一隻
+	var e2 = w.add_enemy(w.make_enemy("boar", p.pos + p.dir * 6.0 + Vector2(p.dir.y, -p.dir.x) * 4.2, 0))
+	e2.home = e2.pos
+	e2.max_hp = 9999.0
+	e2.hp = 9999.0
+	var mid: Vector2 = p.pos + p.dir * 6.0
+	var gap0: float = e2.pos.distance_to(mid)
+	cast("g-wheel")
+	tick(70)
+	ok(e2.pos.distance_to(mid) < gap0 - 2.5 and e2.hp < e2.max_hp, "駐月：離中間從 %.1f 變成 %.1f 公尺" % [gap0, e2.pos.distance_to(mid)])
+	# 頭目推不動
+	only("g-wheel", 10, {}, 0)
+	f.clear()
+	var boss = foe("bear", 4.0)
+	var at: Vector2 = boss.pos
+	w.auto = false
+	cast("g-wheel")
+	tick(60)
+	ok(boss.pos.distance_to(at) < 3.0, "巨輪把巨熊推走 %.1f 公尺" % boss.pos.distance_to(at))
+	# 附刃：第 10 級每一刀都放，第 15 級最後一刀放大月牙
+	for q in [[1, 1], [10, 3]]:
+		only("m-edge", q[0], {})
+		f.clear()
+		cast("m-edge")
+		tick(24)
+		var n := 0
+		for k in 3:
+			p.input.attack = true
+			tick(2)
+			p.input.attack = false
+			for i in 24:
+				var was: int = f._l.wave.size()
+				tick()
+				n += maxi(0, f._l.wave.size() - was)
+		ok(n == q[1], "附刃第 %d 級：三下連段放出 %d 道劍氣，該是 %d 道" % [q[0], n, q[1]])
+	# 借月：背後來的也擋得下；第 15 級沒等到人也放月光，而且不說露出破綻
+	for back in [false, true]:
+		only("m-borrow", 1, {"m-halo": 5})
+		cast("m-borrow")
+		tick(8)
+		var src = w.enemies[0]
+		src.pos = p.pos + p.dir * (-2.0 if back else 2.0)
+		p.inv = 0.0
+		p.mp = 40.0
+		var hp0: float = p.hp
+		p.take_hit({"dmg": 30.0, "dir": (p.pos - src.pos).normalized(), "src": src})
+		tick(1)
+		ok(p.hp == hp0 and p._i == 1 and p.buffs.has("halo") and p.mp >= 59.0, "借月%s：少了 %.0f 血、第 %d 個動作、魔力 %.0f" % ["擋背後" if back else "", hp0 - p.hp, p._i, p.mp])
+	for lv in [10, 15]:
+		only("m-borrow", lv, {})
+		var hp0: float = w.enemies[0].hp
+		cast("m-borrow")
+		tick(75)
+		ok((w.enemies[0].hp < hp0) == (lv == 15), "借月第 %d 級沒等到對方出手：打了 %.0f" % [lv, hp0 - w.enemies[0].hp])
+	# 流月：往後滑的時候打不到，劍氣往前飛
+	only("m-slip", 1, {})
+	var from: Vector2 = p.pos
+	var face: Vector2 = p.facing()
+	cast("m-slip")
+	tick(6)
+	ok(p.take_hit({"dmg": 30.0, "dir": Vector2.DOWN, "src": w.enemies[0]}) == "miss", "流月滑開的途中還會被打到")
+	tick(10)
+	ok((p.pos - from).dot(face) < -3.0 and p.dir.dot(face) > 0.9, "流月：往後退了 %.1f 公尺、面向差 %.2f" % [-(p.pos - from).dot(face), p.dir.dot(face)])
+	# 月輪極意：近身砍中就多一輪，最多三輪，八秒後消失
+	only("m-half", 1, {"m-round": 1})
+	f.clear()
+	var e3 = foe("boar", 1.6)
+	for k in 5:
+		e3.hp = e3.max_hp
+		e3.pos = p.pos + p.dir * 1.6
+		p.hurt(e3, {"dmg": 1.0}, p.dir)
+		tick(18)
+	ok(p.moons.size() == 3, "月輪極意：砍中五次之後有 %d 輪" % p.moons.size())
+	var h1: float = e3.hp
+	for i in 30:
+		e3.pos = p.pos + p.dir * 1.6
+		tick()
+	ok(e3.hp < h1, "繞身的月刃沒有割到貼身的敵人")
+	e3.pos = p.pos + p.dir * 20.0
+	tick(250)
+	ok(p.moons.is_empty(), "繞身的月刃八秒後還有 %d 輪" % p.moons.size())
+	# 潮汐滿級放核心回魔力、滿盈滿級打倒回魔力、寒光讓敵人變慢
+	only("m-dance", 1, {"g-tide": 5})
+	p.mp = 50.0
+	cast("m-dance")
+	tick(3)
+	ok(p.mp > 60.0, "潮汐滿級放核心之後魔力 %.0f" % p.mp)
+	only("m-half", 1, {"g-full": 5})
+	p.mp = 50.0
+	p.killed(null)
+	ok(is_equal_approx(p.mp, 58.0), "滿盈滿級打倒敵人之後魔力 %.0f" % p.mp)
+	only("m-half", 1, {"m-chill": 5})
+	var slow := 0
+	for k in 60:
+		w.ails.clear()
+		var e = w.enemies[0]
+		e.hp = e.max_hp
+		p.hurt(e, {"dmg": 1.0}, p.dir)
+		slow += int(w.ails.has(e, "slow"))
+	ok(slow > 18 and slow < 42, "寒光滿級該有五成機率變慢，六十下只有 %d 下" % slow)
+	f.clear()
+	p.moons.clear()
+
+## 說明怎麼寫，算起來就要怎麼算
+func _case_words() -> void:
+	var p = main.player
+	var w = main.world
+	# 沉腰：蓄力途中也要減傷，站著不動就沒有
+	var loss := func(st: String, k: int) -> float:
+		use("greatsword", Growth.first("greatsword"), 1)
+		grow().stage["g-mass"] = k
+		grow().touch()
+		go()
+		tick(4)
+		w.sandbox.god = false
+		p.hp = p.profile.max_hp()
+		p.inv = 0.0
+		p.set_state(st)
+		p.take_hit({"dmg": 40.0, "dir": Vector2.UP, "src": w.enemies[0]})
+		w.sandbox.god = true
+		return p.profile.max_hp() - p.hp
+	var a: float = loss.call("ready", 0)
+	var b: float = loss.call("ready", 5)
+	ok(is_equal_approx(b, a * 0.7), "沉腰：蓄力途中受傷 %.1f，學滿之後 %.1f" % [a, b])
+	ok(is_equal_approx(loss.call("idle", 5), a), "沉腰：沒在蓄力也減傷")
+	# 「緩慢或定身的敵人傷害 +N%」：兩種都中也只加一次
+	for m in Arts.ORDER:
+		for id in Arts.W[m].order:
+			var n := Arts.node(m, id)
+			if n.kind != "p" or n.fx[0][0] != "vs" or not n.say.contains("或"):
+				continue
+			use(m, Growth.first(m), 1)
+			grow().of(m).job = maxi(0, n.job)
+			grow().stage[id] = 10
+			grow().touch()
+			var e = foe("boar", 3.0)
+			w.ails.of[e] = {"slow": 9.0, "root": 9.0, "burn": 9.0, "bleed": 9.0}
+			e.set_state("stun")
+			var v: float = p._on(e, -e.facing())
+			ok(is_equal_approx(v, n.fx[0][2] * 10), "%s：說明是 +%s%%，全部狀態都中時加了 %s%%" % [n.name, Arts.num(n.fx[0][2] * 10), Arts.num(v)])
+	# 看破反擊：下一招剛好是反擊斬也要加
+	var pw := func(k: int) -> float:
+		use("sword", "s-ripo", 1)
+		grow().stage["s-read"] = k
+		grow().touch()
+		go()
+		tick(4)
+		p.buff("read", 5.0)
+		p.press("s-ripo")
+		tick(2)
+		return p.ctx.pw
+	a = pw.call(0)
+	b = pw.call(10)
+	ok(is_equal_approx(b, a * 1.4), "看破反擊：反擊斬的倍率 %.2f，學滿之後 %.2f" % [a, b])
+	# 副手擲短劍是投擲，看技巧
+	var by := func(k: String) -> float:
+		use("sword", Growth.first("sword"), 1)
+		grow().set_off("dagger")
+		p.profile.attrs[k] = 20
+		go()
+		tick(4)
+		p.press_off()
+		tick(2)
+		p.profile.attrs[k] = 0
+		return p.ctx.pw
+	a = by.call("str")
+	b = by.call("dex")
+	ok(b > a * 1.5, "副手擲短劍：力量 20 時 %.2f 倍、技巧 20 時 %.2f 倍" % [a, b])
+	grow().set_off("")
+
+## 放在地上的、飛出去的東西
+func _case_things() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	use("sword", Growth.first("sword"), 1)
+	go()
+	tick(4)
+	var c := {"pw": 1.0, "tags": ["light"], "core": false, "id": "", "soak": 0.0, "crit": 0.0, "hid": false}
+	var at: Vector2 = p.pos
+	var up := func() -> int: return f._rocks.filter(func(r): return r.kind == "slab" and r.n.visible).size()
+	# 第三面石牆擠掉第一面，石板也要一起收
+	f.clear()
+	for i in 3:
+		f.wall(p, c, at + Vector2(0, 5 + i * 2), Vector2(0, 1), {"T": 6.0, "n": 3, "dmg": 1.0})
+		tick(6)
+	ok(f._l.wall.size() == 2 and up.call() == 6, "放第三面石牆後：牆 %d 面、石板 %d 塊" % [f._l.wall.size(), up.call()])
+	# 牆與陷阱的上限一人一份，朋友放的不會擠掉自己的
+	var q = w.add_player(PlayerProfile.hero(), PlayerInput.new(), "maggie")
+	q.pos = at + Vector2(3, 0)
+	f.clear()
+	for by in [p, q]:
+		for i in 2:
+			f.wall(by, c, at + Vector2(0, 5 + i * 2), Vector2(0, 1), {"T": 6.0, "n": 3, "dmg": 1.0})
+		for i in 4:
+			f.trap(by, c, at + Vector2(i * 2 - 4, 12), Vector2(0, 1), {"r": 1.0, "dmg": 1.0, "T": 20.0})
+	ok(f._l.wall.size() == 4 and f._l.trap.size() == 8, "兩個人各放兩面牆、四個陷阱，剩下 %d 面、%d 個" % [f._l.wall.size(), f._l.trap.size()])
+	w.remove_player(q)
+	# 放出去之後，施放者跳起來或走到別的高度，照樣打得到
+	for k in ["wall", "rend"]:
+		f.clear()
+		var e = foe("boar", 3.0)
+		e.home = e.pos
+		var h0: float = e.hp
+		var d: Vector2 = (e.pos - at).normalized()
+		if k == "wall":
+			f.wall(p, c, e.pos, d, {"T": 1.0, "n": 3, "dmg": 10.0})
+		else:
+			f.rend(p, c, at, d, {"d": 8.0, "w": 0.8, "v": 20.0, "dmg": 10.0})
+		for i in 20:
+			p.y = Forest.height(p.pos.x, p.pos.y) + 5.0
+			f.step(1.0 / 30.0)
+		ok(e.hp < h0, "%s：施放者跳起來就打不到" % k)
+	p.y = Forest.height(p.pos.x, p.pos.y)
+	# 飛盾飛回來要和飛出去一樣快
+	f.clear()
+	foe("boar", 40.0)
+	f.shot(p, c, "shield", p.ground() + Vector3(0, 1.2, 0), Vector3(p.dir.x, 0, p.dir.y) * 24.0, {"dmg": 1.0, "back": true, "life": 0.5}, 0.0)
+	var o: Dictionary = f._l.shot[0]
+	var fast := [0.0, 0.0]
+	for i in 60:
+		var a: Vector3 = o.p
+		var was: bool = o.back
+		f.step(1.0 / 30.0)
+		if f._l.shot.is_empty():
+			break
+		if o.back == was:
+			fast[int(was)] = maxf(fast[int(was)], o.p.distance_to(a) * 30.0)
+	ok(fast[1] > fast[0] * 0.9, "飛盾出去每秒 %.1f 公尺，回來 %.1f" % fast)
+	f.clear()
+	# 剛好和敵人站在同一點：算不出方向，要維持原來的面向
+	for how in ["輕擊", "招式"]:
+		use("dagger", Growth.first("dagger"), 1)
+		go()
+		tick(4)
+		var e = foe("bear", 3.0)
+		e.pos = p.pos
+		if how == "輕擊":
+			p.input.attack = true
+			tick(2)
+			p.input.attack = false
+		else:
+			p.press(Growth.first("dagger"))
+		var lost := false
+		for i in 20:
+			e.pos = p.pos
+			tick()
+			lost = lost or p.dir == Vector2.ZERO
+		ok(not lost, "和敵人站在同一點用%s，面向變成零" % how)
+	# 連線時別人打中敵人：自己的畫面不頓也不晃
+	for kind in ["boar", "bat"]:
+		var e = foe(kind, 3.0)
+		w._hold = 0.0
+		w.shake = 0.0
+		e.apply_hit(5, {"dir": Vector2(0, 1), "src": p, "heavy": true, "remote": true})
+		ok(w._hold == 0.0 and w.shake == 0.0, "別人打中%s，自己的畫面頓了 %.2f 秒、晃 %.2f" % [e.kind, w._hold, w.shake])
+
+## 每一頁在各種手機尺寸都要放得下
+func _pages() -> void:
+	Game.settings.landscape = false
+	main.set_process(true)      # 上面那排快捷鍵要不要出現，是每格決定的
+	for s in FitCheck.SIZES:
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		var no: Array = []
+		for t in ["標題", "場上", "weapon", "skill", "field", "set"]:
+			main.menu.visible = false
+			main._start(false)
+			if t == "標題":
+				main._show_title()
+			elif t != "場上":
+				main._open_tab(t)
+			for i in 3:
+				await get_tree().process_frame
+			for e in FitCheck.bad(main.ui, main._area):
+				no.append("%s：%s" % [t, e])
+		main.menu.visible = false
+		main._start(false)
+		await get_tree().process_frame
+		no.append_array(FitCheck.words(main))
+		ok(no.is_empty(), "%d×%d（寬 %.1f 字）：%s" % [s[0], s[1], main._area.x / main._fs, "\n    ".join(no)])
+	main.menu.visible = false
+	print("試了 %d 種畫面大小" % FitCheck.SIZES.size())
+
+## 每個場地都跑二十秒，照按四招、核心、副手和普攻
+func _fields(ws: Array) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for j in 3:
+			for f in w.FIELDS:
+				w.sandbox.god = true
+				var g := grow()
+				g.free = true
+				g.stage.clear()
+				g.pick(m)
+				g.choose(j)
+				w.go(f)
+				for i in 600:
+					p.input.attack = i % 40 in [30, 31, 32]
+					if i % 25 == 5:
+						p.press(g.slots()[i / 25 % 4])
+					elif i % 90 == 60:
+						p.press_off()
+					elif i % 100 == 80:
+						p.press(g.core())
+					tick()
+				p.input.attack = false
+				ok(p.alive(), "%s 在 %s 倒下" % [m, f])
+				ok(is_finite(p.pos.x) and p.y > -20.0, "%s 在 %s 掉出地圖" % [m, f])
+		print("場地 %s：討伐累計 %d" % [m, w.kills])
+
+## 巨熊打不打得死、會不會打人。每個職業照順序出招，最多打 90 秒
+func _bear(ws: Array) -> void:
+	var g := grow()
+	var p = main.player
+	var w = main.world
+	var rounds := maxi(1, int(OS.get_environment("N")))      # 一場看不出強弱，可以用 N=8 多打幾場
+	for m in ws:
+		for j in 3:
+			w.sandbox.god = false
+			w.sandbox.core = false
+			# 照正式規則：熟練度 40、點數照順序點
+			g.free = false
+			g.stage.clear()
+			g.data[m] = Growth.fresh(m)
+			g.of(m).lv = 40
+			g.pick(m)
+			g.choose(j)
+			var held: bool = Arts.page(m, j).any(func(k): return Arts.art(m, k).get("need", "") == "shield")
+			g.set_off("shield" if held else "")      # 要盾的職業就把盾帶上
+			var moved := true
+			while moved:
+				moved = false
+				for k in Arts.page(m, j) + Arts.page(m, -1):
+					if g.level(k) < 3 and g.why(k) == "":
+						g.learn(k)
+						moved = true
+			for k in 4:
+				if k < Arts.moves(m, j).size() and Arts.node(m, Arts.moves(m, j)[k]).kind == "a" and g.fits(Arts.moves(m, j)[k]):
+					g.put(k, Arts.moves(m, j)[k])
+			var wins := 0
+			var secs := 0.0
+			var left := 0.0
+			for r in rounds:
+				seed(r + 1)      # 同一份程式每次跑結果都一樣，改了東西才會變
+				main._go("bear")
+				var e = null
+				for x in w.enemies:
+					if x.kind == "bear":
+						e = x
+				ok(e != null, "%s 找不到巨熊" % m)
+				if e == null:
+					break
+				var n := 0
+				var tired := false      # 耐力見底就停手，回到一半再打
+				while n < 2700 and e.alive() and p.alive():
+					var to: Vector2 = e.pos - p.pos
+					tired = p.st < (50.0 if tired else 22.0)
+					p.input.cam_yaw = atan2(to.x, to.y)      # 面向巨熊往前走
+					p.input.move = Vector2(0, 1) if to.length() > (8.0 if m in ["bow", "staff"] else 2.6) else Vector2.ZERO
+					if tired:      # 退開喘氣
+						p.input.move = Vector2(0.4, -1.0) if to.length() < 7.0 else Vector2.ZERO
+					p.input.attack = n % 24 in [10, 11] if m != "bow" else n % 36 < 28
+					p.input.block = g.off() == "shield" and e.warning()      # 拿盾的看到預警就舉盾，其他人偶爾翻滾
+					var hot: Array = g.slots().filter(func(k): return k != "" and Arts.art(m, k).has("read"))
+					if p.input.block:
+						p.input.attack = false
+					elif p.buffs.has("read") and not hot.is_empty():      # 擋下之後發亮的那一招先按
+						p.input.attack = false
+						p.press(hot[0])
+					elif tired:
+						p.input.attack = false
+					elif n % 24 == 5:
+						p.press(g.slots()[n / 24 % 4])
+					elif p.ult >= p.core_cost() and n % 24 == 12:
+						p.press(g.core())
+					elif n % 24 == 17:
+						p.press_off()
+					elif n % 45 == 30 and e.warning():
+						p.input.roll = 0.28
+					tick()
+					n += 1
+				p.input.attack = false
+				p.input.block = false
+				wins += int(not e.alive())
+				secs += n / 30.0 / rounds
+				left += e.hp / rounds
+			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f" % [m, g.title(), rounds, wins, secs, left])
+			ok(left < 1200.0, "%s 打不動巨熊" % g.title())
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "/" + name + ".png")
+
+## 招式連拍：每招從側面拍 10 格，拼成一張
+## 兩個極意都打開
+func apex() -> void:
+	for k in Arts.page(grow().main, grow().job()):
+		if Arts.node(grow().main, k).kind == "e":
+			grow().stage[k] = 1
+	grow().touch()
+
+func _shots(ids: PackedStringArray, lv: int) -> void:
+	main.ui.visible = true
+	main.touch.visible = false
+	main.hud.visible = false
+	main.quick.visible = false
+	for id in ids:
+		var w := weapon_of(id)
+		use(w, id, lv, -1 if OS.get_environment("PIC") == "" else int(OS.get_environment("PIC")))
+		if OS.get_environment("APEX") != "":
+			apex()
+		main.world.go("dummy")
+		tick(6)
+		var p = main.player
+		if id == "rift":      # 次元斬從放開那一刻開始拍
+			cast(id)
+		else:
+			p.press(id)
+		tick()
+		var total := 4.0 if id == "rift" else 0.0
+		for s in p.seq:
+			total += s.dur * (s.rep[1 if lv >= 10 else 0] if s.has("rep") else 1)
+		var n := 10
+		var sheet: Image
+		var gap := maxi(1, roundi(minf(total * 1.05, 5.0) * 30.0 / n))
+		var span := OS.get_environment("SPAN")      # 只看其中一段：SPAN=1.2:2.0（秒）
+		if ":" in span:
+			tick(roundi(float(span.get_slice(":", 0)) * 30.0))
+			gap = maxi(1, roundi((float(span.get_slice(":", 1)) - float(span.get_slice(":", 0))) * 30.0 / n))
+		var peak := [0, 0, 0.0]      # 最重的那一格：三角形、繪製呼叫、每步的邏輯毫秒
+		for i in n:
+			var t0 := Time.get_ticks_usec()
+			tick(gap)
+			peak[2] = maxf(peak[2], (Time.get_ticks_usec() - t0) / 1000.0 / gap)
+			if p.cur.has("guard") and i >= 1:
+				p.take_hit({"dmg": 20.0, "dir": -p.dir, "src": main.world.enemies[0], "heavy": false})
+			var f: Vector2 = p.facing()
+			var c: Vector3 = p.ground() + Vector3(f.x, 0, f.y) * 1.5 + Vector3(0, 1.1, 0)
+			main.view.cam.position = c + Vector3(f.x, 0, f.y).rotated(Vector3.UP, 1.75) * 6.0 + Vector3(0, 0.9, 0)
+			main.view.cam.look_at(c)
+			if OS.get_environment("CAM") == "1":      # 玩家實際看到的角度
+				main.cam.yaw = 0.0
+				main.cam.step(1.0 / 30.0, p, main.view.cam, 0.0, true)
+			main.world.fx.cam_basis = main.view.cam.global_basis
+			RenderingServer.global_shader_parameter_set("player_pos", p.ground())
+			main.world.fxs.step(0.0)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var v: RID = main.view.world_vp.get_viewport_rid()
+			peak[0] = maxi(peak[0], RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+			peak[1] = maxi(peak[1], RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+			var im := get_viewport().get_texture().get_image()
+			if OS.get_environment("CAM") == "1":
+				im = im.get_region(Rect2i(im.get_width() / 2 - 266, 0, 532, 420))
+				im.resize(380, 300)
+			else:
+				im = im.get_region(Rect2i(im.get_width() / 2 - 190, im.get_height() / 2 - 150, 380, 300))
+			if sheet == null:
+				sheet = Image.create(380 * 5, 300 * 2, false, im.get_format())
+			sheet.blit_rect(im, Rect2i(0, 0, 380, 300), Vector2i(i % 5 * 380, i / 5 * 300))
+		sheet.save_png(out + "/m_" + id + ".png")
+		print("拍好 %s　最重的一格：三角形 %d、繪製呼叫 %d、邏輯 %.2f 毫秒" % ([id] + peak))
+
+func _film(id: String, lv: int) -> void:
+	main.touch.visible = false
+	main.hud.visible = false
+	main.quick.visible = false
+	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
+	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
+	if env.call("APEX", "") != "":
+		apex()
+	main.world.go(env.call("FOE", "dummy"))
+	main._set_zone(env.call("FOE", "dummy") == "bear")
+	for e in main.world.enemies:
+		e.pos.y -= float(env.call("NEAR", "1.7"))
+		e.home = e.pos
+	for i in 20:
+		main._process(1.0 / 30.0)
+	main.player.press(id)
+	var k := 0
+	for i in roundi(float(env.call("LEN", "1.8")) * 30.0):
+		main._process(1.0 / 30.0)
+		if i == 16 and main.player.cur.has("guard"):      # 架式要有人來打
+			main.player.take_hit({"dmg": 20.0, "dir": -main.player.dir, "src": main.world.enemies[0], "heavy": false})
+		if i % int(env.call("EVERY", "1")) > 0:
+			continue
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "/f_%03d.png" % k)
+		k += 1
+	print("拍了 %d 格" % k)
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func profile_free(w: String, j: int) -> void:
+	main.menu._rule(0)
+	main.player.profile.equip(w)
+	grow().choose(j)
+
+func _ui() -> void:
+	main.set_process(true)
+	await wait(1.2)
+	await _shot("ui_play")
+	var g := grow()
+	for t in ["weapon", "skill", "field", "set"]:
+		main._open_tab(t)
+		await wait(0.3)
+		await _shot("ui_" + t)
+	var s: SkillPage = main.menu.skill
+	main.menu.moon(0, 150)
+	main.menu._open_tab("skill")
+	await wait(0.3)
+	await _shot("ui_job")
+	for e in [["g-halfx", "ui_split"], ["m-apex", "ui_apex"], ["g-sweep", "ui_common"], ["g-rush", "ui_basic"]]:
+		s.show_node(e[0])
+		await wait(0.3)
+		await _shot(e[1])
+	s.tab = "job"
+	s.cards = true
+	s.refresh()
+	await wait(0.3)
+	await _shot("ui_cards")
+	main.menu.moon(-1, 45)      # 熟練度 45，自己點到一半
+	main.menu._open_tab("skill")
+	for e in [["m-half", 9], ["m-claw", 5], ["m-flow", 4], ["m-wheel", 3]]:
+		if Arts.has_art(g.main, e[0]) or not Arts.node(g.main, e[0]).is_empty():
+			g.learn(e[0], e[1])
+	s.show_node("m-half")
+	await wait(0.3)
+	await _shot("ui_rule")
+	profile_free("greatsword", 0)      # 還沒換新樹的職業
+	s.show_node(Arts.moves(g.main, 0)[-1])
+	await wait(0.3)
+	await _shot("ui_old")
+	main.menu._rule(0)
+	main.menu.close()
+	main._go("dummy")
+	await wait(0.5)
+	main.touch._press("s1")
+	await wait(0.7)
+	main.touch._press("s2")
+	await wait(0.6)
+	await _shot("ui_fight")
+	main._show_title()
+	await wait(0.5)
+	await _shot("ui_title")

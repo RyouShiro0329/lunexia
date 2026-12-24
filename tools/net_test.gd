@@ -1,5 +1,6 @@
 extends Node
 ## 連線規則測試：同一個程式裡開兩個世界，用假房間互通。用法：godot --headless --fixed-fps 30 res://tools/net_test.tscn
+## 後面加 -- arts 只測招式同步，-- base 只測其他規則，兩份可以同時跑
 
 class Stub:
 	class H:
@@ -7,9 +8,12 @@ class Stub:
 			print("    橫幅：", t)
 	var world
 	var hud := H.new()
+	func _start(_multi: bool, _saved: Dictionary = {}) -> void:
+		world.reset()
 
 var ok := 0
 var bad := 0
+var part := "" if OS.get_cmdline_user_args().is_empty() else str(OS.get_cmdline_user_args()[0])
 
 func check(name: String, v: bool, extra: String = "") -> void:
 	if v:
@@ -17,6 +21,281 @@ func check(name: String, v: bool, extra: String = "") -> void:
 	else:
 		bad += 1
 	print(("  通過 " if v else "  失敗 ") + name + ("  " + extra if extra != "" else ""))
+
+## 乙換裝，甲看到的要一樣
+func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
+	var g: Growth = b.p.profile.growth
+	var ra = a.n.peers.values()[0].actor
+	var good := true
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["greatsword", "", 0], ["dao", "", -1]]:
+		g.main = q[0]
+		g.of().lv = 40
+		g.of().job = q[2]
+		g.set_off(q[1])
+		tick.call(12)
+		good = good and ra.weapon_id() == q[0] and ra.off_id() == q[1] and ra.profile.growth.job() == q[2] and ra.has_shield() == (q[1] == "shield")
+	return good
+
+func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
+	check("主武器、副手與職業同步", _gear(a, b, tick))
+	var ra = a.n.peers.values()[0].actor
+	var g: Growth = b.p.profile.growth
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	for v in [a, b]:      # 其他敵人移走，只留一隻站著不動的。太遠的房主不會再傳，乙那邊要等舊位置都收完再自己移
+		if v == b:
+			tick.call(30)
+			b.n._snap.clear()
+		for x in v.w.enemies:
+			if x.alive() and x.pos.x < Cave.X0:
+				x.pos = Vector2(60, -60)
+				x.home = x.pos
+	a.p.pos = at + Vector2(9, 0)
+	a.p.warp()
+	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 2.2), 0))
+	prey.max_hp = 300000.0      # 每一招都打完也不能倒，倒了最後一下就對不起來
+	prey.hp = 300000.0
+	b.w.sandbox.nocd = true
+	b.w.sandbox.core = true
+	g.free = true
+	var seen := 0
+	var all := 0
+	var lost: Array = []
+	var big := 0
+	var hp0 := prey.hp
+	var told := [0, 0]      # 乙畫面上跳出的傷害、甲那邊燃燒與流血跳的
+	var num := func(t: String, i: int) -> void:
+		var s := t.get_slice(" ", t.get_slice_count(" ") - 1)
+		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
+			told[i] += int(s)
+	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
+	a.w.float_text.connect(func(_p, t, _k): num.call(t, 1))
+	for w in Arts.ORDER:
+		for j in 3:
+			g.main = w
+			g.choose(j)
+			g.set_off("shield" if w == "sword" and j == 1 else "")
+			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
+			if "m-half" in l and Arts.is_grid(w, j):      # 弦月的三種打法都要對得起來（平常是雙交）
+				l = l + ["m-half:-1", "m-half:1"]
+			for e in l:
+				var id: String = e.get_slice(":", 0)
+				if ":" in e:
+					g.choose_alt("g-halfx", int(e.get_slice(":", 1)))
+				b.p.profile.bag.arrow = 60
+				b.p.pos = at
+				b.p.dir = Vector2(0, 1)
+				b.p.yaw = 0.0
+				b.p.warp()
+				prey.pos = at + Vector2(0, 2.2)
+				prey.home = prey.pos
+				prey.state = "roam"
+				a.w.ails.clear()
+				b.w.ails.clear()
+				tick.call(6)
+				b.p.press(id)
+				var saw := false
+				all += 1
+				for i in 75:
+					tick.call(1)
+					prey.pos = at + Vector2(0, 2.2)
+					a.p.hp = 100.0
+					b.p.hp = 100.0
+					b.p.mp = 100.0
+					saw = saw or ra.art == id
+					big = maxi(big, JSON.stringify(b.n._state()).length())
+				seen += int(saw)
+				if not saw:
+					lost.append(id)
+	check("甲看得到乙放的每一招", lost.is_empty(), "%d／%d %s" % [seen, all, lost])
+	tick.call(60)
+	var lose: float = hp0 - prey.hp - told[1]
+	check("招式傷害兩邊一致", lose > 10000.0 and absf(lose - told[0]) < 1.0, "乙看到 %d、房主扣 %d，另外燃燒流血 %d" % [told[0], lose, told[1]])
+	check("放招時狀態不超過 4 KiB", big < 3600, "最大 %d 位元組" % big)
+	# 異常狀態由房主生效：定身
+	g.main = "bow"
+	g.choose(1)
+	a.w.ails.clear()
+	tick.call(60)
+	var pb = b.w.enemy_by_id(prey.id)
+	b.p.hurt(pb, {"dmg": 5.0, "root": 3.0, "burn": 3.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
+	tick.call(15)
+	check("乙的定身與燃燒在房主那邊生效", a.w.ails.has(prey, "root") and a.w.ails.has(prey, "burn"))
+	a.w.ails.clear()
+	tick.call(60)
+	var one := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	b.p.hurt(pb, {"dmg": 5.0, "slow": 5.0}, Vector2(0, 1), one, false, true)
+	b.p.hurt(pb, {"dmg": 5.0, "slow": 1.0}, Vector2(0, 1), one, false, true)      # 同一格裡又來一個短的，會併成一筆
+	tick.call(60)
+	check("短的緩慢不會蓋掉長的", a.w.ails.has(prey, "slow"))
+	var core0: float = b.p.ult
+	b.w.sandbox.core = false
+	b.p.ult = 0.0
+	b.p.hurt(pb, {"dmg": 60.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
+	check("乙打別人房裡的敵人也會集核心", b.p.ult > 1.0, "%.1f（原本 %.0f）" % [b.p.ult, core0])
+	# 潛影：房主那邊也要看不見乙，時間到或一出手就解除，不能一直藏著
+	b.w.sandbox.nocd = true
+	g.main = "dagger"
+	g.choose(Arts.node("dagger", "k-hide").job)
+	prey.pos = Vector2(60, -60)      # 移走，不然會衝過來打斷潛影
+	prey.home = prey.pos
+	for how in ["時間到", "一出手"]:
+		b.p.set_state("idle")
+		b.p.pos = at
+		tick.call(20)
+		b.p.press("k-hide")
+		tick.call(24)
+		var on: bool = b.p.hidden() and ra.hidden()
+		if how == "一出手":
+			b.p.input.attack = true
+			tick.call(2)
+			b.p.input.attack = false
+		tick.call(16 if how == "一出手" else 330)
+		check("乙潛影，甲那邊也藏起來，%s就解除" % how, on and not b.p.hidden() and not ra.hidden() and ra.buffs.is_empty() == b.p.buffs.is_empty(), "藏 %s、之後乙 %s 甲 %s" % [on, b.p.hidden(), ra.hidden()])
+	_stall(a, b, tick, at)
+	prey.hp = 0.0
+	prey.set_state("dead")
+	b.w.sandbox.nocd = false
+	g.free = false
+	g.pick("dao")
+	b.p.set_state("idle")
+	tick.call(10)
+
+## 網路卡住半秒：乙用範圍連擊打六隻，傷害一點都不能漏，狀態也不能太大
+func _stall(a: Dictionary, b: Dictionary, tick: Callable, at: Vector2) -> void:
+	var l: Array = []
+	for i in 6:
+		var e: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(i * 2 - 5, 6), 0))
+		e.max_hp = 90000.0
+		e.hp = 90000.0
+		l.append(e)
+	tick.call(30)
+	var c := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	var lb := l.map(func(e): return b.w.enemy_by_id(e.id))
+	var big := 0
+	var told := [0]      # 乙畫面上跳出來的傷害
+	var hear := func(_p, t, _k): told[0] += int(t.get_slice(" ", t.get_slice_count(" ") - 1))
+	b.w.float_text.connect(hear)
+	for i in 15:
+		for e in lb:
+			b.p.hurt(e, {"dmg": 10.0, "slow": 2.0}, Vector2(0, 1), c, false, true)
+		for x in [a, b]:
+			x.w._hold = 0.0
+			x.w.step(1.0 / 30.0)
+		b.n.step(1.0 / 30.0)      # 甲這半秒什麼都沒收到
+		big = maxi(big, NetTransport._hub["1234"][b.n.link.me()].length())
+	b.w.float_text.disconnect(hear)
+	tick.call(30)
+	var lose: float = l.reduce(func(s, e): return s + 90000.0 - e.hp, 0.0)
+	check("網路卡半秒，範圍連擊的傷害不會漏", told[0] > 400 and lose >= told[0], "乙看到 %d、房主扣 %d" % [told[0], lose])
+	check("連擊時狀態不超過 4 KiB", big < 3600, "最大 %d 位元組" % big)
+	for e in l:
+		e.hp = 0.0
+		e.set_state("dead")
+
+## 委託結算：每個人只領一次、房主也看得到結算、晚進房的不補報酬、誰按「再來一次」都是大家一起重來。
+## 三支手機的時鐘故意弄不準：乙慢十分鐘、丙快五分鐘，都不能把房主和進度搶走
+func _quest(add: Callable, tick: Callable) -> void:
+	var l: Array = []
+	var skew := [0.0, -600000.0, 300000.0]
+	var enter := func(i: int) -> void:
+		l[i].n.link.skew = skew[i]
+		l[i].n.join("5678")
+		l[i].n.main._start(true)
+		tick.call(45)
+	for i in 3:
+		var x: Dictionary = add.call(i)
+		x.fin = 0
+		x.p.profile.coin = 0
+		x.w.finished.connect(func(win): x.fin += int(win))
+		l.append(x)
+	var say := func() -> String: return "、".join(l.map(func(x): return "%s 階段 %d 錢 %d 結算 %d" % [x.p.profile.name, x.w.quest.stage, x.p.profile.coin, x.fin]))
+	enter.call(0)
+	l[0].w.quest._advance(1)
+	enter.call(1)
+	check("時鐘慢的人晚進房，不會搶走房主", l[0].n.is_host() and not l[1].n.is_host())
+	check("也不會把進度變回零", l[0].w.quest.stage == 1 and l[1].w.quest.stage == 1, say.call())
+	l[0].w.quest._advance(4)
+	tick.call(20)
+	l[1].w.quest._turn_in()
+	tick.call(20)
+	check("乙去回報，兩個人都拿到一次報酬、都看到結算", [0, 1].all(func(i): return l[i].w.quest.stage == 5 and l[i].p.profile.coin == 450 and l[i].fin == 1), say.call())
+	enter.call(2)
+	check("打完才進房的人不補報酬，但看得到「再來一次」", l[2].w.quest.stage == 5 and l[2].p.profile.coin == 0 and l[2].fin == 1 and l[0].n.is_host(), say.call())
+	l[2].n.leave()
+	tick.call(5)
+	enter.call(2)
+	check("退出再進也不補", l[2].p.profile.coin == 0, say.call())
+	var ids: Array = l[0].n._enemies().map(func(e): return e[0])
+	for id in ids:
+		l[0].w.enemy_by_id(id).hp = 0.0
+		l[0].w.enemy_by_id(id).set_state("dead")
+	tick.call(20)
+	var gone: bool = ids.size() > 0 and ids.all(func(id): return not l[1].w.enemy_by_id(id).alive())
+	l[1].n.again()
+	tick.call(20)
+	check("乙按再來一次，三個人一起重來", l.all(func(x): return x.w.quest.stage == 0), say.call())
+	tick.call(30)
+	check("重來之後沒有人多領", l[0].p.profile.coin == 450 and l[1].p.profile.coin == 450 and l[2].p.profile.coin == 0, say.call())
+	var near: Array = l[0].n._enemies()
+	check("打死的敵人重來之後都活過來，三個人看到的一樣", gone and near.size() > 0 and l.all(func(x): return near.all(func(e): return x.w.enemy_by_id(e[0]) != null and x.w.enemy_by_id(e[0]).alive())), "死 %d 隻，重來之後附近 %d 隻" % [ids.size(), near.size()])
+	l[0].w.quest._advance(4)
+	tick.call(20)
+	l[0].w.quest._turn_in()
+	tick.call(20)
+	check("第二場各領一次", l[0].p.profile.coin == 900 and l[1].p.profile.coin == 900 and l[2].p.profile.coin == 450, say.call())
+	l[0].n.leave()
+	tick.call(20)
+	check("房主離開，剛好一個人接手", int(l[1].n.is_host()) + int(l[2].n.is_host()) == 1)
+	l[2].n.again()
+	tick.call(20)
+	check("換了房主還是能一起重來", l[1].w.quest.stage == 0 and l[2].w.quest.stage == 0 and l[1].p.profile.coin == 900, say.call())
+	for x in l:
+		x.n.leave()
+	for x in l:
+		x.n.leave()
+	_hosts(l, tick)
+
+## 等連線視窗等很久才進得來
+class Slow extends NetTransport:
+	var wait := 0
+	func status() -> String:
+		return "joining" if wait > 0 else super()
+
+## 不管怎麼進出，永遠剛好一個房主
+func _hosts(l: Array, tick: Callable) -> void:
+	var on := func() -> Array: return [0, 1, 2].filter(func(i): return l[i].n.code != "" and l[i].n.is_host())
+	var odd: Array = []
+	for gap in range(26, 35):      # 兩個人相差一秒左右都自認是房主，後進來的時鐘又比較慢
+		for i in 2:
+			l[i].n.link.skew = -600000.0 * i
+			l[i].n.join("7%03d" % gap)
+			tick.call(gap if i == 0 else 0)
+		for t in 5:      # 房主中途也不能換來換去
+			tick.call(30)
+			if t > 3 and on.call().size() != 1:
+				odd.append("%d 格 %s" % [gap, on.call()])
+		for i in 2:
+			l[i].n.leave()
+		tick.call(3)
+	check("兩個人差不多同時進房，最後只有一個房主", odd.is_empty(), "、".join(odd))
+	var slow := Slow.new()
+	slow.wait = 1
+	l[2].n.link = slow
+	l[0].n.join("8001")
+	tick.call(30)
+	l[1].n.join("8001")
+	tick.call(20)
+	l[2].n.join("8001")      # 丙一直卡在連線視窗，這時甲離開、乙接手
+	tick.call(100)
+	l[0].n.leave()
+	tick.call(60)
+	l[1].w.quest.stage = 2
+	slow.wait = 0
+	tick.call(40)
+	check("等很久才連上的人，不會搶走剛接手的房主", on.call() == [1] and l[1].w.quest.stage == 2 and l[2].w.quest.stage == 2, "房主 %s、階段 %d %d" % [on.call(), l[1].w.quest.stage, l[2].w.quest.stage])
+	for x in l:
+		x.n.leave()
+
 
 func _ready() -> void:
 	NetTransport.fake = true
@@ -28,7 +307,7 @@ func _ready() -> void:
 		var w := GameWorld.new()
 		add_child(w)
 		s.world = w
-		var pf := PlayerProfile.new()
+		var pf := PlayerProfile.hero()
 		pf.name = ["甲", "乙", "丙", "丁"][i]
 		var p := w.add_player(pf, PlayerInput.new(), "maggie" if i == 1 else "ryohaku")
 		var n := NetRoom.new(s)
@@ -67,6 +346,8 @@ func _ready() -> void:
 	check("造型與名字", pa.who == "ryohaku" and a.n.peers.values()[0].actor.who == "maggie" and pa.tag == "甲")
 	# 敵人同步：把兩人放到野豬旁
 	var ea = a.w.enemies[0]
+	ea.max_hp = 900.0      # 老獵人也在射這頭野豬：血多一點，才撐得到後面幾項
+	ea.hp = 900.0
 	a.p.pos = ea.pos + Vector2(6, 0)
 	b.p.pos = ea.pos + Vector2(0, -7)
 	a.p.warp()
@@ -80,11 +361,18 @@ func _ready() -> void:
 	eb.take_hit({"dmg": 30.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
-	# 敵人打乙：由乙自己判斷
+	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
+	for i in 16:
+		var way := Vector2.from_angle(TAU * i / 16.0)
+		if ea.lane(way, 8.0) and not Village.inside(ea.pos + way * 7.0, 3.0):
+			b.p.pos = ea.pos + way * 7.0
+			b.p.warp()
+			break
+	ea.hp = 900.0
 	b.p.inv = 0.0
 	b.p.hp = 100.0
 	var hurt := false
-	for i in 400:
+	for i in 1000:      # 野豬可能先撞到樹暈過去，要等得到牠再衝一次
 		tick.call(1)
 		b.p.input.move = Vector2.ZERO
 		a.p.pos = Vector2(60, -20)
@@ -98,6 +386,7 @@ func _ready() -> void:
 	# 擊殺：兩邊都拿到經驗與任務進度
 	var xp0: int = b.p.profile.xp + b.p.profile.level * 1000
 	var c0: int = a.w.quest.count
+	ea.hp = 40.0
 	eb.take_hit({"dmg": 900.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(30)
 	check("擊殺同步", not ea.alive() and not eb.alive())
@@ -120,6 +409,11 @@ func _ready() -> void:
 	check("危險區同步到乙", haz > 0, "最多同時 %d 個" % haz)
 	var size := JSON.stringify(a.n._state()).length()
 	check("狀態不超過 4 KiB", size < 3600, "%d 位元組" % size)
+	# 招式：乙換遍八種武器、二十四個職業，甲看得到同一招，傷害只算乙的那一份
+	if part != "base":
+		_arts(a, b, tick)
+	if part == "arts":
+		return _done()
 	# 倒地與扶起
 	b.p.pos = Vector2(0, -30)
 	a.p.pos = Vector2(0.8, -30)
@@ -155,6 +449,9 @@ func _ready() -> void:
 	prey.hp = 900.0
 	prey.target = a.p
 	prey.set_state("stalk")
+	ha.hp = 100.0      # 前面打了很久，箭和血先補滿
+	ha.profile.set_supplies({"bandage": 3, "arrow": 60})
+	ha.set_state("idle")
 	a.w.buddies[0].follow_warp(at, 0.0)
 	var drew := false
 	for i in 300:
@@ -204,5 +501,10 @@ func _ready() -> void:
 	tick.call(60)
 	check("房主離開後由乙接手", b.n.is_host() and b.n.count() == 1 and b.w.enemies.all(func(e): return not e.ghost))
 	check("老獵人改由乙推進，只有一個", b.w.buddies.size() == 1 and crew.call(b).size() == 1 and b.w.players.size() == 2)
+	b.n.leave()
+	_quest(add, tick)
+	_done()
+
+func _done() -> void:
 	print("RESULT 通過 %d 失敗 %d" % [ok, bad])
 	get_tree().quit(1 if bad else 0)

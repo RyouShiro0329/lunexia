@@ -5,6 +5,7 @@ uniform float low = 0.0;
 uniform float eye = 0.0;
 uniform float dark = 0.0;          // 換場景時的黑幕
 uniform float punch = 0.0;         // 重擊瞬間的色散
+uniform float rush = 0.0;          // 奮力一擊：畫面從中間往四周拉開
 uniform float cut = 0.0;           // 次元斬：畫面沿著裂縫錯開
 uniform float seams = 0.0;
 uniform float flash = 0.0;
@@ -29,7 +30,12 @@ void fragment() {
 	vec2 q = UV - 0.5;
 	float r = length(q * vec2(1.0, 0.86));
 	vec3 c;
-	if (punch > 0.01) {
+	if (rush > 0.01) {
+		vec2 o = q * min(rush, 1.0) * 0.16 * smoothstep(0.10, 0.45, r);
+		c = vec3(0.0);
+		for (int i = 0; i < 6; i++) c += texture(TEXTURE, uv - o * float(i) / 6.0).rgb;
+		c /= 6.0;
+	} else if (punch > 0.01) {
 		vec2 o = q * punch * 0.03;
 		c = vec3(texture(TEXTURE, uv + o).r, texture(TEXTURE, uv).g, texture(TEXTURE, uv - o).b);
 	} else c = texture(TEXTURE, uv).rgb;

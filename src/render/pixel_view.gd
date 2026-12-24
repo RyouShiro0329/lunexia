@@ -68,13 +68,14 @@ func fade(to: float) -> void:
 	_dark_to = to
 
 ## 每格更新調色
-func look(dt: float, hurt: float, low: float, eye: float, punch: float) -> void:
+func look(dt: float, hurt: float, low: float, eye: float, punch: float, rush: float) -> void:
 	_dark = move_toward(_dark, _dark_to, dt * 3.4)
 	grade.set_shader_parameter("dark", _dark)
 	grade.set_shader_parameter("hurt", hurt)
 	grade.set_shader_parameter("low", low)
 	grade.set_shader_parameter("eye", eye)
 	grade.set_shader_parameter("punch", punch)
+	grade.set_shader_parameter("rush", rush)
 
 ## 次元斬的畫面效果
 func rift(r: Rift) -> void:

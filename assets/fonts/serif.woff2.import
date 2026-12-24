@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b7266vwpt0t2i"
-path="res://.godot/imported/fusion-pixel-12px.woff2-db0ea1b4145f3f5aa6c56cb2bf83d403.fontdata"
+uid="uid://dawxkntkc7jvd"
+path="res://.godot/imported/serif.woff2-f08de83dc464dcc8e45f53062a6645d4.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/fusion-pixel-12px.woff2"
-dest_files=["res://.godot/imported/fusion-pixel-12px.woff2-db0ea1b4145f3f5aa6c56cb2bf83d403.fontdata"]
+source_file="res://assets/fonts/serif.woff2"
+dest_files=["res://.godot/imported/serif.woff2-f08de83dc464dcc8e45f53062a6645d4.fontdata"]
 
 [params]
 

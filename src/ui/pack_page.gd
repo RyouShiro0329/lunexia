@@ -7,7 +7,7 @@ signal done(packed: bool)
 var tab := "pack"
 var _d := {}                     ## 打算帶的補給，按下「付錢帶走」才算數
 var _rows := {}
-var _head: Label
+var _head: WrapLabel
 var _sum: Label
 var _bar: ColorRect
 
@@ -36,102 +36,83 @@ func _load() -> int:
 
 func _build() -> void:
 	_rows.clear()
-	var u := _fs / 12.0
-	var v := _panel()
-	_head = _label("", UiTheme.YELLOW)
-	v.add_child(_head)
+	_frame(48, tab)
+	_head = UiTheme.label("", UiTheme.LIT)
+	head.add_child(_head)
 	var back := ColorRect.new()
-	back.color = Color(0.24, 0.20, 0.12)
-	back.custom_minimum_size = Vector2(_fs * 41.0, 6 * u)
-	v.add_child(back)
+	back.color = Color(0.05, 0.045, 0.04, 0.9)
+	back.custom_minimum_size.y = 4 * _fs / 12.0
+	head.add_child(back)
 	_bar = ColorRect.new()
 	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_child(_bar)
-	var tabs := HBoxContainer.new()
-	for e in [["pack", "補給"], ["gear", "武器"], ["sell", "賣戰利品"]]:
-		var b := _button(e[1], func(): tab = e[0]; _build(), _fs * 7.0)
-		b.toggle_mode = true
-		b.button_pressed = tab == e[0]
-		tabs.add_child(b)
-	v.add_child(tabs)
+	_tabs([["pack", "補給"], ["gear", "武器"], ["sell", "賣戰利品"]], tab, func(t): tab = t; _build())
 	match tab:
-		"pack": _tab_pack(v)
-		"gear": _tab_gear(v)
-		"sell": _tab_sell(v)
+		"pack": _tab_pack()
+		"gear": _tab_gear()
+		"sell": _tab_sell()
 	_show()
 
-func _tab_pack(v: VBoxContainer) -> void:
+func _tab_pack() -> void:
 	for id in Items.PACK:
 		var k: String = id
 		var e: Dictionary = Items.PACK[k]
-		var h := HBoxContainer.new()
-		h.add_child(_label(Items.name_of(k), UiTheme.INK, _fs * 4.6))
-		h.add_child(_label("%s，一%s %s" % [e.note, "個" if e.step == 1 else "份", Contracts.coin(e.price * e.step)], UiTheme.DIM, _fs * 18.6))
-		var minus := _button("－", func(): _step(k, -1), _fs * 3.6)
-		var num := _label("", UiTheme.INK, _fs * 3.6)
+		var num := UiTheme.label("", UiTheme.INK, false)
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var plus := _button("＋", func(): _step(k, 1), _fs * 3.6)
-		var w := _label("", UiTheme.DIM, _fs * 4.0, true)
-		for x in [minus, num, plus, w]:
-			h.add_child(x)
-		_rows[k] = [minus, num, plus, w]
-		v.add_child(h)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	_sum = _label("", UiTheme.INK, _fs * 9.0)
+		num.custom_minimum_size.x = _fs * 2.4
+		var w := UiTheme.label("", UiTheme.DIM, false)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		w.custom_minimum_size.x = _fs * 3.4
+		_rows[k] = [_button("－", func(): _step(k, -1), 3.4), num, _button("＋", func(): _step(k, 1), 3.4), w]
+		_line(Items.name_of(k), 5.0, UiTheme.INK, "%s，一%s %s" % [e.note, "個" if e.step == 1 else "份", Contracts.coin(e.price * e.step)], UiTheme.DIM, _rows[k])
+	_sum = UiTheme.label("", UiTheme.INK, false)
+	_sum.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_sum.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_sum)
-	row.add_child(_button("全放下", func(): _load_kit({}), _fs * 5.4))
+	_sum.size_flags_vertical = Control.SIZE_FILL
+	_sum.custom_minimum_size.x = _fs * 9.0
+	foot.add_child(_sum)
+	foot.add_child(_button("全放下", func(): _load_kit({}), 4.6))
 	var kit: Dictionary = Game.settings.get("pack", {})
 	if not kit.is_empty():
-		row.add_child(_button("和上次一樣", func(): _load_kit(kit), _fs * 7.0))
-	row.add_child(_button("離開", func(): _close(false), _fs * 5.0))
-	row.add_child(_button("付錢帶走", func(): _close(true), _fs * 7.0))
-	v.add_child(row)
+		foot.add_child(_button("和上次一樣", func(): _load_kit(kit), 6.4))
+	foot.add_child(_button("離開", func(): _close(false), 4.0))
+	foot.add_child(_button("付錢帶走", func(): _close(true), 6.0))
 
-func _tab_gear(v: VBoxContainer) -> void:
+func _tab_gear() -> void:
 	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", int(_fs))
+	g.columns = 1 if tight else 2
+	g.add_theme_constant_override("h_separation", _fs)
 	for id in Items.GEAR:
 		var k: String = id
 		var e: Dictionary = Items.GEAR[k]
 		var own := profile.count(k) > 0
 		var h := HBoxContainer.new()
-		h.add_child(_label(Items.name_of(k), UiTheme.INK, _fs * 6.0))
-		h.add_child(_label("重 %d" % e.w, UiTheme.DIM, _fs * 3.6))
-		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), _fs * 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name := UiTheme.label(Items.name_of(k), UiTheme.INK, false)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(name)
+		h.add_child(UiTheme.label("重 %d" % e.w, UiTheme.DIM, false))
+		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
 		g.add_child(h)
-	v.add_child(g)
-	v.add_child(_label("買了之後到背包裡換成隨身武器。只能在村裡更換，隨身的才算重量。", UiTheme.DIM))
-	_leave(v)
+	body.add_child(g)
+	body.add_child(UiTheme.label("買了之後打開選單的武器頁換上。主武器帶一把，單手武器可以再配副手，帶在身上的才算重量。", UiTheme.DIM))
+	foot.add_child(_button("離開", func(): _close(false), 5.0))
 
-func _tab_sell(v: VBoxContainer) -> void:
+func _tab_sell() -> void:
 	var l := profile.loot()
 	if l.is_empty():
-		v.add_child(_label("身上沒有可以賣的東西。", UiTheme.DIM, 0.0))
+		body.add_child(UiTheme.label("身上沒有可以賣的東西。", UiTheme.DIM))
 	for id in l:
 		var k: String = id
 		var e: Dictionary = Items.LOOT[k]
 		var need := _reserved(k)
-		var h := HBoxContainer.new()
-		h.add_child(_label("%s ×%d" % [Items.name_of(k), l[k]], UiTheme.INK, _fs * 13.0))
-		h.add_child(_label("一個 %s，重 %d%s" % [Contracts.coin(e.sell), e.w, "　委託要 %d" % need if need > 0 else ""], UiTheme.YELLOW if need > 0 else UiTheme.DIM, _fs * 17.0))
-		h.add_child(_button("賣一個", func(): _sell(k, 1), _fs * 5.4))
-		h.add_child(_button("全賣", func(): _sell(k, l[k]), _fs * 5.0))
-		v.add_child(h)
+		_line("%s ×%d" % [Items.name_of(k), l[k]], 13.0, UiTheme.INK, "一個 %s，重 %d%s" % [Contracts.coin(e.sell), e.w, "　委託要 %d" % need if need > 0 else ""], UiTheme.LIT if need > 0 else UiTheme.DIM,
+			[_button("賣一個", func(): _sell(k, 1), 5.0), _button("全賣", func(): _sell(k, l[k]), 4.4)])
 	var spare := 0
 	for k in l:
 		spare += maxi(0, l[k] - _reserved(k)) * Items.LOOT[k].sell
-	_leave(v, _button("委託用不到的都賣掉　%s" % Contracts.coin(spare), _sell_spare, _fs * 18.0, spare > 0))
-
-func _leave(v: VBoxContainer, extra: Button = null) -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	if extra != null:
-		row.add_child(extra)
-	row.add_child(_button("離開", func(): _close(false), _fs * 5.0))
-	v.add_child(row)
+	foot.add_child(_button("委託用不到的都賣掉　%s" % Contracts.coin(spare), _sell_spare, 18.0, spare > 0))
+	foot.add_child(_button("離開", func(): _close(false), 5.0))
 
 var quest: Quest                 ## 由主程式給，用來知道委託還要交幾個
 
@@ -187,9 +168,9 @@ func _step(k: String, s: int) -> void:
 
 func _show() -> void:
 	var w := _load()
-	_head.text = "補給處　　錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""]
+	_head.tell("補給處　　錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
 	_bar.anchor_right = clampf(float(w) / Items.CAP, 0.0, 1.0)
-	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.YELLOW
+	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.LIT
 	if tab != "pack":
 		return
 	var c := _cost()

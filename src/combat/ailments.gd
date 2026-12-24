@@ -1,0 +1,163 @@
+class_name Ailments
+## 敵人身上的異常狀態：緩慢、定身、浮空、燃燒、流血、破甲、標記，以及被抓在手上。
+## 連線時只有房主的這一份會影響敵人，其他人把效果跟著傷害一起送過去。
+
+const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
+const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"]}
+const GRAV := 17.0
+const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
+
+var world
+var of := {}                     ## 敵人 -> {slow, root, burn, bleed, crack, mark 剩幾秒；lift 高度、lv 上升速度；dot 每秒扣多少、by 誰放的、tick；held}
+
+func _init(w) -> void:
+	world = w
+
+func clear() -> void:
+	of.clear()
+
+func has(e, k: String) -> bool:
+	return of.has(e) and of[e].get(k, 0.0) > 0.0
+
+func lifted(e) -> bool:
+	return has(e, "lift")
+
+func held(e) -> bool:
+	return of.has(e) and of[e].has("held")
+
+func _get(e) -> Dictionary:
+	if not of.has(e):
+		of[e] = {"lift": 0.0, "lv": 0.0, "dot": 0.0, "tick": DOT, "by": null}
+	return of[e]
+
+## h 裡有哪些效果就加上去，d 是打過去的方向
+func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
+	if not e.alive():
+		return
+	var s := _get(e)
+	if e.ghost:      # 別人房間裡的敵人：只記時間，讓自己的被動知道牠中了什麼
+		for k in NAMES:
+			s[k] = maxf(s.get(k, 0.0), h.get(k, 0.0))
+		return
+	var stun: float = h.get("stun", 0.0)
+	if stun > 0.0 and e.state == "stun" and NAT.has(e.kind):
+		e.t = NAT[e.kind] - stun
+	for k in NAMES:
+		var v: float = h.get(k, 0.0)
+		if v <= 0.0 or k == "root" and e.boss:
+			continue
+		if s.get(k, 0.0) <= 0.0 and v > 0.9:
+			world.say(e.at() + Vector3(0, e.height + 0.8, 0), NAMES[k][0], NAMES[k][1])
+		s[k] = maxf(s.get(k, 0.0), v)
+		if k in ["burn", "bleed"]:
+			s.dot = maxf(s.dot, h.get("dot", 9.0))
+			s.by = by
+	if h.get("knock", 0.0) != 0.0:
+		e.push += d * h.knock * (0.25 if e.boss else 1.0)
+	if s.lift > 0.0:      # 在半空中再被打到會多浮一下，可以接著追打
+		s.lv = maxf(s.lv, 3.4)
+	elif h.get("lift", 0.0) > 0.0 and not e.boss:
+		if e.flying:
+			e.set_state("stun")
+		else:
+			s.lift = 0.02
+			s.lv = h.lift
+			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
+
+## 抓在手上：f 是前方多遠、up 是多高
+func hold(e, by, f: float, up: float) -> void:
+	if not e.alive():
+		return
+	var s := _get(e)
+	s.held = {"by": by, "f": f, "up": up}
+	s.lift = 0.0
+	if e.state != "stun":
+		e.set_state("stun")
+
+func release(e) -> void:
+	if held(e):
+		of[e].erase("held")
+		e.hover = 0.0
+		if e.alive():
+			e.t = NAT.get(e.kind, 2.0) - 1.4
+
+## 敵人行動之前：浮空和被抓的不能動
+func pre() -> void:
+	for e in of.keys():
+		if not world.enemies.has(e) or not e.alive():
+			of.erase(e)
+			if is_instance_valid(e) and not e.flying:
+				e.hover = 0.0
+			continue
+		of[e].pos = e.pos
+		if of[e].lift > 0.0 or of[e].has("held"):
+			e.hover = 0.0
+			if e.state != "stun":
+				e.set_state("stun")
+			e.t = 0.12
+
+func step(dt: float) -> void:
+	for e in of.keys():
+		var s: Dictionary = of[e]
+		if not s.has("pos") or not e.alive():
+			continue
+		if e.ghost:
+			for k in NAMES:
+				s[k] = s.get(k, 0.0) - dt
+			continue
+		if s.has("held"):
+			var by = s.held.by
+			if not by.alive() or by.get("held") != e:
+				release(e)
+			else:
+				e.pos = world.walk(e.pos, by.pos + by.dir * s.held.f, by.y, 0.2)[0]
+				e.y = by.y
+				e.hover = lerpf(e.hover, s.held.up, 1.0 - exp(-14.0 * dt))
+				e.root().position = e.at()
+				continue
+		if s.lift > 0.0:
+			s.lv -= GRAV * dt
+			s.lift += s.lv * dt
+			e.hover = maxf(0.0, s.lift)
+			e.root().position.y = e.y + e.hover
+			if s.lift <= 0.0:
+				s.lift = 0.0
+				e.hover = 0.0
+				e.t = NAT.get(e.kind, 2.0) - 1.1
+				world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
+				Sfx.at("thud", e.at())
+		if s.get("root", 0.0) > 0.0:
+			s.root -= dt
+			e.pos = s.pos
+			_puff(e, dt * 10.0, Color(0.5, 0.95, 0.45), 0.9)
+		elif s.get("slow", 0.0) > 0.0:
+			s.slow -= dt
+			e.pos = s.pos.lerp(e.pos, 0.45)
+			if e.state != "stun":
+				e.t -= dt * 0.45
+			_puff(e, dt * 8.0, Color(0.55, 0.7, 1.0), -0.4)
+		for k in ["crack", "mark"]:
+			if s.get(k, 0.0) > 0.0:
+				s[k] -= dt
+		if s.get("crack", 0.0) > 0.0:
+			_puff(e, dt * 5.0, Color(1.0, 0.75, 0.4), -0.8)
+		var hot: bool = s.get("burn", 0.0) > 0.0
+		var cut: bool = s.get("bleed", 0.0) > 0.0
+		if hot or cut:
+			s.tick -= dt
+			if hot:
+				s.burn -= dt
+				_puff(e, dt * 26.0, Color(1.0, randf_range(0.4, 0.8), 0.2), 1.8)
+			if cut:
+				s.bleed -= dt
+				if randf() < dt * 7.0:
+					world.fx.blood(e.at() + Vector3(0, e.height * 0.5, 0), 1, Vector2.ZERO)
+			if s.tick <= 0.0:
+				s.tick += DOT
+				e.drain(maxi(1, roundi(s.dot * DOT * (2.0 if hot and cut else 1.0))), s.by, "y" if hot else "r")
+		else:
+			s.dot = 0.0
+
+func _puff(e, chance: float, col: Color, up: float) -> void:
+	if randf() < chance:
+		world.fx.add(e.at() + Vector3(randf_range(-0.5, 0.5) * e.radius * 1.6, randf() * e.height, randf_range(-0.5, 0.5) * e.radius * 1.6), Vector3(0, up, 0), randf_range(0.06, 0.12), 0.5, col, 0.0, 0.4)

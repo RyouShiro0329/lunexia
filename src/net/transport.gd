@@ -7,6 +7,7 @@ var _code := ""
 var _me := ""
 var _last := {}
 static var fake := false
+var skew := 0.0                  ## 測試用：這支手機的時鐘差多少毫秒
 
 func _init() -> void:
 	if OS.has_feature("web"):
@@ -47,7 +48,7 @@ func me() -> String:
 	return str(_js.me()) if _js != null else _me
 
 func now() -> float:
-	return float(_js.now()) if _js != null else Time.get_unix_time_from_system() * 1000.0
+	return float(_js.now()) if _js != null else Time.get_unix_time_from_system() * 1000.0 + skew
 
 func send(s: String) -> void:
 	if _js != null:

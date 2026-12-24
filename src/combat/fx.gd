@@ -21,7 +21,9 @@ var _rings: Array = []           ## 震波圈
 var _ri := 0
 var _after: Array = []           ## 殘影
 var _amb := 0.0
+const SILVER := Vector3(0.52, 0.55, 0.61)
 var _cool := 0.0
+var _tone := SILVER              ## 星芒與刀痕改成什麼顏色（_cool 是 1 時）
 var _torches: Array = []
 var _stars := [ModelLib.tex("star0"), ModelLib.tex("star1"), ModelLib.tex("star2")]
 
@@ -69,8 +71,9 @@ func _init() -> void:
 		_torches.append(Vector3(q[0], q[1], q[2]))
 
 ## 命中瞬間的星芒與刀痕
-func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false) -> void:      ## cool：次元斬用的銀白色
-	_cool = 1.0 if cool else 0.0
+func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false, el: String = "") -> void:      ## cool：次元斬用的銀白色；el 是 moon 時用月光的藍
+	_cool = 1.0 if cool or el == "moon" else 0.0
+	_tone = Vector3(0.34, 0.52, 0.95) if el == "moon" else SILVER
 	_bi += 1
 	_fire(_bi % 6, p, 2.6 if heavy else 1.7, randf() * TAU)
 	if slash:
@@ -81,12 +84,14 @@ func impact(p: Vector3, heavy: bool, slash: bool, cool: bool = false) -> void:  
 ## 刀鐔的一點寒光
 func gleam(p: Vector3) -> void:
 	_cool = 1.0
+	_tone = SILVER
 	_bi += 1
 	_fire(_bi % 6, p, 0.9, 0.4)
 
 func _fire(i: int, p: Vector3, s: float, r: float) -> void:
 	var o: Dictionary = _bursts[i]
 	o.m.set_shader_parameter("cool", _cool)
+	o.m.set_shader_parameter("tone", _tone)
 	o.t = 0.0
 	o.p = p
 	o.s = s
@@ -146,14 +151,14 @@ func splash(p: Vector3, n: int) -> void:
 		add(p, Vector3(randf_range(-1.2, 1.2), randf_range(1.0, 2.8), randf_range(-1.2, 1.2)), randf_range(0.05, 0.10), randf_range(0.3, 0.5), col, -12.0, 0.0, 0.0, false)
 
 ## 把角色當下的姿勢複製成一瞬間的殘影
-func after_image(p, col: Color = Color(0.55, 0.75, 1.0)) -> void:
+func after_image(p, col: Color = Color(0.55, 0.75, 1.0), secs: float = 0.4) -> void:
 	var holder := Node3D.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/after.gdshader")
 	mat.set_shader_parameter("col", col)
 	holder.add_child(p.body.rig.snapshot(mat))
 	add_child(holder)
-	_after.append({"n": holder, "m": mat, "t": 0.0})
+	_after.append({"n": holder, "m": mat, "t": 0.0, "T": secs})
 
 ## 空氣中的東西：花粉、落葉；礦坑裡是浮塵、火星、晶光
 func ambient(dt: float, me) -> void:
@@ -248,8 +253,8 @@ func step(dt: float) -> void:
 	for i in range(_after.size() - 1, -1, -1):
 		var o: Dictionary = _after[i]
 		o.t += dt
-		o.m.set_shader_parameter("k", o.t / 0.4)
-		if o.t > 0.4:
+		o.m.set_shader_parameter("k", o.t / o.T)
+		if o.t > o.T:
 			o.n.queue_free()
 			_after.remove_at(i)
 	var j := 0

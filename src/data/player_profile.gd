@@ -1,5 +1,6 @@
 class_name PlayerProfile
-## 一名玩家的成長與背包。每個玩家各一份，之後連線時各自帶進房間。
+## 一名玩家的成長與背包。每個玩家各一份，連線時各自帶進房間。
+## 真人玩家有 growth（主武器、副手、熟練度、職業與技能）；同伴沒有，改用 slots 裡的兩把武器。
 
 signal changed
 
@@ -7,18 +8,27 @@ var name := "了白"
 var level := 1
 var xp := 0
 var attr_pts := 0
-var skill_pts := 0
-var attrs := {"vit": 0, "end": 0, "str": 0, "dex": 0}
-var skills := {}                 ## 已學會的技能 id -> true
+var attrs := {"vit": 0, "end": 0, "str": 0, "dex": 0, "spi": 0}
+var growth: Growth = null
 var bag := {}                    ## 物品 id -> 數量
-var slots := ["dao", "bow"]    ## 隨身的兩把武器
-var active := 0                  ## 目前拿在手上的是第幾把
-var shield_on := false
+var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
+var active := 0                  ## 同伴目前拿在手上的是第幾把
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
+var old := false                 ## 讀進來的是 0.10 以前的存檔
 
 func _init() -> void:
 	for k in Items.STARTER:
 		bag[k] = Items.STARTER[k]
+
+## 真人玩家的成長資料
+static func hero() -> PlayerProfile:
+	var p := PlayerProfile.new()
+	p.growth = Growth.new()
+	p.growth.changed.connect(p._bubble)
+	return p
+
+func _bubble() -> void:
+	changed.emit()
 
 func max_hp() -> float:
 	return 100.0 + 12.0 * attrs.vit
@@ -32,11 +42,19 @@ func melee_mul() -> float:
 func ranged_mul() -> float:
 	return 1.0 + 0.06 * attrs.dex
 
-func has_skill(id: String) -> bool:
-	return skills.has(id)
+func magic_mul() -> float:
+	return 1.0 + 0.06 * attrs.spi
 
 func weapon() -> String:
-	return slots[active]
+	return growth.main if growth != null else slots[active]
+
+## 左手拿的東西。同伴拿短劍時兩手各一把
+func off() -> String:
+	return growth.off() if growth != null else ("dagger" if weapon() == "dagger" else "")
+
+## 看得到帶在身上的武器
+func carried() -> Array:
+	return [growth.main] if growth != null else slots
 
 func count(id: String) -> int:
 	return bag.get(id, 0)
@@ -65,13 +83,13 @@ func loot() -> Dictionary:
 			d[k] = count(k)
 	return d
 
-## 隨身武器、盾、戰利品的重量（不含補給）
+## 隨身武器、副手、戰利品的重量（不含補給）
 func gear_weight() -> int:
 	var w := 0
-	for id in slots:
+	for id in carried():
 		w += Items.GEAR[id].w
-	if shield_on and count("shield") > 0:
-		w += Items.GEAR.shield.w
+	if off() != "" and off() != weapon():
+		w += Items.GEAR[off()].w
 	for k in Items.LOOT:
 		w += count(k) * Items.LOOT[k].w
 	return w
@@ -112,7 +130,7 @@ func drop_half() -> Dictionary:
 		changed.emit()
 	return d
 
-## 回傳升了幾級
+## 角色升了幾級
 func gain_xp(n: int) -> int:
 	xp += n
 	var ups := 0
@@ -120,7 +138,6 @@ func gain_xp(n: int) -> int:
 		xp -= Skills.xp_need(level)
 		level += 1
 		attr_pts += Skills.ATTR_PER_LEVEL
-		skill_pts += Skills.SKILL_PER_LEVEL
 		ups += 1
 	changed.emit()
 	return ups
@@ -133,49 +150,72 @@ func spend_attr(id: String) -> bool:
 	changed.emit()
 	return true
 
-func learn(id: String) -> bool:
-	if skill_pts <= 0 or skills.has(id) or not Skills.SKILLS.has(id):
-		return false
-	skill_pts -= 1
-	skills[id] = true
-	changed.emit()
-	return true
+## 這把武器拿得到嗎（有買）
+func owns(id: String) -> bool:
+	return count(id) > 0
 
-func equip(slot: int, id: String) -> void:
-	if count(id) <= 0 or not Weapons.DEFS.has(id):
-		return
-	var other := 1 - slot
-	if slots[other] == id:
-		slots[other] = slots[slot]
-	slots[slot] = id
-	changed.emit()
+## 換主武器
+func equip(id: String) -> void:
+	if owns(id) and Weapons.DEFS.has(id):
+		growth.pick(id)
+
+## 換副手。空的是不拿；短劍配短劍是本來就有的一對
+func equip_off(id: String) -> void:
+	if id == "" or owns(id):
+		growth.set_off(id)
 
 func to_dict() -> Dictionary:
-	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "skill_pts": skill_pts, "attrs": attrs, "skills": skills, "bag": bag, "slots": slots, "active": active, "shield_on": shield_on, "coin": coin}
+	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "coin": coin, "growth": growth.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
-	name = d.get("name", name)
-	level = int(d.get("level", 1))
-	xp = int(d.get("xp", 0))
-	attr_pts = int(d.get("attr_pts", 0))
-	skill_pts = int(d.get("skill_pts", 0))
+	old = false
+	name = Saved.text(d, "name", name)
+	level = maxi(1, Saved.num(d, "level", 1))
+	xp = maxi(0, Saved.num(d, "xp", 0))
+	attr_pts = maxi(0, Saved.num(d, "attr_pts", 0))
 	for k in attrs:
-		attrs[k] = int(d.get("attrs", {}).get(k, 0))
-	skills = {}
-	for k in d.get("skills", {}):
-		if Skills.SKILLS.has(k):
-			skills[k] = true
-	for k in d.get("bag", {}):
+		attrs[k] = maxi(0, Saved.num(Saved.map(d, "attrs"), k, 0))
+	var back := 0
+	var has := Saved.map(d, "bag")
+	for k in has:
 		if Items.DEFS.has(k):
-			bag[k] = int(d.bag[k])
-	var s: Array = d.get("slots", slots)
-	if s.size() == 2 and Weapons.DEFS.has(s[0]) and Weapons.DEFS.has(s[1]):
-		slots = [s[0], s[1]]
-	active = clampi(int(d.get("active", 0)), 0, 1)
-	shield_on = bool(d.get("shield_on", true))
+			bag[k] = maxi(0, Saved.num(has, k, count(k)))
+		elif Items.REFUND.has(k):
+			back += Items.REFUND[k] * maxi(0, Saved.num(has, k, 0))
+	if not Weapons.DEFS.keys().any(owns):      # 不會有空手的人
+		bag.dao = 1
 	if d.has("coin"):
-		coin = int(d.coin)
+		coin = maxi(0, Saved.num(d, "coin", 0))
 	else:      # 0.8 以前的存檔沒有錢也不算戰利品的重量：把以前撿的都換成錢
 		coin = Items.START_COIN
 		for k in Items.LOOT:
 			sell(k, count(k))
+	coin += back
+	if d.get("growth") is Dictionary:
+		growth.from_dict(d.growth)
+	else:
+		_adopt(d)
+	if not owns(growth.main):
+		growth.pick(_spare())
+	if growth.off() != "" and growth.off() != growth.main and not owns(growth.off()):
+		growth.set_off("")
+
+## 手邊隨便一把有的武器，先挑刀
+func _spare() -> String:
+	return "dao" if owns("dao") else Weapons.DEFS.keys().filter(owns)[0]
+
+## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把當主武器
+func _adopt(d: Dictionary) -> void:
+	old = true
+	var s := Saved.list(d, "slots")
+	var l := s.filter(func(k): return k is String and Weapons.DEFS.has(k) and owns(k))
+	if l.is_empty():      # 帶的是弩和步槍，兩把都拿掉了：等級算在手邊的刀上
+		l = [_spare()]
+	for k in l:
+		growth.of(k).lv = clampi(level, 1, Arts.MAX_LV)
+	var i := Saved.num(d, "active", 0)
+	growth.pick(s[i] if i >= 0 and i < s.size() and l.has(s[i]) else l[0])
+	if Saved.flag(d, "shield_on") and owns("shield"):
+		growth.set_off("shield")
+		if not growth.fits(growth.slots()[0]):      # 刀一開始只會拔刀斬，拿著盾就一招都放不出來
+			growth.set_off("")

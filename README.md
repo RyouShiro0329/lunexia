@@ -2,13 +2,15 @@
 
 第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。高解析場景搭配像素貼圖與方塊角色。
 
-世界觀依照小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
+世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：八種武器、二十四個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
 - 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
+- 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
+- 匯出測試頁：`SLOT=lunexia-v11 tools/build_web.sh`，紀錄和平常玩的版本分開（名稱可以換），結果在 `export/web/`。
 - 改了 `tools/web/` 的聲音後，重算 Android 版的聲音檔：`node tools/sfx/render_bank.js`（需要 playwright 與 ffmpeg）。
 
 ## 發布
@@ -31,8 +33,10 @@
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
 | `godot --headless --fixed-fps 30 -- --dev=crew` | 逐條檢查同伴、指令與委託 NPC |
+| `godot --headless --fixed-fps 30 -- --dev=pages` | 每一頁在 17 種手機、摺疊機、平板尺寸都放得下、按得到；另外檢查升級訊息、重置確認、回標題 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
-| `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、dagger、greatsword、bow、crossbow、musket） |
+| `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、spear、dagger、bow、fist、staff） |
+| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 八種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
 | `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |
@@ -44,27 +48,30 @@
 
 | 資料夾 | 內容 |
 |---|---|
-| `assets/` | 由腳本產生的模型、貼圖、礦坑資料，以及像素字型 |
+| `assets/` | 由腳本產生的模型、貼圖、礦坑資料，以及明體字型 |
 | `shaders/` | 角色、外框、場景、地面、礦坑、水、火、天空、特效、調色 |
 | `src/core/` | 進入點、全域狀態與存檔、音效介面、玩家輸入 |
-| `src/data/` | 資料表：武器、物品、技能與能力、同伴、玩家進度 |
+| `src/data/` | 資料表：武器、物品、屬性、同伴、玩家進度、武器熟練度（`growth.gd`） |
+| `src/data/arts/` | 八種武器的技能樹、職業與招式，一種武器一個檔 |
 | `src/anim/` | 動作系統：反向運動學、腳步、揮砍、四足步態、布料 |
 | `src/actors/` | 玩家角色、同伴電腦、敵人（野豬、狼、蝙蝠、巨熊） |
-| `src/combat/` | 投射物、粒子、刀光、地面危險區、魔眼殘影 |
+| `src/combat/` | 投射物、粒子、刀光、地面危險區、魔眼殘影、招式事件與特效（`art_events.gd`、`art_fx.gd`）、異常狀態 |
 | `src/world/` | 世界規則、森林、礦坑、委託流程 |
 | `src/net/` | 多人連線 |
+| `src/trial/` | 招式試玩版，正式版不打包 |
 | `src/render/` | 3D 畫面與自動畫質、模型庫、角色合併網格、跟隨鏡頭 |
 | `src/world/village.gd` | 村莊佈置、村民、補給處位置 |
 | `src/ui/` | 介面外觀、畫筆（`ui_paint.gd`）、圖示、觸控按鍵、戰鬥資訊、操作提示（`coach.gd`）、選單 |
 | `tools/art/` | 產生所有美術的腳本 |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
 | `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`） |
-| `docs/` | 架構說明、世界觀對照 |
+| `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`） |
 
 ## 常見的修改
 
 - 加武器或調數值：`src/data/weapons.gd`；揮砍動作在 `src/anim/swings.gd`。
-- 加技能、調升級曲線：`src/data/skills.gd`。物品、價格、重量、剝取：`src/data/items.gd`。委託與報酬：`src/data/contracts.gd`。
+- 加招式、改職業：`src/data/arts/`，改完跑 `godot --headless -s tools/skills_doc.gd` 更新 `docs/SKILLS.md`。熟練度門檻：`src/data/arts.gd` 的 `GATE`；熟練度曲線：`src/data/growth.gd` 的 `need()`。
+- 屬性與角色升級曲線：`src/data/skills.gd`。物品、價格、重量、剝取：`src/data/items.gd`。委託與報酬：`src/data/contracts.gd`。
 - 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。
 - 改礦坑地形與擺設：`tools/art/cave.py`（地形公式在 `cave.c`），光影會一起重新烘焙。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.make_enemy()` 與 `spawn_all()` 登記，並在 `src/net/net_room.gd` 的 `KINDS`、`EST` 補上種類與狀態名稱。

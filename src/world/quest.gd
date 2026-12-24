@@ -129,18 +129,18 @@ func save() -> void:
 	Game.save_all()
 
 func from_dict(d: Dictionary) -> void:
-	contract = str(d.get("contract", "source"))      # 0.8 以前只有主線
+	contract = Saved.text(d, "contract", "source")      # 0.8 以前只有主線
 	if contract != "" and not Contracts.DEFS.has(contract):
 		contract = ""
-	stage = int(d.get("stage", 0))
-	count = int(d.get("count", 0))
-	checkpoint = Vector2(float(d.get("x", checkpoint.x)), float(d.get("z", checkpoint.y)))
-	check_yaw = float(d.get("yaw", 0.0))
-	ready = d.get("ready", true)
-	camped = d.get("camped", not Village.inside(checkpoint))
-	for k in d.get("seen", []):
+	stage = Saved.num(d, "stage", 0)
+	count = Saved.num(d, "count", 0)
+	checkpoint = Vector2(Saved.real(d, "x", checkpoint.x), Saved.real(d, "z", checkpoint.y))
+	check_yaw = Saved.real(d, "yaw", 0.0)
+	ready = Saved.flag(d, "ready", true)
+	camped = Saved.flag(d, "camped", not Village.inside(checkpoint))
+	for k in Saved.list(d, "seen"):
 		_seen[k] = true
-	if d.get("chest", false):
+	if Saved.flag(d, "chest"):
 		chest_open = true
 		chest = 2.0
 		world.cave.open_chest(1.0)
