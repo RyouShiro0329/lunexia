@@ -41,6 +41,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.spray(g + Vector3(0, o.get("y", 1.0), 0) + f3 * o.get("f", 0.0), o.get("n", 10), o.get("v", 2.0), col, 0.0)
 		"buff":
 			p.buff(o.k, o.T)
+			if o.k == "edge":
+				p.edge = {"each": o.get("each", false), "big": o.get("big", false)}
 			p.snd("eye", 1.3, -8.0)
 		"gain":      # 回復耐力、魔力
 			p.st = minf(p.profile.max_st(), p.st + o.get("st", 0.0))
@@ -52,7 +54,13 @@ static func run(p: Hero, what: String, a) -> void:
 		"slash":
 			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
 		"sweep":     # 全身橫掃的大圈刀光
-			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d, o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
+			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
+		"claw":      # 抓在半空的大爪痕
+			w.fxs.claw(g + f3 * o.get("f", 2.0) + Vector3(0, o.get("y", 1.35), 0), d, o, ArtFx.EL[o.get("el", "moon")])
+		"bloom":     # 一圈月牙往外綻開
+			w.fxs.bloom(g + f3 * o.get("f", 0.0) + Vector3(0, o.get("y", 0.7), 0), o.r, ArtFx.EL[o.get("el", "moon")], o.get("n", 8))
+		"shade":     # 自己的影子留在原地，過一會兒炸開
+			w.fxs.shade(p, p.ctx, p.pos, o)
 		"gather":    # 四周的光點往劍身收
 			var x: Transform3D = p.blade()
 			for i in o.get("n", 3):
@@ -119,8 +127,10 @@ static func run(p: Hero, what: String, a) -> void:
 		"wave":
 			var n: int = o.get("n", 1)
 			var up: float = clampf(p.y - Forest.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
+			var h := p.hone(o)
 			for i in n:
-				w.fxs.wave(p, p.ctx, g + Vector3(0, up, 0), d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.0)), o)
+				var x := i - (n - 1) / 2.0
+				w.fxs.wave(p, p.ctx, g + Vector3(-d.y, 0, d.x) * x * o.get("side", 0.0) + Vector3(0, up, 0), d.rotated(x * o.get("fan", 0.0)), h)
 			p.snd("cut", 0.7, -4.0)
 			p.snd("swing", 0.6)
 		"gale":
@@ -292,7 +302,7 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				d = (to - p.pos).normalized()
 			else:
 				to = p.pos + d * o.d * 0.6
-	p.dir = d
+	p.dir = face if o.get("keep", false) else d      # keep：往後滑、往旁邊閃的時候照樣面向前方
 	p._hitset.clear()
 	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold")}
 	if face != null:

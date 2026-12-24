@@ -182,7 +182,7 @@ func _state() -> Dictionary:
 	}
 	_sent = _en
 	if p.art != "":      # 招式的動作與特效兩邊都有資料，只要說是哪一招的第幾個動作
-		d["r"] = [p.art, p._i, p.serial, p.tier, p.adv]
+		d["r"] = [p.art, p._i, p.serial, p.tier, p.adv, p.apex()]
 	elif p.state == "atk":
 		d["a"] = _swing(p)
 	if _host:
@@ -213,7 +213,7 @@ func _recent(room: int) -> Array:
 	return l
 
 func _pose(p: PlayerActor) -> Array:
-	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on) + (8 * p.moons.size() if p is Hero else 0), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
 
 func _swing(p: PlayerActor) -> Array:
 	var a := p.atk
@@ -446,6 +446,7 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	var h: Hero = p as Hero
 	if h != null:
 		if now.r is Array and now.r.size() >= 5:
+			h.far_apex = int(now.r[5]) if now.r.size() > 5 else 0
 			h.mimic(str(now.r[0]), int(now.r[1]), int(now.r[2]), int(now.r[3]), int(now.r[4]))
 		elif h.art != "":
 			h._clean()
@@ -471,6 +472,8 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.eye_on = fl & 4 == 4
 	if h != null:
 		h.sneak = fl & 2 == 2
+		h.moons.resize((fl >> 3) & 3)
+		h.moons.fill(1.0)
 	p.charge_stage = int(n[12])
 	p.draw_t = n[13] * 0.01
 	p.aid = n[14] * 0.01

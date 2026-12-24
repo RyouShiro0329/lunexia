@@ -3,10 +3,9 @@ class_name Growth
 ## 規則：熟練度每升一級給 1 點，只能點那把武器；15 級選職業；換職業只退回職業頁的點數，熟練度不變。
 
 signal changed
-const FREE_LV := {"p": 10, "a": 10, "c": 10, "x": 5}
 
 var main := "dao"
-var data := {}                   ## 武器 -> {lv, xp, job, got{id: 等級}, slots[4], core, off}
+var data := {}                   ## 武器 -> {lv, xp, job, got{id: 等級}, pick{二選一的 id: 選哪個}, slots[4], core, off}
 var free := false                ## 試招場用：全部學會，等級隨便調（存在 stage）
 var stage := {}
 var _fx := {}                    ## 被動加總：鍵 -> {標籤: 數值}
@@ -16,15 +15,22 @@ func _init() -> void:
 
 static func fresh(w: String) -> Dictionary:
 	var a: String = first(w)
-	return {"lv": 1, "xp": 0, "job": -1, "got": {a: 1}, "slots": [a, "", "", ""], "core": "", "off": "dagger" if w == "dagger" else ""}      # 短劍本來就是一對
+	return {"lv": 1, "xp": 0, "job": -1, "got": {a: 1}, "pick": {}, "slots": [a, "", "", ""], "core": "", "off": "dagger" if w == "dagger" else ""}      # 短劍本來就是一對
 
 ## 剛拿到武器就會的那一招
 static func first(w: String) -> String:
 	return Arts.moves(w, -1)[0]
 
-## 選了職業就送的核心技能
+## 選了職業就送的招式，各 1 級：舊版的頁面是核心技能，新版是兩條路線的第一招
+static func gifts(w: String, job: int) -> Array:
+	return Arts.W[w].jobs[job].gifts if job >= 0 else []
+
 static func gift(w: String, job: int) -> String:
-	return Arts.page(w, job)[3]
+	return gifts(w, job)[0]
+
+## 送的那一級不算花掉的點數
+func _given(w: String, id: String) -> int:
+	return 1 if id == first(w) or id in gifts(w, of(w).job) else 0
 
 func of(w: String = main) -> Dictionary:
 	if not data.has(w):
@@ -68,7 +74,16 @@ func spent(w: String = main) -> int:
 	var d := of(w)
 	var n := 0
 	for k in d.got:
-		n += d.got[k] - (1 if k == first(w) or d.job >= 0 and k == gift(w, d.job) else 0)
+		n += d.got[k] - _given(w, k)
+	return n
+
+## 這條路線投了幾點
+func paid(side: int, w: String = main) -> int:
+	var d := of(w)
+	var n := 0
+	for k in d.got:
+		if Arts.node(w, k).side == side:
+			n += d.got[k] - _given(w, k)
 	return n
 
 func left(w: String = main) -> int:
@@ -81,18 +96,26 @@ func in_tree(id: String) -> bool:
 func level(id: String) -> int:
 	if not in_tree(id):
 		return 0
-	return stage.get(id, FREE_LV[Arts.node(main, id).kind]) if free else of().got.get(id, 0)
+	return stage.get(id, top(id)) if free else of().got.get(id, 0)
 
 func top(id: String) -> int:
-	return Arts.TOP[Arts.node(main, id).kind]
+	return Arts.node(main, id).top
 
-## 這一招有沒有被「進階」改過
+## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個）
 func extra(id: String) -> int:
 	for k in Arts.W[main].order:
 		var n: Dictionary = Arts.W[main].nodes[k]
 		if n.of == id and level(k) > 0:
-			return level(k)
+			return level(k) if n.kind == "x" else picked(k) + 1
 	return 0
+
+## 二選一選了哪個：0 或 1
+func picked(id: String) -> int:
+	return of().pick.get(id, 0)
+
+func choose_alt(id: String, k: int) -> void:
+	of().pick[id] = clampi(k, 0, 1)
+	touch()
 
 ## 現在為什麼不能點，空的是可以點
 func why(id: String) -> String:
@@ -101,16 +124,27 @@ func why(id: String) -> String:
 		return "先選這個職業" if job() < 0 else "這是別的職業的技能"
 	if level(id) >= top(id):
 		return "已經點滿"
-	if lv() < Arts.GATE[n.stage]:
-		return "熟練度 %d 開放" % Arts.GATE[n.stage]
+	if lv() < n.gate:
+		return "熟練度 %d 開放" % n.gate
 	if left() <= 0:
 		return "沒有技能點了"
-	if level(id) > 0:
-		return ""
-	if n.of != "" and level(n.of) <= 0:
-		return "要先學「%s」" % Arts.name_of(main, n.of)
-	if not n.pre.is_empty() and not n.pre.any(func(k): return level(k) > 0):
-		return "要先學「%s」" % "」或「".join(n.pre.map(func(k): return Arts.name_of(main, k)))
+	return "" if level(id) > 0 else lack(id)
+
+## 還缺什麼才能學，空的是都有了
+func lack(id: String, w: String = main) -> String:
+	var n := Arts.node(w, id)
+	var got: Dictionary = of(w).got
+	if n.kind == "s" and got.get(n.of, 0) < Arts.SPLIT:
+		return "「%s」要練到 %d 級" % [Arts.name_of(w, n.of), Arts.SPLIT]
+	if n.kind == "x" and not got.has(n.of):
+		return "要先學「%s」" % Arts.name_of(w, n.of)
+	if not n.pre.is_empty() and not n.pre.any(func(k): return got.get(k, 0) >= n.need):
+		var names := "「%s」" % "」或「".join(n.pre.map(func(k): return Arts.name_of(w, k)))
+		return "要先學" + names if n.need <= 1 else "%s要練到 %d 級" % [names, n.need]
+	if n.kind == "e":
+		var more: int = Arts.ESSENCE - (paid(n.side, w) - got.get(id, 0))
+		if more > 0:
+			return "「%s」還要再投 %d 點" % [Arts.W[w].jobs[n.job].paths[n.side][0], more]
 	return ""
 
 func learn(id: String, n: int = 1) -> void:
@@ -133,7 +167,7 @@ func _fill(id: String) -> void:
 	elif k == "a" and slots().has("") and not slots().has(id):
 		slots()[slots().find("")] = id
 
-## 選職業或換職業：退回原本職業頁的點數，送新職業的核心技能
+## 選職業或換職業：退回原本職業頁的點數，送新職業的招式
 func choose(j: int) -> void:
 	var d := of()
 	if j == d.job or not free and d.lv < Arts.GATE[1]:
@@ -142,28 +176,37 @@ func choose(j: int) -> void:
 		if Arts.node(main, id).job >= 0:
 			d.got.erase(id)
 	d.job = j
-	d.got[gift(main, j)] = 1
-	d.core = gift(main, j)
+	d.core = ""
+	tidy()      # 先把原本職業的招從格子裡拿掉，新的才放得進去
+	for id in gifts(main, j):
+		d.got[id] = 1
+		if Arts.node(main, id).kind == "c":
+			d.core = id
+		else:
+			_fill(id)
 	touch()
 
-## 收回一頁的點數：job_page 是職業頁，否則是通用頁。送的那兩招留 1 級；前置沒了的也一起退
+## 收回一頁的點數：job_page 是職業頁，否則是通用頁。送的那幾招留 1 級；條件沒了的也一起退
 func wipe_page(job_page: bool) -> void:
 	var d := of()
-	var keep := [first(main)] + ([gift(main, d.job)] if d.job >= 0 else [])
 	for id in d.got.keys():
 		if (Arts.node(main, id).job >= 0) == job_page:
 			d.got.erase(id)
-	for id in keep:
+	for id in [first(main)] + gifts(main, d.job):
 		d.got[id] = maxi(1, d.got.get(id, 0))
+	_prune(main)
+	touch()
+
+## 條件不再成立的格子退掉，退到沒有東西可退為止（一格退了，靠它的也站不住）
+func _prune(w: String) -> void:
+	var d := of(w)
 	var again := true
 	while again:
 		again = false
 		for id in d.got.keys():
-			var n := Arts.node(main, id)
-			if not id in keep and (n.of != "" and not d.got.has(n.of) or not n.pre.is_empty() and not n.pre.any(func(k): return d.got.has(k))):
+			if _given(w, id) == 0 and (d.lv < Arts.node(w, id).gate or lack(id, w) != ""):
 				d.got.erase(id)
 				again = true
-	touch()
 
 ## 職業頁花了幾點，換職業時會退這麼多
 func spent_on_job() -> int:
@@ -171,8 +214,35 @@ func spent_on_job() -> int:
 	var n := 0
 	for id in d.got:
 		if Arts.node(main, id).job >= 0:
-			n += d.got[id]
-	return maxi(0, n - 1)
+			n += d.got[id] - _given(main, id)
+	return n
+
+## 照一條路線把點數配完：先把整條走通，再練滿，剩下的給通用頁；四格與核心也換成這條路線的。試玩版的一鍵配點用
+func plan(side: int) -> void:
+	var mine := Arts.page(main, job()).filter(func(id): return Arts.node(main, id).side == side)
+	var base := Arts.page(main, -1)
+	var moves: Array = []      # 通用頁第二排的動作，連同它們的前置：便宜又常用，先拿
+	for id in base:
+		if Arts.node(main, id).kind == "b" and Arts.node(main, id).row == 1:
+			moves += Arts.node(main, id).pre + [id]
+	wipe_page(true)
+	wipe_page(false)
+	for q in [[mine, 3], [moves, 3], [mine, 5], [mine, 10], [mine, 15], [base, 3], [base, 5], [base, 10]]:
+		var moved := true
+		while moved:
+			moved = false
+			for id in q[0]:
+				while level(id) < mini(q[1], top(id)) and why(id) == "":
+					learn(id)
+					moved = true
+	var d := of()
+	var l: Array = (mine + base).filter(func(id): return Arts.node(main, id).kind == "a" and level(id) > 0)
+	for i in 4:
+		d.slots[i] = l[i] if i < l.size() else ""
+	for id in mine:
+		if Arts.node(main, id).kind == "c" and level(id) > 0:
+			d.core = id
+	touch()
 
 ## 連線時別人的角色：只要知道拿什麼、是什麼職業，數值由他自己算
 func puppet(w: String, o: String, j: int) -> void:
@@ -255,12 +325,17 @@ func refresh() -> void:
 	for id in Arts.W[main].order:
 		var n: Dictionary = Arts.W[main].nodes[id]
 		var k := level(id)
-		if n.kind != "p" or k <= 0:
+		if k <= 0:
 			continue
-		for f in n.fx:
-			if not _fx.has(f[0]):
-				_fx[f[0]] = {}
-			_fx[f[0]][f[1]] = _fx[f[0]].get(f[1], 0.0) + float(f[2]) * k
+		_give(n.fx, k)
+		if n.has("full") and k >= n.top:
+			_give(n.full.fx, 1)
+
+func _give(l: Array, k: int) -> void:
+	for f in l:
+		if not _fx.has(f[0]):
+			_fx[f[0]] = {}
+		_fx[f[0]][f[1]] = _fx[f[0]].get(f[1], 0.0) + float(f[2]) * k
 
 func touch() -> void:
 	refresh()
@@ -303,18 +378,23 @@ func from_dict(d: Dictionary) -> void:
 		for id in got:
 			var n := Arts.node(w, id)
 			if not n.is_empty() and (n.job == -1 or n.job == o.job):
-				o.got[id] = clampi(Saved.num(got, id, 1), 1, Arts.TOP[n.kind])
-		if o.job >= 0:
-			o.got[gift(w, o.job)] = maxi(1, o.got.get(gift(w, o.job), 0))
+				o.got[id] = clampi(Saved.num(got, id, 1), 1, n.top)
+		for id in gifts(w, o.job):
+			o.got[id] = maxi(1, o.got.get(id, 0))
+		var picks := Saved.map(s, "pick")
+		for id in picks:
+			if Arts.node(w, id).get("kind", "") == "s":
+				o.pick[id] = clampi(Saved.num(picks, id, 0), 0, 1)
 		var l := Saved.list(s, "slots")
 		for i in mini(4, l.size()):
 			o.slots[i] = l[i] if l[i] is String else ""
 		o.core = Saved.text(s, "core")
 		data[w] = o
-		if spent(w) > points(w):      # 改版後點數算法變了就全部退回，不讓人卡住
+		_prune(w)      # 技能樹改版後，條件對不上的格子退掉，點數還給玩家
+		if spent(w) > points(w):      # 點數算法變了就全部退回，不讓人卡住
 			o.got = {first(w): 1}
-			if o.job >= 0:
-				o.got[gift(w, o.job)] = 1
+			for id in gifts(w, o.job):
+				o.got[id] = 1
 	free = d.has("stage")
 	var at := Saved.map(d, "stage")
 	for id in at:

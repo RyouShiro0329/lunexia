@@ -20,6 +20,8 @@ const BUTT := {      # 沒有副手時的動作
 	"fist": {"anim": "fkick", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 24, "blunt": true, "knock": 8.0, "reach": 1.9, "arc": 0.9, "lunge": 3.0},
 	"staff": {"anim": "stab", "flip": true, "dur": 0.44, "a0": 0.13, "a1": 0.25, "dmg": 16, "blunt": true, "knock": 6.0, "reach": 2.0, "arc": 0.7, "lunge": 3.0},
 }
+const RUSH := {"name": "衝刺斬", "anim": "dash", "dur": 0.74, "a0": 0.14, "a1": 0.30, "dmg": 62, "reach": 3.0, "arc": 1.6, "lunge": 11.0, "st": 14, "heavy": true, "knock": 7.0}
+const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
 static var _brawl := Weapons.DEFS.staff.merged({"light": Weapons.STAFF_ARTS}, true)
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
@@ -28,7 +30,7 @@ var sneak := false               ## 連線中的別人：他自己說正藏著
 var art := ""                    ## 正在用的招式，空的是沒有
 var lv := 1
 var tier := 1                    ## 招式強化到第幾段
-var adv := 0                     ## 這一招的「進階」幾級
+var adv := 0                     ## 這一招的「進階」幾級；二選一是 1 或 2（選了前面還是後面那個）
 var seq: Array = []
 var cur := {}                    ## 正在做的那一個動作
 var ctx := {}                    ## 出招那一刻的倍率：{pw 倍率, tags, core, id, soak}
@@ -58,6 +60,14 @@ var _half := false
 var _flip := false
 var _wave_at := -1.0             ## 附刃：這一刀揮到幾秒時放出劍氣
 var _wave_el := ""               ## 那道劍氣的屬性
+var _wave_big := false           ## 那道劍氣是不是連段的最後一下
+var edge := {}                   ## 附刃強化到哪裡：each 每一刀都放、big 最後一刀放大月牙
+var _run := 0.0                  ## 連續跑了幾秒，衝刺斬用
+var _rolls := 0                  ## 連翻：這一串翻了幾次
+var moons: Array = []            ## 月輪極意：繞在身邊的月刃，各剩幾秒
+var moon_cut := 0.0              ## 繞身月刃再幾秒割下一次
+var far_apex := 0                ## 別人的角色學了哪個極意（見 apex）
+var _moon_t := 0.0               ## 月輪極意：隔一下才會再多一輪
 var _cast_at := -1.0             ## 法杖：這一下在幾秒時射出魔力彈
 var _spark := 0.0
 var _said := 0                   ## 咒文唸到第幾句
@@ -103,7 +113,7 @@ func gain_ult(v: float) -> void:
 	super(v * (1.0 + perk("core") / 100.0))
 
 func core_cost() -> float:
-	return 85.0 if Arts.tier(profile.growth.level(core_id())) >= 2 else 100.0
+	return 85.0 if Arts.tier(profile.growth.level(core_id())) >= 2 and not def_of(core_id()).has("t2") else 100.0
 
 func iai_mul() -> float:
 	var lv: int = profile.growth.level("rift")
@@ -138,6 +148,8 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	super(p, face)
 	cds.clear()
 	buffs.clear()
+	moons.clear()
+	edge = {}
 	rage = 0
 
 # ---------- 出招 ----------
@@ -204,7 +216,7 @@ func start(id: String) -> bool:
 	st = maxf(0.0, st - a.get("st", 0) * maxf(0.3, 1.0 - perks("st", tags) / 100.0))
 	st_t = 0.75
 	mp -= a.get("mp", 0) * _thrift(a)
-	var plus := perks("dmg", tags) + 5.0 * adv
+	var plus := perks("dmg", tags) + (0.0 if a.has("split") else 5.0 * adv)
 	var pw := Arts.power(lv) * _attr(tags) * _grip()
 	if buffs.has("read"):      # 反擊斬、盾擊自己的倍率之外，看破反擊照樣加
 		pw *= a.get("read", 1.0)
@@ -218,9 +230,10 @@ func start(id: String) -> bool:
 		buffs.erase("hide")
 	if ctx.core:
 		ult = maxf(0.0, ult - core_cost())
+		mp = minf(100.0, mp + perk("coremp"))
 	else:
 		var o := off_id()
-		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0)
+		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 and not a.has("t2") else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0)
 		cds[id] = [cd, cd]
 	if a.get("need", "") == "arrow":
 		profile.add("arrow", -1)
@@ -240,19 +253,42 @@ func start(id: String) -> bool:
 	_enter()
 	return true
 
-## 這個動作要不要做：only 是數字表示要強化到第幾段，"x" 要學了進階，"-x" 是還沒學進階時才有
+## 這個動作要不要做
 func _uses(d: Dictionary) -> bool:
-	var o = d.get("only", 0)
-	return tier >= o if o is int else (adv > 0) == (o == "x")
+	return _met(d.get("only", 0))
 
-## 第三段（x3）與進階（xx）的欄位蓋上去
+## 條件：數字是要強化到第幾段，"x" 學了進階、"a"、"b" 二選一選了哪個，前面加減號是反過來；陣列是全部都要
+func _met(o) -> bool:
+	if o is int:
+		return tier >= o
+	if o is Array:
+		return o.all(_met)
+	match o:
+		"x": return adv > 0
+		"-x": return adv == 0
+		"a": return adv == 1
+		"b": return adv == 2
+		"-a": return adv != 1
+		"-b": return adv != 2
+	return false
+
+## 強化（x2～x4）、進階（xx）與二選一（xa、xb）的欄位一層一層蓋上去
 func res(d: Dictionary) -> Dictionary:
+	var o := _grown(d)
+	var k: String = "xx" if adv > 0 and d.has("xx") else ["", "xa", "xb"][adv if adv < 3 else 0]
+	return o.merged(_grown(d[k]), true) if d.has(k) else o
+
+func _grown(d: Dictionary) -> Dictionary:
 	var o := d
-	if tier >= 3 and d.has("x3"):
-		o = o.merged(d.x3, true)
-	if adv > 0 and d.has("xx"):
-		o = o.merged(d.xx, true)
+	for i in range(2, tier + 1):
+		var k: String = ["x2", "x3", "x4"][i - 2]
+		if d.has(k):
+			o = o.merged(d[k], true)
 	return o
+
+## 重複幾次：兩個數字是 [平常, 第 10 級]，四個數字是每一段各幾次
+func _times(l: Array) -> int:
+	return l[tier - 1] if l.size() == 4 else l[1 if tier >= 3 else 0]
 
 func _enter() -> void:
 	serial += 1
@@ -311,26 +347,27 @@ func _next(to: int = -1) -> void:
 		_i = to
 		_enter()
 		return
-	if cur.has("rep") and _rep + 1 < cur.rep[1 if tier >= 3 else 0]:
+	if cur.has("rep") and _rep + 1 < _times(cur.rep):
 		_rep += 1
 		_enter()
 		return
 	_rep = 0
 	if cur.has("again"):      # 這一段和前面幾段一起重複
 		_back += 1
-		if _back < cur.again[1 if tier >= 3 else 0]:
-			_i = cur.again[2]
+		if _back < _times(cur.again.slice(0, -1)):
+			_i = cur.again[-1]
 			_enter()
 			return
 	if cur.has("miss_to"):
-		_say("露出破綻", "d")
+		if not cur.get("calm", false):
+			_say("露出破綻", "d")
 		_next(cur.miss_to)
 		return
 	_i += 1
 	if cur.get("end", false) or _i >= seq.size():
 		_loop += 1
 		var a := def_of(art)
-		if a.has("loop") and _loop < a.loop[1 if tier >= 3 else 0]:
+		if a.has("loop") and _loop < _times(a.loop):
 			_i = 0
 			_enter()
 			return
@@ -402,7 +439,7 @@ func _tick_events(now: float, dt: float) -> bool:
 		var e: Array = l[i]
 		if now >= e[0] and not i in _done:
 			_done.append(i)
-			if e.size() < 4 or (tier >= e[3] if e[3] is int else (adv > 0) == (e[3] == "x")):
+			if e.size() < 4 or _met(e[3]):
 				ArtEvents.run(self, e[1], e[2] if e.size() > 2 else {})
 			if me != cur or art == "":
 				return false
@@ -463,8 +500,7 @@ func _tick_art(dt: float) -> void:
 		set_state("idle")
 		return
 	var a := def_of(art)
-	var k: int = 1 if tier >= 3 else 0
-	var last: bool = cur.get("end", false) or _i >= seq.size() - 1 and (not a.has("loop") or _loop + 1 >= a.loop[k]) and (not cur.has("rep") or _rep + 1 >= cur.rep[k])
+	var last: bool = cur.get("end", false) or _i >= seq.size() - 1 and (not a.has("loop") or _loop + 1 >= _times(a.loop)) and (not cur.has("rep") or _rep + 1 >= _times(cur.rep))
 	var can: float = cur.get("cancel", maxf(cur.a1 + 0.06, dur - 0.28) if cur.has("anim") else dur - 0.12)
 	if last and now > can and on_ground and (want != "" or input.roll > 0.0 or input.jump > 0.0 or _buf_light > 0.0 or _buf_heavy > 0.0 or input.block and not cur.has("guard") or _ult_buf > 0.0):
 		set_state("idle")
@@ -497,6 +533,7 @@ func step(dt: float) -> void:
 		_peace = 0.0
 	if world.sandbox.core:
 		ult = 100.0
+	_basics(dt)
 	if art != "":
 		_tick_art(dt)
 	elif want != "" and state in ["idle", "run", "block", "ready", "draw", "shot"] and on_ground:
@@ -514,7 +551,8 @@ func step(dt: float) -> void:
 	if state == "atk" and art == "":
 		if _wave_at >= 0.0 and t >= _wave_at:
 			_wave_at = -1.0
-			ArtEvents.run(self, "wave", {"dmg": 26.0, "size": 1.3, "v": 15.0, "life": 0.5, "roll": randf_range(-0.5, 0.5), "el": _wave_el, "burn": 2.0 if _wave_el == "fire" else 0.0})
+			var big: bool = _wave_big and edge.get("big", false)
+			ArtEvents.run(self, "wave", {"edge": true, "dmg": 62.0 if big else 26.0, "size": 3.2 if big else 1.3, "v": 15.0, "life": 0.6 if big else 0.5, "roll": randf_range(-0.2, 0.2) if big else randf_range(-0.5, 0.5), "heavy": big, "el": _wave_el, "burn": 2.0 if _wave_el == "fire" else 0.0})
 		if _cast_at >= 0.0 and t >= _cast_at:
 			_cast_at = -1.0
 			ArtEvents.run(self, "fire", atk.cast)
@@ -528,6 +566,11 @@ func _count_down(dt: float) -> void:
 		cds[k][0] -= dt
 		if cds[k][0] <= 0.0 or world.sandbox.nocd:
 			cds.erase(k)
+	_moon_t -= dt
+	for i in range(moons.size() - 1, -1, -1):
+		moons[i] -= dt
+		if moons[i] <= 0.0:
+			moons.remove_at(i)
 	_fade_buffs(dt)
 	want_t -= dt
 	if want_t <= 0.0:
@@ -545,6 +588,31 @@ func _fade_buffs(dt: float) -> void:
 		buffs[k] -= dt
 		if buffs[k] <= 0.0:
 			buffs.erase(k)
+
+## 通用頁的「動作」：連翻、受身、起身斬。衝刺斬在 _melee
+func _basics(dt: float) -> void:
+	_run = _run + dt if state == "run" and vnow.length() > 3.4 else maxf(0.0, _run - 3.0 * dt)
+	if state in ["down", "hurt"]:
+		t += dt * perk("rise") / 100.0
+	if st <= 0.0:
+		return
+	var way := input.world_move().normalized() if input.move.length() > 0.25 else Vector2.ZERO
+	if state == "roll" and _rolls == 1 and t > 0.28 and input.roll > 0.0 and perk("chain") > 0.0:
+		_roll(way)
+		st = minf(profile.max_st(), st + 11.0 * (1.0 - perk("roll") / 100.0))      # 第二次只耗一半
+		_rolls = 2
+	elif state == "down" and t < 0.45 and input.roll > 0.0 and perk("tech") > 0.0:
+		_say("受身", "y")
+		_roll(way if way != Vector2.ZERO else vel.normalized())
+		vel = Vector2.ZERO
+	elif state == "down" and t > 0.30 and (_buf_light > 0.0 or _buf_heavy > 0.0) and perk("rising") > 0.0:
+		_say("起身斬", "y")
+		_melee(RISING)
+		inv = maxf(inv, 0.6)
+
+func _roll(mvn: Vector2) -> void:
+	_rolls = 1
+	super(mvn)
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
@@ -594,7 +662,7 @@ func iai_info(e) -> Dictionary:
 func use_core() -> void:
 	var c := core_id()
 	if c == "":
-		_say("選了職業才有核心技能", "d")
+		_say("選了職業才有核心技能" if profile.growth.job() < 0 else "還沒學會核心技能", "d")
 	elif c != "rift":
 		start(c)
 	elif blocked(c) != "":
@@ -616,13 +684,17 @@ func _basic(a: Dictionary) -> void:
 	buffs.erase("hide")
 
 func _melee(a: Dictionary, charged: bool = false) -> bool:
+	if _run > 0.35 and not a.get("heavy", false) and on_ground and perk("rush") > 0.0:
+		a = RUSH
 	if not super(a, charged):
 		return false
+	_run = 0.0
 	_basic(a)
 	var last: bool = combo_i % combo_len(wdef()) == 0 or a.get("heavy", false)
 	var b := _blade()
 	_tint(b)
-	_wave_at = a.a0 + 0.04 if b != "" and (last or perk("edge") > 0.0) else -1.0
+	_wave_at = a.a0 + 0.04 if b != "" and (last or perk("edge") > 0.0 or edge.get("each", false)) else -1.0
+	_wave_big = last
 	_wave_el = b      # 揮到一半附刃到期也照樣飛出去
 	_cast_at = a.a0 if a.has("cast") else -1.0
 	return true
@@ -708,7 +780,7 @@ func _land_events() -> void:
 	var l: Array = cur.onland
 	cur.erase("onland")
 	for e in l:
-		if e.size() < 3 or (tier >= e[2] if e[2] is int else (adv > 0) == (e[2] == "x")):
+		if e.size() < 3 or _met(e[2]):
 			ArtEvents.run(self, e[0], e[1])
 
 # ---------- 打到人 ----------
@@ -721,6 +793,13 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	e.take_hit(_reckon(e, h, d, c, ranged, soft))
 	rage = mini(10, rage + 1)
 	_rage_t = 3.0
+	if not ranged and _moon_t <= 0.0 and perk("moons") > 0.0 and not c.get("echo", false):      # 月輪極意：近身砍中就多一輪月刃繞著自己
+		_moon_t = 0.5
+		if moons.size() < int(perk("moons")):
+			moons.append(8.0)
+			snd("eye", 1.5, -8.0)
+		else:
+			moons[moons.find(moons.min())] = 8.0
 	if buffs.has("shade") and not c.get("echo", false):      # 影子跟著補一下
 		var c2 := c.duplicate()
 		c2.echo = true
@@ -733,9 +812,9 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var dmg: float = (h.get("dmg", 0.0) + c.soak * h.get("soak", 0.0)) * c.pw
 	var far: float = pos.distance_to(e.pos) - e.radius
 	var add := _buff("dmg") + rage * perk("rage") + _on(e, d)
-	if far > 8.0:
+	if far > 8.0 - perk("farat"):
 		add += perk("far")
-	elif far < 1.8:
+	elif far < 1.8 + perk("nearat"):
 		add += perk("near")
 	if _calm > 0.4:
 		add += perk("still")
@@ -748,7 +827,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		dmg *= h.vs
 	var crit: bool = dmg > 0.0 and randf() * 100.0 < c.crit
 	if crit:
-		dmg *= 1.5
+		dmg *= 1.5 + perks("critd", tags) / 100.0
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
@@ -760,6 +839,8 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	for k in ["bleed", "burn"]:
 		if not ail.has(k) and randf() * 100.0 < perks(k, tags):
 			ail[k] = 3.0
+	if not ail.has("slow") and randf() * 100.0 < perk("chill"):
+		ail.slow = 2.0
 	if ail.size() > 2 or info.stun > 0.0:
 		info.ail = ail
 	return info
@@ -782,7 +863,7 @@ func _seems(e, k: String, d: Vector2) -> bool:
 	return world.ails.has(e, k)
 
 ## 以 c 為中心，半徑 r 內全部打到。arc 是正面半角，不給就是整圈
-func around(c: Vector2, h: Dictionary, skip = null) -> int:
+func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> int:
 	var n := 0
 	for e in world.enemies:
 		if not e.alive() or e == skip or absf(e.y + e.hover * 0.5 - y) > h.get("top", 2.6) + 0.6:
@@ -792,7 +873,7 @@ func around(c: Vector2, h: Dictionary, skip = null) -> int:
 			continue
 		if h.has("arc") and v.length() > 0.7 and acos(clampf(v.normalized().dot(dir), -1.0, 1.0)) > h.arc:
 			continue
-		hurt(e, h, v.normalized() if v.length() > 0.05 else dir)
+		hurt(e, h, v.normalized() if v.length() > 0.05 else dir, with)
 		n += 1
 	return n
 
@@ -812,12 +893,13 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			hurt(e, a, to)
 		else:
 			var counter: bool = a.get("auto", false) and not a.get("blunt", false)
-			hurt(e, {"dmg": a.dmg + (7.0 if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter}, to)
+			hurt(e, {"dmg": a.dmg + (7.0 if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0)}, to)
 		if _blade() != "":
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 
 func killed(_e) -> void:
 	st = minf(profile.max_st(), st + perk("kill"))
+	mp = minf(100.0, mp + perk("killmp"))
 	if perk("hp") > 0.0 and alive() and hp < profile.max_hp():
 		hp = minf(profile.max_hp(), hp + perk("hp"))
 		_say("+%d" % int(perk("hp")), "g")
@@ -828,7 +910,7 @@ func take_hit(info: Dictionary) -> String:
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
 			return _guarded(info)
 	var tags: Array = ["heavy"] if state == "ready" else (ctx.get("tags", []) if art != "" or state == "atk" else [])
-	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags))
+	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
 	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
 	var tough: bool = buffs.keys().any(func(b): return Arts.BUFF[b].get("tough", false)) or art != "" and cur.get("armor", false) or _sum("tough", tags) > 0.0
@@ -847,9 +929,23 @@ func take_hit(info: Dictionary) -> String:
 			buff("read", 5.0)
 		if perk("thorn") > 0.0:
 			hurt(info.src, {"dmg": perk("thorn"), "blunt": true}, -info.dir, {"pw": profile.melee_mul(), "tags": ["block"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
-	if r == "parry" and perk("flow") > 0.0:
-		buff("flow", 5.0)
+	if r == "parry":
+		_halo()
+		if perk("flow") > 0.0:
+			buff("flow", 5.0)
 	return r
+
+## 月暈：擋得漂亮就回魔力、短時間減傷，點滿還會爆出一圈月光
+func _halo() -> void:
+	if perk("halo") <= 0.0:
+		return
+	mp = minf(100.0, mp + perk("halo"))
+	buff("halo", 3.0)
+	if perk("haloburst") > 0.0:
+		world.fx.shock(ground(), 3.4, ArtFx.vec(ArtFx.EL.moon[0]))
+		world.fxs.bloom(ground() + Vector3(0, 0.8, 0), 3.4, ArtFx.EL.moon)
+		world.fxs.gust(pos, dir, 0.8)
+		around(pos, {"r": 3.4, "dmg": 34.0, "knock": 9.0, "heavy": true, "el": "moon"}, null, moonlight(["moon"]))
 
 ## 只加有標籤的那幾項
 func _sum(key: String, tags: Array) -> float:
@@ -863,6 +959,7 @@ func _has_read() -> bool:
 	return profile.growth.slots().any(func(id): return Arts.art(weapon_id(), id).has("read") and profile.growth.fits(id))
 
 func dodged() -> void:
+	_halo()
 	if perk("flow") > 0.0:
 		buff("flow", 5.0)
 	if perk("read") > 0.0:
@@ -886,6 +983,7 @@ func _guarded(info: Dictionary) -> String:
 			Sfx.play("parry")
 			_say(cur.get("cry", "擋下"), "y")
 			gain_ult(12.0)
+			_halo()
 			src.stagger()
 			_next(cur.hit_to)
 			return "parry"
@@ -967,6 +1065,20 @@ func _step_trail(dt: float) -> void:
 		return
 	trail.step(dt)
 
+## 學了哪個極意：1 月牙、2 月輪。別人的畫面上也要看得到
+func apex() -> int:
+	return far_apex if remote else int(perk("echo") > 0.0) + 2 * int(perk("moons") > 0.0)
+
+## 不屬於哪一招的月光（月暈、繞身月刃）打到人時的倍率
+func moonlight(tags: Array) -> Dictionary:
+	return {"pw": _attr(tags) * (1.0 + perks("dmg", tags) / 100.0), "tags": tags, "core": false, "id": "", "soak": 0.0, "crit": perks("crit", tags), "hid": false, "echo": true}
+
+## 劍氣類的被動：飛得更遠、更大
+func hone(o: Dictionary) -> Dictionary:
+	if remote or not (o.get("edge", false) or ctx.get("tags", []).has("wave")) or perk("range") + perk("wsize") <= 0.0:
+		return o
+	return o.merged({"life": o.life * (1.0 + perk("range") / 100.0), "size": o.size * (1.0 + perk("wsize") / 100.0)}, true)
+
 ## HeroAnim 遇到 art 狀態時來問姿勢
 func art_pose(b: Body, g: Pose, sty: String, vf: float, vs: float, time: float, dt: float) -> Dictionary:
 	return ArtPoses.pose(self, b, g, sty, vf, vs, time, dt)
@@ -979,7 +1091,7 @@ func mimic(id: String, i: int, n: int, tr: int, ad: int) -> void:
 	var a := def_of(id)
 	if a.is_empty():
 		return
-	tier = clampi(tr, 1, 3)
+	tier = clampi(tr, 1, 4)
 	adv = clampi(ad, 0, 5)
 	art = id
 	seq = a.seq.filter(_uses)

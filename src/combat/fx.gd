@@ -151,14 +151,14 @@ func splash(p: Vector3, n: int) -> void:
 		add(p, Vector3(randf_range(-1.2, 1.2), randf_range(1.0, 2.8), randf_range(-1.2, 1.2)), randf_range(0.05, 0.10), randf_range(0.3, 0.5), col, -12.0, 0.0, 0.0, false)
 
 ## 把角色當下的姿勢複製成一瞬間的殘影
-func after_image(p, col: Color = Color(0.55, 0.75, 1.0)) -> void:
+func after_image(p, col: Color = Color(0.55, 0.75, 1.0), secs: float = 0.4) -> void:
 	var holder := Node3D.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/after.gdshader")
 	mat.set_shader_parameter("col", col)
 	holder.add_child(p.body.rig.snapshot(mat))
 	add_child(holder)
-	_after.append({"n": holder, "m": mat, "t": 0.0})
+	_after.append({"n": holder, "m": mat, "t": 0.0, "T": secs})
 
 ## 空氣中的東西：花粉、落葉；礦坑裡是浮塵、火星、晶光
 func ambient(dt: float, me) -> void:
@@ -253,8 +253,8 @@ func step(dt: float) -> void:
 	for i in range(_after.size() - 1, -1, -1):
 		var o: Dictionary = _after[i]
 		o.t += dt
-		o.m.set_shader_parameter("k", o.t / 0.4)
-		if o.t > 0.4:
+		o.m.set_shader_parameter("k", o.t / o.T)
+		if o.t > o.T:
 			o.n.queue_free()
 			_after.remove_at(i)
 	var j := 0

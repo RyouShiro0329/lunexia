@@ -19,7 +19,9 @@ const EL := {      # 屬性 -> [邊, 芯]
 }
 const ROCKS := 18                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
 const SOLID := ["arrow", "dagger", "shield", "rock"]      ## 有模型的飛行物，其餘用光畫
-const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark"]
+const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark", "shade"]
+const ECHO := 0.20               ## 月牙極意：影子慢幾秒
+const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      ## 月輪極意：繞身的月刃
 
 var world
 var gm := GlowMesh.new()
@@ -93,8 +95,19 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 	return l
 
 # ---------- 放出來 ----------
+## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；back 折返；wheel 平轉的輪、orb 滿月；
+## stay [飛幾秒, 停幾秒] 停在定點轉；gap 每隔幾秒可以再割同一個敵人；pull 往中間拖、shove 往前推（公尺／秒）；
+## boom 盡頭炸開（pop 是打到就炸）；coil 折返回來之後在身邊再轉一圈
 func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
-	_add("wave", {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "turned": false, "drop": 0.0})
+	var o := {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "met": [], "turned": false, "drop": 0.0}
+	_add("wave", o)
+	if by.apex() & 1 == 1:      # 月牙極意：每一道劍氣都有一道影子慢半拍跟著，斜一個角度，看得出是第二刀
+		var q := h.duplicate()
+		for k in ["back", "boom", "drop", "coil", "pull", "shove", "knock", "stun", "stop"]:
+			q.erase(k)
+		q.dmg = h.get("dmg", 0.0) * 0.4
+		q.roll = h.get("roll", 0.0) - 0.55
+		_add("wave", {"by": by, "c": c, "p": o.p, "d": d, "h": q, "hit": [], "met": [], "turned": false, "drop": 0.0, "t": -ECHO, "dim": true})
 
 func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("gale", {"by": by, "c": c, "p": p, "d": d, "h": h, "tick": 0.0})
@@ -214,6 +227,39 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 				l.append([a, b, h.get("cut", 0.10) * sin(PI * clampf((k - 0.4) / m, 0.08, 0.92)), far * (k - 1) / m / v])
 			a = b
 	_mark({"k": "scar", "t": 0.0, "T": h.get("T", 2.4), "l": l, "el": el(h)})
+
+## 一爪抓下去留在半空的裂口：n 道平行，r 多長、gap 隔多寬、roll 往哪邊斜
+func claw(p: Vector3, d: Vector2, h: Dictionary, col: Array) -> void:
+	_mark({"k": "claw", "t": 0.0, "T": h.get("T", 0.46), "p": p, "d": d, "n": h.get("n", 3), "r": h.get("r", 1.7), "gap": h.get("gap", 0.6), "roll": h.get("roll", 0.4), "el": col})
+
+## 一圈月牙從中間往外綻開
+func bloom(p: Vector3, r: float, col: Array, n: int = 8) -> void:
+	_mark({"k": "bloom", "t": 0.0, "T": 0.5, "p": p, "r": r, "n": n, "a": randf() * TAU, "el": col})
+
+## 影子留在原地，T 秒後炸開。ring 是炸開時往四面八方放出去的劍氣
+func shade(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
+	world.fx.after_image(by, el(h)[0], h.T + 0.15)
+	_add("shade", {"by": by, "c": c, "p": p, "h": h, "g": Forest.ground(p.x, p.y)})
+
+func _shades() -> void:
+	var l: Array = _l.shade
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var u: float = o.t / h.T
+		var col := el(h)
+		for k in 3:      # 光往影子收進去，愈來愈亮
+			var an: float = o.t * 9.0 + k * TAU / 3.0
+			_sickle(o.g + Vector3(0, 0.9, 0), an, 1.5 * (1.0 - 0.7 * u), 0.5, u, col)
+		if u >= 1.0:
+			l.remove_at(i)
+			bloom(o.g + Vector3(0, 0.8, 0), h.boom.r, col, 8)
+			gust(o.p, Vector2.RIGHT, 0.7)
+			boom(o.by, o.c, o.g, h.boom)
+			if h.has("ring"):
+				var n: int = h.ring.n
+				for k in n:
+					wave(o.by, o.c, o.g + Vector3(0, 0.95, 0), Vector2.from_angle((k + 0.5) * TAU / n), h.ring)
 
 ## 風壓：從 p 往 d 掃過草地，草被壓倒再彈回來
 func gust(p: Vector2, d: Vector2, k: float, half: float = PI) -> void:
@@ -372,6 +418,8 @@ func step(dt: float) -> void:
 	_fields(dt)
 	_walls(dt)
 	_orbits(dt)
+	_moons(dt)
+	_shades()
 	_rends(dt)
 	_strikes()
 	_rings()
@@ -393,8 +441,14 @@ func _waves(dt: float) -> void:
 	var l: Array = _l.wave
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
+		if o.t < 0.0:      # 影子還沒出發
+			continue
 		var h: Dictionary = o.h
 		var life: float = h.life
+		var v: float = h.v
+		if h.has("stay") and not o.turned:      # 飛到定點停下來轉，轉夠了才回來
+			life = h.stay[0] + h.stay[1]
+			v *= 1.0 - smoothstep(h.stay[0] * 0.5, h.stay[0], o.t)
 		if h.get("back", false) and not o.turned and o.t > life:
 			o.turned = true
 			o.hit.clear()
@@ -402,13 +456,22 @@ func _waves(dt: float) -> void:
 			o.d = -o.d
 		if o.t > life or o.turned and Vector2(o.p.x, o.p.z).distance_to(o.by.pos) < 0.8:
 			if h.has("boom") and not o.turned:
+				if h.has("orb"):
+					bloom(o.p, h.boom.r, el(h), 10)
 				boom(o.by, o.c, o.p, h.boom)
+			if h.has("coil") and o.turned:
+				orbit(o.by, o.c, h.coil)
 			l.remove_at(i)
 			continue
 		if o.turned:
 			o.d = (o.by.pos - Vector2(o.p.x, o.p.z)).normalized()
 		var d: Vector2 = o.d
-		o.p += Vector3(d.x, 0, d.y) * h.v * dt
+		o.p += Vector3(d.x, 0, d.y) * v * dt
+		if h.has("gap"):
+			o.cut = o.get("cut", h.gap) - dt
+			if o.cut <= 0.0:
+				o.cut = h.gap
+				o.hit.clear()
 		var g := Forest.height(o.p.x, o.p.z)
 		o.p.y = maxf(o.p.y, g + 0.75) if g < o.p.y + 0.4 else o.p.y
 		if g > o.p.y + 0.3 or world.forest.blocked(Vector2(o.p.x, o.p.z), o.p.y):
@@ -426,12 +489,23 @@ func _waves(dt: float) -> void:
 		var wheel: bool = h.get("wheel", false)
 		var hw: float = h.size * absf(cos(h.get("roll", 0.0))) * 0.95 + 0.3
 		for e in world.enemies:
-			if not e.alive() or o.hit.has(e) or absf(e.y + e.hover + e.height * 0.5 - o.p.y) > h.size * 0.6 + 1.1:
+			if not e.alive() or absf(e.y + e.hover + e.height * 0.5 - o.p.y) > h.get("high", h.size * 0.6 + 1.1):
 				continue
-			var v: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
-			if wheel and v.length() < h.size + e.radius or absf(v.dot(d)) < 0.6 + e.radius and absf(v.dot(side)) < hw + e.radius:
+			var q: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
+			var light: bool = not e.boss and not e.ghost      # 頭目推不動；別人房間裡的由房主推
+			if h.has("pull") and light and q.length() < h.size + 3.0 and q.length() > 0.5:
+				e.pos = world.walk(e.pos, e.pos - q.normalized() * h.pull * dt, e.y, e.radius)[0]
+			if not ((wheel or h.has("orb")) and q.length() < h.size + e.radius or absf(q.dot(d)) < 0.6 + e.radius and absf(q.dot(side)) < hw + e.radius):
+				continue
+			if h.has("shove") and light and not o.turned:
+				e.pos = world.walk(e.pos, e.pos + d * h.shove * dt, e.y, e.radius)[0]
+			if not o.hit.has(e):
 				o.hit.append(e)
-				_hurt(o, e, d)
+				if not o.met.has(e):
+					o.met.append(e)
+					o.by.mp = minf(100.0, o.by.mp + o.by.perk("wavemp"))
+				var more: float = o.by.perk("pierce") * mini(o.met.size() - 1, 3 + int(o.by.perk("piercen")))      # 穿月：愈穿愈痛
+				_hurt(o, e, d, h if more <= 0.0 else h.merged({"dmg": h.dmg * (1.0 + more / 100.0)}, true), true, h.has("gap"))
 				if h.has("stop") and not o.by.remote and o.hit.size() == 1:      # 大招打中的那一瞬間整個畫面頓住
 					world.hitstop(h.stop)
 				if h.has("boom") and h.get("pop", false):
@@ -439,12 +513,13 @@ func _waves(dt: float) -> void:
 		var a := clampf((life - o.t) / 0.14, 0.0, 1.0) * clampf(o.t / 0.04 + 0.3, 0.0, 1.0) if not o.turned else 1.0
 		var col := el(h)
 		var f := Vector3(d.x, 0, d.y)
-		if wheel:      # 整圈的刃：兩片月牙背對背轉
-			for k in 3:
-				var an: float = o.t * 17.0 + k * TAU / 3.0
-				var ff := Vector3(cos(an), 0.10, sin(an))
-				var fs := Vector3(-ff.z, 0, ff.x)
-				gm.crescent(o.p + ff * h.size * 0.32, ff, fs, h.size * 0.9, h.size * 0.34, 1.15, col[0], col[1], a, 9)
+		if o.has("dim"):
+			col = [col[0].darkened(0.28), col[0]]
+			a *= 0.8
+		if wheel:
+			_wheel(o, h, a, col, dt)
+		elif h.has("orb"):
+			_fullmoon(o, h, a, col, dt)
 		elif h.get("tide", false):
 			_tide(o, h, a, col)
 		else:
@@ -463,7 +538,8 @@ func _moonblade(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -
 	if u.y < 0.0:
 		u = -u
 	var big: bool = h.size >= 3.0
-	var c: Vector3 = o.p + Vector3(0, 0.12 * h.size - 0.2, 0) if big else o.p      # 大的抬高一點，尖端才不會埋進土裡
+	var tip: float = absf(s.y) * h.size * 0.62 - 0.5      # 斜著飛的，低的那一端離中心多遠
+	var c: Vector3 = o.p + Vector3(0, maxf(0.12 * h.size - 0.2, tip), 0) if big else o.p + Vector3(0, clampf(tip, 0.0, 0.7), 0)      # 抬高一點，尖端才不會埋進土裡
 	var r: float = h.size * (0.72 + 0.28 * smoothstep(0.0, 0.10, o.t)) if not o.turned else h.size
 	var t := (f + u * 0.34 * u.y).normalized()
 	var un := s.cross(t)
@@ -477,11 +553,11 @@ func _moonblade(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -
 		var x := fposmod(sin((k + 1) * 12.9898 + seed * 4.1) * 43758.5, 1.0) * 1.7 - 0.85
 		var q: Vector3 = c - t * r * 0.75 + (t * cos(x * 1.15) + s * sin(x * 1.15)) * r * 0.86
 		gm.streak(q, q - f * r * (0.35 + 0.6 * fposmod(x * 7.3, 1.0)), 0.012 + 0.006 * r, col[1] if k % 3 == 0 else col[0], 0.9 * a)
-	if big:
+	if big and not o.has("dim"):
 		_curtain(o, c, a, col, t, s, r, n, dt)
 	gm.blade(c, t, s, un, r * 1.02, r * 0.55, r * 0.125 + 0.05, 1.22, deep, col[0], 0.6 * a, n)
-	gm.blade(c, t, s, un, r, r * 0.38, r * 0.075 + 0.03, 1.22, col[0], Color.WHITE, 1.2 * a, n)
-	if big:      # 刃裡的流光
+	gm.blade(c, t, s, un, r, r * 0.38, r * 0.075 + 0.03, 1.22, col[0], col[1] if o.has("dim") else Color.WHITE, 1.2 * a, n)
+	if big and not o.has("dim"):      # 刃裡的流光
 		for k in 2:
 			var q := r * (0.86 - 0.10 * k)
 			gm.crescent(c - t * (r - q) * 0.25 + un * r * (0.05 - 0.02 * k), t, s, q, r * (0.034 - 0.010 * k), 0.96 - 0.22 * k, col[1], Color.WHITE, 1.0 * a, 12)
@@ -515,6 +591,113 @@ func _curtain(o: Dictionary, at: Vector3, a: float, col: Array, t: Vector3, s: V
 			if q.y - y < 2.4:
 				world.fx.dust(q.x, q.z, 1, 0.5)
 				world.fx.add(Vector3(q.x, y + 0.1, q.z), f * randf_range(3.0, 7.0) + Vector3(randf_range(-1, 1), randf_range(2.0, 4.5), randf_range(-1, 1)), randf_range(0.05, 0.12), randf_range(0.5, 0.9), Fx.LEAF if randf() < 0.6 else col[1], -7.0, 0.8)
+
+## 月輪：三片月刃繞著一圈光轉。盤面朝鏡頭立起來一些，從背後看也是一個輪子，不會只剩一條線
+func _wheel(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> void:
+	var r: float = h.size * (0.55 + 0.45 * smoothstep(0.0, 0.16, o.t) if not o.turned else 1.0)
+	var lean := 0.86
+	var x := Vector3(-gm.cam.z.z, 0, gm.cam.z.x).normalized()
+	var y := x.cross(Vector3.UP) * cos(lean) * -1.0
+	if y.dot(gm.cam.z) > 0.0:
+		y = -y
+	y = (y + Vector3.UP * sin(lean)).normalized()
+	var un := x.cross(y)
+	var c: Vector3 = o.p + Vector3(0, r * sin(lean) * 0.72 - 0.45, 0)
+	var spin: float = o.get("spin", 0.0) + dt * (15.0 if not h.has("stay") or o.t < h.stay[0] or o.turned else 21.0)
+	o.spin = spin
+	for k in 3:      # 每一片刃後面拖著的殘光，一圈比一圈小，看得出轉得多快
+		var an := -spin + k * TAU / 3.0 + 1.15
+		var f := x * cos(an) + y * sin(an)
+		gm.crescent(c + f * r * 0.70, f, un.cross(f), r * 0.80, r * 0.22, 0.95, col[0].darkened(0.18), col[0], 0.55 * a, 8)
+		gm.crescent(c + f.rotated(un, 0.7) * r * 0.42, f.rotated(un, 0.7), un.cross(f.rotated(un, 0.7)), r * 0.48, r * 0.12, 0.95, col[0], col[1], 0.6 * a, 7)
+	for k in 3:
+		var an := -spin + k * TAU / 3.0
+		var f := x * cos(an) + y * sin(an)
+		var s := un.cross(f)
+		var q := c + f * r * 0.74 + s * r * 0.30      # 圓心往前錯開，前面那一端的刃尖才會往外翹，像鋸齒
+		gm.blade(q, f, s, un, r * 0.98, r * 0.82, r * 0.14 + 0.03, 1.0, col[0].darkened(0.16), col[0], 0.7 * a, 12)
+		gm.blade(q, f, s, un, r * 0.98, r * 0.56, r * 0.09 + 0.02, 1.0, col[0], col[1] if o.has("dim") else Color.WHITE, 1.3 * a, 12)
+	if o.has("dim"):
+		return
+	var g := Forest.ground(o.p.x, o.p.z) + Vector3(0, 0.06, 0)
+	for k in 3:      # 貼著地的那一側刮出火花與塵土
+		if randf() < dt * 40.0:
+			var an := randf() * TAU
+			var q := g + Vector3(cos(an), 0, sin(an)) * r * 0.9
+			world.fx.dust(q.x, q.z, 1, 0.4)
+			world.fx.add(q + Vector3(0, 0.2, 0), Vector3(-sin(an), 0.5, cos(an)) * randf_range(3.0, 7.0), randf_range(0.04, 0.10), randf_range(0.3, 0.6), Fx.LEAF if randf() < 0.4 else col[1], -5.0, 1.0)
+	if o.get("puff", 0.0) <= o.t:      # 所到之處草往外倒
+		o.puff = o.t + 0.22
+		gust(Vector2(o.p.x, o.p.z), o.d, 0.55 + 0.08 * r)
+
+## 滿月：立在前方的一整輪月亮，邊緣三片月刃繞著轉，貼著地推過去
+func _fullmoon(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> void:
+	var f := Vector3(o.d.x, 0, o.d.y)
+	var r: float = h.size * (0.35 + 0.65 * smoothstep(0.0, 0.30, o.t))
+	var g := Forest.ground(o.p.x, o.p.z)
+	var c := g + Vector3(0, r * 0.98, 0)
+	var x := gm.cam.x
+	var y := gm.cam.y
+	var white: Color = col[1] if o.has("dim") else Color.WHITE
+	for k in 4:      # 外緣的利刃繞著月亮轉，尖端往外翹
+		var an: float = -o.t * 10.0 + k * TAU / 4.0
+		var out := x * cos(an) + y * sin(an)
+		var s := gm.cam.z.cross(out)
+		var q := c + f * 0.2 + out * r * 1.02 + s * r * 0.28
+		gm.blade(q, out, s, gm.cam.z, r * 0.86, r * 0.62, 0.08, 0.95, col[0].darkened(0.16), col[0], 0.75 * a, 10)
+		gm.blade(q, out, s, gm.cam.z, r * 0.86, r * 0.40, 0.05, 0.95, col[0], white, 1.2 * a, 10)
+	gm.rounds(c, x, y, r, col[0].lerp(col[1], 0.45), 0.66 * a, 18)
+	for q in [[-0.34, 0.30, 0.15], [-0.10, -0.12, 0.20], [-0.52, -0.16, 0.10], [0.10, 0.46, 0.09]]:      # 月面的坑，跟著慢慢滾
+		var an: float = -o.t * 0.9
+		var u: float = q[0] * cos(an) - q[1] * sin(an)
+		var v: float = q[0] * sin(an) + q[1] * cos(an)
+		gm.rounds(c - f * 0.05 + (x * u + y * v) * r, x, y, r * q[2], col[0].lerp(col[1], 0.12), 0.5 * a, 8)
+	var lit := (x * 0.75 + y * 0.66).normalized()      # 亮面在右上，邊緣厚厚一圈，看得出是球
+	gm.blade(c - f * 0.10 + lit * r * 0.745, lit, gm.cam.z.cross(lit), gm.cam.z, r, r * 0.62, 0.05, 1.35, col[1], white, 1.15 * a, 16)
+	gm.ring(c - f * 0.1, x, y, r * 1.0, r * 0.05, white, 1.1 * a, 28)
+	var side := Vector3(-f.z, 0, f.x)
+	for k in 3:      # 地上被照亮、被壓出來的一道
+		gm.flat(g + side * r * (0.8 - 0.35 * k) + Vector3(0, 0.05, 0), g - side * r * (0.8 - 0.35 * k) - f * 0.5 * k + Vector3(0, 0.05, 0), 0.10, col[1], 0.5 * a)
+	for k in 2:
+		if randf() < dt * 40.0:
+			var q := g + side * randf_range(-1.0, 1.0) * r
+			world.fx.dust(q.x, q.z, 1, 0.5)
+			world.fx.add(q + Vector3(0, 0.15, 0), f * randf_range(2.0, 6.0) + Vector3(0, randf_range(1.5, 4.0), 0), randf_range(0.05, 0.12), randf_range(0.4, 0.8), Fx.LEAF if randf() < 0.5 else col[1], -6.0, 0.8)
+	if o.get("puff", 0.0) <= o.t and not o.has("dim"):
+		o.puff = o.t + 0.25
+		gust(Vector2(o.p.x, o.p.z), o.d, 0.8)
+
+## 繞著身體轉的一片月刃：立著、微微往外倒，後面拖一道弧光。c 圓心、an 轉到哪、r 離多遠、s 刃多大
+func _sickle(c: Vector3, an: float, r: float, s: float, a: float, col: Array) -> void:
+	var out := Vector3(cos(an), 0, sin(an))
+	var go := Vector3(-out.z, 0, out.x)
+	var w := 0.85
+	var tail := out * cos(w) - go * sin(w)
+	gm.arc(c, tail, Vector3(-tail.z, 0, tail.x), r, s * 0.34, w, col[0], 0.75 * a, 9)
+	gm.arc(c, tail, Vector3(-tail.z, 0, tail.x), r, s * 0.13, w, col[1], 0.9 * a, 9)
+	var up := (Vector3.UP + out * 0.30).normalized()
+	var p := c + out * r + go * s * 0.1
+	gm.blade(p, go, up, out, s, s * 0.60, s * 0.16, 1.22, col[0], col[0].lerp(col[1], 0.5), 0.7 * a, 9)
+	gm.blade(p, go, up, out, s * 0.97, s * 0.36, s * 0.08, 1.22, col[1], Color.WHITE, 1.2 * a, 9)
+
+## 月輪極意：砍中人就多一輪月刃跟著自己轉
+func _moons(dt: float) -> void:
+	for p in world.players:
+		var l = p.get("moons")
+		if l == null or l.is_empty() or not p.alive():
+			continue
+		var c: Vector3 = p.ground() + Vector3(0, 0.85, 0)
+		for k in l.size():
+			_sickle(c, world.time * MOONS.v + k * TAU / 3.0, MOONS.r, MOONS.size, smoothstep(0.0, 0.3, l[k]), EL.moon)
+		if p.remote:
+			continue
+		p.moon_cut -= dt
+		if p.moon_cut > 0.0:
+			continue
+		p.moon_cut = MOONS.gap
+		for e in world.enemies:
+			if e.alive() and e.pos.distance_to(p.pos) < MOONS.r + 0.5 + e.radius and absf(e.y + e.hover - p.y) < 2.4:
+				p.hurt(e, {"dmg": MOONS.dmg * l.size(), "el": "moon"}, (e.pos - p.pos).normalized(), p.moonlight(["moon", "spin"]), true, true)
 
 ## 一整面往前推的水牆：頂端往前捲，腳下是白沫
 func _tide(o: Dictionary, h: Dictionary, a: float, col: Array) -> void:
@@ -1219,12 +1402,17 @@ func _orbits(dt: float) -> void:
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		var h: Dictionary = o.h
+		var c: Vector3 = o.by.ground() + Vector3(0, 0.95, 0)
 		if o.t > h.T or not o.by.alive():
+			if h.has("out") and o.by.alive():      # 轉完一起飛出去
+				for k in h.get("n", 4):
+					var out := Vector2.from_angle(o.t * h.get("v", 5.5) + k * TAU / h.get("n", 4))
+					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, h.out)
+				Sfx.at("swing", c, 0.6)
 			l.remove_at(i)
 			continue
 		o.tick -= dt
 		var col := el(h)
-		var c: Vector3 = o.by.ground() + Vector3(0, 0.95, 0)
 		if o.tick <= 0.0:
 			o.tick = h.get("tick", 0.4)
 			for e in world.enemies:
@@ -1234,6 +1422,9 @@ func _orbits(dt: float) -> void:
 		var n: int = h.get("n", 4)
 		for k in n:
 			var an: float = o.t * h.get("v", 5.5) + k * TAU / n
+			if h.has("size"):
+				_sickle(c, an, h.r * (0.4 + 0.6 * smoothstep(0.0, 0.3, o.t)), h.size, a, col)
+				continue
 			var out := Vector3(cos(an), 0, sin(an))
 			var go := Vector3(-out.z, 0, out.x)
 			var p: Vector3 = c + out * h.r + Vector3(0, 0.22 * sin(o.t * 4.0 + k * 1.9), 0)
@@ -1397,6 +1588,34 @@ func _marks() -> void:
 				gm.flat(q[0] + Vector3(0, 0.01, 0), q[1] + Vector3(0, 0.01, 0), q[2], Color(0.13, 0.10, 0.09), dark)
 				if glow > 0.0:
 					gm.flat(q[0] + Vector3(0, 0.02, 0), q[1] + Vector3(0, 0.02, 0), q[2] * 0.62, o.el[1], 1.1 * glow)
+		elif o.k == "claw":
+			var f := Vector3(o.d.x, 0, o.d.y)
+			var side := Vector3(-o.d.y, 0, o.d.x)
+			var down := Vector3.DOWN.rotated(f, o.roll)      # 往哪裡抓下去
+			var out := down.cross(f)
+			for k in o.n:
+				var x: float = k - (o.n - 1) / 2.0
+				var a1 := smoothstep(0.0, 0.20, u - 0.02 * k) * 2.0 - 1.0
+				var a0 := smoothstep(0.30, 1.0, u) * 1.7 - 1.0
+				if a1 <= a0:
+					continue
+				var r: float = o.r * (1.75 - 0.09 * absf(x))
+				var q: Vector3 = o.p + side * x * o.gap - out * r * 0.25 - f * 0.12 * absf(x)
+				var fat := (1.0 - 0.12 * absf(x)) * (1.0 - 0.55 * u)
+				gm.blade(q, out, down, f, r * 1.03, r * 0.24 * fat, 0.07, 0.66, o.el[0].darkened(0.12), o.el[0], 0.75 * (1.0 - u * u), 12, a0, a1)
+				gm.blade(q, out, down, f, r, r * 0.13 * fat, 0.04, 0.66, o.el[1], Color.WHITE, 1.3 * (1.0 - u * u), 12, a0, a1)
+		elif o.k == "bloom":
+			var far: float = o.r * (0.28 + 0.62 * (1.0 - pow(1.0 - u, 2.6)))
+			for k in o.n:
+				var an: float = o.a + k * TAU / o.n
+				var f := Vector3(cos(an), 0, sin(an))
+				var q: Vector3 = o.p + f * far
+				q.y = maxf(q.y, Forest.height(q.x, q.z) + 0.3)
+				var s := Vector3(-f.z, 0, f.x)
+				var t := (f + Vector3.UP * 0.5).normalized()
+				var w: float = minf(o.r * 0.46, far * PI / o.n * 1.5)
+				gm.blade(q, t, s, s.cross(t), w * 1.04, w * 0.8 * (1.0 - u), w * 0.26 * (1.0 - u), 1.2, o.el[0], o.el[0], 0.7 * (1.0 - u * u), 8)
+				gm.blade(q, t, s, s.cross(t), w, w * 0.5 * (1.0 - u), w * 0.14 * (1.0 - u), 1.2, o.el[1], Color.WHITE, 1.2 * (1.0 - u * u), 8)
 		elif o.k == "ring":
 			var r: float = o.r * (0.5 + 0.8 * sqrt(u))
 			gm.ring(o.p, o.x, o.y, r, r * 0.20 * (1.0 - u), o.col, 1.1 * (1.0 - u))
