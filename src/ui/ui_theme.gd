@@ -1,6 +1,6 @@
 class_name UiTheme
 ## 介面外觀：近黑半透明底、暗金細線、明體、直角，照《往日餘暉》《零號病例》。
-## 圖示是一張線條圖集，由 tools/art/icons.js 產生；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
+## 圖示有兩張圖集：彩色的由 tools/art/pics.sh 產生，還沒畫彩色版的用線條的（tools/art/icons.js）；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
 
 const BG := Color(0.040, 0.038, 0.034)
 const GLASS := Color(0.040, 0.038, 0.034, 0.80)      ## 整頁面板的底
@@ -20,6 +20,8 @@ const IDS := preload("res://src/ui/icon_ids.gd").IDS
 const ICONS := preload("res://assets/ui/arts.png")
 const COLS := 12
 const CELL := 64
+const Pic := preload("res://src/ui/pic_ids.gd")
+const PICS := preload("res://assets/ui/pics.png")
 static var font: Font = preload("res://assets/fonts/serif.woff2")
 
 ## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字或新字級，整張貼圖都要重傳一次，手機會卡
@@ -43,16 +45,41 @@ static func font_size(area: Vector2) -> int:
 	return 12 * maxi(1, mini(k, floori(maxf(area.x, area.y) / 630.0)))
 
 # ---------- 圖示 ----------
+static var _pics := {}           ## 彩色圖示的名稱 -> 在圖集裡的範圍
+
+## 有沒有彩色版
+static func has_pic(id: String) -> bool:
+	if _pics.is_empty():
+		for i in Pic.IDS.size():
+			_pics[Pic.IDS[i]] = Rect2(i % Pic.COLS * Pic.CELL, i / Pic.COLS * Pic.CELL, Pic.CELL, Pic.CELL).grow(-Pic.PAD)
+	return _pics.has(id)
+
+## 圖示在哪一張圖集
+static func sheet(id: String) -> Texture2D:
+	return PICS if has_pic(id) else ICONS
+
 static func region(id: String) -> Rect2:
+	if has_pic(id):
+		return _pics[id]
 	var i := maxi(0, IDS.find(id))
 	return Rect2(i % COLS * CELL, i / COLS * CELL, CELL, CELL)
 
+## 線條圖示直接染成 col；彩色圖示不染色，col 愈暗（還沒學、不能用）就愈灰暗
+static func wash(id: String, col: Color) -> Color:
+	if not has_pic(id):
+		return col
+	var k := lerpf(0.40, 1.0, smoothstep(0.55, 0.80, col.get_luminance()))
+	return Color(k, k, k, clampf(col.a * 1.3, 0.0, 1.0))
+
+## 圖示，r 是半徑。彩色圖示自己有留白，畫大一點才和線條的一樣醒目
 static func icon(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color) -> void:
-	ci.draw_texture_rect_region(ICONS, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), region(id), col)
+	if has_pic(id):
+		r *= 1.2
+	ci.draw_texture_rect_region(sheet(id), Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), region(id), wash(id, col))
 
 static func tex(id: String) -> AtlasTexture:
 	var t := AtlasTexture.new()
-	t.atlas = ICONS
+	t.atlas = sheet(id)
 	t.region = region(id)
 	return t
 
@@ -142,7 +169,7 @@ static func slim(b: Button, fs: int) -> Button:
 static func with_icon(b: Button, id: String) -> Button:
 	b.icon = tex(id)
 	b.expand_icon = true
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return b
 
 static func picture(id: String, size: float, col: Color) -> TextureRect:
@@ -150,9 +177,9 @@ static func picture(id: String, size: float, col: Color) -> TextureRect:
 	t.texture = tex(id)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.custom_minimum_size = Vector2.ONE * size
-	t.modulate = col
+	t.modulate = wash(id, col)
 	return t
 
 ## 裡面可以上下捲動的一欄。w 是 0 就吃掉剩下的寬度

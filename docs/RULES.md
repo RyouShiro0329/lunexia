@@ -29,7 +29,7 @@
 | 進入點、全域狀態、音效、輸入 | `src/core/` |
 | 模型、貼圖、礦坑資料 | 改 `tools/art/` 的腳本，成品輸出到 `assets/` |
 | 字型 | `assets/fonts/`，附上授權檔。加了新的字要重跑 `tools/art/serif_font.py` 與 `tools/charset.py` |
-| 介面圖示 | 改 `tools/art/icons.js`，成品是 `assets/ui/arts.png` |
+| 介面圖示 | 彩色的改 `tools/art/pics.js`（物品的模型在 `pics_models.py`），跑 `tools/art/pics.sh`；線條的改 `tools/art/icons.js` |
 | 自動測試與截圖劇本 | `tools/dev_driver.gd`、`tools/*_test.gd` |
 | 瀏覽器端的聲音、連線、繪圖加速 | `tools/web/` |
 | 建置、混音腳本 | `tools/` |

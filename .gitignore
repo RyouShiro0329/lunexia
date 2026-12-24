@@ -9,3 +9,5 @@ tools/art/tex/
 tools/art/*.json
 tools/art/*.bin
 tools/art/*.so
+# 彩色圖示的照片（tools/art/pics.sh 的中間檔）
+tools/art/pics/

@@ -74,9 +74,11 @@ func _tabs(l: Array, now: String, pick: Callable) -> void:
 		row.add_child(UiTheme.choice(e[1], _fs, now == e[0], func(): pick.call(e[0]), 7.0))
 	head.add_child(row)
 
-## 一列：左邊兩段文字，右邊放按鈕。a_w 是第一段在寬畫面佔幾個字；窄畫面兩段疊起來
-func _line(a: String, a_w: float, col: Color, b: String, b_col: Color, right: Array, stack: bool = false) -> void:
+## 一列：左邊兩段文字，右邊放按鈕。a_w 是第一段在寬畫面佔幾個字；窄畫面兩段疊起來。pic 是最左邊的圖示
+func _line(a: String, a_w: float, col: Color, b: String, b_col: Color, right: Array, stack: bool = false, pic: String = "") -> void:
 	var h := HBoxContainer.new()
+	if pic != "":
+		h.add_child(UiTheme.picture(pic, _fs * 2.6, Color.WHITE))
 	var t := BoxContainer.new()
 	t.vertical = tight or stack
 	t.add_theme_constant_override("separation", 0 if t.vertical else _fs / 2)

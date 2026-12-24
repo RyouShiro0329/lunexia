@@ -64,7 +64,7 @@ func _tab_pack() -> void:
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		w.custom_minimum_size.x = _fs * 3.4
 		_rows[k] = [_button("－", func(): _step(k, -1), 3.4), num, _button("＋", func(): _step(k, 1), 3.4), w]
-		_line(Items.name_of(k), 5.0, UiTheme.INK, "%s，一%s %s" % [e.note, "個" if e.step == 1 else "份", Contracts.coin(e.price * e.step)], UiTheme.DIM, _rows[k])
+		_line(Items.name_of(k), 5.0, UiTheme.INK, "%s，一%s %s" % [e.note, "個" if e.step == 1 else "份", Contracts.coin(e.price * e.step)], UiTheme.DIM, _rows[k], false, Items.icon_of(k))
 	_sum = UiTheme.label("", UiTheme.INK, false)
 	_sum.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_sum.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -90,6 +90,7 @@ func _tab_gear() -> void:
 		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name := UiTheme.label(Items.name_of(k), UiTheme.INK, false)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(UiTheme.picture(Items.icon_of(k), _fs * 2.6, Color.WHITE))
 		h.add_child(name)
 		h.add_child(UiTheme.label("重 %d" % e.w, UiTheme.DIM, false))
 		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
@@ -107,7 +108,7 @@ func _tab_sell() -> void:
 		var e: Dictionary = Items.LOOT[k]
 		var need := _reserved(k)
 		_line("%s ×%d" % [Items.name_of(k), l[k]], 13.0, UiTheme.INK, "一個 %s，重 %d%s" % [Contracts.coin(e.sell), e.w, "　委託要 %d" % need if need > 0 else ""], UiTheme.LIT if need > 0 else UiTheme.DIM,
-			[_button("賣一個", func(): _sell(k, 1), 5.0), _button("全賣", func(): _sell(k, l[k]), 4.4)])
+			[_button("賣一個", func(): _sell(k, 1), 5.0), _button("全賣", func(): _sell(k, l[k]), 4.4)], false, Items.icon_of(k))
 	var spare := 0
 	for k in l:
 		spare += maxi(0, l[k] - _reserved(k)) * Items.LOOT[k].sell

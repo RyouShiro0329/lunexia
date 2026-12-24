@@ -81,5 +81,11 @@ static func price(d: Dictionary) -> int:
 ## 新角色的起始裝備，其他的要賺錢買
 const STARTER := {"dao": 1, "bow": 1}
 
+## 物品的圖示：武器與盾用武器那一套，其他的是 t- 加物品代號
+static func icon_of(id: String) -> String:
+	if Arts.W.has(id):
+		return Arts.W[id].icon
+	return "w-shield" if id == "shield" else "t-" + id
+
 static func name_of(id: String) -> String:
 	return DEFS.get(id, {"name": id}).name

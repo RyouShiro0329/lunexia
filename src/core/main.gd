@@ -66,8 +66,7 @@ func _ready() -> void:
 	bag_btn.ignore_texture_size = true
 	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	bag_btn.texture_normal = UiTheme.tex("bag")
-	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	bag_btn.self_modulate = UiTheme.INK
+	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
 	menu = _make_menu()
