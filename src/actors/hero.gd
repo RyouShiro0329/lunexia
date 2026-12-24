@@ -24,6 +24,7 @@ static var _brawl := Weapons.DEFS.staff.merged({"light": Weapons.STAFF_ARTS}, tr
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
 var buffs := {}                  ## 增益 -> 剩幾秒
+var sneak := false               ## 連線中的別人：他自己說正藏著
 var art := ""                    ## 正在用的招式，空的是沒有
 var lv := 1
 var tier := 1                    ## 招式強化到第幾段
@@ -74,7 +75,7 @@ func wdef() -> Dictionary:
 	return _brawl if weapon_id() == "staff" and perk("brawl") > 0.0 else super()
 
 func hidden() -> bool:
-	return buffs.has("hide")
+	return sneak if remote else buffs.has("hide")
 
 func busy() -> bool:
 	return super() or state == "art"
@@ -476,7 +477,11 @@ func _drive(v: Vector2, dt: float) -> void:
 
 func step(dt: float) -> void:
 	if remote:
+		_fade_buffs(dt)
+		if not sneak:
+			buffs.erase("hide")
 		super(dt)
+		_aura(dt)
 		return
 	_count_down(dt)
 	if input.art >= 0:
@@ -520,10 +525,7 @@ func _count_down(dt: float) -> void:
 		cds[k][0] -= dt
 		if cds[k][0] <= 0.0 or world.sandbox.nocd:
 			cds.erase(k)
-	for k in buffs.keys():
-		buffs[k] -= dt
-		if buffs[k] <= 0.0:
-			buffs.erase(k)
+	_fade_buffs(dt)
 	want_t -= dt
 	if want_t <= 0.0:
 		want = ""
@@ -534,6 +536,12 @@ func _count_down(dt: float) -> void:
 	_calm = _calm + dt if vnow.length() < 0.4 else 0.0
 	if world.sandbox.nocd:
 		mp = 100.0
+
+func _fade_buffs(dt: float) -> void:
+	for k in buffs.keys():
+		buffs[k] -= dt
+		if buffs[k] <= 0.0:
+			buffs.erase(k)
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)

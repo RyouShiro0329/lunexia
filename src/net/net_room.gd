@@ -166,7 +166,7 @@ func _state() -> Dictionary:
 	return d
 
 func _pose(p: PlayerActor) -> Array:
-	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
 
 func _swing(p: PlayerActor) -> Array:
 	var a := p.atk
@@ -413,6 +413,8 @@ func puppet(p: PlayerActor, dt: float) -> void:
 		p.armed = fl & 1 == 1
 		p._place_weapons()
 	p.eye_on = fl & 4 == 4
+	if h != null:
+		h.sneak = fl & 2 == 2
 	p.charge_stage = int(n[12])
 	p.draw_t = n[13] * 0.01
 	p.aid = n[14] * 0.01

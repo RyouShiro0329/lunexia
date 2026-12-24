@@ -114,6 +114,23 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	b.p.ult = 0.0
 	b.p.hurt(pb, {"dmg": 60.0}, Vector2(0, 1), {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
 	check("乙打別人房裡的敵人也會集核心", b.p.ult > 1.0, "%.1f（原本 %.0f）" % [b.p.ult, core0])
+	# 潛影：房主那邊也要看不見乙，時間到或一出手就解除，不能一直藏著
+	b.w.sandbox.nocd = true
+	g.main = "dagger"
+	g.choose(Arts.node("dagger", "k-hide").job)
+	for how in ["時間到", "一出手"]:
+		b.p.set_state("idle")
+		b.p.pos = at
+		tick.call(20)
+		b.p.press("k-hide")
+		tick.call(24)
+		var on: bool = b.p.hidden() and ra.hidden()
+		if how == "一出手":
+			b.p.input.attack = true
+			tick.call(2)
+			b.p.input.attack = false
+		tick.call(16 if how == "一出手" else 330)
+		check("乙潛影，甲那邊也藏起來，%s就解除" % how, on and not b.p.hidden() and not ra.hidden() and ra.buffs.is_empty() == b.p.buffs.is_empty(), "藏 %s、之後乙 %s 甲 %s" % [on, b.p.hidden(), ra.hidden()])
 	prey.hp = 0.0
 	prey.set_state("dead")
 	b.w.sandbox.nocd = false
