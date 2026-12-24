@@ -1738,6 +1738,31 @@ func _turned(ck: Callable, show: Dictionary) -> void:
 	main.menu.visible = false
 	main.board_page.visible = false
 	main.pack_page.visible = false
+	# 橫拿時調過按鍵，轉成直拿不能互相壓到，轉回來也還要在調過的地方；直拿另外調
+	var size := func(x: int, y: int) -> void:
+		get_tree().root.size = Vector2i(x, y)
+		for i in 2:
+			await get_tree().process_frame
+	var t: TouchControls = main.touch
+	Game.settings.layout = {}
+	await size.call(1080, 2400)
+	var plain: Vector2 = t._btn.attack.c
+	await size.call(2400, 1080)
+	t._store("attack", Vector2(1500, 500), 1.5)
+	t._store("stick", Vector2(900, 700), 1.0)
+	await size.call(1080, 2400)
+	var clash: Array = FitCheck.labels(main)
+	var same: bool = t._btn.attack.c == plain
+	t._store("attack", plain + Vector2(-60, -20), 1.0)
+	await size.call(2400, 1080)
+	var back: bool = t._btn.attack.c.distance_to(Vector2(1500, 500)) < 1.0 and t._stick_c.distance_to(Vector2(900, 700)) < 1.0
+	t._reset_layout()
+	var fresh: bool = t._placed("attack").is_empty()
+	await size.call(1080, 2400)
+	var other: bool = t._btn.attack.c.distance_to(plain + Vector2(-60, -20)) < 1.0
+	Game.settings.layout = {}
+	t.layout(main._area, main._fs)
+	ck.call("自訂的按鍵位置直拿橫拿分開記", clash.is_empty() and same and back and fresh and other, "轉直拿 %s、位置沒動 %s、轉回來 %s、重設 %s、直拿的還在 %s" % [clash.slice(0, 3), same, back, fresh, other])
 
 ## 跨頁的行為：升級、重置、回標題
 func _flow(ck: Callable) -> void:

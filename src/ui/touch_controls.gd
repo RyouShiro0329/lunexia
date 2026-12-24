@@ -107,14 +107,18 @@ func _build_bar() -> void:
 		_bar.add_child(UiTheme.button(e[0], _fs, e[1], true, 5.0))
 	add_child(_bar)
 
+## 直拿和橫拿的按鍵分開記，不然轉個方向會互相壓到
+func _side(k: String) -> String:
+	return "tall " + k if _area.x < _area.y else k
+
 ## 玩家自訂過的位置與大小：[x 比例, y 比例, 倍率]。沒調過或存檔壞掉就是空的
 func _placed(k: String) -> Array:
-	var v = Game.settings.layout.get(k)
+	var v = Game.settings.layout.get(_side(k))
 	return v if v is Array and v.size() == 3 and v.all(func(n): return n is float or n is int) else []
 
 func _store(k: String, c: Vector2, scale: float) -> void:
 	var d: Dictionary = Game.settings.layout.duplicate(true)
-	d[k] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
+	d[_side(k)] = [clampf(c.x / _area.x, 0.03, 0.97), clampf(c.y / _area.y, 0.05, 0.95), clampf(scale, 0.6, 1.8)]
 	Game.settings.layout = d
 	layout(_area, _fs)
 
@@ -130,7 +134,10 @@ func _scale_sel(f: float) -> void:
 		_store(_sel, _center_of(_sel), _scale_of(_sel) * f)
 
 func _reset_layout() -> void:
-	Game.settings.layout = {}
+	var d: Dictionary = Game.settings.layout.duplicate(true)
+	for k in ["stick"] + _btn.keys():
+		d.erase(_side(k))
+	Game.settings.layout = d
 	layout(_area, _fs)
 
 func _finish_edit() -> void:
