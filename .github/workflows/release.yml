@@ -116,7 +116,7 @@ jobs:
           set -e
           gh release delete "$VER" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true      # 手動重跑同一版時才會有
           gh release create "$VER" --repo "$REPO" --latest --title "露涅希亞 $VER" \
-            --notes "第一次安裝請下載 lunexia.apk。之後有新版，遊戲的標題畫面會提示，按「更新」就好，存檔保留。" \
+            --notes "第一次安裝請下載 lunexia.apk。之後有新版，打開遊戲就會跳出視窗，按「更新」就在遊戲裡更新，存檔保留。" \
             "$RUNNER_TEMP/apk/lunexia.apk" "$RUNNER_TEMP/apk/game.pck" "$RUNNER_TEMP/apk/update.json"
       - name: 發布網站
         if: steps.plan.outputs.go == 'yes' && env.SITE == 'yes'
