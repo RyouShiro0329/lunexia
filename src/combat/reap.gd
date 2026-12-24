@@ -3,7 +3,7 @@ extends RefCounted
 ## 原地的大範圍斬擊：一刀甩過去，光從身後捲出來、橫掃眼前一大片，不會往前飛。斬過的地方再炸起一整排光刃。
 ## 光掃到誰就打誰，所以整排敵人是一個接一個被斬開的。
 ## 參數：r 多遠、w 左右各張開幾弧度、T 幾秒掃完、hang 光在原地留多久、roll 斜幾弧度、turn 1 從右往左／-1 從左往右、high 上下打得到多高、
-##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、
+##   pre 光從斬擊起點再往前幾弧度就開始捲（只有畫面，不打人）、full 掄滿一圈、stop 每打中一個頓幾秒（一般不要，刀才不會一頓一頓的）、hold 有砍到人的話整刀砍完再頓幾秒、ease 大於 1 是愈掃愈快（要和動作的 ease 一樣）、
 ##   wall 沿著斬痕一根接一根炸起來的光刃 {T 斬完幾秒開始, run 幾秒炸完一排, stay 每根站多久, tall 看起來多高, high 打得到多高（沒寫就和斬擊一樣）, 其他是命中欄位}
 
 const RIM := 0.05                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
@@ -48,7 +48,7 @@ func step(dt: float) -> void:
 			continue
 		var h: Dictionary = o.h
 		var was: float = o.u
-		o.u = clampf(o.t / h.T, 0.0, 1.0)
+		o.u = pow(clampf(o.t / h.T, 0.0, 1.0), h.get("ease", 1.0))
 		if not o.end:
 			_cut(o)
 			_debris(o, was)

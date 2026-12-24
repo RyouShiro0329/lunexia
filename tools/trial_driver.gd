@@ -2042,7 +2042,7 @@ func _film(id: String, lv: int) -> void:
 	main.hud.visible = false
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
-	if env.call("WHEEL", "") != "":      # 試作：月輪的三種新做法
+	if env.call("WHEEL", "") != "":      # 試作：月輪的新做法
 		WheelTakes.put(int(env.call("WHEEL", "1")))
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
 	var fps := float(env.call("FPS", "30"))

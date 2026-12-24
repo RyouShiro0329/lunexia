@@ -94,12 +94,18 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wr = Vector2(-3.0, -2.8) * U
 			o.blend = 0.07
 			if c.has("kneel"):      # 單膝著地，劍插在右前方，從背後才看得到（試作：插劍引月）
-				g.hp = v(0, lerpf(0.8 * up, -4.6, dn), 0.4 * dn)
-				g.hr = IK.eul(6 * dn, -16 * dn, 0)
-				g.tr = IK.eul(lerpf(-14 * up, 16, dn), -20 * dn, 0)
-				g.ne = IK.eul(lerpf(10 * up, 10, dn), 14 * dn, 0)
-				g.r = v(-4.2, 4.0, 6.0).lerp(v(-3.6, 11.4, 4.2), up).lerp(v(-7.6, 10.2, 5.4), dn)
-				g.rq = IK.aim(Vector3(-0.10, 0.80, -0.60), Vector3(0, -0.60, -0.80)).slerp(IK.aim(Vector3(-0.16, -0.97, 0.16), Vector3(0, 0.16, 0.97)), dn)
+				up = smoothstep(0.0, h * 0.72, t)
+				var hop := sin(PI * clampf((t - h * 0.72) / (h * 0.28 + 0.06), 0.0, 1.0))      # 往上一提，再把全身的重量壓下去
+				g.hp = v(0, lerpf(-3.4 * sin(PI * minf(up, 1.0)) + 0.6 * up + 2.6 * hop, -4.8, dn), lerpf(-1.8 * up, 0.8, dn))
+				g.hr = IK.eul(lerpf(-8 * up, 8, dn), lerpf(-10 * up, -16, dn), 0)
+				g.tr = IK.eul(lerpf(12 * (1.0 - up) - 20 * up, 22, dn), lerpf(-24 * (1.0 - up), -20, dn), 0)
+				g.ne = IK.eul(lerpf(14 * up, 6, dn), 14 * dn, 0)
+				g.r = v(-5.4, 0.6, 4.6).lerp(v(-3.0, 12.6, 1.8), up).lerp(v(-7.6, 10.2, 5.4), dn)
+				g.rq = IK.aim(Vector3(-0.42, -0.30, -0.85), Vector3(-0.1, 0.9, -0.3)).slerp(IK.aim(Vector3(-0.06, 0.30, -0.95), Vector3(0, -0.95, -0.30)), up)
+				if dn > 0.0:      # 從背後繞過頭頂劈下來
+					var top := IK.aim(Vector3(-0.12, 0.99, 0.10), Vector3(0, 0.10, -0.99))
+					var bot := IK.aim(Vector3(-0.16, -0.97, 0.16), Vector3(0, 0.16, 0.97))
+					g.rq = g.rq.slerp(top, minf(1.0, dn * 2.0)).slerp(bot, clampf(dn * 2.0 - 1.0, 0.0, 1.0))
 				g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * -3.0 * U
 				o.wl = Vector2(3.2, 5.2) * U
 				o.wr = Vector2(-3.4, -4.6) * U

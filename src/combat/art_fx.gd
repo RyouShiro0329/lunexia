@@ -30,7 +30,7 @@ var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var rakes := Rake.new(self)      ## 貼著地面往前刨的爪痕
 var gyres := Gyre.new(self)      ## 揮著劍打轉的旋風
-var tries := Wheel3.new(self)    ## 試作：月輪的三種新做法
+var tries := Wheel3.new(self)    ## 試作：月輪的新做法
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -1583,7 +1583,8 @@ func _marks() -> void:
 			for q in o.l:
 				if o.t < q[3]:
 					continue
-				gm.flat(q[0], q[1], q[2] * 1.7, Color(0.36, 0.29, 0.21), 0.8 * dark)      # 翻起來的土
+				if not o.has("bare"):
+					gm.flat(q[0], q[1], q[2] * 1.7, Color(0.36, 0.29, 0.21), 0.8 * dark)      # 翻起來的土
 				gm.flat(q[0] + Vector3(0, 0.01, 0), q[1] + Vector3(0, 0.01, 0), q[2], Color(0.13, 0.10, 0.09), dark)
 				if glow > 0.0:
 					gm.flat(q[0] + Vector3(0, 0.02, 0), q[1] + Vector3(0, 0.02, 0), q[2] * 0.62, o.el[1], 1.1 * glow)
