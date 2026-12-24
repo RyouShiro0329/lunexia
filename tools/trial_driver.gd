@@ -315,6 +315,10 @@ func _rule_plan() -> void:
 				ok(g.level(k) == 1 and g.extra(n.of) == 1, "%s 學了沒有作用（%s）" % [k, g.why(k)])
 				g.choose_alt(k, 1)
 				ok(g.extra(n.of) == 2 and g.spent() == spent, "%s 換另一種還要花點數" % k)
+				g.choose_alt(k, -1)
+				var back := Growth.new()
+				back.from_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+				ok(g.extra(n.of) == 0 and g.level(k) == 1 and back.of(m).pick == g.of().pick, "%s 切不回原本的打法" % k)
 	# 改版前的存檔：每一格都點滿也讀得進來，等級夾到新的上限，條件不合的退掉
 	var old := {"g-sweep": 10, "g-grip": 10, "g-up": 10, "g-guard": 10, "g-step": 10, "m-flow": 10, "m-edge": 10, "m-half": 10, "m-dance": 10, "g-full": 10, "m-claw": 10, "g-halfx": 5, "g-wheel": 10, "g-tide": 10, "m-leap": 10, "g-clawx": 5, "g-eclipse": 10, "m-moon": 10, "zzz": 3}
 	for lv in [15, 40, 90, 150]:

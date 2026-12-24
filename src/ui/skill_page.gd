@@ -4,6 +4,8 @@ extends BoxContainer
 ## 直向拿手機時改成上下排（vertical 由選單設定）。
 ## 正式版選單與招式試玩版共用；試玩版的 growth.free 開著時，每招直接選強化到第幾級。
 
+const ORIGIN := "原本的打法"
+
 var profile: PlayerProfile
 var growth: Growth
 var home := true                 ## 人在村裡，可以換副手
@@ -276,14 +278,14 @@ func _info(v: VBoxContainer, id: String) -> void:
 	if n.kind in ["a", "c"] and lv > 0:
 		_put(v, id, n.kind)
 
-## 二選一：兩種打法都寫出來，點哪個就用哪個，隨時可以換
+## 二選一：兩種打法都寫出來，點哪個就用哪個，隨時可以換，也可以切回原本的打法
 func _alts(v: VBoxContainer, id: String, lv: int) -> void:
 	var n := Arts.node(growth.main, id)
-	for i in 2:
-		var b := UiTheme.choice(n.alts[i][0], _fs, lv > 0 and growth.picked(id) == i, func(): _go(func(): growth.choose_alt(id, i)), 6.0)
+	for i in [0, 1, -1]:
+		var b := UiTheme.choice(n.alts[i][0] if i >= 0 else ORIGIN, _fs, lv > 0 and growth.picked(id) == i, func(): _go(func(): growth.choose_alt(id, i)), 6.0)
 		b.disabled = lv <= 0
 		v.add_child(b)
-		v.add_child(UiTheme.label(n.alts[i][1], UiTheme.INK if lv > 0 and growth.picked(id) == i else UiTheme.DIM))
+		v.add_child(UiTheme.label(n.alts[i][1] if i >= 0 else "兩種都不用，照「%s」原來的樣子放。" % Arts.name_of(growth.main, n.of), UiTheme.INK if lv > 0 and growth.picked(id) == i else UiTheme.DIM))
 
 func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 	var a := Arts.art(growth.main, id)
@@ -310,7 +312,7 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 		var x := Arts.node(growth.main, k)
 		if x.kind == "s" and x.of == id:
 			var on: bool = peek < 0 and growth.level(k) > 0
-			v.add_child(UiTheme.label("熟練度 %d 起可以二選一：%s／%s%s" % [x.gate, x.alts[0][0], x.alts[1][0], "，現在用「%s」" % x.alts[growth.picked(k)][0] if on else ""], UiTheme.LIT if on else UiTheme.DIM))
+			v.add_child(UiTheme.label("熟練度 %d 起可以二選一：%s／%s%s" % [x.gate, x.alts[0][0], x.alts[1][0], "，現在用「%s」" % (x.alts[growth.picked(k)][0] if growth.picked(k) >= 0 else ORIGIN) if on else ""], UiTheme.LIT if on else UiTheme.DIM))
 
 func _learn(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 	var why := growth.why(id)

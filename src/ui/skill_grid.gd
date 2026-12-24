@@ -176,7 +176,7 @@ func _node(id: String, mine: bool) -> void:
 	_frame(n.kind, c, 1.0, fill, edge, 1.8 if on else 1.0)
 	var pick := growth.picked(id) if n.kind == "s" and on else -1
 	if n.kind == "s":
-		if on:
+		if pick >= 0:
 			draw_colored_polygon(PackedVector2Array([(c + Vector2(0, -22)) * u, (c + Vector2(22.0 if pick == 1 else -22.0, 0)) * u, (c + Vector2(0, 22)) * u]), Color(tint, 0.38))
 		draw_line((c + Vector2(0, -23)) * u, (c + Vector2(0, 23)) * u, edge, u)
 	var ink: Color = UiTheme.LIT if gold else (UiTheme.INK if on else (UiTheme.GOLD if can else Color("8d8468")))

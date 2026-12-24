@@ -66,6 +66,8 @@ func moon(side: int, n: int) -> void:
 	g.choose(MOON[1])
 	if side >= 0:
 		g.plan(side)
+		if side == 0:      # 弦月剛重做，先看原本的那一刀；雙交與滿月在技能頁切換
+			g.choose_alt("g-halfx", -1)
 	skill.aim_at(MOON[0], MOON[1], g.slots()[0] if side >= 0 else "")
 
 ## n 是每把武器的熟練度，0 是全部學會

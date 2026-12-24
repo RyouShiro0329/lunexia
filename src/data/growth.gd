@@ -101,7 +101,7 @@ func level(id: String) -> int:
 func top(id: String) -> int:
 	return Arts.node(main, id).top
 
-## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個）
+## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法是 0
 func extra(id: String) -> int:
 	for k in Arts.W[main].order:
 		var n: Dictionary = Arts.W[main].nodes[k]
@@ -109,12 +109,12 @@ func extra(id: String) -> int:
 			return level(k) if n.kind == "x" else picked(k) + 1
 	return 0
 
-## 二選一選了哪個：0 或 1
+## 二選一選了哪個：0 或 1，-1 是切回原本的打法
 func picked(id: String) -> int:
 	return of().pick.get(id, 0)
 
 func choose_alt(id: String, k: int) -> void:
-	of().pick[id] = clampi(k, 0, 1)
+	of().pick[id] = clampi(k, -1, 1)
 	touch()
 
 ## 現在為什麼不能點，空的是可以點
@@ -386,7 +386,7 @@ func from_dict(d: Dictionary) -> void:
 		var picks := Saved.map(s, "pick")
 		for id in picks:
 			if Arts.node(w, id).get("kind", "") == "s":
-				o.pick[id] = clampi(Saved.num(picks, id, 0), 0, 1)
+				o.pick[id] = clampi(Saved.num(picks, id, 0), -1, 1)
 		var l := Saved.list(s, "slots")
 		for i in mini(4, l.size()):
 			o.slots[i] = l[i] if l[i] is String else ""
