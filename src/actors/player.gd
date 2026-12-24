@@ -33,7 +33,10 @@ var y := 0.0                     ## 腳底高度
 var vy := 0.0
 var on_ground := true
 var yaw := 0.0
-var dir := Vector2(0, 1)         ## 面向
+var dir := Vector2(0, 1):         ## 面向。剛好和敵人站在同一點時算不出方向，就維持原來的
+	set(v):
+		if v != Vector2.ZERO:
+			dir = v
 var move_dir := Vector2(0, 1)
 var hp := 100.0
 var st := 100.0

@@ -684,6 +684,25 @@ func _case_things() -> void:
 			fast[int(was)] = maxf(fast[int(was)], o.p.distance_to(a) * 30.0)
 	ok(fast[1] > fast[0] * 0.9, "飛盾出去每秒 %.1f 公尺，回來 %.1f" % fast)
 	f.clear()
+	# 剛好和敵人站在同一點：算不出方向，要維持原來的面向
+	for how in ["輕擊", "招式"]:
+		use("dagger", Growth.first("dagger"), 1)
+		go()
+		tick(4)
+		var e = foe("bear", 3.0)
+		e.pos = p.pos
+		if how == "輕擊":
+			p.input.attack = true
+			tick(2)
+			p.input.attack = false
+		else:
+			p.press(Growth.first("dagger"))
+		var lost := false
+		for i in 20:
+			e.pos = p.pos
+			tick()
+			lost = lost or p.dir == Vector2.ZERO
+		ok(not lost, "和敵人站在同一點用%s，面向變成零" % how)
 	# 連線時別人打中敵人：自己的畫面不頓也不晃
 	for kind in ["boar", "bat"]:
 		var e = foe(kind, 3.0)
