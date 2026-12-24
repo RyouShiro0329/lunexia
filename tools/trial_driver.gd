@@ -541,7 +541,7 @@ func _case_grit() -> void:
 		ok(Grit.breaks(q[0], q[1]) == q[2], "打斷 %d 對抵抗 %d 應該是 %s" % q)
 
 	# 每一種敵人的每一招是幾級
-	for q in [["wolf", "bite", 0.4, 1], ["wolf", "leap", 0.3, 2], ["bat", "dive", 0.3, 1], ["boar", "gore", 0.5, 1], ["boar", "charge", 0.5, 3], ["bear", "swipe", 0.65, 2], ["bear", "slam", 1.0, 3], ["bear", "charge", 0.5, 3]]:
+	for q in [["wolf", "bite", 0.4, 1], ["wolf", "leap", 0.3, 2], ["bat", "dive", 0.3, 1], ["boar", "gore", 0.5, 1], ["boar", "charge", 0.5, 3], ["bear", "swipe", 0.65, 1], ["bear", "slam", 1.0, 3], ["bear", "charge", 0.5, 3]]:
 		var e = foe(q[0], 6.0)
 		e.state = q[1]
 		e.t = q[2]

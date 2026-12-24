@@ -96,7 +96,7 @@ func blow() -> Array:
 	match state:
 		"swipe":
 			if t > _wind() and t < _wind() + 0.16:
-				return [20.0, 2.55, 0.05, 2, 1.7, false]
+				return [20.0, 2.55, 0.05, 1, 1.7, false]      # 一級：抵抗二級的人撐得住（主人 2026-12-25）
 		"slam":
 			if t > 0.95 and t < 1.05:
 				return [28.0, 3.1, -1.0, 3, 1.4, true]
