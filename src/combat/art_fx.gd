@@ -28,6 +28,7 @@ var gm := GlowMesh.new()
 var sm := BrushMesh.new(preload("res://shaders/slash.gdshader"), 9)       ## 斬擊甩過去的氣流
 var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從地面炸起來的爆焰（蓋在地上的斬痕上面）
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
+var rakes := Rake.new(self)      ## 貼著地面往前刨的爪痕
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -62,6 +63,7 @@ func clear() -> void:
 	for k in KINDS:
 		_l[k].clear()
 	reaps.l.clear()
+	rakes.l.clear()
 	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
@@ -108,16 +110,16 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 # ---------- 放出來 ----------
 ## 劍氣。n 道並排用 side（隔幾公尺）或 fan（散開多少）；high 上下打得到多遠；back 折返；wheel 平轉的輪；
 ## stay [飛幾秒, 停幾秒] 停在定點轉；gap 每隔幾秒可以再割同一個敵人；pull 往中間拖、shove 往前推（公尺／秒）；
+## roll 只寫 1.57（直立）或不寫（全平）：往前直飛的斜著一片很怪；
 ## boom 盡頭炸開（pop 是打到就炸）；coil 折返回來之後在身邊再轉一圈
 func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
 	var o := {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "met": [], "turned": false, "drop": 0.0}
 	_add("wave", o)
-	if by.apex() & 1 == 1:      # 月牙極意：每一道劍氣都有一道影子慢半拍跟著，斜一個角度，看得出是第二刀
+	if by.apex() & 1 == 1:      # 月牙極意：每一道劍氣都有一道影子慢半拍跟著，角度和本體一樣
 		var q := h.duplicate()
 		for k in ["back", "boom", "drop", "coil", "pull", "shove", "knock", "stun", "stop"]:
 			q.erase(k)
 		q.dmg = h.get("dmg", 0.0) * 0.4
-		q.roll = h.get("roll", 0.0) - 0.55
 		_add("wave", {"by": by, "c": c, "p": o.p, "d": d, "h": q, "hit": [], "met": [], "turned": false, "drop": 0.0, "t": -ECHO, "dim": true})
 
 func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
@@ -252,10 +254,6 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 				l.append([a, b, h.get("cut", 0.10) * sin(PI * clampf((k - 0.4) / m, 0.08, 0.92)), far * (k - 1) / m / v])
 			a = b
 	_mark({"k": "scar", "t": 0.0, "T": h.get("T", 2.4), "l": l, "el": el(h)})
-
-## 一爪抓下去留在半空的裂口：n 道平行，r 多長、gap 隔多寬、roll 往哪邊斜
-func claw(p: Vector3, d: Vector2, h: Dictionary, col: Array) -> void:
-	_mark({"k": "claw", "t": 0.0, "T": h.get("T", 0.46), "p": p, "d": d, "n": h.get("n", 3), "r": h.get("r", 1.7), "gap": h.get("gap", 0.6), "roll": h.get("roll", 0.4), "el": col})
 
 ## 一圈月牙從中間往外綻開
 func bloom(p: Vector3, r: float, col: Array, n: int = 8) -> void:
@@ -480,6 +478,7 @@ func step(dt: float) -> void:
 			if r.t > 12.0:
 				_free_rock(r)
 	reaps.step(dt)
+	rakes.step(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)
@@ -1640,22 +1639,6 @@ func _marks() -> void:
 				gm.flat(q[0] + Vector3(0, 0.01, 0), q[1] + Vector3(0, 0.01, 0), q[2], Color(0.13, 0.10, 0.09), dark)
 				if glow > 0.0:
 					gm.flat(q[0] + Vector3(0, 0.02, 0), q[1] + Vector3(0, 0.02, 0), q[2] * 0.62, o.el[1], 1.1 * glow)
-		elif o.k == "claw":
-			var f := Vector3(o.d.x, 0, o.d.y)
-			var side := Vector3(-o.d.y, 0, o.d.x)
-			var down := Vector3.DOWN.rotated(f, o.roll)      # 往哪裡抓下去
-			var out := down.cross(f)
-			for k in o.n:
-				var x: float = k - (o.n - 1) / 2.0
-				var a1 := smoothstep(0.0, 0.20, u - 0.02 * k) * 2.0 - 1.0
-				var a0 := smoothstep(0.30, 1.0, u) * 1.7 - 1.0
-				if a1 <= a0:
-					continue
-				var r: float = o.r * (1.75 - 0.09 * absf(x))
-				var q: Vector3 = o.p + side * x * o.gap - out * r * 0.25 - f * 0.12 * absf(x)
-				var fat := (1.0 - 0.12 * absf(x)) * (1.0 - 0.55 * u)
-				gm.blade(q, out, down, f, r * 1.03, r * 0.24 * fat, 0.07, 0.66, o.el[0].darkened(0.12), o.el[0], 0.75 * (1.0 - u * u), 12, a0, a1)
-				gm.blade(q, out, down, f, r, r * 0.13 * fat, 0.04, 0.66, o.el[1], Color.WHITE, 1.3 * (1.0 - u * u), 12, a0, a1)
 		elif o.k == "bloom":
 			var far: float = o.r * (0.28 + 0.62 * (1.0 - pow(1.0 - u, 2.6)))
 			for k in o.n:

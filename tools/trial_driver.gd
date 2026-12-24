@@ -514,6 +514,7 @@ func _cases() -> void:
 	_case_basics()
 	_case_moon()
 	_case_half()
+	_case_claw()
 	_case_traps()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
@@ -844,20 +845,6 @@ func _case_traps() -> void:
 	var c0: Dictionary = edge.call({})
 	var c1: Dictionary = edge.call({"m-flow": 5, "g-full": 5, "m-keen": 5})
 	ok(absf(c1.pw / maxf(0.01, c0.pw) - 1.35) < 0.02 and c1.crit > 12.0, "附刃的劍氣：學滿被動之後倍率 %.2f → %.2f、會心 %.1f" % [c0.pw, c1.pw, c1.crit])
-	# 合爪第 15 級也有變化
-	var claws := []
-	for lv in [10, 15]:
-		only("m-claw", lv, {}, 1)
-		f.clear()
-		cast("m-claw")
-		var n := 0
-		var was := 0
-		for k in 45:
-			tick()
-			n += maxi(0, f._l.wave.size() - was)
-			was = f._l.wave.size()
-		claws.append(n)
-	ok(claws[1] > claws[0], "合爪第 10、15 級各放出 %s 道" % [claws])
 	# 推不進村莊
 	only("m-half", 1, {})
 	f.clear()
@@ -970,6 +957,179 @@ func _case_traps() -> void:
 	ok(grow().level("g-grip") == grow().top("g-grip"), "g-grip 變成 %d／%d 級" % [grow().level("g-grip"), grow().top("g-grip")])
 	f.clear()
 	p.moons.clear()
+
+## 爪月：三道爪痕貼地往前刨。只有身前窄窄一條，中間最痛；出招時不能走、不能轉向；等級變化與二選一都要跟說明一樣
+func _case_claw() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 敵人擺在 [往右幾公尺, 往前幾公尺]，放一次，回傳每隻第幾格被打、各痛多少、有沒有流血、最後離多遠。pin 是釘在原地
+	var run := func(lv: int, on: Dictionary, alt: int, at: Array, pin: bool = true) -> Array:
+		only("m-claw", lv, on, alt)
+		f.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		var from: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy("boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			l.append({"e": e, "at": e.pos, "last": e.hp, "when": [], "each": [], "bled": false, "far": 0.0})
+		cast("m-claw")
+		var most := 0
+		for k in 100:
+			for o in l:
+				if pin:
+					o.e.push = Vector2.ZERO
+					o.e.pos = o.at
+				o.e.yaw = atan2(-face.x, -face.y)
+			if pin:
+				p.dir = face      # 只看範圍，不讓他轉去瞄準最近的那一隻
+			p.ctx["crit"] = 0.0
+			tick()
+			most = maxi(most, f.rakes.l.reduce(func(n, o): return n + o.lanes.size(), 0))
+			ok(f._l.wave.is_empty(), "爪月第 %d 級放出會飛的劍氣" % lv)
+			for o in l:
+				o.bled = o.bled or w.ails.has(o.e, "bleed")
+				if o.e.hp < o.last:
+					o.when.append(k)
+					o.each.append(o.last - o.e.hp)
+				o.last = o.e.hp
+				if k == 50:      # 剛拖完，敵人還沒開始自己走過來
+					o.far = (o.e.pos - from).dot(face)
+			w.ails.clear()      # 流血另外算，不混進次數裡
+		ok(most == 3, "爪月第 %d 級該只有三道，實際 %d 道" % [lv, most])
+		if pin:
+			ok(p.pos.distance_to(from) < 0.1, "爪月第 %d 級是原地的招式，卻移動了 %.2f 公尺" % [lv, p.pos.distance_to(from)])
+		return l
+	var cut := func(l: Array) -> Array: return l.map(func(o): return o.each.size())
+	# 正中央由近到遠一個接一個；站偏只被外側刮到，痛三分之一；再偏、太遠、背後都打不到
+	var l1: Array = run.call(1, {}, -1, [[0, 2.5], [0, 6.0], [0, 11.0], [2.0, 5.0], [-2.0, 5.0], [3.4, 5.0], [0, 14.5], [0, -2.0]])
+	ok(cut.call(l1) == [1, 1, 1, 1, 1, 0, 0, 0], "爪月第 1 級各打中 %s" % [cut.call(l1)])
+	if cut.call(l1).slice(0, 5).min() > 0:
+		ok(l1[0].when[0] < l1[1].when[0] and l1[1].when[0] < l1[2].when[0], "爪月沒有由近刨到遠：%s" % [l1.map(func(o): return o.when)])
+		ok(l1[1].each[0] > l1[3].each[0] * 2.3 and l1[1].each[0] > l1[4].each[0] * 2.3, "爪月正中央該最痛：%s" % [l1.map(func(o): return o.each)])
+	# 站在中間和外側交界的，只算最深的那一爪
+	var l0: Array = run.call(1, {}, -1, [[0.6, 5.0], [0, 8.0]])
+	ok(cut.call(l0) == [1, 1] and l0[0].each[0] < l0[1].each[0] * 1.3, "爪月站偏半公尺反而更痛：%s" % [l0.map(func(o): return o.each)])
+	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級再往回抓
+	var l5: Array = run.call(5, {}, -1, [[0, 14.5], [0, 18.5]])
+	ok(cut.call(l5) == [1, 0] and not l5[0].bled, "爪月第 5 級該刨得更遠：%s" % [cut.call(l5)])
+	var l10: Array = run.call(10, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
+	ok(cut.call(l10) == [2, 2, 0] and l10[0].bled and l10[1].bled, "爪月第 10 級該刨一下、炸一下，還會流血：%s" % [cut.call(l10)])
+	var l15: Array = run.call(15, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
+	ok(cut.call(l15) == [3, 3, 0] and l15[1].when[1] < l15[0].when[1], "爪月第 15 級該往前、往回各抓一下，再炸一下，而且回來時先抓到遠的：%s" % [l15.map(func(o): return o.when)])
+	# 往回抓：遠的拖近，近的不會拖過頭
+	var free: Array = run.call(15, {}, -1, [[0, 9.0]], false)
+	ok(free[0].far < 6.5 and free[0].far > 1.0, "爪月第 15 級把 9 公尺外的敵人拖到 %.1f 公尺" % free[0].far)
+	var close: Array = run.call(15, {}, -1, [[0, 2.6]], false)
+	ok(close[0].far > 1.6, "爪月第 15 級把貼身的敵人拖過頭，剩 %.1f 公尺" % close[0].far)
+	print("爪月往回抓：9 公尺 → %.1f 公尺，2.6 公尺 → %.1f 公尺" % [free[0].far, close[0].far])
+	# 張爪抓得到兩側，但是比較近；合爪只有一條線、最後一道抓暈。還沒練到 10 級時照原本的打法
+	var wide: Array = run.call(10, {}, 0, [[1.9, 6.0], [-1.9, 6.0], [0, 6.0], [0, 11.5]])
+	ok(cut.call(wide).slice(0, 3).min() >= 2 and wide[3].each.is_empty(), "張爪該抓得到兩側、抓不到遠的：%s" % [cut.call(wide)])
+	var one: Array = run.call(10, {}, 1, [[0, 6.0], [1.6, 6.0]])
+	ok(cut.call(one) == [4, 0] and one[0].each[2] > one[0].each[0] * 1.8, "合爪該在同一條線上抓三下，最後一下最痛：%s" % [one.map(func(o): return o.each)])
+	for alt in 2:
+		ok(cut.call(run.call(5, {}, alt, [[0, 6.0], [3.4, 6.0]])) == [1, 0], "爪月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
+	# 長鋒刨得更遠；極意多一份慢半拍的影子
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 13.0]])) == [1] and cut.call(run.call(1, {}, -1, [[0, 13.0]])) == [0], "長鋒沒有讓爪月刨得更遠")
+	# 往前直飛的劍氣只有全平與直立兩種，斜著一片直直走很怪（主人 2026-12-24）。影子也一樣
+	var tilt := func(o: Dictionary) -> bool: return absf(sin(2.0 * o.get("roll", 0.0))) > 0.02
+	var bad := {}
+	for m in Arts.ORDER:
+		for id in Arts.W[m].arts:
+			var todo: Array = [Arts.art(m, id)]
+			while not todo.is_empty():
+				var x = todo.pop_back()
+				if x is Array:
+					if x.size() > 2 and x[1] is String and x[1] == "wave" and x[2] is Dictionary:
+						for y in [x[2]] + x[2].values().filter(func(v): return v is Dictionary):
+							if tilt.call(y):
+								bad[m + " " + id] = y.roll
+					todo.append_array(x)
+				elif x is Dictionary:
+					todo.append_array(x.values())
+	ok(bad.is_empty(), "有歪一邊往前飛的劍氣：%s" % [bad])
+	only("m-leap", 15, {"m-apex": 1})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-leap")
+	var flew := 0
+	for k in 60:
+		tick()
+		flew = maxi(flew, f._l.wave.size())
+		ok(not f._l.wave.any(func(o): return tilt.call(o.h)), "月牙極意的影子歪一邊")
+	ok(flew > 2, "躍月沒有放出劍氣")
+	# 代價：從蓄力到劈完都不能走、不能翻滾、不能轉向
+	foe("boar", 30.0)
+	tick(60)
+	only("m-claw", 1, {})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-claw")
+	tick(2)
+	var stood: Vector2 = p.pos
+	var way := Vector2.ZERO
+	var locked := 0
+	var slid := 0.0
+	for k in 90:
+		p.input.move = Vector2(1, 0)
+		p.input.roll = 0.28
+		tick()
+		if p.art != "m-claw":
+			break
+		locked += 1
+		slid = maxf(slid, p.pos.distance_to(stood))
+		if p._i == 1:
+			way = p.dir if way == Vector2.ZERO else way
+			ok(p.dir.distance_to(way) < 0.02, "爪月劈下去之後還能轉向")
+	p.input.move = Vector2.ZERO
+	p.input.roll = 0.0
+	tick(30)
+	ok(slid < 0.1 and locked >= 22, "爪月出招時滑了 %.2f 公尺、鎖住 %d 格" % [slid, locked])
+	print("爪月：鎖住 %.2f 秒，滑動 %.2f 公尺" % [locked / 30.0, slid])
+	# 碰到圍牆就停，不會刨進村子裡
+	var keep: Vector2 = p.pos
+	var x := Village.gate_x() + 9.0
+	p.pos = Vector2(x, Village.wall_z(x) + 5.0)
+	p.warp()
+	p.dir = Vector2(0, -1)
+	f.clear()
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-claw", "soak": 0.0, "crit": 0.0, "hid": false}
+	var rake := {"dmg": 30.0, "mid": 3.0, "n": 3, "gap": 1.25, "w": 0.6, "d": 15.0, "v": 26.0, "tall": 3.0, "hold": 0.05, "after": {"T": 0.1, "run": 0.2, "stay": 0.3, "tall": 2.4, "dmg": 30.0}}
+	f.rakes.add(p, p.ctx, rake)
+	ok(f.rakes.l[0].lanes.all(func(q): return q.len < 5.0), "爪月刨穿村莊的圍牆：%s" % [f.rakes.l[0].lanes.map(func(q): return q.len)])
+	p.pos = keep
+	p.warp()
+	# 別人放的爪月：這邊只有畫面。他中途離線，光也要自己散掉
+	f.clear()
+	tick(10)
+	p.remote = true
+	w.shake = 0.0
+	w._hold = 0.0
+	p.mp = 50.0
+	var near = foe("boar", 3.0)
+	p.dir = p.facing()
+	f.rakes.add(p, p.ctx, rake)
+	for i in 30:
+		f.rakes.step(1.0 / 30.0)
+	ok(w.shake == 0.0 and w._hold <= 0.0 and p.mp == 50.0 and near.hp == near.max_hp, "別人放爪月，自己這邊晃 %.2f、頓 %.2f、魔力 %.0f、敵人少了 %.0f" % [w.shake, w._hold, p.mp, near.max_hp - near.hp])
+	w.players.erase(p)
+	for i in 90:
+		f.rakes.step(1.0 / 30.0)
+	ok(f.rakes.l.is_empty(), "隊友離線後，爪月一直留在畫面上")
+	w.players.append(p)
+	p.remote = false
+	# 畫得出來；回標題時擦掉
+	f.rakes.add(p, p.ctx, rake)
+	f.step(0.2)
+	ok(f.sm._am.get_surface_count() == 1 and f.gm.mesh.get_surface_count() > 0, "爪月的爪子或地上的溝沒有畫出來")
+	f.clear()
+	ok(f.rakes.l.is_empty() and f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，爪月還留在畫面上")
 
 ## 弦月：原地蓄力、往前掃開一大片，不會有東西飛出去。範圍、先後、等級變化、二選一、被動都要跟說明一樣
 func _case_half() -> void:

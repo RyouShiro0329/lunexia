@@ -58,10 +58,10 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
 		"reap":      # 原地的大範圍斬擊
 			w.fxs.reaps.add(p, p.ctx, p.widen(o))
+		"rake":      # 貼著地面往前刨的爪痕
+			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
 		"sweep":     # 全身橫掃的大圈刀光
 			w.fxs.sweep(g + Vector3(0, o.get("y", 1.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("roll", 0.0), ArtFx.EL[o.get("el", "moon")], o.get("turn", 1.0))
-		"claw":      # 抓在半空的大爪痕
-			w.fxs.claw(g + f3 * o.get("f", 2.0) + Vector3(0, o.get("y", 1.35), 0), d, o, ArtFx.EL[o.get("el", "moon")])
 		"bloom":     # 一圈月牙往外綻開
 			w.fxs.bloom(g + f3 * o.get("f", 0.0) + Vector3(0, o.get("y", 0.7), 0), o.r, ArtFx.EL[o.get("el", "moon")], o.get("n", 8))
 		"shade":     # 自己的影子留在原地，過一會兒炸開
