@@ -1,6 +1,7 @@
 class_name SkillTree
 extends Control
 ## 可以上下捲動的技能樹：圓形節點、分岔再合流的線、每個階段一種顏色。一次畫一頁（通用，或某一個職業）。
+## 這是舊版的樣子；換成兩條路線的職業用 SkillGrid，全部換完之後這個就可以拿掉。
 
 signal picked(id: String)
 
@@ -53,12 +54,16 @@ func _gui_input(ev: InputEvent) -> void:
 		_down = ev.global_position
 	elif _down != Vector2.INF and ev.global_position.distance_to(_down) < fs:      # 手指有滑動就是在捲頁
 		for id in _at:
-			if ev.position.distance_to(_at[id]) < 31 * fs / 12.0:
+			if _near(id, ev.position):
 				sel = id
 				Sfx.play("ui")
 				picked.emit(id)
 				queue_redraw()
 				return
+
+## 這個位置算不算點到這一格
+func _near(id: String, p: Vector2) -> bool:
+	return p.distance_to(_at[id]) < 31 * fs / 12.0
 
 func _level(id: String) -> int:
 	return growth.level(id) if growth.main == weapon else 0

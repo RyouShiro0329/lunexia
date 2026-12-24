@@ -7,6 +7,7 @@ func _init() -> void:
 		"- 熟練度 %d 選職業，%d 一轉，%d 二轉，%d 三轉，目前上限 %d。每升一級給 1 點，只能點那把武器。" % [Arts.GATE[1], Arts.GATE[2], Arts.GATE[3], Arts.GATE[4], Arts.MAX_LV],
 		"- 被動、招式、核心最高 10 級，進階最高 5 級。招式每級傷害 +6%；第 5 級冷卻縮短 15%；第 10 級多一個效果，寫在表格最後一欄。",
 		"- 被動的數字是「第 1 級～第 10 級」。進階是把前面學過的某一招改掉，不佔招式格。",
+		"- 上面三條是舊版技能樹。雙手劍的通用頁和魔劍士已經換成新版：每個職業兩條路線，照熟練度一排一排開；招式最高 %d 級（通用頁 10 級），每 5 級多一個變化；被動 5 級，點滿再多一項；上一格練到 %d 級才能學下一格；二選一要原本那一招 %d 級；極意要在同一條路線投 %d 點，滿級只有 %d 點，所以只拿得到一個。" % [Arts.GRID_TOP.a, Arts.LINK, Arts.SPLIT, Arts.ESSENCE, Arts.MAX_LV - 1],
 		"- 消耗：耐＝耐力，魔＝魔力。核心技能不看冷卻，要靠命中、格擋、看破集滿。", ""]
 	for w in Arts.ORDER:
 		var d: Dictionary = Arts.W[w]
@@ -22,6 +23,8 @@ func _init() -> void:
 	quit()
 
 func _table(w: String, job: int) -> Array:
+	if Arts.is_grid(w, job):
+		return _grid(w, job)
 	var l := ["| 階段 | 名稱 | 種類 | 效果 | 冷卻與消耗 | 第 10 級 |", "|---|---|---|---|---|---|"]
 	for id in Arts.page(w, job):
 		var n: Dictionary = Arts.node(w, id)
@@ -31,14 +34,44 @@ func _table(w: String, job: int) -> Array:
 			say = say.replace("{%d}" % i, "%s～%s" % [Arts.num(n.fx[i][2]), Arts.num(n.fx[i][2] * Arts.TOP.p)])
 		if n.kind == "x":
 			say = "改良「%s」：%s" % [Arts.name_of(w, n.of), say]
-		var cost: Array = []
-		if a.has("cd"):
-			cost.append("%s 秒" % Arts.num(a.cd))
-		if a.has("st"):
-			cost.append("耐 %s" % Arts.num(a.st))
-		if a.has("mp"):
-			cost.append("魔 %s" % Arts.num(a.mp))
-		if a.get("need", "") == "shield":
-			cost.append("要拿盾")
-		l.append("| %s | %s | %s | %s | %s | %s |" % [Arts.STAGE[n.stage], n.name, Arts.KIND[n.kind], say, "、".join(cost), a.get("t3", "")])
+		l.append("| %s | %s | %s | %s | %s | %s |" % [Arts.STAGE[n.stage], n.name, Arts.KIND[n.kind], say, _cost(a), a.get("t3", "")])
 	return l + [""]
+
+func _cost(a: Dictionary) -> String:
+	var cost: Array = []
+	if a.has("cd"):
+		cost.append("%s 秒" % Arts.num(a.cd))
+	if a.has("st"):
+		cost.append("耐 %s" % Arts.num(a.st))
+	if a.has("mp"):
+		cost.append("魔 %s" % Arts.num(a.mp))
+	if a.get("need", "") == "shield":
+		cost.append("要拿盾")
+	return "、".join(cost)
+
+## 新版：照路線分兩張表，一排一排往下
+func _grid(w: String, job: int) -> Array:
+	var l := []
+	for side in ([-1] if job < 0 else [0, 1]):
+		if side >= 0:
+			l += ["**%s**（%s）" % Arts.W[w].jobs[job].paths[side], ""]
+		l += ["| 熟練度 | 名稱 | 種類 | 效果 | 冷卻與消耗 | 練上去的變化 |", "|---|---|---|---|---|---|"]
+		for id in Arts.page(w, job):
+			var n: Dictionary = Arts.node(w, id)
+			if n.side != side:
+				continue
+			var a: Dictionary = Arts.art(w, id)
+			var say: String = n.say
+			for i in n.fx.size():
+				say = say.replace("{%d}" % i, Arts.num(n.fx[i][2]) + ("～" + Arts.num(n.fx[i][2] * n.top) if n.top > 1 else ""))
+			var more := []
+			for e in [[5, a.get("t2", "")], [10, a.get("t3", "")], [15, a.get("t4", "")]]:
+				if e[1] != "" and e[0] <= n.top:
+					more.append("%d 級：%s" % e)
+			if n.kind == "p":
+				more.append("點滿：" + n.full.say)
+			elif n.kind == "s":
+				more = n.alts.map(func(q): return "「%s」%s" % q)
+			l.append("| %d | %s | %s | %s | %s | %s |" % [n.gate, n.name, Arts.KIND[n.kind], say, _cost(a), "<br>".join(more)])
+		l.append("")
+	return l

@@ -313,17 +313,24 @@ func _show_title() -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 6 * u
 	v.add_child(sp)
+	var box := GridContainer.new()
+	box.columns = _title_cols()
+	v.add_child(box)
 	for e in _title_buttons():
 		var b := _btn(e[0], e[1])
 		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		b.custom_minimum_size = Vector2(_fs * 11, _fs * 2.7)
-		v.add_child(b)
+		box.add_child(b)
 	ui.add_child(page)
 	update_bar.show_on_top()
 
 func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
 	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
+
+## 標題的按鈕排幾欄
+func _title_cols() -> int:
+	return 1
 
 func _title_buttons() -> Array:
 	var l := [["開始冒險", func(): _start(false)]]

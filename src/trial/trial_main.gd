@@ -1,5 +1,6 @@
 extends "res://src/core/main.gd"
-## 招式試玩版的進入點。地圖、戰鬥、介面都是正式版的，只換掉流程：沒有委託，武器全給、技能全部學會，直接進試招場。
+## 招式試玩版的進入點。地圖、戰鬥、介面都是正式版的，只換掉流程：沒有委託，武器全給，直接進試招場。
+## 這一輪的主角是雙手劍・魔劍士的新技能樹，第一次開就拿好、配好。
 
 const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
@@ -11,8 +12,9 @@ func _ready() -> void:
 	var p := Game.local_profile()
 	for k in Items.GEAR:
 		p.bag[k] = 1
-	if Game.first_run or p.old:      # 上一版試玩頁留下的紀錄沒有熟練度，一樣從全部學會開始
-		p.growth.free = true
+	if Game.first_run or p.old:
+		for w in Arts.ORDER:
+			p.growth.data[w] = Growth.fresh(w).merged({"lv": Arts.MAX_LV}, true)
 	p.growth.touch()
 	quick.alignment = BoxContainer.ALIGNMENT_END
 	super()
@@ -51,10 +53,22 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["八種武器、二十四個職業，技能全部學會。\n隨便換、隨便試，名稱和數值都還可以改。\n這裡的紀錄和平常玩的版本完全分開。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試雙手劍的魔劍士：新的技能樹，左邊月牙、右邊月輪。\n其他武器和職業還是舊的技能樹，一樣可以玩。\n這裡的紀錄和平常玩的版本完全分開。", _fs, UiTheme.BODY, 2]]
+
+func _title_cols() -> int:
+	return 2 if _area.x > _area.y else 1
 
 func _title_buttons() -> Array:
-	return [["開始試招", func(): _start(false)], ["全螢幕", _fullscreen]]
+	var l := [["試魔劍士・月牙", _moon.bind(0)], ["試魔劍士・月輪", _moon.bind(1)]]
+	if not Game.first_run:
+		l.append(["照上次的繼續", func(): _start(false)])
+	return l + [["全螢幕", _fullscreen]]
+
+## 熟練度 150，照一條路線配好點數就開打
+func _moon(side: int) -> void:
+	menu.profile = player.profile
+	menu.moon(side, Arts.MAX_LV)
+	_start(false)
 
 func _show_title() -> void:
 	quick.visible = false

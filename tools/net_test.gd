@@ -70,7 +70,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 			g.main = w
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")
-			var l: Array = Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
+			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
 			for id in l:
 				b.p.profile.bag.arrow = 60
 				b.p.pos = at

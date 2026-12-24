@@ -25,7 +25,9 @@ class_name Arts
 ##   "a"、"b" 是二選一選了哪個、"-a"、"-b" 是沒選那個，寫成陣列就是全部都要成立
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
 ## 姿勢 charge：of 照哪個揮砍的起手蓄力、still 出手前完全靜止幾秒。畫面用的事件：sweep 全身橫掃的刀光、gather 光往劍身收、flash 白閃與暗幕、
-##   scar 地上的切口或爪痕、gust 風壓掃過草地
+##   scar 地上的切口或爪痕、gust 風壓掃過草地、claw 抓在半空的爪痕、bloom 一圈月牙往外綻開（以上都只是畫面）；shade 影子留在原地，慢一拍炸開，會傷人
+## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、back 飛到盡頭折返、pierce 能不能貫穿、
+##   high 打得到天上、gap 隔幾秒再割一次、shove 推著敵人走、pull 往中間拉、stay 飛到盡頭停下來轉幾秒、orb 滿月、wheel 月輪、coil 回來之後貼身轉幾秒
 ## 命中欄位：dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
 ##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
@@ -117,7 +119,7 @@ const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rag
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water"}
 
-const ICON_FOR := {"m-keen": "i-crit"}   ## 照效果挑會和旁邊撞圖的，直接指定
+const ICON_FOR := {"m-keen": "i-crit", "g-mass": "i-rage", "g-eclipse": "i-core"}   ## 照效果挑會和旁邊撞圖的，直接指定
 
 static var W := {}                       ## 武器 -> {name, icon, say, jobs, nodes{id}, order[], arts{id}}
 

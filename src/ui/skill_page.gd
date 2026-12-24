@@ -10,6 +10,7 @@ var home := true                 ## 人在村裡，可以換副手
 var tab := "common"              ## common 通用、job 職業
 var cards := false               ## 正在看職業卡
 var peek := -1                   ## 還沒選、先看看哪個職業的招式
+var plans := false               ## 給一鍵配點的按鈕（試玩版用）
 var ask := ""                    ## 等玩家確認的事：job:編號、wipe
 var _sel := {}                   ## 每一頁選到哪個節點
 var _scroll := {}
@@ -42,6 +43,7 @@ func show_node(id: String) -> void:
 	peek = -1
 	_sel[_page_key()] = id
 	_scroll[_page_key()] = -1
+	_key = ""      # 不然重畫時會記成現在捲到的地方，就跳不過去了
 	refresh()
 
 func _job() -> int:
@@ -80,7 +82,7 @@ func refresh() -> void:
 	var j := -1 if tab == "common" else _job()
 	if not _sel.has(_key):
 		_sel[_key] = Arts.moves(growth.main, j)[0]
-	var tree := SkillTree.new()
+	var tree: SkillTree = SkillGrid.new() if Arts.is_grid(growth.main, j) else SkillTree.new()
 	_sc = ScrollContainer.new()
 	_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -188,7 +190,12 @@ func _cards(to: Control) -> void:
 		v.add_child(UiTheme.label("→ " + " → ".join(d.names.slice(1)), UiTheme.GOLD))
 		v.add_child(UiTheme.label(d.say, UiTheme.BODY))
 		var core: String = Growth.gift(w, j)
-		v.add_child(UiTheme.label("選了就送核心「%s」：%s" % [Arts.name_of(w, core), Arts.node(w, core).say], UiTheme.DIM))
+		if Arts.is_grid(w, j):
+			for i in 2:
+				v.add_child(UiTheme.label("%s　%s" % d.paths[i], Arts.SIDE[i]))
+			v.add_child(UiTheme.label("兩條路線滿級只走得完一條。選了就送%s。" % "和".join(Growth.gifts(w, j).map(func(k): return "「%s」" % Arts.name_of(w, k))), UiTheme.DIM))
+		else:
+			v.add_child(UiTheme.label("選了就送核心「%s」：%s" % [Arts.name_of(w, core), Arts.node(w, core).say], UiTheme.DIM))
 		if _needs_shield(core):
 			v.add_child(UiTheme.label("這條路副手要拿盾。" + ("" if profile.owns("shield") else "補給處有賣。"), UiTheme.RED if not profile.owns("shield") else UiTheme.DIM))
 		var r := HBoxContainer.new()
@@ -207,7 +214,7 @@ func _choose(j: int) -> void:
 	peek = -1
 	growth.choose(j)
 	var core := Growth.gift(growth.main, j)
-	if _needs_shield(core) and profile.owns("shield") and home:      # 盾劍士一選就把盾拿起來
+	if _needs_shield(core) and Arts.node(growth.main, core).kind == "c" and profile.owns("shield") and home:      # 盾劍士一選就把盾拿起來
 		profile.equip_off("shield")
 		growth.set_core(core)
 	refresh()
@@ -228,12 +235,25 @@ func _info(v: VBoxContainer, id: String) -> void:
 	h.add_theme_constant_override("separation", 0)
 	head.add_child(h)
 	h.add_child(UiTheme.head(n.name, _fs))
-	h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.STAGE[n.stage], Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
+	var grid: bool = n.has("grid")
+	if grid:
+		var side: String = Arts.W[w].jobs[n.job].paths[n.side][0] if n.side >= 0 else "通用"
+		h.add_child(UiTheme.label("%s　%s　%s" % [side, Arts.KIND[n.kind], "%d／%d 級" % [lv, top] if top > 1 else ("已學會" if lv > 0 else "還沒學")], Arts.SIDE[n.side] if n.side >= 0 else UiTheme.GOLD, false))
+	else:
+		h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.STAGE[n.stage], Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
 	v.add_child(UiTheme.label(Arts.say_at(n, maxi(1, lv)), UiTheme.BODY))
 	match n.kind:
 		"p":
 			if lv > 0 and lv < top and not growth.free:
 				v.add_child(UiTheme.label("下一級：%s" % Arts.say_at(n, lv + 1), UiTheme.DIM))
+			if grid:
+				v.add_child(UiTheme.label("點滿 %d 級再加：%s" % [top, n.full.say], UiTheme.LIT if lv >= top else UiTheme.DIM))
+		"b":
+			v.add_child(UiTheme.label("學會就能用，不佔招式格。", UiTheme.DIM))
+		"s":
+			_alts(v, id, lv)
+		"e":
+			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只拿得到一個極意。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
 		"x":
 			v.add_child(UiTheme.label("直接改掉「%s」，不用另外裝。每級再讓它的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
 		_:
@@ -247,32 +267,52 @@ func _info(v: VBoxContainer, id: String) -> void:
 	if n.kind in ["a", "c"] and lv > 0:
 		_put(v, id, n.kind)
 
+## 二選一：兩種打法都寫出來，點哪個就用哪個，隨時可以換
+func _alts(v: VBoxContainer, id: String, lv: int) -> void:
+	var n := Arts.node(growth.main, id)
+	for i in 2:
+		var b := UiTheme.choice(n.alts[i][0], _fs, lv > 0 and growth.picked(id) == i, func(): _go(func(): growth.choose_alt(id, i)), 6.0)
+		b.disabled = lv <= 0
+		v.add_child(b)
+		v.add_child(UiTheme.label(n.alts[i][1], UiTheme.INK if lv > 0 and growth.picked(id) == i else UiTheme.DIM))
+
 func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 	var a := Arts.art(growth.main, id)
+	var n := Arts.node(growth.main, id)
+	var own: bool = a.has("t2")      # 每 5 級有自己的變化，不是大家都一樣的冷卻縮短
 	var cost := []
 	if a.has("cd"):
-		cost.append("冷卻 %s 秒" % Arts.num(a.cd * (0.85 if lv >= 5 else 1.0)))
+		cost.append("冷卻 %s 秒" % Arts.num(a.cd * (0.85 if lv >= 5 and not own else 1.0)))
 	if a.get("st", 0) > 0:
 		cost.append("耐力 %d" % a.st)
 	if a.get("mp", 0) > 0:
 		cost.append("魔力 %d" % a.mp)
-	if Arts.node(growth.main, id).kind == "c":
-		cost.append("核心量表 %d%%" % (85 if lv >= 5 else 100))
+	if n.kind == "c":
+		cost.append("核心量表 %d%%" % (85 if lv >= 5 and not own else 100))
 	match a.get("need", ""):
 		"shield": cost.append("副手要拿盾")
 		"arrow": cost.append("用一支箭")
+	cost.append("傷害 %d%%（每級 +6%%）" % roundi(Arts.power(maxi(1, lv)) * 100))
 	v.add_child(UiTheme.label("　".join(cost), UiTheme.DIM))
-	v.add_child(UiTheme.label("每級傷害 +6%%。現在 %d%%。" % roundi(Arts.power(maxi(1, lv)) * 100), UiTheme.DIM))
-	v.add_child(UiTheme.label("第 5 級：%s" % ("核心量表 85% 就能放" if Arts.node(growth.main, id).kind == "c" else "冷卻縮短 15%"), UiTheme.LIT if lv >= 5 else UiTheme.DIM))
-	if a.get("t3", "") != "":
-		v.add_child(UiTheme.label("第 10 級：%s" % a.t3, UiTheme.LIT if lv >= 10 else UiTheme.DIM))
+	for e in [[5, a.t2 if own else ("核心量表 85% 就能放" if n.kind == "c" else "冷卻縮短 15%")], [10, a.get("t3", "")], [15, a.get("t4", "")]]:
+		if e[1] != "" and e[0] <= n.top:
+			v.add_child(UiTheme.label("第 %d 級：%s" % e, UiTheme.LIT if lv >= e[0] else UiTheme.DIM))
+	for k in Arts.W[growth.main].order:      # 這一招後面有二選一
+		var x := Arts.node(growth.main, k)
+		if x.kind == "s" and x.of == id:
+			var on: bool = peek < 0 and growth.level(k) > 0
+			v.add_child(UiTheme.label("熟練度 %d 起可以二選一：%s／%s%s" % [x.gate, x.alts[0][0], x.alts[1][0], "，現在用「%s」" % x.alts[growth.picked(k)][0] if on else ""], UiTheme.LIT if on else UiTheme.DIM))
 
 func _learn(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 	var why := growth.why(id)
 	var r := HBoxContainer.new()
 	v.add_child(r)
 	r.add_child(UiTheme.button("學習" if lv == 0 else "加 1 點", _fs, func(): _go(func(): growth.learn(id)), why == "", 5.0))
-	if lv > 0 and lv < top - 1:
+	if Arts.node(growth.main, id).has("grid"):      # 每 5 級有新變化，所以直接給「練到幾級」
+		var to := mini(top, (lv / 5 + 1) * 5)
+		if to > lv + 1:
+			r.add_child(UiTheme.button("練到 %d 級" % to, _fs, func(): _go(func(): growth.learn(id, to - lv)), why == "", 6.0))
+	elif lv > 0 and lv < top - 1:
 		r.add_child(UiTheme.button("加 5 點", _fs, func(): _go(func(): growth.learn(id, 5)), why == "", 5.0))
 	if why != "":
 		r.add_child(UiTheme.label(why, UiTheme.DIM if lv >= top else UiTheme.RED))
@@ -282,7 +322,7 @@ func _free_level(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 	var r := HBoxContainer.new()
 	v.add_child(r)
 	r.add_child(UiTheme.label("等級", UiTheme.GOLD, false))
-	for k in ([1, 5, 10] if top == 10 else [0, 1, 5]):
+	for k in ([0, 1, 5, 10, 15].filter(func(q): return q <= top and (q > 0 or top <= 5))):
 		var b := UiTheme.choice(str(k) if k > 0 else "沒學", _fs, lv == k, func(): _go(func(): growth.stage[id] = k; growth.touch()), 2.6)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(b)
@@ -332,3 +372,6 @@ func loadout(to: Control) -> void:
 			r.add_child(UiTheme.button("不要", _fs, func(): _go(func(): ask = "")))
 		else:
 			r.add_child(UiTheme.button("收回這一頁的點數", _fs, func(): _go(func(): ask = "wipe"), peek < 0, 9.0))
+			if plans and peek < 0 and growth.job() >= 0 and Arts.is_grid(growth.main, growth.job()):
+				for i in 2:
+					r.add_child(UiTheme.button("%s配點" % Arts.W[growth.main].jobs[growth.job()].paths[i][0], _fs, func(): _go(func(): growth.plan(i)), true, 5.0))

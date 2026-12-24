@@ -57,6 +57,8 @@ func grow() -> Growth:
 	return main.player.profile.growth
 
 func weapon_of(id: String) -> String:
+	if OS.get_environment("WEAPON") != "":      # 三把武器共用的魔劍士招，指定用哪一把看
+		return OS.get_environment("WEAPON")
 	for w in Arts.ORDER:
 		if Arts.has_art(w, id) and (w == "greatsword" or not Arts.has_art("greatsword", id)):      # 共用的魔劍士招用雙手劍看
 			return w
@@ -1249,6 +1251,13 @@ func _shot(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png(out + "/" + name + ".png")
 
 ## 招式連拍：每招從側面拍 10 格，拼成一張
+## 兩個極意都打開
+func apex() -> void:
+	for k in Arts.page(grow().main, grow().job()):
+		if Arts.node(grow().main, k).kind == "e":
+			grow().stage[k] = 1
+	grow().touch()
+
 func _shots(ids: PackedStringArray, lv: int) -> void:
 	main.ui.visible = true
 	main.touch.visible = false
@@ -1256,7 +1265,9 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 	main.quick.visible = false
 	for id in ids:
 		var w := weapon_of(id)
-		use(w, id, lv)
+		use(w, id, lv, -1 if OS.get_environment("PIC") == "" else int(OS.get_environment("PIC")))
+		if OS.get_environment("APEX") != "":
+			apex()
 		main.world.go("dummy")
 		tick(6)
 		var p = main.player
@@ -1316,10 +1327,7 @@ func _film(id: String, lv: int) -> void:
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
 	if env.call("APEX", "") != "":
-		for k in Arts.page(grow().main, grow().job()):
-			if Arts.node(grow().main, k).kind == "e":
-				grow().stage[k] = 1
-		grow().touch()
+		apex()
 	main.world.go(env.call("FOE", "dummy"))
 	for e in main.world.enemies:
 		e.pos.y -= float(env.call("NEAR", "1.7"))
@@ -1343,6 +1351,11 @@ func _film(id: String, lv: int) -> void:
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
+func profile_free(w: String, j: int) -> void:
+	main.menu._rule(0)
+	main.player.profile.equip(w)
+	grow().choose(j)
+
 func _ui() -> void:
 	main.set_process(true)
 	await wait(1.2)
@@ -1352,30 +1365,32 @@ func _ui() -> void:
 		main._open_tab(t)
 		await wait(0.3)
 		await _shot("ui_" + t)
+	var s: SkillPage = main.menu.skill
+	main.menu.moon(0, 150)
 	main.menu._open_tab("skill")
-	main.menu.skill.tab = "job"
-	main.menu.skill.refresh()
 	await wait(0.3)
 	await _shot("ui_job")
-	main.menu.skill.show_node(Arts.moves(g.main, g.job())[-1])
-	await wait(0.3)
-	await _shot("ui_job2")
-	main.menu.skill._sc.scroll_vertical = 9999
-	await wait(0.3)
-	await _shot("ui_job3")
-	main.menu.skill.tab = "job"
-	main.menu.skill.cards = true
-	main.menu.skill.refresh()
+	for e in [["g-halfx", "ui_split"], ["m-apex", "ui_apex"], ["g-sweep", "ui_common"], ["g-rush", "ui_basic"]]:
+		s.show_node(e[0])
+		await wait(0.3)
+		await _shot(e[1])
+	s.tab = "job"
+	s.cards = true
+	s.refresh()
 	await wait(0.3)
 	await _shot("ui_cards")
-	main.menu._rule(30)
+	main.menu.moon(-1, 45)      # 熟練度 45，自己點到一半
 	main.menu._open_tab("skill")
-	g.choose(2)
-	g.learn(Arts.page(g.main, 2)[0], 4)
-	g.learn(Arts.page(g.main, 2)[1], 5)
-	main.menu.skill.show_node(Arts.page(g.main, 2)[1])
+	for e in [["m-half", 9], ["m-claw", 5], ["m-flow", 4], ["m-wheel", 3]]:
+		if Arts.has_art(g.main, e[0]) or not Arts.node(g.main, e[0]).is_empty():
+			g.learn(e[0], e[1])
+	s.show_node("m-half")
 	await wait(0.3)
 	await _shot("ui_rule")
+	profile_free("greatsword", 0)      # 還沒換新樹的職業
+	s.show_node(Arts.moves(g.main, 0)[-1])
+	await wait(0.3)
+	await _shot("ui_old")
 	main.menu._rule(0)
 	main.menu.close()
 	main._go("dummy")
