@@ -4,6 +4,7 @@ class_name Swings
 ## 欄位：k, 右手位置, 刃尖方向, 刀背方向, 骨盆角度, 骨盆位移, 軀幹角度, 頭角度, 左腳(x,z), 右腳(x,z)
 
 const CUTS := ["l1", "l2", "l3", "hv", "sweep", "moon", "crest", "crestback", "rake", "dash", "plunge", "up"]      ## 用刃砍的（其他是刺、撞、頂）
+const STAB := ["drive"]          ## 平舉著捅出去的：劍尖先走
 const HEFT := ["haul", "haulback", "heave", "hoist", "cleave", "pry", "repel", "couch", "drive"]      ## 雙手劍專用的重掃，姿勢直接照刃口先走寫，不用再轉
 ## 這張表的「刀背方向」照打刀寫（刃在正對面）。直劍的劍身是扁的，刃在左右兩側，要在手裡轉四分之一圈，才是用刃砍而不是拿劍面拍。
 ## 往哪邊轉都一樣利，挑離平常拿劍的姿勢近的那邊，起手收手才不會多轉：雙手劍扛在肩上，其他的劍指著前面

@@ -33,6 +33,8 @@ class_name Arts
 ## 貼著地面往前刨的爪痕 rake：欄位見 src/combat/rake.gd
 ## 重劍砸地 rubble：拉近、犁地、撩起、直劈、砸裂地面、炸開的光，欄位見 src/combat/rubble.gd。動作寫 ease（大於 1）就是起步慢、愈揮愈快
 ## 砍中的敵人整隻轟飛 hurl（寫在 reap 裡）、立劍時腳下的一輪月光 pool：欄位見 src/combat/hurl.gd
+## 平舉重劍往前衝、捅穿 lunge：欄位見 src/combat/lunge.gd，跟 dash 一起放。dash 的 ease（大於 1）是起步慢、愈衝愈快，plain 不留殘影
+## 姿勢 couch：把劍端平收在腰邊，花 T 秒從 from 走到 to（0～1 端平、1～2 整個人往前壓），run 是兩隻腳跑起來
 ## 劍走過的地方留下的光 wake：欄位見 src/combat/wake.gd。動作寫 plain 就不畫一般的刀光，coil 是蓄滿時亮在劍尖
 ## 空中的重劈 dive：從最高點連人帶劍掉下來的初速（公尺／秒），sink 是停在最高點時每秒最多沉多少；事件寫在 a1，因為落地那一瞬間劍剛好砸進土裡。fly 揮砍時也帶著起跳往前的力道
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、

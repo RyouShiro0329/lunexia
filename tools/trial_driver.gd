@@ -520,6 +520,7 @@ func _cases() -> void:
 	_case_wheel()
 	_case_leap()
 	_case_borrow()
+	_case_lunge()
 	_case_traps()
 	_edge(["dao", "sword", "greatsword", "dagger"])
 
@@ -898,6 +899,218 @@ func _case_leap() -> void:
 	p.set_state("idle")
 	w.shake = 0.0
 
+## 貫月：平舉重劍往前衝，劍尖頂著小型敵人一起走，再整把捅穿。只打得到一條線，衝出去不能轉向；一道飛出去的劍氣都沒有
+func _case_lunge() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	only("m-ring", 1, {})
+	# 順著一個方向走，走到走不過去為止
+	var reach := func(a: Vector2, d: Vector2, most: float) -> float:
+		var q := a
+		var y := Forest.height(a.x, a.y)
+		while (q - a).dot(d) < most:
+			var n: Vector2 = w.walk(q, q + d * 0.3, y, 0.6)[0]
+			if (n - q).dot(d) < 0.28 or absf(Forest.height(n.x, n.y) - y) > 0.3:
+				break
+			q = n
+			y = Forest.height(q.x, q.y)
+		return (q - a).dot(d)
+	# 找一條二十二公尺都走得直的路
+	var lane := []
+	for x in range(-12, 13, 3):
+		for d in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			var a := Vector2(x, 25.5)
+			if lane.is_empty() and reach.call(a, d, 22.0) >= 22.0 and reach.call(a, -d, 3.0) >= 3.0:
+				lane = [a, d]
+	ok(not lane.is_empty(), "試招場找不到二十二公尺的直路")
+	if lane.is_empty():
+		return
+	# 敵人放在 [往右幾公尺, 往前幾公尺, 哪一種（預設野豬）]，還沒被打到之前釘在原地。from、dir 不給就站在那條直路上
+	var run := func(lv: int, on: Dictionary, at: Array, frail: float = 99999.0, from: Vector2 = Vector2.INF, dir: Vector2 = Vector2.ZERO) -> Dictionary:
+		only("m-ring", lv, on)
+		f.clear()
+		p.moons.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		w.sandbox.god = false
+		p.hp = p.profile.max_hp()
+		p.pos = lane[0] if from == Vector2.INF else from
+		p.dir = lane[1] if from == Vector2.INF else dir
+		p.y = Forest.height(p.pos.x, p.pos.y)
+		var p0: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy(q[2] if q.size() > 2 else "boar", p0 + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = frail
+			l.append({"e": e, "at": e.pos, "last": e.hp, "each": [], "when": [], "stay": [], "up": 0.0, "far": 0.0})
+		cast("m-ring")
+		var r := {"l": l, "T": 0.0, "walk": 0.0, "run": 0.0, "go": 0.0, "off": 0.0, "turn": 0.0, "seen": [], "moons": 0, "beam": 0.0, "bare": 0, "big": -1.0, "tilt": 0.0}
+		for k in 150:
+			for o in l:
+				o.e.cd = 9.0
+				if o.each.is_empty():
+					o.e.push = Vector2.ZERO
+					o.e.pos = o.at
+					o.e.yaw = atan2(-face.x, -face.y)      # 面對主角，頭骨擋掉的才會一樣多
+			if p.art != "":
+				p.ctx["crit"] = 0.0
+			p.input.move = Vector2(1, 0.2) if p.art != "" else Vector2.ZERO      # 一直往旁邊推，看會不會轉向
+			tick()
+			if p.art != "":
+				r.T += 1.0 / 30.0
+				if not r.seen.has(p._i):
+					r.seen.append(p._i)
+				var gone: Vector2 = p.pos - p0
+				if p._i == 0:
+					r.walk = maxf(r.walk, gone.length())
+				elif p._i == 1:
+					r.go += 1.0 / 30.0
+					r.run = maxf(r.run, gone.dot(face))
+					r.bare += int(p.inv <= 0.0 and p.t > 0.04)
+				if p._i == 1 or p._i == 2 and p.t < 0.6:
+					r.turn = maxf(r.turn, absf(p.dir.angle_to(face)))
+					r.off = maxf(r.off, absf(gone.dot(Vector2(-face.y, face.x))))
+			for o in l:
+				if f.lunges.l.any(func(a): return a.on and a.got.any(func(g): return g.e == o.e)):      # 正在被劍尖頂著：離人多遠
+					o.stay.append((o.e.pos - p.pos).dot(face))
+			for a in f.lunges.pins:
+				r.beam = maxf(r.beam, a.far)
+				r.big = a.big
+				if a.has("tip"):
+					r.tilt = maxf(r.tilt, a.tip.y - p.y)      # 光的尾端比腳底高多少
+			r.moons = maxi(r.moons, p.moons.size())
+			ok(f._l.wave.is_empty() and f._l.shot.is_empty(), "貫月第 %d 級放出會飛的東西" % lv)
+			for o in l:
+				if o.e.hp < o.last:
+					o.each.append(snappedf(o.last - o.e.hp, 0.01))
+					o.when.append(snappedf(r.T, 0.01))
+				o.last = o.e.hp
+				o.up = maxf(o.up, o.e.hover)
+				o.far = maxf(o.far, (o.e.pos - o.at).dot(face))
+		p.input.move = Vector2.ZERO
+		ok(f.lunges.l.is_empty() and f.lunges.pins.is_empty() and f.lunges._force.is_empty(), "貫月第 %d 級放完還留著東西" % lv)
+		w.sandbox.god = true
+		p.hp = p.profile.max_hp()
+		p.moons.clear()
+		return r
+	var cut := func(r: Dictionary) -> Array: return r.l.map(func(o): return o.each.size())
+	# 站在一條線上的被頂著走、再被捅穿；旁邊、背後、太遠的打不到
+	var l1: Dictionary = run.call(1, {}, [[0, 4.0], [0.4, 6.0], [3.0, 5.0], [0, -2.5], [0, 20.0]])
+	var a: Dictionary = l1.l[0]
+	ok(cut.call(l1) == [2, 2, 0, 0, 0] and l1.seen == [0, 1, 2], "貫月第 1 級該只打中一條線上的兩隻、各兩下：%s、動作 %s" % [l1.l.map(func(o): return o.each), l1.seen])
+	ok(a.each[1] > a.each[0] * 2.5, "貫月捅穿的那一劍該比衝撞痛得多：%s" % [a.each])
+	ok(a.stay.size() >= 4 and a.stay.min() > 1.2 and a.stay.max() < 2.6 and a.far > 5.0, "貫月該把野豬頂在劍尖上一起走：離人 %s 公尺、推了 %.1f 公尺" % [a.stay, a.far])
+	ok(l1.walk < 0.05 and l1.run > 7.5 and l1.off < 0.1 and l1.turn < 0.02 and l1.bare == 0, "貫月該直直衝出去：蓄勢時走了 %.2f、衝了 %.1f 公尺、偏了 %.2f、轉了 %.2f 弧度、%d 格打得到" % [l1.walk, l1.run, l1.off, l1.turn, l1.bare])
+	# 第 5 級：衝得更遠、捅得更深
+	var l5: Dictionary = run.call(5, {}, [[0, 4.0], [0.4, 6.0]])
+	ok(l5.run > l1.run + 1.8 and l5.beam > l1.beam + 0.9 and l5.l[0].far > a.far + 1.5, "貫月第 5 級該衝得更遠、捅得更深：%.1f 對 %.1f 公尺、光 %.1f 對 %.1f、推了 %.1f 對 %.1f" % [l5.run, l1.run, l5.beam, l1.beam, l5.l[0].far, a.far])
+	var tail := func(lv: int, on: Dictionary, z: float) -> int: return run.call(lv, on, [[0, z]]).l[0].each.size()
+	ok(tail.call(1, {}, 15.8) == 0 and tail.call(5, {}, 15.8) == 1, "第 5 級才捅得到 15.8 公尺外的：第 1 級 %d 下、第 5 級 %d 下" % [tail.call(1, {}, 15.8), tail.call(5, {}, 15.8)])
+	# 第 10 級：撞上愈多隻，捅穿的那一劍愈痛，最多算三隻；頂到頭目直接算滿
+	var stab := func(lv: int, n: int, times: int = 1) -> Array:      # 多痛幾成、第一隻被捅多痛（傷害有正負 8% 的隨機，取平均）
+		var at := []
+		for k in n:
+			at.append([0.3 * (k % 2), 4.0 + 0.9 * k])
+		var got := [0.0, 0.0]
+		for k in times:
+			var r: Dictionary = run.call(lv, {}, at)
+			got = [r.big, got[1] + r.l[0].each[1] / times]
+		return got
+	var s1: Array = stab.call(10, 1, 4)
+	var s3: Array = stab.call(10, 3, 4)
+	ok(is_equal_approx(s1[0], 0.2) and is_equal_approx(s3[0], 0.6) and is_equal_approx(stab.call(10, 5)[0], 0.6) and stab.call(5, 3)[0] == 0.0 and s3[1] > s1[1] * 1.18, "貫月第 10 級的力道：撞一隻、三隻、五隻多 %s 成，第 5 級 %.1f；捅一劍 %.0f 對 %.0f" % [[s1[0] * 10.0, s3[0] * 10.0, stab.call(10, 5)[0] * 10.0], stab.call(5, 3)[0], s1[1], s3[1]])
+	var bear: Dictionary = run.call(10, {}, [[0, 6.0, "bear"]])
+	ok(bear.l[0].each.size() == 2 and is_equal_approx(bear.big, 0.6) and bear.go < 0.40 and bear.run < 4.2 and bear.l[0].far < 1.0, "貫月頂到頭目該停下來直接捅，力道算滿：%s、多 %.1f 成、衝了 %.2f 秒 %.1f 公尺、把頭目推了 %.1f 公尺" % [bear.l[0].each, bear.big * 10.0, bear.go, bear.run, bear.l[0].far])
+	# 第 15 級：溝沿路炸開，近的先炸、遠的後炸，把小型敵人掀上半空
+	var top: Dictionary = run.call(15, {}, [[0, 13.6], [0, 16.6]])
+	ok(cut.call(top) == [2, 2] and top.l[1].when[1] - top.l[0].when[1] > 0.05 and top.l[0].up > 0.6 and a.up < 0.4, "貫月第 15 級該沿路炸過去：%s、第 %s 秒、離地 %.1f（第 1 級 %.1f）" % [top.l.map(func(o): return o.each), top.l.map(func(o): return o.when), top.l[0].up, a.up])
+	ok(cut.call(run.call(15, {}, [[1.9, 13.6], [0, 4.0]])) == [0, 3], "貫月第 15 級炸到線外面的敵人")
+	# 被動：長鋒捅得更深、穿月愈捅愈痛、聚魔回魔力、月輪極意有月刃、月牙極意不多打
+	ok(tail.call(1, {}, 15.5) == 0 and tail.call(1, {"m-long": 5}, 15.5) == 1, "長鋒沒有讓貫月捅得更深")
+	var row := [[0, 11.2], [0, 12.4], [0, 13.6]]
+	var thru := func(on: Dictionary) -> float:
+		var sum := 0.0
+		for k in 4:
+			var o: Array = run.call(1, on, row).l
+			sum += o[2].each[-1] / o[0].each[-1] / 4.0
+		return sum
+	var t0: float = thru.call({})
+	var t1: float = thru.call({"m-thru": 5})
+	ok(t1 > t0 * 1.15, "穿月沒有讓貫月愈捅愈痛：%.2f → %.2f" % [t0, t1])
+	ok(cut.call(run.call(1, {"m-apex": 1}, [[0, 4.0]])) == [2], "月牙極意不該讓貫月多打")
+	ok(run.call(1, {"m-round": 1}, [[0, 4.0]]).moons >= 1, "貫月近身捅中，月輪極意沒有多出月刃")
+	# 一撞就死的不會卡在劍上；衝到一半被打死的也不會把人拉住
+	var frail: Dictionary = run.call(15, {}, [[0, 3.0], [0, 6.0]], 10.0)
+	ok(frail.l.all(func(o): return not o.e.alive()) and frail.run > 9.0, "撞死的野豬把貫月擋住了：衝了 %.1f 公尺" % frail.run)
+	# 岩壁：找一段走不過去的牆，站在前面往牆衝。停下來直接捅、力道算滿、敵人不會被頂進牆裡、光不會順著牆翹起來
+	var way := Vector2.DOWN
+	var edge: Vector2 = w.center() + way * reach.call(w.center(), way, 40.0)
+	ok(edge.y < 45.0, "試招場前面沒有岩壁")
+	for lone in [false, true]:
+		var hit: Dictionary = run.call(10, {}, [] if lone else [[0, 2.6]], 99999.0, edge - way * 6.0, way)
+		ok(hit.go < 0.45 and hit.seen == [0, 1, 2] and hit.beam < 5.0 and is_equal_approx(hit.big, 0.6), "貫月撞上岩壁（%s）該停下來直接捅，力道算滿：衝了 %.2f 秒、光 %.1f 公尺、多 %.1f 成" % ["沒有敵人" if lone else "頂著野豬", hit.go, hit.beam, hit.big * 10.0])
+		ok(hit.tilt < 1.8, "貫月貼著岩壁，光順著牆翹了 %.1f 公尺高" % hit.tilt)
+		if not lone:
+			var o: Dictionary = hit.l[0]
+			ok(o.each.size() == 2 and (o.e.pos - edge).dot(way) < 0.5, "貫月不能把野豬頂進岩壁裡：%s、超過牆面 %.1f 公尺" % [o.each, (o.e.pos - edge).dot(way)])
+	for far in range(8, 20):      # 離牆遠近都試，光都不能翹起來
+		var hit: Dictionary = run.call(15, {}, [], 99999.0, edge - way * far, way)
+		ok(hit.tilt < 1.8, "貫月離岩壁 %d 公尺放，光順著牆翹了 %.1f 公尺高" % [far, hit.tilt])
+	# 別人放的：自己這邊看得到，但是不扣血、不移動敵人、不晃畫面
+	only("m-ring", 15, {"m-flow": 5})
+	f.clear()
+	var e = foe("boar", 1.8)
+	e.max_hp = 99999.0
+	e.hp = 99999.0
+	p.remote = true
+	p.mp = 50.0
+	w.shake = 0.0
+	w._hold = 0.0
+	var at0: Vector2 = e.pos
+	f.lunges.add(p, p.ctx, {"k": "run", "T": 0.4, "reach": 1.75, "w": 1.1, "dmg": 40.0, "el": "moon"})
+	var lit := false
+	for k in 12:
+		f.lunges.step(1.0 / 30.0)
+		lit = lit or f.lunges.l.any(func(o): return o.at.size() > 3)
+	f.lunges.add(p, p.ctx, {"k": "thrust", "r": 5.0, "w": 0.9, "dmg": 150.0, "load": 0.2, "el": "moon", "erupt": {"dmg": 120.0, "el": "moon"}})
+	for k in 50:
+		f.lunges.step(1.0 / 30.0)
+		f.rubble.step(1.0 / 30.0)
+	ok(lit and e.pos == at0 and e.hp == 99999.0 and w.shake == 0.0 and w._hold <= 0.0 and p.mp == 50.0 and f.lunges.l.is_empty() and f.lunges.pins.is_empty(), "別人放貫月，自己這邊把敵人推了 %.1f 公尺、扣 %.0f、晃 %.1f、頓 %.2f、魔力 %.0f" % [e.pos.distance_to(at0), 99999.0 - e.hp, w.shake, w._hold, p.mp])
+	p.remote = false
+	# 衝到一半被清場或離線：頂著的敵人放得下來
+	for how in ["清場", "離線", "野豬被別人打死"]:
+		p.set_state("idle")
+		only("m-ring", 5, {})
+		f.clear()
+		e = foe("boar", 3.0)
+		e.max_hp = 99999.0
+		e.hp = 99999.0
+		cast("m-ring")
+		tick(17)
+		ok(f.lunges.l.any(func(o): return not o.got.is_empty()), "貫月衝到一半，沒有頂著野豬")
+		if how == "清場":
+			f.clear()
+		elif how == "離線":
+			w.players.erase(p)
+		else:
+			e.die({"dir": p.dir, "src": p})
+			var lay: Vector2 = e.pos
+			tick(8)
+			ok(e.pos.distance_to(lay) < 0.9, "野豬死了還被劍尖頂著走了 %.1f 公尺" % e.pos.distance_to(lay))
+			continue
+		for k in 90:      # 暈眩最多 2.7 秒
+			f.lunges.step(1.0 / 30.0)
+			e.step(1.0 / 30.0)
+		ok(f.lunges.l.is_empty() and not e.stun_state(), "貫月衝到一半%s，野豬還卡著（%s）" % [how, e.state])
+		if how == "離線":
+			w.players.append(p)
+	p.set_state("idle")
+	f.clear()
+
 ## 借月：把重劍插進地裡當牆，擋下的力道一把掄回去，將對方整隻轟飛。立著劍不能走，沒等到人出手就白費；一道飛出去的劍氣都沒有
 func _case_borrow() -> void:
 	var p = main.player
@@ -1140,15 +1353,16 @@ func _edge(ws: Array, show: bool = false) -> void:
 		g.touch()
 		p.refresh_equipment()
 		for k in l:
-			var r := _edge_of(p, w, l[k][0])
+			var stab: bool = l[k][0].get("anim", "") in Swings.STAB
+			var r := _edge_of(p, w, l[k][0], stab)
 			if show:
 				print("%-10s %-18s %.2f　%s" % [w, k, r, l[k][1]])
-			ok(r > 0.80, "%s 的「%s」（%s）揮出去時刃口沒有走在前面（%.2f）" % [def.name, l[k][1], k, r])
+			ok(r > 0.80, "%s 的「%s」（%s）%s沒有走在前面（%.2f）" % [def.name, l[k][1], k, "捅出去時劍尖" if stab else "揮出去時刃口", r])
 
 func _edge_key(a: Dictionary) -> String:
 	return a.get("anim", a.get("pose", "")) + ("・轉%d" % a.spin if a.has("spin") else "") + ("・左" if a.get("left", false) else "")
 
-func _edge_of(p, w: String, a: Dictionary) -> float:
+func _edge_of(p, w: String, a: Dictionary, stab: bool = false) -> float:
 	p.set_state("idle")
 	p.armed = true
 	for i in 20:
@@ -1175,6 +1389,11 @@ func _edge_of(p, w: String, a: Dictionary) -> float:
 		var q: Vector3 = x * Vector3(0, 0, Hero.BLADE_LEN[w] * 0.75)
 		if p.t > t0 + dt:
 			var v := q - last
+			if stab:      # 捅的要順著劍身往前走
+				good += maxf(0.0, v.dot(x.basis.z.normalized()))
+				all += v.length()
+				last = q
+				continue
 			v -= x.basis.z.normalized() * v.dot(x.basis.z.normalized())
 			good += absf(v.dot((x.basis.y if w == "dao" else x.basis.x).normalized()))
 			all += v.length()
@@ -1537,7 +1756,7 @@ func _case_traps() -> void:
 	for k in 30:
 		e.step(1.0 / 30.0)
 	ok(not Village.inside(e.pos, e.radius), "野豬被打退進村莊：%s" % e.pos)
-	# 長鋒對月影、月環放出去的月牙都有效
+	# 長鋒對月影放出去的月牙有效
 	var fly := func(id: String, lv: int, on: Dictionary, alt: int, n: int, which: Callable) -> Dictionary:
 		only(id, lv, on, alt)
 		f.clear()
@@ -1550,7 +1769,7 @@ func _case_traps() -> void:
 				if which.call(o.h):
 					return o.h
 		return {"size": 0.0, "life": 0.0}
-	for q in [["流月月影", "m-slip", 15, -1, 40, func(h): return h.dmg == 26], ["月環", "m-ring", 15, -1, 260, func(_h): return true]]:
+	for q in [["流月月影", "m-slip", 15, -1, 40, func(h): return h.dmg == 26]]:
 		var a: Dictionary = fly.call(q[1], q[2], {}, q[3], q[4], q[5])
 		var b: Dictionary = fly.call(q[1], q[2], {"m-long": 5}, q[3], q[4], q[5])
 		ok(a.size > 0.0 and b.size > a.size * 1.1 and b.life > a.life * 1.3, "長鋒對%s：大小 %.2f → %.2f、時間 %.2f → %.2f" % [q[0], a.size, b.size, a.life, b.life])
@@ -2543,8 +2762,6 @@ func _film(id: String, lv: int) -> void:
 	main.hud.visible = false
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
-	if env.call("TRY", "") != "":      # 換上試作中的招式
-		Arts.W[weapon_of(id)].arts[id].seq = load("res://tools/try_art.gd").ART[id]
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
 	var fps := float(env.call("FPS", "30"))
 	if env.call("APEX", "") != "":
