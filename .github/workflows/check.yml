@@ -57,7 +57,7 @@ jobs:
           echo "$out" | grep -qE "RESULT 通過 [0-9]+ 失敗 0$" || { echo "::error::聲音檢查沒通過"; exit 1; }
       - name: 招式與職業規則
         run: |
-          for m in moves rules; do
+          for m in moves rules cases; do
             out=$(timeout 400 godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=$m 2>&1 || true)
             echo "$out" | grep -E "✗|問題 [0-9]+ 件" || { echo "::error::$m 沒有跑完"; exit 1; }
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi

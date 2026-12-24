@@ -66,6 +66,8 @@ func afflict(e, h: Dictionary, d: Vector2, by = null) -> void:
 
 ## 抓在手上：f 是前方多遠、up 是多高
 func hold(e, by, f: float, up: float) -> void:
+	if not e.alive():
+		return
 	var s := _get(e)
 	s.held = {"by": by, "f": f, "up": up}
 	s.lift = 0.0
@@ -76,7 +78,8 @@ func release(e) -> void:
 	if held(e):
 		of[e].erase("held")
 		e.hover = 0.0
-		e.t = NAT.get(e.kind, 2.0) - 1.4
+		if e.alive():
+			e.t = NAT.get(e.kind, 2.0) - 1.4
 
 ## 敵人行動之前：浮空和被抓的不能動
 func pre() -> void:

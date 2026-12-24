@@ -347,7 +347,7 @@ static func toss(p: Hero, o: Dictionary) -> void:
 		p.grip = null
 	var d := p.dir * (-1.0 if o.get("to", "front") == "back" else 1.0)
 	var c: Vector2 = e.pos + d * o.get("land", 0.0)
-	p.hurt(e, o, d)
+	p.hurt(e, o.merged({"spare": true}) if o.get("more", false) and p.held == e else o, d)
 	if o.get("r", 0.0) > 0.0:
 		p.world.fx.shock(Forest.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
 		p.world.fx.dust(c.x, c.y, 12, 0.7)

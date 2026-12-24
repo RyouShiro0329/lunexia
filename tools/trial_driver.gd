@@ -4,6 +4,7 @@ extends Node
 ##   --trial=solo[:武器]   同上，但場上只有一個靶子，比較打頭目時的傷害
 ##   --trial=cut[:武器]    每一招放到一半被打，要能復原
 ##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
+##   --trial=cases         以前出過的毛病，確認沒有再犯
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
@@ -29,6 +30,7 @@ func _ready() -> void:
 		"solo": _moves(ws, true)
 		"cut": _cut(ws)
 		"rules": _rules()
+		"cases": _cases()
 		"fields": _fields(ws)
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
@@ -365,6 +367,69 @@ func _rules() -> void:
 	ok(p.state == "dead", "沒有倒下")
 	tick(80)
 	ok(p.alive() and p.hp > 50.0, "倒下後沒有重來")
+
+# ---------- 以前出過的毛病 ----------
+func _cases() -> void:
+	main.world.sandbox.god = true
+	_case_grab()
+	_case_tired()
+
+## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
+func _case_grab() -> void:
+	var p = main.player
+	var w = main.world
+	for id in Arts.moves("fist", 1) + ["f-forge"]:
+		if not Arts.art("fist", id).seq.any(func(d): return d.has("hold")):
+			continue
+		for how in ["自己摔死", "別人打死"]:
+			use("fist", id, 10)
+			go()
+			tick(5)
+			var e = foe("wolf", 1.6)
+			w.kills = 0
+			e.hp = 20.0 if how == "自己摔死" else e.max_hp
+			cast(id)
+			var dead := -1
+			var back := false
+			for i in 240:
+				tick()
+				if how == "別人打死" and p.held == e and e.alive():
+					e.apply_hit(9999, {"dir": Vector2.UP, "src": null})
+				if not e.alive() and dead < 0:
+					dead = i
+				back = back or dead >= 0 and e.alive()
+			ok(dead >= 0, "%s（%s）：敵人沒死" % [id, how])
+			ok(not back, "%s（%s）：死掉的敵人又活過來" % [id, how])
+			ok(w.kills == 1, "%s（%s）：一隻算了 %d 次" % [id, how, w.kills])
+			clean(id)
+
+## 沒耐力時放開重擊，不能每一格都射一發
+func _case_tired() -> void:
+	var p = main.player
+	var l: Array = main.world.fxs._l.shot
+	var l2: Array = main.world.fxs._l.wave
+	for q in [["staff", ""], ["dao", "blade"], ["sword", "blade"], ["greatsword", "blade"]]:
+		use(q[0], Growth.first(q[0]), 1)
+		go()
+		tick(5)
+		if q[1] != "":
+			for b in Arts.BUFF:
+				if Arts.BUFF[b].has("blade"):
+					p.buffs[b] = 99.0
+					break
+		var swings: int = p.combo_n
+		var shots := 0
+		for i in 300:
+			p.input.attack = i % 19 < 17      # 比耐力回復得快
+			for o in l + l2:
+				o.old = true
+			tick()
+			shots += (l + l2).filter(func(o): return not o.has("old")).size()
+		p.input.attack = false
+		swings = p.combo_n - swings
+		ok(swings > 5, "%s 重擊只出了 %d 下" % [q[0], swings])
+		ok(shots <= swings, "%s 揮 %d 下卻射了 %d 發" % [q[0], swings, shots])
+		print("重擊 %s：十秒 %d 下、%d 發" % [q[0], swings, shots])
 
 ## 每個場地都跑二十秒，照按四招、核心、副手和普攻
 func _fields(ws: Array) -> void:

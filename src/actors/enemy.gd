@@ -272,6 +272,8 @@ func jerk(side: float) -> void:
 ## 真正扣血與反應（單人、房主）
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	var by = info.get("src")
+	if info.get("spare", false):      # 還抓在手上、後面還要再摔：留一口氣，最後一摔才會倒
+		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
 		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
 	var heavy: bool = info.get("heavy", false)

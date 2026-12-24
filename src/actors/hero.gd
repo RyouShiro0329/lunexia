@@ -430,6 +430,8 @@ func _tick_art(dt: float) -> void:
 		return
 	if cur.has("onland") and state == "atk" and on_ground and t > atk.a0:
 		_land_events()
+	if held != null and not held.alive():      # 抓在手上時被別人打死
+		held = null
 	if cur.has("hold") and held != null:
 		world.ails.hold(held, self, cur.hold[0], cur.hold[1])
 	if cur.get("trail", false) and world.time - _ghost_t > 0.05 and vnow.length() > 5.0:
@@ -579,10 +581,9 @@ func _basic(a: Dictionary) -> void:
 	ctx = {"pw": _attr(tags) * _grip() * (1.0 + plus / 100.0), "tags": tags, "core": false, "id": "", "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
 	buffs.erase("hide")
 
-func _melee(a: Dictionary, charged: bool = false) -> void:
-	super(a, charged)
-	if state != "atk" or atk != a:
-		return
+func _melee(a: Dictionary, charged: bool = false) -> bool:
+	if not super(a, charged):
+		return false
 	_basic(a)
 	var last: bool = combo_i % combo_len(wdef()) == 0 or a.get("heavy", false)
 	var b := _blade()
@@ -590,6 +591,7 @@ func _melee(a: Dictionary, charged: bool = false) -> void:
 	_wave_at = a.a0 + 0.04 if b != "" and (last or perk("edge") > 0.0) else -1.0
 	_wave_el = b      # 揮到一半附刃到期也照樣飛出去
 	_cast_at = a.a0 if a.has("cast") else -1.0
+	return true
 
 func _auto(a: Dictionary, enemy) -> void:
 	super(a, enemy)
@@ -706,7 +708,7 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, perk("skull") / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
-		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", "")}
+		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false)}
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
 	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift"]:
 		if h.get(k, 0.0) != 0.0:

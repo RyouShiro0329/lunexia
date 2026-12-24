@@ -1106,10 +1106,10 @@ func _roll(mvn: Vector2) -> void:
 	inv = 0.36
 	Sfx.play("roll")
 
-## charged：已經蓄好力，跳過舉起武器的前段
-func _melee(a: Dictionary, charged: bool = false) -> void:
+## charged：已經蓄好力，跳過舉起武器的前段。回傳有沒有真的出手（沒耐力就揮不動）
+func _melee(a: Dictionary, charged: bool = false) -> bool:
 	if st <= 0.0:
-		return
+		return false
 	st = maxf(0.0, st - a.st * (1.0 - perk("st") / 100.0))
 	st_t = 0.75
 	atk = a
@@ -1132,6 +1132,7 @@ func _melee(a: Dictionary, charged: bool = false) -> void:
 		e = world.nearest_enemy(pos, 3.2)
 	dir = (e.pos - pos).normalized() if e != null else want
 	Sfx.play("swing", 0.7 if a.get("heavy", false) else 1.0)
+	return true
 
 ## 完美格擋後的自動反擊
 func _auto(a: Dictionary, enemy) -> void:
