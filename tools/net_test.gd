@@ -184,7 +184,9 @@ func _ready() -> void:
 	eb.take_hit({"dmg": 30.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
-	# 敵人打乙：由乙自己判斷
+	# 敵人打乙：由乙自己判斷。老獵人也在射這頭野豬，給牠多一點血，才等得到牠打乙
+	ea.max_hp = 900.0
+	ea.hp = 900.0
 	b.p.inv = 0.0
 	b.p.hp = 100.0
 	var hurt := false
@@ -202,6 +204,7 @@ func _ready() -> void:
 	# 擊殺：兩邊都拿到經驗與任務進度
 	var xp0: int = b.p.profile.xp + b.p.profile.level * 1000
 	var c0: int = a.w.quest.count
+	ea.hp = 40.0
 	eb.take_hit({"dmg": 900.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(30)
 	check("擊殺同步", not ea.alive() and not eb.alive())
@@ -264,6 +267,9 @@ func _ready() -> void:
 	prey.hp = 900.0
 	prey.target = a.p
 	prey.set_state("stalk")
+	ha.hp = 100.0      # 前面打了很久，箭和血先補滿
+	ha.profile.set_supplies({"bandage": 3, "arrow": 60})
+	ha.set_state("idle")
 	a.w.buddies[0].follow_warp(at, 0.0)
 	var drew := false
 	for i in 300:
