@@ -462,6 +462,10 @@ func hilt() -> Vector3:
 func iai_range() -> float:
 	return lerpf(IAI_R0, IAI_R1, iai_c)
 
+## 次元斬打在這個敵人身上的那一擊
+func iai_info(e) -> Dictionary:
+	return {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
+
 ## 收刀那一聲：範圍內同時結算
 func _iai_hit() -> void:
 	world.rift.shatter(self)
@@ -469,14 +473,11 @@ func _iai_hit() -> void:
 	Sfx.play("iai_break")
 	Sfx.duck(1.0)
 	var r := iai_range()
-	var info := {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": dir, "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
 	if world.net == null:
-		world.combo.release(self, r, info)      # 連打 12 下
+		world.combo.release(self, r)      # 連打 12 下
 	else:      # 連線時傷害一次送出
 		for e in IaiCombo.within(world, self, r):
-			var f := info.duplicate()
-			f.dir = (e.pos - pos).normalized()
-			e.take_hit(f)
+			e.take_hit(iai_info(e))
 	world.slow(0.55, 0.30)
 
 ## 斬擊途中留在各處的殘影

@@ -18,11 +18,10 @@ func _init(w) -> void:
 static func within(w, p, r: float) -> Array:
 	return w.enemies.filter(func(e): return e.alive() and absf(e.y - p.y) < 7.0 and e.pos.distance_to(p.pos) < r + e.radius)
 
-func release(p, r: float, info: Dictionary) -> void:
+func release(p, r: float) -> void:
 	clear()
 	for e in within(world, p, r):
-		var f := info.duplicate()
-		f.dir = (e.pos - p.pos).normalized()
+		var f: Dictionary = p.iai_info(e)
 		_all.append([e, e.measure(f)[0], f, 0])
 		if not e.boss:
 			e.set_state("stun")

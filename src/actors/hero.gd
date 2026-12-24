@@ -566,6 +566,24 @@ func core_id() -> String:
 	var c: String = profile.growth.core()
 	return "rift" if c == "" and who == "ryohaku" and weapon_id() == "dao" and off_id() != "shield" else c
 
+## 次元斬放開的那一刻：和其他招式一樣算被動、看穿、借勢
+func _step_iai() -> void:
+	var was := iai_p
+	super()
+	if state != "iai" or was != 0 or iai_p != 1:
+		return
+	var tags: Array = def_of("rift").tag
+	var plus := perks("dmg", tags)
+	for k in ["read", "flow"]:
+		if buffs.has(k):
+			plus += perk(k)
+			buffs.erase(k)
+	ctx = {"pw": iai_mul() * (1.0 + plus / 100.0), "tags": tags, "core": true, "id": "rift", "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
+	buffs.erase("hide")
+
+func iai_info(e) -> Dictionary:
+	return _reckon(e, {"dmg": lerpf(95.0, 180.0, iai_c), "heavy": true, "back": 1.0, "stun": 2.2}, (e.pos - pos).normalized(), ctx)
+
 func use_core() -> void:
 	var c := core_id()
 	if c == "":
@@ -575,9 +593,10 @@ func use_core() -> void:
 	elif ult < core_cost():
 		_say("核心還沒集滿", "d")
 	else:
-		ctx = {"pw": 1.0, "tags": ["iai"], "core": true, "id": "rift", "soak": 0.0, "crit": 0.0, "hid": false}
 		world.used("rift")
 		begin_iai()
+		if buffs.has("flow"):      # 借勢：免蓄勢，放開就是滿的
+			t = IAI_CHARGE
 
 # ---------- 普攻 ----------
 func _basic(a: Dictionary) -> void:
@@ -692,6 +711,16 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		return
 	if c.is_empty():
 		c = ctx
+	e.take_hit(_reckon(e, h, d, c, ranged, soft))
+	rage = mini(10, rage + 1)
+	_rage_t = 3.0
+	if buffs.has("shade") and not c.get("echo", false):      # 影子跟著補一下
+		var c2 := c.duplicate()
+		c2.echo = true
+		world.fxs.strike(self, c2, e, {"dmg": h.get("dmg", 0.0) * 0.4, "el": "dark"}, 0.3, "clone")
+
+## 算出打在 e 身上的這一擊：招式倍率、被動、增益、會心與附帶的異常狀態
+func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, soft: bool = false) -> Dictionary:
 	var blunt: bool = h.get("blunt", false)
 	var tags: Array = c.tags
 	var dmg: float = (h.get("dmg", 0.0) + c.soak * h.get("soak", 0.0)) * c.pw
@@ -726,13 +755,7 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 			ail[k] = 3.0
 	if ail.size() > 2 or info.stun > 0.0:
 		info.ail = ail
-	e.take_hit(info)
-	rage = mini(10, rage + 1)
-	_rage_t = 3.0
-	if buffs.has("shade") and not c.get("echo", false):      # 影子跟著補一下
-		var c2 := c.duplicate()
-		c2.echo = true
-		world.fxs.strike(self, c2, e, {"dmg": h.get("dmg", 0.0) * 0.4, "el": "dark"}, 0.3, "clone")
+	return info
 
 ## 對手現在的狀態讓傷害加多少 %
 func _on(e, d: Vector2) -> float:

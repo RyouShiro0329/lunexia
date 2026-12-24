@@ -373,6 +373,7 @@ func _cases() -> void:
 	main.world.sandbox.god = true
 	_case_grab()
 	_case_tired()
+	_case_rift()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
 func _case_grab() -> void:
@@ -430,6 +431,45 @@ func _case_tired() -> void:
 		ok(swings > 5, "%s 重擊只出了 %d 下" % [q[0], swings])
 		ok(shots <= swings, "%s 揮 %d 下卻射了 %d 發" % [q[0], swings, shots])
 		print("重擊 %s：十秒 %d 下、%d 發" % [q[0], swings, shots])
+
+## 次元斬也要吃被動、增益、標記；借勢時放開就是滿蓄
+func _case_rift() -> void:
+	var p = main.player
+	var w = main.world
+	var hit := func(perks: Array, mark: bool, hold: int) -> float:
+		var sum := 0.0
+		for i in 6:
+			use("dao", "rift", 10)
+			for k in perks:
+				if k != "flow!":
+					grow().stage[k] = 10
+			grow().touch()
+			go()
+			tick(4)
+			var e = w.enemies[0]
+			if "flow!" in perks:
+				p.buff("flow", 5.0)
+			if mark:
+				w.ails.afflict(e, {"mark": 9.0}, Vector2.ZERO, p)
+			var h: float = e.hp
+			var low := h
+			main.input.ult = true
+			tick(hold)
+			main.input.ult = false
+			for k in 100:
+				tick()
+				low = minf(low, e.hp)
+			sum += h - low
+		return sum / 6.0
+	var bare: float = hit.call([], false, 40)
+	var trained: float = hit.call(["stance", "d-mist", "calm"], false, 40)
+	var marked: float = hit.call(["stance", "d-mist", "calm"], true, 40)
+	var quick: float = hit.call([], false, 12)
+	var flow: float = hit.call(["flow!"], false, 12)
+	print("次元斬：沒被動 %d、被動點滿 %d、再加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
+	ok(trained > bare * 1.35, "次元斬沒吃到被動")
+	ok(marked > trained * 1.05, "次元斬沒吃到標記")
+	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
 
 ## 每個場地都跑二十秒，照按四招、核心、副手和普攻
 func _fields(ws: Array) -> void:
