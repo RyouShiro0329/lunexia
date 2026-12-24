@@ -62,6 +62,8 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.rakes.add(p, p.ctx, p.deepen(o))
 		"rubble":      # 重劍砸地
 			w.fxs.rubble.add(p, p.ctx, p.widen(o) if o.has("r") else o)
+		"lunge":     # 平舉重劍往前衝、捅穿
+			w.fxs.lunges.add(p, p.ctx, p.widen(o) if o.has("r") else o)
 		"pool":      # 立劍時腳下的一輪月光
 			w.fxs.hurls.pool(p, o)
 		"wake":      # 劍走到哪裡，光就留在哪裡
@@ -319,7 +321,7 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				to = p.pos + d * o.d * 0.6
 	p.dir = face if o.get("keep", false) else d      # keep：往後滑、往旁邊閃的時候照樣面向前方
 	p._hitset.clear()
-	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold")}
+	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold"), "ease": o.get("ease", 1.0), "plain": o.get("plain", false)}
 	if face != null:
 		p._dash.face = face
 	if o.has("cut"):

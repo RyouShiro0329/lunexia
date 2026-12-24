@@ -321,14 +321,16 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.pl = 0.4
 			o.pr = 0.9
 			o.blend = 0.08
-		"tow":       # 拖著重劍走：劍尖留在右後方的地上，身體往前傾著拉
-			var f := HeroAnim._swing(p, g, {"anim": "scribe"}, 0.0, sty)
-			g.hp.y += 0.22 * U * sin(time * 8.0)
-			g.r += v(sin(time * 53.0), cos(time * 47.0), 0) * 0.07
+		"couch":     # 平舉重劍（Swings 的 couch）：花 T 秒從 from 走到 to。0～1 往後收、蹲低，1～2 整個人往前壓出去，run 是邊跑邊舉著
+			var w := smoothstep(0.0, 1.0, t / c.T)
+			var f := HeroAnim._swing(p, g, {"anim": "couch"}, lerpf(c.from, c.to, w), sty)
+			if c.has("run"):
+				g.hp.y += 0.30 * U * absf(sin(time * 13.0))
+				g.r += v(sin(time * 59.0), cos(time * 53.0), 0) * 0.10
+				o.cycle = true
 			o.wl = f[0]
 			o.wr = f[1]
-			o.cycle = true
-			o.blend = 0.16
+			o.blend = 0.06
 		"bury":      # 重劍斜插進地裡當牆（Swings 的 brace）：花 T 秒從 from 走到 to，再撐在那裡
 			var w := clampf(t / c.T, 0.0, 1.0)
 			var f := HeroAnim._swing(p, g, {"anim": "brace"}, lerpf(c.from, c.to, w * w if c.from < 1.0 else 1.0 - (1.0 - w) * (1.0 - w)), sty)

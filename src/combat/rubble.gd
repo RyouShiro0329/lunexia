@@ -43,9 +43,6 @@ func add(by, c: Dictionary, h: Dictionary, base: Dictionary = {}) -> void:
 	for i in 2:
 		var d := Vector2(1.5, 0) if i == 0 else Vector2(0, 1.5)
 		o.slope[i] = clampf((Forest.height(o.p.x + d.x, o.p.y + d.y) - Forest.height(o.p.x - d.x, o.p.y - d.y)) / 3.0, -0.5, 0.5)
-	if h.k in ["petal", "trace", "burst", "noose"]:
-		fx.cages.add(o)
-		return
 	if h.k == "plow":
 		plows.append({"by": by, "t": 0.0, "T": h.T, "on": false, "p": Vector3.ZERO})
 		return

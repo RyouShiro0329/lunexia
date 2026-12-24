@@ -775,7 +775,7 @@ func _move(dt: float) -> void:
 func _step_dash(dt: float) -> void:
 	_dash.t += dt
 	var u := clampf(_dash.t / _dash.T, 0.0, 1.0)
-	var to: Vector2 = _dash.a.lerp(_dash.b, u)
+	var to: Vector2 = _dash.a.lerp(_dash.b, pow(u, _dash.get("ease", 1.0)))      # ease 大於 1 就是起步慢、愈衝愈快
 	var p0 := pos
 	var n := maxi(1, ceili(pos.distance_to(to) / 0.35))
 	for i in n:
@@ -790,7 +790,7 @@ func _step_dash(dt: float) -> void:
 		vnow = vnow.normalized() * 9.0
 	if _dash.has("cut"):
 		_along(p0, pos, 1.3, _dash.cut)
-	if world.time - _ghost_t > 0.03:
+	if world.time - _ghost_t > 0.03 and not _dash.get("plain", false):
 		_ghost_t = world.time
 		world.fx.after_image(self, ArtFx.EL[_dash.el][0])
 	if u >= 1.0:
