@@ -49,7 +49,7 @@ func _build() -> void:
 	v.add_child(row)
 
 func _tab_work(v: VBoxContainer) -> void:
-	v.add_child(_label("冒險者公會委託所　　帶回驗證部位才算數" if _now == "" else "冒險者公會委託所　　一次只能接一件", UiTheme.YELLOW))
+	v.add_child(_label("冒險者公會委託所　　帶回驗證部位才算數" if _now == "" else "冒險者公會委託所　　一次只能接一件", UiTheme.LIT))
 	for id in Contracts.DEFS:
 		var k: String = id
 		var d: Dictionary = Contracts.DEFS[k]
@@ -59,7 +59,7 @@ func _tab_work(v: VBoxContainer) -> void:
 		_entry(v, d.grade, "%s　%s　%s" % [d.name, Contracts.coin(d.pay), Contracts.parts_text(d)], "%s。%s%s" % [d.place, d.note, "%s會一起去。" % "、".join(d.with.map(func(c): return Companions.DEFS[c].name)) if d.has("with") else ""], b, ink)
 
 func _tab_crew(v: VBoxContainer) -> void:
-	v.add_child(_label("和誰一起出門", UiTheme.YELLOW))
+	v.add_child(_label("和誰一起出門", UiTheme.LIT))
 	var d: Dictionary = Companions.DEFS.maggie
 	var on := world.buddy_of("maggie") != null
 	_entry(v, "", "%s　%s" % [d.name, "同行中" if on else "留在村裡"], d.note, _button("留在村裡" if on else "一起走", func(): request_buddy.emit(not on); _build(), _fs * 7.0), UiTheme.INK)
@@ -70,7 +70,7 @@ func _tab_crew(v: VBoxContainer) -> void:
 func _entry(v: VBoxContainer, head: String, title: String, note: String, b: Button, ink: Color) -> void:
 	var h := HBoxContainer.new()
 	if head != "":
-		h.add_child(_label(head, UiTheme.YELLOW, _fs * 1.6))
+		h.add_child(_label(head, UiTheme.LIT, _fs * 1.6))
 	var t := VBoxContainer.new()
 	t.add_theme_constant_override("separation", 0)
 	t.custom_minimum_size.x = _fs * 31.0

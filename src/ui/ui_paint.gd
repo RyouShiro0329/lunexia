@@ -1,19 +1,16 @@
 class_name UiPaint
 extends RefCounted
-## 介面專用的畫筆。形狀與圖示共用一張圖集和一個著色器，文字分成黑邊、字面兩層，
+## 介面專用的畫筆。形狀共用一個著色器，圖示共用一張圖集，文字分成黑邊、字面兩層，
 ## 所以整個介面只要幾次繪製呼叫，也不會每格重建多邊形（手機瀏覽器對這兩件事特別慢）。
-## 用法：begin() 之後依序呼叫 rect、disc、ring、diamond、icon、text。文字一定在形狀上面。
+## 用法：begin() 之後依序呼叫 rect、disc、ring、diamond、icon、text。由下往上固定是形狀、圖示、文字。
 
-const CELL := 16
-const SIDE := 8                  ## 圖集每邊幾格
-const PX := float(CELL * SIDE)
+const PX := 128.0                ## 形狀著色器用的貼圖大小，內容用不到
 
 static var _mat: ShaderMaterial
-static var _img: Image
-static var _atlas: ImageTexture
-static var _slot := {}
+static var _blank: ImageTexture
 
 var _shape: RID
+var _pics: RID
 var _ink: RID
 var _text: RID
 
@@ -21,11 +18,12 @@ func _init(host: CanvasItem) -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = preload("res://shaders/ui.gdshader")
-		_img = Image.create(int(PX), int(PX), false, Image.FORMAT_RGBA8)
-		_atlas = ImageTexture.create_from_image(_img)
+		_blank = ImageTexture.create_from_image(Image.create(int(PX), int(PX), false, Image.FORMAT_RGBA8))
 	_shape = _item(host, 0)
-	_ink = _item(host, 1)
-	_text = _item(host, 2)
+	_pics = _item(host, 1)
+	_ink = _item(host, 2)
+	_text = _item(host, 3)
+	RenderingServer.canvas_item_set_default_texture_filter(_pics, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	RenderingServer.canvas_item_set_material(_shape, _mat.get_rid())
 
 func _item(host: CanvasItem, order: int) -> RID:
@@ -37,18 +35,19 @@ func _item(host: CanvasItem, order: int) -> RID:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for r in [_shape, _ink, _text]:
+		for r in [_shape, _pics, _ink, _text]:
 			if r.is_valid():
 				RenderingServer.free_rid(r)
 
 func begin() -> void:
 	RenderingServer.canvas_item_clear(_shape)
+	RenderingServer.canvas_item_clear(_pics)
 	RenderingServer.canvas_item_clear(_ink)
 	RenderingServer.canvas_item_clear(_text)
 
 func _put(r: Rect2, kind: int, col: Color, thick: float = 0.0, k: float = 1.0) -> void:
 	var src := Rect2((2.0 * (kind + 8 * roundi(thick * 4.0)) + 0.5) * PX, (2.0 * roundf(k * 250.0) + 0.5) * PX, PX, PX)
-	RenderingServer.canvas_item_add_texture_rect_region(_shape, r, _atlas.get_rid(), src, col, false, false)
+	RenderingServer.canvas_item_add_texture_rect_region(_shape, r, _blank.get_rid(), src, col, false, false)
 
 func rect(r: Rect2, col: Color) -> void:
 	if r.size.x > 0.0 and r.size.y > 0.0:
@@ -65,16 +64,9 @@ func ring(c: Vector2, r: float, thick: float, col: Color, k: float = 1.0) -> voi
 func diamond(c: Vector2, half: Vector2, col: Color) -> void:
 	_put(Rect2(c - half, half * 2.0), 4, col)
 
-func icon(name: String, c: Vector2, px: float, col: Color, a: float = 1.0) -> void:
-	var key := name + col.to_html()
-	if not _slot.has(key):
-		var n := _slot.size()
-		assert(n < SIDE * SIDE)
-		_slot[key] = Vector2(n % SIDE, n / SIDE) * CELL
-		_img.blit_rect(Icons.image(name, col), Rect2i(0, 0, 14, 14), Vector2i(_slot[key]) + Vector2i.ONE)
-		_atlas.update(_img)
-	var s := Vector2.ONE * 14.0 * px
-	RenderingServer.canvas_item_add_texture_rect_region(_shape, Rect2((c - s / 2).round(), s), _atlas.get_rid(), Rect2(_slot[key] + Vector2.ONE, Vector2(14, 14)), Color(1, 1, 1, a), false, false)
+## 圖示，r 是半徑
+func icon(id: String, c: Vector2, r: float, col: Color) -> void:
+	RenderingServer.canvas_item_add_texture_rect_region(_pics, Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), UiTheme.ICONS.get_rid(), UiTheme.region(id), col, false, true)
 
 static func width(s: String, z: int) -> float:
 	return UiTheme.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x

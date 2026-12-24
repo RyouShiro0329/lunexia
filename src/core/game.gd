@@ -10,6 +10,7 @@ signal settings_changed
 
 var profiles: Array = []          ## PlayerProfile；第 0 個是本機玩家
 var quest_save := {}              ## 單人委託進行到哪裡，空的表示沒有可接續的
+var first_run := true             ## 這台裝置還沒有存檔
 var in_cave := false              ## 音效要不要加洞穴回音
 var settings := {"px": 0, "mute": false, "nomusic": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}}      ## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：震動；px：畫面行數，0＝自動；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]
 
@@ -18,7 +19,7 @@ var _js: JavaScriptObject = null
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_js = JavaScriptBridge.get_interface("LunSave")
-	profiles.append(PlayerProfile.new())
+	profiles.append(PlayerProfile.hero())
 	load_all()
 	profiles[0].changed.connect(save_soon)
 
@@ -73,6 +74,7 @@ func load_all() -> void:
 			d = x
 	if d.is_empty():
 		return
+	first_run = false
 	for k in settings:
 		if d.get("settings", {}).has(k):
 			settings[k] = d.settings[k]
@@ -83,7 +85,8 @@ func load_all() -> void:
 
 func reset_progress() -> void:
 	quest_save = {}
-	var p := PlayerProfile.new()
-	profiles[0].from_dict(p.to_dict())
-	profiles[0].bag = p.bag
+	var fresh := PlayerProfile.hero().to_dict()
+	profiles[0].bag.clear()
+	profiles[0].growth.data.clear()
+	profiles[0].from_dict(fresh)
 	profiles[0].changed.emit()

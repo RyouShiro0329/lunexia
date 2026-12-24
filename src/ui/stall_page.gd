@@ -14,7 +14,7 @@ func _panel() -> VBoxContainer:
 	for c in get_children():
 		c.queue_free()
 	var dim := ColorRect.new()
-	dim.color = Color(UiTheme.BG, 0.6)
+	dim.color = Color(UiTheme.BG, 0.42)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var cc := CenterContainer.new()

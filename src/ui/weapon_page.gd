@@ -1,0 +1,75 @@
+class_name WeaponPage
+extends HBoxContainer
+## 武器頁：左邊八種武器，右邊是主武器的說明、副手與目前帶的招。正式版選單與招式試玩版共用。
+
+signal to_skills                 ## 按了「技能與職業」
+
+var profile: PlayerProfile
+var home := true                 ## 人在村裡才能換武器
+var _fs := 12
+var _w := 0.0
+
+func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
+	profile = p
+	_fs = fs
+	_w = wide
+	home = at_home
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation", fs)
+	refresh()
+
+func refresh() -> void:
+	UiTheme.empty(self)
+	var g := profile.growth
+	var left := UiTheme.column(self, _w * 0.46)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	left.add_child(grid)
+	for w in Arts.ORDER:
+		var own: bool = profile.owns(w)
+		var line: String = "熟練 %d　%s" % [g.of(w).lv, g.title(w)] if own else "還沒有"
+		if g.free:
+			line = g.title(w)
+		var b := UiTheme.choice("%s\n%s" % [Arts.W[w].name, line], _fs, g.main == w, func(): profile.equip(w); refresh())
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(_fs * 8, _fs * 3.9)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not own or not home and g.main != w
+		grid.add_child(UiTheme.with_icon(b, Arts.W[w].icon))
+	if not home:
+		left.add_child(UiTheme.label("要換武器或副手得回村裡。招式和技能點隨時可以改。", UiTheme.DIM))
+	elif not g.free:
+		left.add_child(UiTheme.label("其他武器在村裡的補給處買。熟練度跟著武器走，用那把武器打倒敵人才會漲。", UiTheme.DIM))
+	var right := UiTheme.column(self)
+	var d: Dictionary = Arts.W[g.main]
+	right.add_child(UiTheme.head(g.title(), _fs))
+	right.add_child(UiTheme.label(d.say, UiTheme.BODY))
+	right.add_child(UiTheme.label(Weapons.DEFS[g.main].trait, UiTheme.DIM))
+	if not g.free:
+		var p: Dictionary = g.of()
+		var next: int = Arts.stage_at(p.lv) + 1
+		right.add_child(UiTheme.label("熟練度 %d　%s%s" % [p.lv, "到頂了" if p.lv >= Arts.MAX_LV else "經驗 %d／%d" % [p.xp, Growth.need(p.lv)], "　%d 級%s" % [Arts.GATE[next], Arts.STAGE[next]] if next < Arts.GATE.size() else ""], UiTheme.GOLD))
+	if Weapons.DEFS[g.main].get("two_hand", false):
+		right.add_child(UiTheme.label("雙手武器，沒有副手。副手鍵是「%s」：%s" % Arts.BUTT[g.main], UiTheme.GOLD))
+	else:
+		_offs(right, g)
+	var b := UiTheme.button("技能與職業", _fs, func(): to_skills.emit(), true, 9.0)
+	right.add_child(b)
+
+func _offs(to: Control, g: Growth) -> void:
+	to.add_child(UiTheme.label("副手（按副手鍵做一個動作就回到主武器）", UiTheme.GOLD))
+	var row := HFlowContainer.new()
+	to.add_child(row)
+	for o in Arts.OFFS:
+		var b := UiTheme.choice(Arts.OFFS[o].name, _fs, g.off() == o, func(): profile.equip_off(o); refresh(), 6.2)
+		b.disabled = o != "" and not profile.owns(o) or not home and g.off() != o
+		row.add_child(UiTheme.with_icon(b, Arts.OFFS[o].icon))
+	var d: Dictionary = Arts.OFFS[g.off()]
+	if g.off() == "":
+		to.add_child(UiTheme.label("%s副手鍵是「%s」：%s" % ([d.say] + Arts.BUTT[g.main]), UiTheme.DIM))
+	else:
+		to.add_child(UiTheme.label("%s每 %s 秒一次。" % [d.say, Arts.num(d.cd)], UiTheme.DIM))
+	for id in Arts.W[g.main].arts:
+		if g.level(id) > 0 and g.misfit(id) != "":
+			to.add_child(UiTheme.label("「%s」現在不能帶：%s。" % [Arts.name_of(g.main, id), g.misfit(id)], UiTheme.RED))
+			break

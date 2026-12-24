@@ -7,14 +7,13 @@ const DEFS := {
 	"greatsword": {"name": "雙手大劍", "kind": "weapon"},
 	"dao": {"name": "打刀", "kind": "weapon"},
 	"bow": {"name": "短弓", "kind": "weapon"},
-	"crossbow": {"name": "輕弩", "kind": "weapon"},
-	"musket": {"name": "魔石步槍", "kind": "weapon"},
+	"spear": {"name": "長槍", "kind": "weapon"},
+	"fist": {"name": "拳套", "kind": "weapon"},
+	"staff": {"name": "法杖", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
 	"bandage": {"name": "繃帶", "kind": "consumable", "desc": "蹲下包紮，回復生命。"},
 	"salve": {"name": "礦工藥膏", "kind": "material", "desc": "礦工留在箱子裡的藥膏。帶在身上，繃帶每次多回復 10 點生命。"},
 	"arrow": {"name": "箭", "kind": "ammo", "desc": "短弓用。"},
-	"bolt": {"name": "弩箭", "kind": "ammo", "desc": "輕弩用。"},
-	"bullet": {"name": "魔石彈", "kind": "ammo", "desc": "魔石步槍用。"},
 	"tusk": {"name": "污染野豬獠牙", "kind": "material", "desc": "公會認定的野豬驗證部位。"},
 	"fang": {"name": "污染狼的耳與尾尖", "kind": "material", "desc": "公會認定的狼類驗證部位。"},
 	"wing": {"name": "污染蝙蝠翼", "kind": "material", "desc": "驗證部位。薄膜裡卡著魔礦粉塵。"},
@@ -27,9 +26,7 @@ const DEFS := {
 ## 補給品只能在村莊的補給處買。step 一次拿幾個、w 每一份的重量、max 最多帶幾個、price 一個多少銅露恩
 const PACK := {
 	"bandage": {"step": 1, "w": 2, "max": 8, "price": 4, "note": "蹲下包紮，回復生命"},
-	"arrow": {"step": 5, "w": 2, "max": 30, "price": 1, "note": "短弓用，五支一束"},
-	"bolt": {"step": 5, "w": 2, "max": 20, "price": 2, "note": "輕弩用，五支一束"},
-	"bullet": {"step": 2, "w": 2, "max": 16, "price": 5, "note": "魔石步槍用，兩發一包"},
+	"arrow": {"step": 10, "w": 2, "max": 60, "price": 1, "note": "短弓用，十支一束"},
 }
 ## 武器與盾：重量、在補給處的售價
 const GEAR := {
@@ -38,10 +35,13 @@ const GEAR := {
 	"dagger": {"w": 2, "price": 60},
 	"sword": {"w": 4, "price": 120},
 	"shield": {"w": 5, "price": 80},
-	"crossbow": {"w": 6, "price": 220},
+	"fist": {"w": 2, "price": 80},
+	"spear": {"w": 6, "price": 160},
+	"staff": {"w": 4, "price": 200},
 	"greatsword": {"w": 8, "price": 280},
-	"musket": {"w": 8, "price": 500},
 }
+## 已經從遊戲拿掉的東西，舊存檔裡有的就照這個價錢退錢
+const REFUND := {"crossbow": 220, "musket": 500, "bolt": 2, "bullet": 5}
 ## 戰利品：重量、賣價。keep 是倒下時不會掉的
 const LOOT := {
 	"tusk": {"w": 2, "sell": 8},

@@ -17,7 +17,7 @@ func _init() -> void:
 	add_child(updater)
 	var row := HBoxContainer.new()
 	add_child(row)
-	_text.add_theme_color_override("font_color", UiTheme.YELLOW)
+	_text.add_theme_color_override("font_color", UiTheme.LIT)
 	_later.text = "稍後"
 	for c in [_text, _go, _later]:
 		row.add_child(c)

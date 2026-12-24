@@ -11,8 +11,7 @@ if [ "$1" = trial ]; then
   OUT=export/trial
   PRESET="Web Trial"
   # 存檔和正式版分開，頁面標明是試玩版
-  PAGE=(-e "s/'lunexia-hd'/'lunexia-trial'/g" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 招式試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的招式試玩版（試作）。方塊像素畫風的手機動作遊戲，可以換八種武器、四招加一顆核心技能、副手，在技能樹裡挑招，對稻草野豬、狼群、蝙蝠和巨熊試打。">#' -e 's#<small>L U N E X I A</small>#<small>招式試玩版（試作）</small>#')
-  PAGE+=(-e "s#^window.LunSave = #window.LunTrial = { put(s) { try { localStorage.setItem('lunexia-trial-book', s); } catch (e) {} }, take() { try { return localStorage.getItem('lunexia-trial-book') || ''; } catch (e) { return ''; } } };\n&#")
+  PAGE=(-e "s/'lunexia-hd'/'lunexia-trial'/g" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 招式試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的招式試玩版（試作）。方塊像素畫風的手機動作遊戲，八種武器各有三個職業、三次轉職，在技能樹裡挑四招加一顆核心技能，對稻草野豬、狼群、蝙蝠和巨熊試打。">#' -e 's#<small>L U N E X I A</small>#<small>招式試玩版（試作）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"

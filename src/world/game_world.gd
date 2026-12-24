@@ -22,6 +22,9 @@ var ghosts: Ghosts
 var rift: Rift                   ## 次元斬的畫面
 var combo: IaiCombo              ## 次元斬收刀後的 12 下
 var projectiles: Projectiles
+var fxs: ArtFx                   ## 招式放出來的東西
+var ails: Ailments               ## 敵人身上的異常狀態
+var sandbox := {"nocd": false, "god": false, "core": false}      ## 試招場的開關，正式遊戲全關
 var quest: Quest
 var net = null                   ## 連線物件，單人時是 null
 var players: Array = []          ## PlayerActor，最多 Game.MAX_PLAYERS
@@ -63,10 +66,13 @@ func _init() -> void:
 	combo = IaiCombo.new(self)
 	projectiles = Projectiles.new(self)
 	add_child(projectiles)
+	fxs = ArtFx.new(self)
+	add_child(fxs)
+	ails = Ailments.new(self)
 	quest = Quest.new(self)
 
 func add_player(profile: PlayerProfile, input: PlayerInput, who: String = "ryohaku") -> PlayerActor:
-	var p := PlayerActor.new(self, profile, input, players.size(), who)
+	var p: PlayerActor = (Hero if profile.growth != null else PlayerActor).new(self, profile, input, players.size(), who)
 	players.append(p)
 	add_child(p.body.root)
 	add_child(p.trail)
@@ -105,6 +111,8 @@ func _clear_field() -> void:
 	dead_ids.clear()
 	projectiles.clear()
 	hazards.clear()
+	fxs.clear()
+	ails.clear()
 	boss = null
 	_tries = 0
 	_next_id = 1
@@ -272,7 +280,7 @@ func nearest_player(pos: Vector2):
 	var best = null
 	var bd := 60.0
 	for p in players:
-		if not p.alive() or Village.inside(p.pos):      # 村裡是安全的
+		if not p.alive() or p.hidden() or Village.inside(p.pos):      # 村裡是安全的
 			continue
 		var d: float = p.pos.distance_to(pos) * (1.25 if p.bot else 1.0)      # 稍微偏好真人玩家
 		if d < bd:
@@ -366,7 +374,6 @@ func make_companion(id: String) -> PlayerActor:
 	pf.name = d.name
 	pf.slots = d.slots.duplicate()
 	pf.active = 0
-	pf.shield_on = false
 	var p := add_player(pf, PlayerInput.new(), d.who)
 	p.tag = d.name
 	p.bot = true
@@ -453,6 +460,7 @@ func on_dodge(p) -> void:
 	p.mp = minf(100.0, p.mp + 18.0)
 	p.gain_ult(9.0)
 	p.st = minf(p.profile.max_st(), p.st + 20.0)
+	p.dodged()
 	slow(0.42, 0.35)
 	Sfx.at("dodge", p.ground())
 	fx.after_image(p)
@@ -473,8 +481,12 @@ func on_enemy_killed(e, killer) -> void:
 		var ups: int = p.profile.gain_xp(e.xp)
 		if ups > 0:
 			player_event.emit(p, "level")
-	if killer != null and killer.profile.has_skill("second_wind"):
-		killer.st = minf(killer.profile.max_st(), killer.st + 30.0)
+		var w: String = p.weapon_id()
+		var was: int = p.profile.growth.lv(w)
+		if p.profile.growth.gain(w, e.xp) > 0:
+			player_event.emit(p, "job" if Arts.stage_at(p.profile.growth.lv(w)) > Arts.stage_at(was) else "skill")
+	if killer != null:
+		killer.killed(e)
 	if e.boss:
 		slow(1.6, 0.25)
 		boss = null
@@ -508,6 +520,8 @@ func retry(home: bool = false) -> void:
 		quest.go_home()
 	hazards.clear()
 	projectiles.clear()
+	fxs.clear()
+	ails.clear()
 	if boss != null and (net == null or net.is_host()):
 		_tries += 1
 		boss.hp = boss.max_hp * maxf(0.64, 1.0 - 0.12 * _tries)      # 上一戰的傷沒有全好，愈打愈有機會
@@ -592,6 +606,8 @@ func step(dt: float) -> void:
 		if k > 0.0:
 			p.step(k)
 			p.input.tick(k)
+	if dt > 0.0:
+		ails.pre()
 	for e in enemies:
 		if dt <= 0.0:
 			break
@@ -613,12 +629,18 @@ func step(dt: float) -> void:
 	_step_tiers(me)
 	if dt > 0.0:
 		projectiles.step(dt)
+		fxs.step(dt)
+		ails.step(dt)
 		hazards.step(dt)
 		fx.ambient(dt, me)
 	fx.step(real)
 	ghosts.step(me)
 	quest.step(dt)
 	_step_blobs()
+
+## 用了一招（試招場拿來計數）
+func used(_id: String) -> void:
+	pass
 
 ## 次元斬途中，範圍內敵人身上的刀光（只有畫面，傷害在收刀時算）
 func rift_spark(p, r: float, i: int) -> void:

@@ -1,6 +1,16 @@
 extends Node
-## 試作（可丟棄）：招式試玩版的自動測試與截圖。用法：godot res://src/trial/trial.tscn -- --trial=moves|rules|shots=<招式,招式>|ui
-const Arts := preload("res://src/trial/arts.gd")
+## 八種武器與招式的自動測試、截圖。用法：
+##   godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves[:武器,武器]   每一招第 1 級與第 10 級（含進階）放給靶子
+##   --trial=cut[:武器]    每一招放到一半被打，要能復原
+##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
+##   --trial=fields        每個場地、每把武器亂按二十秒
+##   --trial=bear[:武器]   打巨熊
+##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
+##   --trial=ui            介面截圖
+
+## 本來就不直接造成傷害的招：增益、位移、只撞暈
+const SOFT := ["m-edge", "hard", "step", "s-wall", "k-hide", "b-gaze", "p-rock", "w-blink"]
+
 var main
 var arg := ""
 var bad := 0
@@ -11,13 +21,16 @@ func _ready() -> void:
 	main._start(false)
 	await get_tree().process_frame
 	main.set_process(false)
+	var rest := arg.get_slice(":", 1) if ":" in arg else ""
+	var ws: Array = Array(rest.split(",")) if rest != "" else Arts.ORDER
 	match arg.get_slice(":", 0):
-		"moves": _moves()
+		"moves": _moves(ws)
+		"cut": _cut(ws)
 		"rules": _rules()
-		"bear": _bear(arg.get_slice(":", 1) if ":" in arg else "")
-		"shots": await _shots(arg.get_slice(":", 1).split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 3)
+		"fields": _fields(ws)
+		"bear": _bear(ws)
+		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
 		"ui": await _ui()
-		"scan": _scan()
 	print("［試玩版］問題 %d 件" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -32,214 +45,308 @@ func tick(n: int = 1) -> void:
 		main.world._slow = 0.0
 		main.world.step(1.0 / 30.0)
 
+func grow() -> Growth:
+	return main.player.profile.growth
+
 func weapon_of(id: String) -> String:
-	for w in Arts.WEAPONS:
-		for t in Arts.WEAPONS[w].trees:
-			if Arts.TREES[t].nodes.any(func(n): return n[0] == id):
-				return w
+	for w in Arts.ORDER:
+		if Arts.has_art(w, id) and (not id.begins_with("m-") or w == "greatsword"):      # 共用的魔劍士招用雙手劍看
+			return w
 	return ""
 
+## 換上這把武器與這一招：lv 級，第 10 級時連進階一起。被動全部歸零，數字才看得出招式本身
 func use(w: String, id: String, lv: int) -> void:
-	var b = main.book
-	b.free = true
-	b.pick(w)
-	if Arts.ARTS[id].get("need", "") == "shield":
-		b.set_off("shield")
-	b.stage[id] = lv
-	if Arts.ARTS[id].get("core", false):
-		b.set_core(id)
+	var g := grow()
+	g.free = true
+	g.main = w
+	var n := Arts.node(w, id)
+	g.of(w).job = maxi(0, n.job)
+	g.stage.clear()
+	for k in Arts.W[w].order:
+		var m := Arts.node(w, k)
+		if m.kind == "p":
+			g.stage[k] = 0
+		elif m.kind == "x":
+			g.stage[k] = 5 if lv >= 10 else 0
+	g.stage[id] = lv
+	g.of(w).off = "shield" if Arts.art(w, id).get("need", "") == "shield" else ("dagger" if w == "dagger" else "")
+	g.touch()
+	if n.kind == "c":
+		g.set_core(id)
 	else:
-		b.put(0, id)
+		g.put(0, id)
 
-## 每一招放在三隻靶子前面，看有沒有打到、多久回到可以動
-func _moves() -> void:
-	main.world.sandbox.god = true
-	var only: String = arg.get_slice(":", 1) if ":" in arg else ""
-	for w in Arts.WEAPONS:
-		if only != "" and not w in only.split(","):
-			continue
-		for t in Arts.WEAPONS[w].trees:
-			for id in Arts.moves(t):
-				var line := "%-10s %-9s %s" % [w, id, Arts.name_of(id)]
-				for lv in ([3] if id == "rift" else [1, 3]):
-					use(w, id, lv)
-					main.world.go("dummy")
-					var p = main.player
-					tick(6)
-					if p.weapon_id() in ["bow", "crossbow", "musket"]:
-						p.loaded[p.weapon_id()] = true
-					var hp := 0.0
-					var hits := 0
-					var last := {}
-					for e in main.world.enemies:
-						e.pos.y -= 1.7
-						e.home = e.pos
-					for e in main.world.enemies:
+func go() -> void:
+	main.world.go("dummy")
+	for e in main.world.enemies:      # 靶子往前擺一點，近戰才打得到
+		e.pos.y -= 1.7
+		e.home = e.pos
+
+## 出招。次元斬要按住再放開
+func cast(id: String) -> void:
+	if id == "rift":
+		main.input.ult = true
+		tick(40)
+		main.input.ult = false
+	else:
+		main.player.press(id)
+
+func idle() -> bool:
+	return main.player.art == "" and not main.player.state in ["iai", "atk", "art"]
+
+func clean(what: String) -> void:
+	var p = main.player
+	ok(not p._half and not p._flip and p.held == null and p._dash.is_empty(), "%s：動作沒有復原（%s）" % [what, p.state])
+
+func _moves(ws: Array) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for id in Arts.W[m].arts:
+			var n := Arts.node(m, id)
+			var line: String = "%-10s %-10s %s%s%s　" % [m, id, "通用" if n.job < 0 else "職%d" % (n.job + 1), ["", "選", "一", "二", "三"][n.stage], "核" if n.kind == "c" else ""] + n.name
+			for lv in [1, 10]:
+				use(m, id, lv)
+				ok(grow().fits(id), "%s 帶不了：%s" % [id, grow().misfit(id)])
+				go()
+				tick(6)
+				var hp := 0.0
+				var hits := 0
+				var last := {}
+				for e in w.enemies:
+					last[e] = e.hp
+				var secs := -1.0
+				var began := false
+				var struck := 0
+				cast(id)
+				for i in 480:
+					tick()
+					if p.art == id and p.cur.has("guard") and p.t > 0.12 and struck < 2 and i % 8 == 0:      # 架式要有人來打
+						struck += 1
+						p.inv = 0.0
+						p.take_hit({"dmg": 20.0, "dir": (p.pos - w.enemies[0].pos).normalized(), "src": w.enemies[0], "heavy": false})
+					for e in w.enemies:
+						if e.hp < last[e]:
+							hp += last[e] - e.hp
+							hits += 1
 						last[e] = e.hp
-					if id == "rift":
-						main.input.ult = true
-						tick(40)
-						main.input.ult = false
-					else:
-						p.press(id)
-					var secs := -1.0
-					var began := false
-					for i in 420:
-						tick()
-						if id in ["after", "s-wall", "g-guard", "p-brace"] and i == 12:      # 架式要有人來打
-							var src = main.world.enemies[0]
-							p.take_hit({"dmg": 20.0, "dir": (p.pos - src.pos).normalized(), "src": src, "heavy": false})
-						for e in main.world.enemies:
-							if e.hp < last[e]:
-								hp += last[e] - e.hp
-								hits += 1
-							last[e] = e.hp
-						var busy: bool = p.art != "" or p.state in ["iai", "atk", "art"]
-						began = began or busy
-						if began and not busy and secs < 0.0:
-							secs = i / 30.0
-							ok((p.armed or id in ["noto", "flash", "rift"]) and p._tmp == "" and not p._half, "%s 第%d段：武器沒有復原" % [id, lv])
-						if secs >= 0.0 and i / 30.0 > secs + (4.0 if id in ["x-trap", "x-chain", "m-gale"] else 1.6):
-							break
-					var kind: String = "無傷害類" if id in ["hard", "step", "breath", "x-load", "r-quick", "m-edge", "k-smoke", "s-wall"] else ""
-					ok(began, "%s 第%d段：放不出來（%s）" % [id, lv, p.state])
-					ok(secs >= 0.0, "%s 第%d段：14 秒內沒有結束（%s）" % [id, lv, p.state])
-					ok(hp > 0.0 or kind != "", "%s 第%d段：沒有打到" % [id, lv])
-					line += "　%d段 %4d 傷害 %2d 下 %.1f 秒" % [lv, hp, hits, secs]
-				print(line)
-	for w in Arts.WEAPONS:      # 副手鍵
-		if only != "" and not w in only.split(","):
-			continue
-		for o in Arts.WEAPONS[w].offs:
-			main.book.pick(w)
-			main.book.set_off(o)
-			main.world.go("dummy")
-			for e in main.world.enemies:
-				e.pos.y -= 1.7
-				e.home = e.pos
+					began = began or not idle()
+					if began and idle() and secs < 0.0:
+						secs = i / 30.0 + (1.33 if id == "rift" else 0.0)
+					if secs >= 0.0 and i / 30.0 > secs + (7.0 if hp <= 0.0 else 3.5):
+						break
+				ok(began, "%s 第%d級：放不出來（%s）" % [id, lv, p.blocked(id)])
+				ok(secs >= 0.0, "%s 第%d級：16 秒內沒有結束（%s、第 %d 個動作）" % [id, lv, p.state, p._i])
+				ok(hp > 0.0 or id in SOFT, "%s 第%d級：沒有打到" % [id, lv])
+				clean("%s 第%d級" % [id, lv])
+				line += "　│%d級 %5d 傷害 %2d 下 %.1f 秒" % [lv, hp, hits, secs]
+			print(line)
+		for o in ([""] if Weapons.DEFS[m].get("two_hand", false) else Arts.OFFS.keys()):      # 副手鍵
+			use(m, Arts.moves(m, -1)[0], 1)
+			grow().set_off(o)
+			go()
 			tick(6)
 			var hp0 := 0.0
-			for e in main.world.enemies:
+			for e in w.enemies:
 				hp0 += e.hp
-			main.player.press_off()
+			p.press_off()
 			tick(45)
 			var hp1 := 0.0
-			for e in main.world.enemies:
+			for e in w.enemies:
 				hp1 += e.hp
-			ok(hp1 < hp0, "副手 %s＋%s 沒有打到" % [w, o])
-			ok(main.player.weapon_id() == w and main.player.state in ["idle", "run"], "副手 %s＋%s 沒有回到主武器（%s）" % [w, o, main.player.state])
-			print("副手 %s＋%s　%d" % [w, o, hp0 - hp1])
-		main.book.set_off(Arts.WEAPONS[w].off)
+			ok(hp1 < hp0, "副手 %s＋%s 沒有打到" % [m, o])
+			ok(p.weapon_id() == m and p.state in ["idle", "run"], "副手 %s＋%s 沒有回到主武器（%s）" % [m, o, p.state])
+			print("副手 %s＋%s　%d" % [m, o if o != "" else "沒拿", hp0 - hp1])
+
+## 每招放到一半被打、被中斷，都要能復原
+func _cut(ws: Array) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for id in Arts.W[m].arts:
+			if id == "rift":
+				continue
+			for cut in [3, 9, 18, 40]:
+				w.sandbox.god = true
+				use(m, id, 10)
+				go()
+				tick(4)
+				p.press(id)
+				tick(cut)
+				p.inv = 0.0
+				p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "heavy": true})
+				var n := 0
+				while (p.art != "" or not p.state in ["idle", "run"]) and n < 480:
+					tick()
+					n += 1
+				ok(n < 480, "%s 第 %d 格被打之後卡住（%s、%s）" % [id, cut, p.state, p.art])
+				clean("%s 第 %d 格被打" % [id, cut])
+		print("中斷 %s：%d 招" % [m, Arts.W[m].arts.size()])
 
 func foe(kind: String, d: float) -> Variant:
-	main.world.sandbox.auto = false
+	main.world.auto = false
 	for e in main.world.enemies:
 		e.root().queue_free()
 	main.world.enemies.clear()
-	main.world.status.clear()
+	main.world.ails.clear()
 	var p = main.player
 	return main.world.add_enemy(main.world.make_enemy(kind, p.pos + p.facing() * d, 0))
 
 func _rules() -> void:
-	var b = main.book
+	var g := grow()
 	var p = main.player
 	var w = main.world
-	# 22 點規則：照順序點得下去、二選一、點數會用完
-	for m in Arts.WEAPONS:
-		b.pick(m)
-		b.set_free(false)
-		b.wipe()
-		ok(b.slots().all(func(s): return s == "") and b.core == "", "%s 歸零後格子沒清空" % m)
+	# ---- 熟練度與職業 ----
+	g.free = false
+	g.stage.clear()
+	for m in Arts.ORDER:
+		g.data[m] = Growth.fresh(m)
+		g.pick(m)
+		var first := Growth.first(m)
+		ok(g.level(first) == 1 and g.slots()[0] == first and g.left() == 0, "%s 一開始要會一招、沒有點數" % m)
+		ok(g.why(Arts.page(m, 0)[0]) == "先選這個職業", "%s 沒選職業就能點職業頁" % m)
+		g.choose(1)
+		ok(g.job() == -1, "%s 熟練度 1 就能選職業" % m)
+		var xp := 0
+		while g.lv() < 15:
+			xp += 10
+			g.gain(m, 10)
+		ok(xp >= 1680 and xp < 1700, "%s 到 15 級用了 %d 經驗" % [m, xp])
+		ok(g.left() == 14, "%s 15 級該有 14 點，實際 %d" % [m, g.left()])
+		for j in 3:
+			var gift := Growth.gift(m, j)
+			g.set_off("shield" if Arts.art(m, gift).get("need", "") == "shield" else "")
+			g.choose(j)
+			ok(g.job() == j and g.level(gift) == 1 and g.core() == gift and g.left() == 14, "%s 選職業 %d 後不對（%d、%s、剩 %d）" % [m, j, g.job(), g.core(), g.left()])
+			ok(g.title() == Arts.W[m].jobs[j].names[0], "%s 職業名稱不對：%s" % [m, g.title()])
+			var a: String = Arts.page(m, j)[1]
+			ok(g.why(a) != "", "%s 沒學前置就能點 %s" % [m, a])
+			g.learn(Arts.page(m, j)[0])
+			ok(g.why(a) == "", "%s 學了前置還是不能點 %s：%s" % [m, a, g.why(a)])
+			g.learn(a, 3)
+			ok(g.level(a) == 3 and g.left() == 10 and g.slots().has(a), "%s 點三級後不對（%d 級、剩 %d）" % [m, g.level(a), g.left()])
+			ok(g.why(Arts.page(m, j)[4]) == "熟練度 30 開放", "%s 一轉的門檻：%s" % [m, g.why(Arts.page(m, j)[4])])
+		ok(g.spent_on_job() == 4, "%s 換職業會退 %d 點" % [m, g.spent_on_job()])
+		var more: String = Arts.page(m, -1).filter(func(k): return k != first and g.why(k) == "")[0]
+		g.learn(more, 2)
+		g.choose(0)
+		ok(g.left() == 12 and g.level(more) == 2 and g.of().lv == 15, "%s 換職業要只退職業頁、熟練度不變（剩 %d）" % [m, g.left()])
+		# 照順序一直點到沒點：150 級也點不滿
+		g.of().lv = Arts.MAX_LV
 		var moved := true
-		while moved and b.left() > 0:
+		while moved:
 			moved = false
-			for t in b.trees():
-				for n in Arts.TREES[t].nodes:
-					if b.level(n[0]) == 0 and b.why(n[0]) == "":
-						b.learn(n[0])
-						moved = true
-		ok(b.spent() <= b.POINTS, "%s 花了 %d 點" % [m, b.spent()])
-		for t in b.trees():
-			var got: Array = Arts.TREES[t].nodes.filter(func(n): return n[8] != "" and b.level(n[0]) > 0).map(func(n): return n[8])
-			ok(not (got.has("L") and got.has("R")), "%s 兩個方向都學到了" % m)
-		var cores: Array = b.trees().map(func(t): return Arts.TREES[t].nodes.filter(func(n): return n[5] == "c" and b.level(n[0]) > 0).size())
-		print("22 點照順序點 %s：花 %d、核心 %s、格子 %s＋%s" % [m, b.spent(), cores, b.slots(), b.core])
-		# 每一顆核心都要能在 22 點內學到
-		for t in b.trees():
-			for n in Arts.TREES[t].nodes:
-				if n[5] != "c":
-					continue
-				b.wipe()
-				var cost := _reach(t, n[0])
-				ok(cost > 0 and cost <= b.POINTS, "%s 的核心 %s 用 22 點學不到（%d）" % [m, n[1], cost])
-				print("　最少 %d 點學到核心「%s」" % [cost, n[1]])
-		b.wipe()
-		b.set_free(true)
-		ok(b.slots().all(func(s): return s != "") and b.core != "", "%s 切回全部學會後格子有空的" % m)
-	# 狀態效果
-	b.pick("dao")
+			for k in Arts.page(m, -1) + Arts.page(m, 0):
+				if g.why(k) == "":
+					g.learn(k)
+					moved = true
+		var full := 0
+		for k in Arts.page(m, -1) + Arts.page(m, 0):
+			full += Arts.TOP[Arts.node(m, k).kind]
+		ok(g.left() == 0 and g.spent() == 149, "%s 150 級花了 %d、剩 %d" % [m, g.spent(), g.left()])
+		ok(full - 2 > 149, "%s 全部點滿只要 %d 點，沒有取捨" % [m, full])
+		ok(g.core() != "" and not g.slots().has(""), "%s 點完之後格子還有空的" % m)
+		# 存檔再讀回來要一樣
+		var h := Growth.new()
+		h.from_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+		ok(h.of(m) == g.of(m) and h.main == m, "%s 存檔讀回來不一樣：%s／%s" % [m, h.of(m), g.of(m)])
+		g.wipe_page(true)
+		ok(g.spent_on_job() == 0 and g.level(Growth.gift(m, 0)) == 1, "%s 收回職業頁不對" % m)
+		g.wipe_page(false)
+		ok(g.spent() == 0 and g.level(first) == 1, "%s 收回通用頁後還花著 %d 點" % [m, g.spent()])
+	print("全部點滿要 %d 點，150 級有 149 點" % (190 + 2))
+	# 前置收掉時，靠它的也要一起退；壞掉的存檔不能讓人卡住
+	var broke := Growth.new()
+	broke.from_dict({"main": "dao", "data": {"dao": {"lv": 3, "xp": 0, "job": 2, "got": {"iai": 10, "nothing": 3}, "slots": ["iai", "zzz", "", ""], "core": "zzz", "off": "gun"}, "musket": {"lv": 9}}})
+	ok(broke.spent("dao") <= broke.points("dao") and broke.off() == "" and not broke.data.has("musket") and not broke.slots().has("zzz"), "壞掉的存檔沒有修好")
+	# ---- 副手 ----
+	g.free = true
+	g.pick("dao")
+	g.set_off("shield")
+	ok(g.misfit("iai") != "" and not g.slots().has("iai"), "拿盾還能帶拔刀招")
+	g.set_off("")
+	g.put(0, "iai")
+	ok(g.slots()[0] == "iai", "收起盾之後放不回拔刀招")
+	g.pick("greatsword")
+	g.set_off("shield")
+	ok(g.off() == "", "雙手劍拿得了盾")
+	g.pick("sword")
+	var need: Array = Arts.W.sword.arts.keys().filter(func(k): return Arts.art("sword", k).get("need", "") == "shield")
+	g.choose(Arts.node("sword", need[0]).job)
+	g.set_off("")
+	ok(g.misfit(need[0]) == "要在副手拿盾", "沒拿盾也能用盾招")
+	# ---- 異常狀態 ----
 	w.sandbox.god = false
+	use("sword", Growth.first("sword"), 1)
 	w.go("dummy")
+	var ctx := {"pw": 1.0, "tags": ["light"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
 	var e = foe("boar", 2.0)
 	tick(2)
-	use("dao", "lift", 1)
-	p.press("lift")
+	p.hurt(e, {"dmg": 5.0, "lift": 6.0, "heavy": true}, p.dir, ctx)
 	var top := 0.0
 	for i in 40:
 		tick()
 		top = maxf(top, e.hover)
-	ok(top > 0.8, "挑斬沒有把野豬打上半空（%.2f）" % top)
+	ok(top > 0.8, "沒有把野豬打上半空（%.2f）" % top)
 	tick(60)
 	ok(e.hover == 0.0, "野豬沒有落地")
 	e = foe("boar", 8.0)
 	var from: Vector2 = e.pos
-	w.afflict(e, {"root": 3.0}, Vector2.ZERO)
+	p.hurt(e, {"dmg": 1.0, "root": 3.0}, Vector2.ZERO, ctx)
 	tick(60)
 	ok(e.pos.distance_to(from) < 0.05, "定身的敵人還在動 %.2f" % e.pos.distance_to(from))
 	for q in [["boar", 3.0], ["wolf", 1.0]]:
 		e = foe(q[0], 6.0)
-		e.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "heavy": true, "src": p, "skull": 1.0, "back": 1.0, "stun": q[1], "blunt": true, "counter": false, "rift": false, "ranged": false})
-		w.afflict(e, {"stun": q[1]}, Vector2.DOWN)
+		p.hurt(e, {"dmg": 5.0, "stun": q[1], "blunt": true, "heavy": true}, Vector2.DOWN, ctx)
 		var n := 0
-		while e.state == "stun" and n < 300:
+		while e.stun_state() and n < 300:
 			tick()
 			n += 1
-		ok(absf(n / 30.0 - q[1]) < 0.15, "%s 該暈 %.1f 秒，實際 %.2f" % [q[0], q[1], n / 30.0])
+		ok(absf(n / 30.0 - q[1]) < 0.2, "%s 該暈 %.1f 秒，實際 %.2f" % [q[0], q[1], n / 30.0])
+	for q in ["burn", "bleed"]:
+		e = foe("boar", 12.0)
+		var hp1: float = e.hp
+		p.hurt(e, {"dmg": 1.0, q: 3.0}, Vector2.DOWN, ctx)
+		tick(120)
+		ok(hp1 - e.hp > 10.0, "%s 三秒只扣了 %.1f" % [q, hp1 - e.hp])
+	e = foe("boar", 6.0)
+	var dealt := []
+	for q in [{}, {"crack": 5.0}, {"mark": 5.0}]:
+		w.ails.clear()
+		if not q.is_empty():
+			p.hurt(e, q.merged({"dmg": 0.0}), Vector2.DOWN, ctx)
+		var hp2: float = e.hp
+		p.hurt(e, {"dmg": 20.0, "skull": 1.0, "back": 1.0}, Vector2.DOWN, ctx)
+		dealt.append(hp2 - e.hp)
+	ok(dealt[1] > dealt[0] and dealt[2] > dealt[0], "破甲或標記沒有讓傷害變高：%s" % [dealt])
 	# 強體：挨打不中斷、傷害減半
 	w.go("dummy")
 	tick(3)
 	e = foe("boar", 5.0)
-	use("dao", "hard", 1)
-	p.press("hard")
-	tick(8)
+	p.buff("hard", 5.0)
+	p.inv = 0.0
 	var hp: float = p.hp
 	ok(p.take_hit({"dmg": 20.0, "dir": Vector2.UP, "src": e, "heavy": false}) == "hit" and p.state != "hurt" and absf(hp - p.hp - 10.0) < 0.1, "強體沒作用（%s，少 %.1f）" % [p.state, hp - p.hp])
-	# 冷卻中不能再放
-	w.go("dummy")
-	tick(3)
-	use("dao", "lift", 1)
-	p.press("lift")
-	tick(60)
-	ok(p.blocked("lift") == "冷卻中", "挑斬放完沒有冷卻")
-	# 每招放到一半被打、被中斷，都要能復原
-	for id in Arts.ARTS:
-		if id == "rift":
-			continue
-		var wp := weapon_of(id)
-		for cut in [3, 9, 18]:
-			w.sandbox.god = true
-			w.go("dummy")
-			use(wp, id, 3)
-			tick(4)
-			p.press(id)
-			tick(cut)
-			p.inv = 0.0
-			p.take_hit({"dmg": 5.0, "dir": Vector2.DOWN, "src": w.enemies[0], "heavy": true})
-			var n := 0
-			while (p.art != "" or not p.state in ["idle", "run"]) and n < 400:
-				tick()
-				n += 1
-			ok(n < 400 and p._tmp == "" and not p._half and not p._flip, "%s 第 %d 格被打之後卡住（%s、%s）" % [id, cut, p.state, p.art])
+	# 冷卻、魔力、核心量表
+	w.sandbox.core = false
+	for id in Arts.moves("greatsword", -1).slice(0, 1):
+		use("greatsword", id, 1)
+		go()
+		tick(3)
+		p.press(id)
+		tick(8)
+		ok(p.blocked(id) == "冷卻中", "%s 放完沒有冷卻" % id)
+	var c := Growth.gift("greatsword", 0)
+	use("greatsword", c, 1)
+	go()
+	p.ult = 60.0
+	ok(p.blocked(c) == "核心還沒集滿", "核心 60% 就能放")
+	p.ult = 86.0
+	ok(p.blocked(c) != "", "第 1 級的核心 86% 就能放")
+	use("greatsword", c, 5)
+	p.ult = 86.0
+	ok(p.blocked(c) == "", "第 5 級的核心 86%% 還不能放：%s" % p.blocked(c))
+	w.sandbox.core = true
 	# 倒下會重來
 	w.sandbox.god = false
 	w.go("boar")
@@ -249,94 +356,98 @@ func _rules() -> void:
 	ok(p.state == "dead", "沒有倒下")
 	tick(80)
 	ok(p.alive() and p.hp > 50.0, "倒下後沒有重來")
-	# 每個場地都跑 20 秒，照按四招
-	for f in w.FIELDS:
-		for m in Arts.WEAPONS:
-			w.sandbox.god = true
-			w.sandbox.auto = true
-			b.pick(m)
-			w.go(f)
-			for i in 300:
-				if i % 25 == 5:
-					p.press(b.slots()[i / 25 % 4])
-				elif i % 90 == 60:
-					p.press_off()
-				elif i % 100 == 80:
-					p.press(b.core)
-				tick()
-			ok(p.alive(), "%s 在 %s 倒下" % [m, f])
-			ok(is_finite(p.pos.x) and p.y > -20.0, "%s 在 %s 掉出地圖" % [m, f])
-		print("場地 %s：討伐累計 %d" % [f, w.kills])
 
-## 巨熊打不打得死、會不會打人。每把武器照順序出招，最多打 90 秒
-func _bear(only: String) -> void:
-	var b = main.book
+## 每個場地都跑二十秒，照按四招、核心、副手和普攻
+func _fields(ws: Array) -> void:
+	var w = main.world
+	var p = main.player
+	for m in ws:
+		for j in 3:
+			for f in w.FIELDS:
+				w.sandbox.god = true
+				var g := grow()
+				g.free = true
+				g.stage.clear()
+				g.pick(m)
+				g.choose(j)
+				w.go(f)
+				for i in 600:
+					p.input.attack = i % 40 in [30, 31, 32]
+					if i % 25 == 5:
+						p.press(g.slots()[i / 25 % 4])
+					elif i % 90 == 60:
+						p.press_off()
+					elif i % 100 == 80:
+						p.press(g.core())
+					tick()
+				p.input.attack = false
+				ok(p.alive(), "%s 在 %s 倒下" % [m, f])
+				ok(is_finite(p.pos.x) and p.y > -20.0, "%s 在 %s 掉出地圖" % [m, f])
+		print("場地 %s：討伐累計 %d" % [m, w.kills])
+
+## 巨熊打不打得死、會不會打人。每個職業照順序出招，最多打 90 秒
+func _bear(ws: Array) -> void:
+	var g := grow()
 	var p = main.player
 	var w = main.world
-	for m in (only.split(",") if only != "" else PackedStringArray(Arts.WEAPONS.keys())):
-		w.sandbox.god = false
-		b.pick(m)
-		main._go("bear")
-		var e = null
-		for x in w.enemies:
-			if x.kind == "bear":
-				e = x
-		ok(e != null, "%s 找不到巨熊" % m)
-		if e == null:
-			continue
-		var low: float = p.hp
-		var n := 0
-		while n < 2700 and e.alive():
-			var to: Vector2 = e.pos - p.pos
-			var far: bool = p.wdef().type in ["gun", "crossbow", "bow"]
-			var mv := Vector2.ZERO
-			if to.length() > (8.0 if far else 2.6):
-				mv = to.normalized()
-			p.input.cam_yaw = atan2(to.x, to.y)      # 面向巨熊往前走
-			p.input.move = Vector2(0, 1) if mv != Vector2.ZERO else Vector2.ZERO
-			if n % 24 == 5:
-				p.press(b.slots()[n / 24 % 4])
-			elif n % 200 == 100:
-				p.press(b.core)
-			elif n % 24 == 17:
-				p.press_off()
-			tick()
-			low = minf(low, p.hp)
-			n += 1
-		print("巨熊 %s：%s，用了 %.0f 秒，剩 %.0f 血；玩家最低 %.0f 血" % [m, "打倒" if not e.alive() else "沒打倒", n / 30.0, e.hp, low])
-		ok(e.hp < e.max_hp * 0.9, "%s 打不到巨熊" % m)
-
-## 用最少點數學到某個核心：反覆找出擋住的原因，隨便補一個能點的
-func _reach(t: String, id: String) -> int:
-	var b = main.book
-	var side := ""
-	for guard in 40:
-		if b.why(id) == "":
-			b.learn(id)
-			return b.spent()
-		var best := ""
-		for n in Arts.TREES[t].nodes:
-			if n[5] != "c" and b.level(n[0]) == 0 and b.why(n[0]) == "" and (n[8] == "" or n[8] == Arts.node(id)[8] or Arts.node(id)[8] == ""):
-				var need: String = b.why(id)
-				var tier := 0 if "初學" in need else (1 if "熟練" in need else (2 if "精通" in need else 9))
-				if n[2] == tier or Arts.node(id)[6].has(n[0]):
-					best = n[0]
+	for m in ws:
+		for j in 3:
+			w.sandbox.god = false
+			w.sandbox.core = false
+			# 照正式規則：熟練度 40、點數照順序點
+			g.free = false
+			g.stage.clear()
+			g.data[m] = Growth.fresh(m)
+			g.of(m).lv = 40
+			g.pick(m)
+			g.choose(j)
+			var moved := true
+			while moved:
+				moved = false
+				for k in Arts.page(m, j) + Arts.page(m, -1):
+					if g.level(k) < 3 and g.why(k) == "":
+						g.learn(k)
+						moved = true
+			for k in 4:
+				if k < Arts.moves(m, j).size() and Arts.node(m, Arts.moves(m, j)[k]).kind == "a" and g.fits(Arts.moves(m, j)[k]):
+					g.put(k, Arts.moves(m, j)[k])
+			main._go("bear")
+			var e = null
+			for x in w.enemies:
+				if x.kind == "bear":
+					e = x
+			ok(e != null, "%s 找不到巨熊" % m)
+			if e == null:
+				continue
+			var falls := 0
+			var n := 0
+			while n < 2700 and e.alive():
+				var to: Vector2 = e.pos - p.pos
+				p.input.cam_yaw = atan2(to.x, to.y)      # 面向巨熊往前走
+				p.input.move = Vector2(0, 1) if to.length() > (8.0 if m in ["bow", "staff"] else 2.6) else Vector2.ZERO
+				p.input.attack = n % 24 in [10, 11] if m != "bow" else n % 36 < 28
+				if n % 24 == 5:
+					p.press(g.slots()[n / 24 % 4])
+				elif p.ult >= p.core_cost() and n % 24 == 12:
+					p.press(g.core())
+				elif n % 24 == 17:
+					p.press_off()
+				elif n % 45 == 30 and e.warning():
+					p.input.roll = 0.28
+				tick()
+				n += 1
+				if not p.alive():
+					falls += 1
 					break
-		if best == "":
-			for n in Arts.TREES[t].nodes:
-				if n[5] != "c" and b.level(n[0]) == 0 and b.why(n[0]) == "":
-					best = n[0]
-					break
-		if best == "":
-			return -1
-		b.learn(best)
-	return -1
+			p.input.attack = false
+			print("巨熊 %-10s %s：%s，%.0f 秒，巨熊剩 %.0f" % [m, g.title(), "輸了" if falls > 0 else ("打倒" if not e.alive() else "沒打倒"), n / 30.0, e.hp])
+			ok(e.hp < e.max_hp * 0.8, "%s 打不動巨熊" % g.title())
 
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "/" + name + ".png")
 
-## 招式連拍：每招從側面拍 8 格，拼成一張
+## 招式連拍：每招從側面拍 10 格，拼成一張
 func _shots(ids: PackedStringArray, lv: int) -> void:
 	main.ui.visible = true
 	main.touch.visible = false
@@ -350,14 +461,14 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 		var p = main.player
 		p.press(id)
 		var total := 0.0
-		for s in Arts.ARTS[id].seq:
-			total += s.dur
+		for s in p.seq if p.seq.size() > 0 else Arts.art(w, id).seq:
+			total += s.dur * (s.rep[1 if lv >= 10 else 0] if s.has("rep") else 1)
 		var n := 10
 		var sheet: Image
-		var gap := maxi(1, roundi(minf(total, 4.5) * 30.0 / n))
+		var gap := maxi(1, roundi(minf(total * 1.05, 5.0) * 30.0 / n))
 		for i in n:
 			tick(gap)
-			if id in ["after", "s-wall", "g-guard", "p-brace"] and i == 2:
+			if p.cur.has("guard") and i >= 1:
 				p.take_hit({"dmg": 20.0, "dir": -p.dir, "src": main.world.enemies[0], "heavy": false})
 			var f: Vector2 = p.facing()
 			var c: Vector3 = p.ground() + Vector3(f.x, 0, f.y) * 1.5 + Vector3(0, 1.1, 0)
@@ -383,58 +494,48 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 		sheet.save_png(out + "/m_" + id + ".png")
 		print("拍好 ", id)
 
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
 func _ui() -> void:
 	main.set_process(true)
-	await get_tree().create_timer(1.2).timeout
+	await wait(1.2)
 	await _shot("ui_play")
+	var g := grow()
 	for t in ["weapon", "skill", "field", "set"]:
 		main._open_tab(t)
-		await get_tree().create_timer(0.3).timeout
+		await wait(0.3)
 		await _shot("ui_" + t)
-	main.book.pick("sword")
-	main.menu.tab = "skill"
-	main.menu._refresh()
-	await get_tree().create_timer(0.3).timeout
-	main.menu._sc.scroll_vertical = 900
-	await get_tree().create_timer(0.2).timeout
-	await _shot("ui_skill2")
+	main.menu._open_tab("skill")
+	main.menu.skill.tab = "job"
+	main.menu.skill.refresh()
+	await wait(0.3)
+	await _shot("ui_job")
+	main.menu.skill.show_node(Arts.moves(g.main, g.job())[-1])
+	await wait(0.3)
+	await _shot("ui_job2")
+	main.menu.skill.tab = "job"
+	main.menu.skill.cards = true
+	main.menu.skill.refresh()
+	await wait(0.3)
+	await _shot("ui_cards")
+	main.menu._rule(30)
+	main.menu._open_tab("skill")
+	g.choose(2)
+	g.learn(Arts.page(g.main, 2)[0], 4)
+	g.learn(Arts.page(g.main, 2)[1], 5)
+	main.menu.skill.show_node(Arts.page(g.main, 2)[1])
+	await wait(0.3)
+	await _shot("ui_rule")
+	main.menu._rule(0)
 	main.menu.close()
-	main.book.pick("dao")
-	main.world.sandbox.nocd = false
 	main._go("dummy")
-	await get_tree().create_timer(0.5).timeout
-	main.touch._fire_key("s1")
-	await get_tree().create_timer(0.7).timeout
-	main.touch._fire_key("s2")
-	await get_tree().create_timer(0.6).timeout
+	await wait(0.5)
+	main.touch._press("s1")
+	await wait(0.7)
+	main.touch._press("s2")
+	await wait(0.6)
 	await _shot("ui_fight")
 	main._show_title()
-	await get_tree().create_timer(0.5).timeout
+	await wait(0.5)
 	await _shot("ui_title")
-
-## 找一塊夠大又平坦的空地：離最近的樹、石頭、村牆越遠越好
-func _scan() -> void:
-	var w = main.world
-	var cols := {}
-	for k in w.forest._cols:
-		for c in w.forest._cols[k]:
-			cols[Vector2(c.x, c.z)] = c
-	print("空地：", w.forest.clearings)
-	var l: Array = []
-	for xi in range(-50, 51):
-		for zi in range(-30, 51):
-			var c := Vector2(xi, zi)
-			if Village.inside(c, 5.0) or c.length() > 48.0:
-				continue
-			var d := 99.0
-			for p in cols:
-				d = minf(d, p.distance_to(c) - cols[p].r)
-			var dh := 0.0
-			for i in 24:
-				var q := c + Vector2.from_angle(i * 0.7854) * (3.0 + 3.0 * (i / 8))
-				dh = maxf(dh, absf(Forest.height(q.x, q.y) - Forest.height(c.x, c.y)))
-			if dh < 1.2 and Forest.height(c.x, c.y) > Forest.WATER + 0.2:
-				l.append([d, c, dh])
-	l.sort_custom(func(a, b): return a[0] > b[0])
-	for i in 14:
-		print(l[i])

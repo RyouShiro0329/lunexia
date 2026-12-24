@@ -38,11 +38,11 @@ func _build() -> void:
 	_rows.clear()
 	var u := _fs / 12.0
 	var v := _panel()
-	_head = _label("", UiTheme.YELLOW)
+	_head = _label("", UiTheme.LIT)
 	v.add_child(_head)
 	var back := ColorRect.new()
-	back.color = Color(0.24, 0.20, 0.12)
-	back.custom_minimum_size = Vector2(_fs * 41.0, 6 * u)
+	back.color = Color(0.05, 0.045, 0.04, 0.9)
+	back.custom_minimum_size = Vector2(_fs * 41.0, 4 * u)
 	v.add_child(back)
 	_bar = ColorRect.new()
 	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -103,7 +103,7 @@ func _tab_gear(v: VBoxContainer) -> void:
 		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), _fs * 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
 		g.add_child(h)
 	v.add_child(g)
-	v.add_child(_label("買了之後到背包裡換成隨身武器。只能在村裡更換，隨身的才算重量。", UiTheme.DIM))
+	v.add_child(_label("買了之後打開選單的武器頁換上。主武器帶一把，單手武器可以再配副手，帶在身上的才算重量。", UiTheme.DIM))
 	_leave(v)
 
 func _tab_sell(v: VBoxContainer) -> void:
@@ -116,7 +116,7 @@ func _tab_sell(v: VBoxContainer) -> void:
 		var need := _reserved(k)
 		var h := HBoxContainer.new()
 		h.add_child(_label("%s ×%d" % [Items.name_of(k), l[k]], UiTheme.INK, _fs * 13.0))
-		h.add_child(_label("一個 %s，重 %d%s" % [Contracts.coin(e.sell), e.w, "　委託要 %d" % need if need > 0 else ""], UiTheme.YELLOW if need > 0 else UiTheme.DIM, _fs * 17.0))
+		h.add_child(_label("一個 %s，重 %d%s" % [Contracts.coin(e.sell), e.w, "　委託要 %d" % need if need > 0 else ""], UiTheme.LIT if need > 0 else UiTheme.DIM, _fs * 17.0))
 		h.add_child(_button("賣一個", func(): _sell(k, 1), _fs * 5.4))
 		h.add_child(_button("全賣", func(): _sell(k, l[k]), _fs * 5.0))
 		v.add_child(h)
@@ -189,7 +189,7 @@ func _show() -> void:
 	var w := _load()
 	_head.text = "補給處　　錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""]
 	_bar.anchor_right = clampf(float(w) / Items.CAP, 0.0, 1.0)
-	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.YELLOW
+	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.LIT
 	if tab != "pack":
 		return
 	var c := _cost()

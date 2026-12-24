@@ -47,4 +47,35 @@ v.box(0,1,0,1,-14,50,WD); v.box(-1,2,-1,2,-15,-13,SD); v.box(-1,2,-1,2,46,48,c(0
 for i,ww in enumerate([1,2,2,2,2,1,1,1,1,0,0]):
     for x in range(-ww,ww+1): v.set(x,0,51+i,c(0xf4f7f9) if abs(x)==ww else (SD if x==0 else ST))
 mesh('spear',v,W,(0,0,0),(-.5,-.5,0))
+v=V()                         # 拳套：掛在手腕上，-y 朝指節
+v.box(-3,3,1,5,-3,3,LE,1); v.box(-3,3,4,6,-3,3,c(0x8d2033),1); v.box(-2,2,-3,1,-2,3,LE); v.box(-3,3,-2,2,1,4,SD,1)
+v.box(-3,-2,-3,0,-2,3,SD); v.box(2,3,-3,0,-2,3,SD); v.box(-3,3,-5,-3,-2,3,ST,1)
+for x in (-2,0,2): v.box(x-1 if x>0 else x,(x if x>0 else x+1),-6,-5,-1,2,c(0xf4f7f9))
+v.box(-1,1,-1,1,4,5,BR); mesh('fist',v,.031)
+v=V()                         # 法杖：握在中段，頂端的爪子抓著一塊透明魔石
+for z in range(-20,24): v.set(0,0,z,WD(0,0,0)); (v.set(1,0,z,WD(0,0,0)) if z%9 in(3,4) else None)
+v.box(-1,2,-1,2,-22,-19,SD,1); v.box(0,1,0,1,-4,4,LE); v.box(-1,2,-1,2,21,24,BR,1)
+for a in range(4):
+    dx,dy=[(1,0),(-1,0),(0,1),(0,-1)][a]
+    for z,r in ((24,2),(25,3),(26,3),(27,3),(28,2)): v.box(dx*r,dx*r+1,dy*r,dy*r+1,z,z+1,BR)
+for z in range(24,32):
+    r=[1,1.6,2,2,1.6,1.2,.8,.4][z-24]
+    for x in range(-2,3):
+        for y in range(-2,3):
+            if abs(x)+abs(y)<=r+.3: v.set(x,y,z,c(0xbfe6ff if abs(x)+abs(y)<1 else 0x7fc0f0,1))
+mesh('staff',v,W,(0,0,0),(-.5,-.5,0))
+RK=shade([0x8a7a66,0x786a58,0x9a8a74,0x6a5d4e]); RT=shade([0xb9a88c,0xcabb9f]); RD=shade([0x5a4c3e,0x4e4236])
+def spike(v,x0,z0,h,r,lean):  # 一根歪歪的石筍
+    for y in range(-4,h):
+        k=max(0.,1-max(0,y)/h); q=r*k**.7; cx=x0+lean[0]*y/h; cz=z0+lean[1]*y/h; R=math.ceil(q)
+        for x in range(-R,R+1):
+            for z in range(-R,R+1):
+                if abs(x)+abs(z)*.8<=q+.35 and (rr.random()>.10 or q<1.2): v.set(round(cx+x),y,round(cz+z),RT if y>h*.72 or rr.random()<.06 else (RD if y<2 else RK))
+v=V(); spike(v,0,0,18,2.9,(1.5,-1)); spike(v,-3,1,9,1.9,(-2,1)); spike(v,2,-2,7,1.7,(2,-2)); mesh('spike',v,.075)
+v=V(); v.ell(0,0,0,4.7,3.9,4.3,RK,p=2.6); v.cut(lambda x,y,z:rr.random()<.07 and max(abs(x),abs(y),abs(z))>2); v.paint(lambda x,y,z:y>1,RT); mesh('rock',v,.075)
+v=V()                         # 土牆的一塊，寬一公尺
+for x in range(-7,7):
+    top=int(19+1.8*math.sin(x*.9)+rr.integers(-1,2)); w=2 if abs(x)<6 else 1
+    v.box(x,x+1,-3,top,-w,w,lambda x,y,z:RT(0,0,0) if y>=top-1 else (RD(0,0,0) if y<1 or y%5==0 and rr.random()<.7 else RK(0,0,0)))
+mesh('slab',v,.075)
 save('weapons.json'); print(len(P))

@@ -1,18 +1,12 @@
 class_name Projectiles
 extends Node3D
-## 箭、弩箭、鉛彈。由世界統一推進與判定。
+## 同伴射的箭。由世界統一推進與判定（玩家的箭與法術走 ArtFx）。
 
 var world
 var _l: Array = []
-var _bullet_mesh: BoxMesh
-var _flat: ShaderMaterial
 
 func _init(w) -> void:
 	world = w
-	_bullet_mesh = BoxMesh.new()
-	_bullet_mesh.size = Vector3(0.05, 0.05, 0.7)
-	_flat = ShaderMaterial.new()
-	_flat.shader = preload("res://shaders/flat.gdshader")
 
 func clear() -> void:
 	for o in _l:
@@ -42,15 +36,7 @@ func arc(from: Vector3, to: Vector3, speed: float) -> Array:
 
 func fire(owner, wdef: Dictionary, from: Vector3, vel: Vector3, dmg: float, grav: float = -1.0) -> void:
 	var n := Node3D.new()
-	if wdef.proj == "bullet":
-		var m := MeshInstance3D.new()
-		m.mesh = _bullet_mesh
-		m.material_override = _flat
-		m.layers = PixelView.LAYER_COLOR
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(m)
-	else:
-		ModelLib.add_part(n, wdef.proj, ModelLib.make_mats())
+	ModelLib.add_part(n, wdef.proj, ModelLib.make_mats())
 	add_child(n)
 	_l.append({"node": n, "p": from, "v": vel, "dmg": dmg, "owner": owner, "w": wdef, "t": 0.0, "stuck": 0.0, "hit": [], "pierce": int(wdef.get("pierce", 0)), "g": wdef.get("gravity", 0.0) if grav < 0.0 else grav})
 	_place(_l[-1])
@@ -86,7 +72,7 @@ func step(dt: float) -> void:
 				if p2.distance_to(e.pos) < e.radius + 0.2 and o.p.y > gy and o.p.y < gy + e.height + 0.2:
 					o.hit.append(e)
 					var d2 := Vector2(o.v.x, o.v.z).normalized()
-					e.take_hit({"dmg": o.dmg, "dir": d2, "heavy": o.w.proj == "bullet", "src": o.owner, "ranged": true, "proj": o.w.proj, "skull": o.w.get("skull", 0.6), "back": 1.25})
+					e.take_hit({"dmg": o.dmg, "dir": d2, "src": o.owner, "ranged": true, "proj": o.w.proj, "skull": o.w.get("skull", 0.6), "back": 1.25})
 					if o.pierce > 0:
 						o.pierce -= 1
 						o.dmg *= 0.6
@@ -96,12 +82,8 @@ func step(dt: float) -> void:
 			if done:
 				break
 			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y):
-				if o.w.proj == "bullet":
-					world.fx.dust(o.p.x, o.p.z, 3, 0.25)
-					done = true
-				else:
-					o.stuck = 12.0
-					Sfx.at("arrow_hit", o.p, 0.9, -6.0)
+				o.stuck = 12.0
+				Sfx.at("arrow_hit", o.p, 0.9, -6.0)
 				break
 		_place(o)
 		if done or o.t > 4.0:

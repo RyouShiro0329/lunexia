@@ -9,7 +9,7 @@ var view: PixelView
 var world: GameWorld
 var cam := FollowCamera.new()
 var input := PlayerInput.new()
-var player: PlayerActor
+var player: Hero
 var touch: TouchControls
 var hud: Hud
 var coach := Coach.new()
@@ -55,7 +55,7 @@ func _ready() -> void:
 	hud.world = world
 	hud.player = player
 	ui.add_child(hud)
-	touch = _make_touch()
+	touch = TouchControls.new()
 	touch.input = input
 	touch.cam = cam
 	touch.player = player
@@ -63,8 +63,9 @@ func _ready() -> void:
 	bag_btn = TextureButton.new()
 	bag_btn.ignore_texture_size = true
 	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	bag_btn.texture_normal = Icons.get_icon("bag", UiTheme.INK)
-	bag_btn.texture_pressed = Icons.get_icon("bag", UiTheme.YELLOW)
+	bag_btn.texture_normal = UiTheme.tex("bag")
+	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bag_btn.self_modulate = UiTheme.INK
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
 	menu = _make_menu()
@@ -118,15 +119,12 @@ func _ready() -> void:
 			d.arg = a
 			add_child(d)
 
-# 招式試玩版（src/trial）換掉這四樣，其他沿用
+# 招式試玩版（src/trial）換掉這幾樣和標題的字，其他沿用
 func _make_world() -> GameWorld:
 	return GameWorld.new()
 
 func _make_hud() -> Hud:
 	return Hud.new()
-
-func _make_touch() -> TouchControls:
-	return TouchControls.new()
 
 func _make_menu() -> Menu:
 	return Menu.new()
@@ -140,7 +138,7 @@ func _confirm_boot() -> void:
 ## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
 func _warm_up() -> void:
 	var i := 0
-	for s in ["ring", "blob", "ghost", "after", "burst", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom"]:
+	for s in ["ring", "blob", "ghost", "after", "burst", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom", "glow"]:
 		var m := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * 0.003
@@ -195,6 +193,8 @@ func _layout() -> void:
 	Sfx.refresh()
 	if page != null and page_kind == "title":      # 版面變了，標題畫面重排
 		_show_title()
+	if menu.visible:
+		menu.open(player.profile, _fs)
 
 func _clear_page() -> void:
 	if page != null:
@@ -221,11 +221,11 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", int(7 * u))
 	cc.add_child(v)
-	_line(v, head, _fs * (3 if kind == "net" else 4), UiTheme.INK, 5)
+	_line(v, head, _fs * (3 if kind == "net" else 4), UiTheme.INK, 3)
 	if sub != "":
-		_line(v, sub, _fs, Hud.GOLD, 3)
+		_line(v, sub, _fs, Hud.GOLD, 2)
 	for s in lines:
-		_line(v, s, _fs, UiTheme.INK, 3)
+		_line(v, s, _fs, UiTheme.BODY, 2)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", int(10 * u))
@@ -297,21 +297,15 @@ func _show_title() -> void:
 	v.offset_left = _area.x * 0.07
 	v.add_theme_constant_override("separation", int(6 * u))
 	page.add_child(v)
-	var w := minf(_area.x * 0.52, _fs * 27.0)
-	for e in [["露涅希亞", _fs * 4, UiTheme.INK, 6], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.INK, 3]]:
+	var w := minf(_area.x * 0.46, _fs * 27.0)
+	for e in _title_lines():
 		var l := _line(v, e[0], e[1], e[2], e[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.custom_minimum_size.x = w
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 6 * u
 	v.add_child(sp)
-	var go := [["開始冒險", func(): _start(false)]]
-	if not Game.quest_save.is_empty():
-		go = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", func(): _start(false)]]
-	var more := [["多人連線（測試中）" if net.link.usable() else "這個版本不能連線", _show_net]]
-	if not OS.has_feature("android"):      # App 本來就是全螢幕
-		more.append(["全螢幕", _fullscreen])
-	for e in go + more:
+	for e in _title_buttons():
 		var b := _btn(e[0], e[1])
 		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -319,6 +313,18 @@ func _show_title() -> void:
 		v.add_child(b)
 	ui.add_child(page)
 	update_bar.show_on_top()
+
+func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
+
+func _title_buttons() -> Array:
+	var l := [["開始冒險", func(): _start(false)]]
+	if not Game.quest_save.is_empty():
+		l = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", func(): _start(false)]]
+	l.append(["多人連線（測試中）" if net.link.usable() else "這個版本不能連線", _show_net])
+	if not OS.has_feature("android"):      # App 本來就是全螢幕
+		l.append(["全螢幕", _fullscreen])
+	return l
 
 ## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
 func _title_scene() -> void:
@@ -384,7 +390,7 @@ func _show_net(note: String = "") -> void:
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.add_theme_constant_override("separation", int(4 * u))
 	row.add_child(right)
-	var lb := _line(right, "", _fs * 2, UiTheme.YELLOW, 3)
+	var lb := _line(right, "", _fs * 2, UiTheme.LIT, 3)
 	lb.custom_minimum_size.x = _fs * 14
 	var show := func(): lb.text = "代碼 " + " ".join((_code + "____").left(4).split(""))
 	show.call()
@@ -626,7 +632,18 @@ func _on_player_event(p, what: String) -> void:
 	elif what == "heavy":
 		Game.buzz(18)
 	elif what == "level":
-		hud.banner("升級！等級 %d" % p.profile.level)
+		hud.banner("升級！等級 %d　屬性點 +%d" % [p.profile.level, Skills.ATTR_PER_LEVEL])
+		Sfx.play("level")
+	elif what == "skill":
+		var g: Growth = p.profile.growth
+		hud.banner("%s熟練度 %d　技能點 +1" % [Arts.W[g.main].name, g.lv()])
+		Sfx.play("level", 1.2)
+	elif what == "job":
+		var g: Growth = p.profile.growth
+		if g.job() < 0:
+			hud.banner("%s熟練度 %d，可以選職業了" % [Arts.W[g.main].name, g.lv()], 4.0)
+		else:
+			hud.banner("%s：%s" % [Arts.STAGE[Arts.stage_at(g.lv())], g.title()], 4.0)
 		Sfx.play("level")
 
 ## 依狀況換配樂

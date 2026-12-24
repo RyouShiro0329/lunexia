@@ -1,0 +1,298 @@
+class_name SkillPage
+extends HBoxContainer
+## 技能頁：左邊是通用／職業兩頁的技能樹（還沒選職業時是三張職業卡），右邊是說明、加點與四招＋核心的配置。
+## 正式版選單與招式試玩版共用；試玩版的 growth.free 開著時，每招直接選強化到第幾級。
+
+var profile: PlayerProfile
+var growth: Growth
+var home := true                 ## 人在村裡，可以換副手
+var tab := "common"              ## common 通用、job 職業
+var cards := false               ## 正在看職業卡
+var peek := -1                   ## 還沒選、先看看哪個職業的招式
+var ask := ""                    ## 等玩家確認的事：job:編號、wipe
+var _sel := {}                   ## 每一頁選到哪個節點
+var _scroll := {}
+var _key := ""
+var _sc: ScrollContainer
+var _fs := 12
+var _w := 0.0
+
+func setup(p: PlayerProfile, fs: int, wide: float) -> void:
+	profile = p
+	growth = p.growth
+	_fs = fs
+	_w = wide
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_theme_constant_override("separation", fs)
+	refresh()
+
+func _go(f: Callable) -> void:
+	f.call()
+	refresh()
+
+## 跳到某一招
+func show_node(id: String) -> void:
+	var n := Arts.node(growth.main, id)
+	if n.is_empty():
+		return
+	tab = "common" if n.job < 0 else "job"
+	cards = false
+	peek = -1
+	_sel[_page_key()] = id
+	_scroll[_page_key()] = -1
+	refresh()
+
+func _job() -> int:
+	return peek if peek >= 0 else growth.job()
+
+func _page_key() -> String:
+	return "%s:%d" % [growth.main, -1 if tab == "common" else _job()]
+
+func refresh() -> void:
+	if _sc != null and is_instance_valid(_sc) and _key != "":
+		_scroll[_key] = _sc.scroll_vertical
+	_sc = null
+	UiTheme.empty(self)
+	var picking: bool = tab == "job" and (_job() < 0 or cards)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = _w if picking else _w * 0.57
+	add_child(left)
+	_head(left, picking)
+	if picking:
+		_key = ""
+		_cards(left)
+		return
+	_key = _page_key()
+	var j := -1 if tab == "common" else _job()
+	if not _sel.has(_key):
+		_sel[_key] = Arts.moves(growth.main, j)[0]
+	var tree := SkillTree.new()
+	_sc = ScrollContainer.new()
+	_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(_sc)
+	tree.setup(growth, growth.main, j, _w * 0.57 - _fs, _fs)
+	tree.sel = _sel[_key]
+	tree.picked.connect(func(id): _sel[_key] = id; refresh())
+	_sc.add_child(tree)
+	_restore(_sc, tree)
+	_jumps(left.get_child(0), tree)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(right)
+	_info(UiTheme.column(right), _sel[_key])
+	loadout(right)
+
+## 重畫之後捲回原來的位置
+func _restore(sc: ScrollContainer, tree: SkillTree) -> void:
+	var at: int = _scroll.get(_key, 0)
+	if at < 0:
+		at = int(tree.height_of(_sel[_key]) - 90 * _fs / 12.0)
+	await get_tree().process_frame
+	if is_instance_valid(sc):
+		sc.scroll_vertical = at
+
+func _head(to: Control, picking: bool) -> void:
+	var row := HBoxContainer.new()
+	to.add_child(row)
+	var name: String = Arts.job_name(growth.main, growth.job(), growth.lv())
+	row.add_child(UiTheme.choice("通用", _fs, tab == "common", func(): _go(func(): tab = "common"; cards = false; peek = -1; ask = "")))
+	row.add_child(UiTheme.choice(name if name != "" else "職業", _fs, tab == "job", func(): _go(func(): tab = "job"; cards = false; peek = -1; ask = ""), 5.0))
+	var t := "全部學會" if growth.free else "剩 %d 點" % growth.left()
+	var l := UiTheme.label(t, UiTheme.DIM if growth.free or growth.left() <= 0 else UiTheme.LIT, false)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	if tab == "job" and not picking:
+		if peek >= 0:
+			row.add_child(UiTheme.button("回職業卡", _fs, func(): _go(func(): peek = -1; cards = true), true, 6.0))
+		else:
+			row.add_child(UiTheme.button("換職業", _fs, func(): _go(func(): cards = true; ask = ""), true, 5.0))
+	elif picking and growth.job() >= 0:
+		row.add_child(UiTheme.button("返回", _fs, func(): _go(func(): cards = false; ask = "")))
+
+## 跳到各階段的按鈕
+func _jumps(row: Control, tree: SkillTree) -> void:
+	if tree.tops.size() < 2:
+		return
+	var sc := _sc
+	for s in tree.tops:
+		var b := UiTheme.button(["", "職", "一", "二", "三"][s], _fs, func(): sc.scroll_vertical = int(tree.tops[s]), true, 2.5)
+		b.add_theme_color_override("font_color", Arts.COL[s].lightened(0.2))
+		row.add_child(b)
+
+# ---------- 職業卡 ----------
+func _cards(to: Control) -> void:
+	var w := growth.main
+	var ok: bool = growth.free or growth.lv() >= Arts.GATE[1]
+	if ask.begins_with("job:"):
+		var j := int(ask.substr(4))
+		var back := growth.spent_on_job()
+		to.add_child(UiTheme.label("換成「%s」？職業頁的 %d 點會退回來，通用頁和熟練度不變。" % [Arts.job_name(w, j, maxi(Arts.GATE[1], growth.lv())), back], UiTheme.LIT))
+		var r := HBoxContainer.new()
+		to.add_child(r)
+		r.add_child(UiTheme.button("確定換", _fs, func(): _choose(j), true, 6.0))
+		r.add_child(UiTheme.button("先不要", _fs, func(): _go(func(): ask = ""), true, 6.0))
+	elif not ok:
+		to.add_child(UiTheme.label("熟練度 %d 可以選職業，現在是 %d。先看看各條路有什麼招。" % [Arts.GATE[1], growth.lv()], UiTheme.DIM))
+	else:
+		to.add_child(UiTheme.label("選一條路。之後可以換，熟練度會保留。", UiTheme.DIM))
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", _fs * 2 / 3)
+	to.add_child(row)
+	for j in Arts.W[w].jobs.size():
+		var d: Dictionary = Arts.W[w].jobs[j]
+		var on: bool = growth.job() == j
+		var p := PanelContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.SEL if on else UiTheme.PANEL, UiTheme.GOLD if on else UiTheme.FINE, maxi(1, _fs / 12), _fs * 2 / 3))
+		row.add_child(p)
+		var box := VBoxContainer.new()
+		p.add_child(box)
+		var v := UiTheme.column(box)
+		var h := HBoxContainer.new()
+		v.add_child(h)
+		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
+		h.add_child(UiTheme.head(d.names[0], _fs))
+		v.add_child(UiTheme.label("→ ".join(d.names.slice(1)).insert(0, "→ "), UiTheme.GOLD))
+		v.add_child(UiTheme.label(d.say, UiTheme.BODY))
+		var core: String = Growth.gift(w, j)
+		v.add_child(UiTheme.label("選了就送核心「%s」：%s" % [Arts.name_of(w, core), Arts.node(w, core).say], UiTheme.DIM))
+		if _needs_shield(core):
+			v.add_child(UiTheme.label("這條路副手要拿盾。" + ("" if profile.owns("shield") else "補給處有賣。"), UiTheme.RED if not profile.owns("shield") else UiTheme.DIM))
+		var r := HBoxContainer.new()
+		box.add_child(r)
+		var see := UiTheme.button("看招式", _fs, func(): _go(func(): peek = j if not on else -1; cards = false; ask = ""))
+		see.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(see)
+		var go := UiTheme.button("目前的職業" if on else "選這個", _fs, func(): _choose(j) if growth.free or growth.job() < 0 else _go(func(): ask = "job:%d" % j), ok and not on)
+		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(go)
+
+func _choose(j: int) -> void:
+	Sfx.play("level")
+	ask = ""
+	cards = false
+	peek = -1
+	growth.choose(j)
+	var core := Growth.gift(growth.main, j)
+	if _needs_shield(core) and profile.owns("shield") and home:      # 盾劍士一選就把盾拿起來
+		profile.equip_off("shield")
+		growth.set_core(core)
+	refresh()
+
+func _needs_shield(id: String) -> bool:
+	return Arts.art(growth.main, id).get("need", "") == "shield"
+
+# ---------- 說明與加點 ----------
+func _info(v: VBoxContainer, id: String) -> void:
+	var w := growth.main
+	var n := Arts.node(w, id)
+	var lv := growth.level(id) if peek < 0 else 0
+	var top := growth.top(id)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	head.add_child(UiTheme.picture(Arts.icon_of(w, id), _fs * 2.8, UiTheme.LIT if n.kind == "c" else UiTheme.INK))
+	var h := VBoxContainer.new()
+	h.add_theme_constant_override("separation", 0)
+	head.add_child(h)
+	h.add_child(UiTheme.head(n.name, _fs))
+	h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.STAGE[n.stage], Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
+	v.add_child(UiTheme.label(Arts.say_at(n, maxi(1, lv)), UiTheme.BODY))
+	match n.kind:
+		"p":
+			if lv > 0 and lv < top and not growth.free:
+				v.add_child(UiTheme.label("下一級：%s" % Arts.say_at(n, lv + 1), UiTheme.DIM))
+		"x":
+			v.add_child(UiTheme.label("直接改掉「%s」，不用另外裝。每級再讓它的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
+		_:
+			_art_info(v, id, lv)
+	if peek >= 0:
+		return
+	if growth.free:
+		_free_level(v, id, lv, top)
+	else:
+		_learn(v, id, lv, top)
+	if n.kind in ["a", "c"] and lv > 0:
+		_put(v, id, n.kind)
+
+func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
+	var a := Arts.art(growth.main, id)
+	var cost := []
+	if a.has("cd"):
+		cost.append("冷卻 %s 秒" % Arts.num(a.cd * (0.85 if lv >= 5 else 1.0)))
+	if a.get("st", 0) > 0:
+		cost.append("耐力 %d" % a.st)
+	if a.get("mp", 0) > 0:
+		cost.append("魔力 %d" % a.mp)
+	if Arts.node(growth.main, id).kind == "c":
+		cost.append("核心量表 %d%%" % (85 if lv >= 5 else 100))
+	match a.get("need", ""):
+		"shield": cost.append("副手要拿盾")
+		"arrow": cost.append("用一支箭")
+	v.add_child(UiTheme.label("　".join(cost), UiTheme.DIM))
+	v.add_child(UiTheme.label("每級傷害 +6%%。現在 %d%%。" % roundi(Arts.power(maxi(1, lv)) * 100), UiTheme.DIM))
+	v.add_child(UiTheme.label("第 5 級：%s" % ("核心量表 85% 就能放" if Arts.node(growth.main, id).kind == "c" else "冷卻縮短 15%"), UiTheme.LIT if lv >= 5 else UiTheme.DIM))
+	if a.get("t3", "") != "":
+		v.add_child(UiTheme.label("第 10 級：%s" % a.t3, UiTheme.LIT if lv >= 10 else UiTheme.DIM))
+
+func _learn(v: VBoxContainer, id: String, lv: int, top: int) -> void:
+	var why := growth.why(id)
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(UiTheme.button("學習" if lv == 0 else "加 1 點", _fs, func(): _go(func(): growth.learn(id)), why == "", 5.0))
+	if lv > 0 and lv < top - 1:
+		r.add_child(UiTheme.button("加 5 點", _fs, func(): _go(func(): growth.learn(id, 5)), why == "", 5.0))
+	if why != "":
+		r.add_child(UiTheme.label(why, UiTheme.DIM if lv >= top else UiTheme.RED))
+
+## 試玩：直接選強化到第幾級
+func _free_level(v: VBoxContainer, id: String, lv: int, top: int) -> void:
+	var r := HBoxContainer.new()
+	v.add_child(r)
+	r.add_child(UiTheme.label("等級", UiTheme.GOLD, false))
+	for k in ([1, 5, 10] if top == 10 else [0, 1, 5]):
+		var b := UiTheme.choice(str(k) if k > 0 else "沒學", _fs, lv == k, func(): _go(func(): growth.stage[id] = k; growth.touch()), 2.6)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(b)
+
+func _put(v: VBoxContainer, id: String, kind: String) -> void:
+	var no := growth.misfit(id)
+	if no != "":
+		v.add_child(UiTheme.label("現在不能帶：%s。" % no, UiTheme.RED))
+	elif kind == "c":
+		v.add_child(UiTheme.button("已經是核心技能" if growth.core() == id else "設成核心技能", _fs, func(): _go(func(): growth.set_core(id)), growth.core() != id))
+	else:
+		var r := HBoxContainer.new()
+		v.add_child(r)
+		r.add_child(UiTheme.label("放進", UiTheme.GOLD, false))
+		for i in 4:
+			var b := UiTheme.choice(str(i + 1), _fs, growth.slots()[i] == id, func(): _go(func(): growth.put(i, id)), 2.4)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r.add_child(b)
+
+## 目前帶的四招與核心，點一下跳到那一招
+func loadout(to: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", _fs / 4)
+	to.add_child(row)
+	for i in 5:
+		var id: String = growth.core() if i == 4 else growth.slots()[i]
+		var b := UiTheme.button("%s\n%s" % ["核心" if i == 4 else str(i + 1), Arts.name_of(growth.main, id) if id != "" else "空"], _fs, func(): show_node(id), id != "")
+		b.custom_minimum_size = Vector2(0, _fs * 3.2)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.0
+		b.clip_text = true
+		if i == 4:
+			b.add_theme_color_override("font_color", UiTheme.LIT)
+		row.add_child(b)
+	if not growth.free:
+		var r := HBoxContainer.new()
+		to.add_child(r)
+		if ask == "wipe":
+			r.add_child(UiTheme.label("這一頁的點數全部收回？", UiTheme.LIT, false))
+			r.add_child(UiTheme.button("收回", _fs, func(): _go(func(): growth.wipe_page(tab == "job"); ask = "")))
+			r.add_child(UiTheme.button("不要", _fs, func(): _go(func(): ask = "")))
+		else:
+			r.add_child(UiTheme.button("收回這一頁的點數", _fs, func(): _go(func(): ask = "wipe"), peek < 0, 9.0))

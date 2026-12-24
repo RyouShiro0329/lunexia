@@ -1,0 +1,368 @@
+class_name ArtEvents
+## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
+## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
+
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn"]      ## 連線時別人的這些不用播
+const RAY := 13.0                ## 指定敵人的法術能放多遠
+
+static func run(p: Hero, what: String, a) -> void:
+	if p.remote and what in SELF_ONLY:
+		return
+	var o: Dictionary = p.res(a) if a is Dictionary else {}
+	var w = p.world
+	var g := p.ground()
+	var d := p.dir
+	var f3 := Vector3(d.x, 0, d.y)
+	var col: Array = ArtFx.EL[o.get("el", "gold")]
+	match what:
+		"sfx":
+			p.snd(a[0], a[1] if a.size() > 1 else 1.0, a[2] if a.size() > 2 else 0.0)
+		"hit":
+			p.around(p.pos + d * o.get("f", 0.0), o)
+		"cuts":      # 眼前一片亂刃
+			w.fxs.cuts(g + f3 * o.get("f", 1.2), o.r, ArtFx.EL[o.get("el", "moon")][1], o.get("n", 7))
+			p.snd("cut2", 1.1)
+			p.around(p.pos + d * o.get("f", 1.2), o)
+		"burst":      # 一圈衝擊
+			var c: Vector2 = p.pos + d * o.get("f", 0.0)
+			var at := Forest.ground(c.x, c.y)
+			w.fx.shock(at, o.r, ArtFx.vec(col[0]))
+			w.fx.dust(c.x, c.y, 12, 0.8)
+			if o.has("el"):
+				w.fxs.spray(at + Vector3(0, 0.3, 0), 14, 4.0, col)
+			w.add_shake(o.get("shake", 0.6))
+			p.snd("crash", o.get("pitch", 1.0), -3.0)
+			p.around(c, o)
+		"dust":
+			w.fx.dust(p.pos.x + d.x * o.get("f", 0.0), p.pos.y + d.y * o.get("f", 0.0), o.n, 0.45)
+		"shock":
+			w.fx.shock(g + f3 * o.get("f", 0.0), o.r, ArtFx.vec(col[0]))
+		"glow":      # 身邊冒光點
+			w.fxs.spray(g + Vector3(0, o.get("y", 1.0), 0) + f3 * o.get("f", 0.0), o.get("n", 10), o.get("v", 2.0), col, 0.0)
+		"buff":
+			p.buff(o.k, o.T)
+			p.snd("eye", 1.3, -8.0)
+		"gain":      # 回復耐力、魔力
+			p.st = minf(p.profile.max_st(), p.st + o.get("st", 0.0))
+			p.mp = minf(100.0, p.mp + o.get("mp", 0.0))
+		"dash":
+			dash(p, o)
+		"leap":
+			leap(p, o)
+		"slash":
+			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
+		"gleam":
+			w.fx.gleam(p.hilt() if p.weapon_id() == "dao" else g + f3 * 0.6 + Vector3(0, 1.1, 0))
+		"mark":
+			p._mark = g
+		"trace":
+			w.fxs.trace(p._mark + Vector3(0, 0.9, 0), g + Vector3(0, 0.9, 0))
+		"line":      # 從記下的地方到現在的位置，一刀兩斷
+			var m := Vector2(p._mark.x, p._mark.z)
+			w.fxs.split(p._mark + Vector3(0, 0.9, 0), g + Vector3(0, 0.9, 0), ArtFx.EL[o.get("el", "moon")][1])
+			w.rift.flash = 0.45
+			w.fx.shock(g, 3.0, ArtFx.vec(ArtFx.EL[o.get("el", "moon")][1]))
+			for e in w.enemies:
+				if e.alive() and absf(e.y - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, m, p.pos).distance_to(e.pos) < o.w + e.radius:
+					p.hurt(e, o, (p.pos - m).normalized())
+		"shake":
+			w.add_shake(o.k)
+		"kick":      # 後座力
+			p.vel -= d * o.k
+		"smoke":
+			for i in 5:
+				var an := i * TAU / 5.0
+				w.fx.smoke(g + Vector3(0, 0.5, 0), Vector3(cos(an), 0.2, sin(an)), 7)
+			p.snd("thud", 0.7)
+		"trap":
+			w.fxs.trap(p, p.ctx, p.pos + d * o.f, d, o)
+			p.snd("thud", 1.2, -4.0)
+		"mines":
+			var c := spot(p, "foe", o.get("f", 4.0))
+			for i in o.n:
+				w.fxs.mine(p, p.ctx, c + Vector2.from_angle(i * TAU / o.n) * (o.ring if i % 2 == 0 else o.ring * 0.45), 0.5 + 0.15 * i, o)
+			p.snd("xbow_lock")
+		"fire":
+			shoot(p, o)
+		"beam":      # 一直線貫穿
+			var from := g + f3 * 0.8 + Vector3(0, 1.05, 0)
+			w.fxs.beam(from, from + f3 * o.d, o.w, ArtFx.EL[o.get("el", "gold")][0])
+			w.rift.flash = maxf(w.rift.flash, o.get("flash", 0.4))
+			w.add_shake(0.6)
+			p.since_fire = 0.0
+			p.snd("gun", 0.6, -2.0)
+			for e in w.enemies:
+				if e.alive() and absf(e.y + e.hover * 0.5 - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, p.pos, p.pos + d * o.d).distance_to(e.pos) < o.w + e.radius:
+					p.hurt(e, o, d, {}, true)
+		"wave":
+			var n: int = o.get("n", 1)
+			var up: float = clampf(p.y - Forest.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
+			for i in n:
+				w.fxs.wave(p, p.ctx, g + Vector3(0, up, 0), d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.0)), o)
+			p.snd("cut", 0.7, -4.0)
+			p.snd("swing", 0.6)
+		"gale":
+			var n: int = o.get("n", 1)
+			for i in n:
+				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.6))
+				w.fxs.gale(p, p.ctx, p.pos + dd * o.get("f", 1.5), dd, o)
+			p.snd("swing", 0.5)
+		"moon":
+			w.fxs.moonrise(p, o.T, o.get("el", "moon"))
+		"fall":      # 只落一個
+			w.fxs.fall(p, p.ctx, spot(p, o.get("at", "foe"), o.get("f", 4.0)), o)
+		"rain":
+			w.fxs.rain(p, p.ctx, spot(p, o.get("at", "foe"), o.get("f", 5.0)), o)
+		"spike":
+			w.fxs.spikes(p, p.ctx, _spikes(p, o), o)
+		"pillar":
+			w.fxs.pillars(p, p.ctx, _pillars(p, o), o)
+		"field":
+			w.fxs.field(p, p.ctx, spot(p, o.get("at", "front"), o.get("f", 0.0)), o)
+		"wall":
+			w.fxs.wall(p, p.ctx, p.pos + d * o.get("f", 1.8), d, o)
+		"orbit":
+			w.fxs.orbit(p, p.ctx, o)
+		"rend":
+			var n: int = o.get("n", 1)
+			for i in n:
+				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.4))
+				w.fxs.rend(p, p.ctx, p.pos + dd * 0.8, dd, o)
+			p.snd("crash", 0.8, -2.0)
+		"circle":
+			w.fxs.circle(p, o.r, o.get("el", "moon"), o.T, o.get("stay", false))
+		"clone":      # 殘影輪流出手，沒有別的敵人就打同一個
+			var l := near(p, o.get("r", 5.0))
+			for i in o.n if not l.is_empty() else 0:
+				w.fxs.strike(p, p.ctx, l[i % l.size()], o, 0.06 + i * o.get("gap", 0.1), "clone")
+		"detonate":      # 引爆身上有標記的敵人
+			for e in near(p, o.get("range", 9.0)):
+				if w.ails.has(e, "mark"):
+					w.ails.of[e].mark = 0.0
+					w.fxs.strike(p, p.ctx, e, o, 0.0, "burst")
+		"tag":      # 替附近的敵人刻上標記
+			for e in near(p, o.r):
+				p.hurt(e, o, d)
+				w.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, col[0])
+		"seize":
+			if not p.seize(o.r):
+				p._say("抓空了", "d")
+				p.set_state("idle")
+			else:
+				p.snd("grab", 0.8)
+		"throw":
+			toss(p, o)
+		"turn":      # 轉身往反方向摔
+			p.dir = -p.dir
+		"swap":
+			swap(p, o)
+		_:
+			push_error("沒有這種招式事件：" + what)
+
+## 半徑 r 內的敵人，近的排前面
+static func near(p: Hero, r: float) -> Array:
+	var l: Array = p.world.enemies.filter(func(e): return e.alive() and absf(e.y - p.y) < 4.0 and e.pos.distance_to(p.pos) - e.radius < r)
+	l.sort_custom(func(a, b): return a.pos.distance_to(p.pos) < b.pos.distance_to(p.pos))
+	return l
+
+## 法術落在哪裡：self 腳下、front 前方 f 公尺、foe 敵人身上（沒有敵人就是前方）
+static func spot(p: Hero, at: String, f: float) -> Vector2:
+	if at == "self":
+		return p.pos
+	if at == "foe":
+		var e = p.foe(RAY)
+		if e != null:
+			return e.pos + e.velocity() * 0.12
+	return p.pos + p.dir * f
+
+static func _spikes(p: Hero, o: Dictionary) -> Array:
+	var l: Array = []
+	var n: int = o.get("n", 6)
+	var gap: float = o.get("gap", 0.05)
+	match o.get("shape", "line"):
+		"line":
+			for i in n:
+				l.append([p.pos + p.dir * lerpf(1.3, o.d, float(i) / maxi(1, n - 1)), i * gap])
+		"fan":
+			for k in o.get("lines", 3):
+				var d := p.dir.rotated((k - (o.get("lines", 3) - 1) / 2.0) * o.get("w", 0.42))
+				for i in n:
+					l.append([p.pos + d * lerpf(1.4, o.d, float(i) / maxi(1, n - 1)), i * gap])
+		"ring":
+			for i in n:
+				l.append([p.pos + p.dir.rotated(i * TAU / n) * o.r, i * gap])
+		"foe":
+			var c := spot(p, "foe", 4.0)
+			for i in n:
+				l.append([c + (Vector2.from_angle(i * TAU / maxi(1, n - 1)) * o.get("r", 1.2) if i > 0 else Vector2.ZERO), i * gap])
+	for q in l:
+		q[1] += o.get("delay", 0.0)
+	return l
+
+static func _pillars(p: Hero, o: Dictionary) -> Array:
+	var l: Array = []
+	var n: int = o.get("n", 1)
+	var gap: float = o.get("gap", 0.12)
+	var first: float = o.get("delay", 0.0)
+	match o.get("at", "foe"):
+		"line":
+			for i in n:
+				l.append([p.pos + p.dir * (2.0 + i * o.get("step", 1.9)), first + i * gap])
+		"ring":      # 一圈，可以好幾層往外擴。c 是圓心放哪裡
+			var c := spot(p, o.get("c", "self"), o.get("f", 5.0))
+			for k in o.get("rings", 1):
+				var m: int = n + k * o.get("more", 3)
+				for i in m:
+					l.append([c + p.dir.rotated((i + 0.5 * k) * TAU / m) * (o.ring + k * o.get("step", 2.2)), first + k * gap])
+		"row":      # 橫著一排
+			for i in n:
+				l.append([p.pos + p.dir * o.f + Vector2(-p.dir.y, p.dir.x) * (i - (n - 1) / 2.0) * o.get("step", 1.3), first + absf(i - (n - 1) / 2.0) * gap])
+		"each":      # 每個敵人腳下各一根
+			for e in near(p, o.get("range", 10.0)).slice(0, n):
+				l.append([e.pos, first + l.size() * gap])
+			if l.is_empty():
+				l.append([p.pos + p.dir * 4.0, first])
+		_:
+			var c := spot(p, o.get("at", "foe"), o.get("f", 4.0))
+			for i in n:
+				l.append([c + (Vector2.from_angle(i * TAU / n) * o.get("ring", 0.0) if n > 1 else Vector2.ZERO), first + i * gap])
+	return l
+
+## 縮地類的位移：先算終點，再由 Hero._move 沿路走過去。to：stick 推桿方向、foe 敵人面前、behind 敵人背後、back 後退、side 側閃
+static func dash(p: Hero, o: Dictionary) -> void:
+	var d := p.dir
+	var to: Vector2 = p.pos + d * o.d
+	var face = null
+	var e = p.foe(o.d + 4.0, p._seen.slice(0, -1) if not p._seen.is_empty() else [])
+	match o.get("to", "front"):
+		"stick":
+			if p.input.move.length() > 0.25:
+				d = p.input.world_move().normalized()
+			to = p.pos + d * o.d
+		"back":
+			to = p.pos - d * o.d
+			face = d
+			d = -d
+		"side":
+			var s := Vector2(-d.y, d.x) * (1.0 if randf() < 0.5 else -1.0)
+			if p.input.move.length() > 0.25 and p.input.world_move().dot(s) < 0.0:
+				s = -s
+			to = p.pos + s * o.d
+			face = d
+			d = s
+		"foe":
+			if e != null and e.pos.distance_to(p.pos) > 0.05:
+				d = (e.pos - p.pos).normalized()
+				to = p.pos + d * clampf(p.pos.distance_to(e.pos) - e.radius - o.get("stop", 0.9), 0.0, o.d)
+			else:
+				to = p.pos + d * o.d * 0.6
+		"behind":
+			if e != null and e.pos.distance_to(p.pos) > 0.05:
+				d = (e.pos - p.pos).normalized()
+				to = e.pos + d.rotated(randf_range(-1.0, 1.0) * o.get("skew", 0.0)) * (e.radius + 1.1)
+				to = p.pos + (to - p.pos).limit_length(o.d + 2.0)
+				face = (e.pos - to).normalized()
+				d = (to - p.pos).normalized()
+			else:
+				to = p.pos + d * o.d * 0.6
+	p.dir = d
+	p._hitset.clear()
+	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold")}
+	if face != null:
+		p._dash.face = face
+	if o.has("cut"):
+		p._dash.cut = p.res(o.cut)
+	if o.get("bolt", false):
+		p.world.fxs.bolt(p.ground() + Vector3(0, 0.8, 0), Vector3(to.x, p.y + 0.8, to.y))
+	Sfx.play("dodge", 1.3, -4.0)
+	p.world.fx.dust(p.pos.x, p.pos.y, 5, 0.4)
+
+## 跳起來：v 起跳速度、d 水平多遠、T 幾秒內到。to：foe 敵人面前、back 後躍、front 往前、over 越過敵人
+static func leap(p: Hero, o: Dictionary) -> void:
+	p.on_ground = false
+	p.vy = o.v
+	var d := p.dir
+	var l: float = o.d
+	var how: String = o.get("to", "foe")
+	match how:
+		"back": d = -p.dir
+		"foe", "over":
+			var e = p.foe(o.d + 3.0)
+			if e != null and e.pos.distance_to(p.pos) > 0.05:
+				d = (e.pos - p.pos).normalized()
+				p.dir = d
+				l = clampf(p.pos.distance_to(e.pos) - 1.1, 0.4, o.d) if how == "foe" else p.pos.distance_to(e.pos) + e.radius + 1.4
+	p._leap_t = maxf(o.T, 2.0 * o.v / PlayerActor.GRAV)
+	p._leap = d * l / (p._leap_t if how == "back" else o.T)
+	p.body.sqv += 0.9
+	Sfx.play("jump", 1.0, -5.0)
+	p.world.fx.dust(p.pos.x, p.pos.y, 5, 0.35)
+
+## 射出去：箭、短劍、盾、石頭、法術彈。fan 散開角度、jit 隨機偏多少
+static func shoot(p: Hero, o: Dictionary) -> void:
+	var w = p.world
+	var proj: String = o.get("proj", "arrow" if p.weapon_id() == "bow" else "orb")
+	var e = p._aim_target() if p.weapon_id() == "bow" else p.foe(18.0)
+	if not p.remote:
+		if e != null and e.pos.distance_to(p.pos) > 0.05:
+			p.dir = (e.pos - p.pos).normalized()
+		elif p.weapon_id() == "bow":
+			p.dir = p._aim_dir()
+	p.since_fire = 0.0
+	var d := p.dir
+	var from := p.ground() + Vector3(d.x * 0.7, o.get("y", 1.05), d.y * 0.7)
+	var aim := from + Vector3(d.x, 0, d.y) * 20.0
+	if e != null:
+		var tt: float = p.pos.distance_to(e.pos) / o.speed
+		var ep: Vector2 = e.pos + e.velocity() * tt * 0.5
+		aim = Vector3(ep.x, e.y + e.hover + e.height * 0.6, ep.y)
+	var v: Vector3 = (aim - from).normalized() * o.speed
+	var grav := 0.0
+	if e != null:
+		var lob: Array = w.projectiles.arc(from, aim, o.speed)
+		if not lob.is_empty():
+			v = lob[0]
+			grav = lob[1]
+	var n: int = o.get("n", 1)
+	for i in n:
+		var ang: float = (i - (n - 1) / 2.0) * o.get("fan", 0.0) + randf_range(-1, 1) * o.get("jit", 0.0)
+		w.fxs.shot(p, p.ctx, proj, from, v.rotated(Vector3.UP, ang), o, grav)
+	p.snd({"arrow": "bow", "fireball": "gun"}.get(proj, "swing"), 1.0 if proj == "arrow" else 1.5, 0.0 if proj == "arrow" else -8.0)
+
+## 摔出去：手上的敵人吃傷害，落點附近的也被砸到
+static func toss(p: Hero, o: Dictionary) -> void:
+	var e = p.grip
+	if e == null:
+		return
+	if not o.get("more", false):      # more：摔完還抓著，後面再摔一次
+		p.let_go()
+		p.grip = null
+	var d := p.dir * (-1.0 if o.get("to", "front") == "back" else 1.0)
+	var c: Vector2 = e.pos + d * o.get("land", 0.0)
+	p.hurt(e, o, d)
+	if o.get("r", 0.0) > 0.0:
+		p.world.fx.shock(Forest.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
+		p.world.fx.dust(c.x, c.y, 12, 0.7)
+		p.world.add_shake(0.6)
+		p.snd("crash", 1.0, -2.0)
+		p.around(c, {"dmg": o.dmg * 0.6, "blunt": true, "heavy": true, "knock": 4.0, "stun": o.get("stun", 0.0) * 0.6, "r": o.r}, e)
+
+## 和敵人換位置。頭目搬不動，改成自己繞到牠背後
+static func swap(p: Hero, o: Dictionary) -> void:
+	var e = p.foe(o.r)
+	if e == null:
+		return
+	var a := p.pos
+	var b: Vector2 = e.pos
+	p.world.fx.after_image(p, ArtFx.EL[o.get("el", "wind")][0])
+	if e.boss or e.ghost:
+		b = e.pos + (e.pos - a).normalized() * (e.radius + 1.0)
+	else:
+		e.pos = p.world.walk(e.pos, a, e.y, e.radius)[0] if absf(e.y - p.y) < 0.6 else e.pos
+	if absf(Forest.height(b.x, b.y) - p.y) < 1.2:
+		p.pos = p.world.walk(p.pos, b, p.y, p.radius)[0]
+		p.y = Forest.height(p.pos.x, p.pos.y)
+	p.dir = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
+	p.yaw = atan2(p.dir.x, p.dir.y)
+	p.hurt(e, o, p.dir)
+	Sfx.play("dodge", 1.4, -3.0)

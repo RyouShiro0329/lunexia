@@ -1,11 +1,13 @@
 class_name PlayerActor
-## 一名玩家的角色。只讀自己的 PlayerInput 與 PlayerProfile，所以本機或連線玩家都用同一套。
+## 一名角色。只讀自己的 PlayerInput 與 PlayerProfile，所以本機、連線玩家、同伴都用同一套。
+## 真人玩家用繼承它的 Hero（多了招式、核心技能、副手與被動）；同伴與村民直接用這個。
 
-const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5}
+const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0}
 const RUN_SPEED := 4.8
 const ROLL_T := 0.55
 const MANTLE_T := 0.55
 const SHEATH_T := 0.42
+const HEAL_T := 1.6              ## 包紮要幾秒
 const CARVE_T := 1.8             ## 剝取一刀要幾秒
 const JUMP_V := 7.4
 const GRAV := 21.0
@@ -56,8 +58,6 @@ var block_t := 0.0
 var recoil := 0.0
 var draw_t := 0.0                ## 拉弓程度 0~1
 var aim_pitch := 0.0
-var reload_t := 0.0
-var loaded := {}                 ## 武器 id -> 是否已裝填
 var body_at = null               ## 正在剝取的屍體
 var charge := 0.0                ## 給介面畫蓄力圈：0~1
 var charge_stage := 0            ## 重擊蓄到第幾段
@@ -99,9 +99,10 @@ var _buf_heavy := 0.0
 var _buf_stage := 1
 var rig_flash := 0.0
 var _quaked := false
-var _wn := {}
-var _hol := {}
-var _off_hand: Node3D
+var _wn := {}                    ## 武器 -> 模型（用到才做）
+var _hol := {}                   ## 武器 -> 收納的位置
+var _left := {}                  ## 左手的武器 -> [模型, 收納的位置]
+var _fists: Array = []           ## 兩手的拳套
 var _shield: Node3D
 var _shield_back: Node3D
 var _saya: Node3D
@@ -118,8 +119,8 @@ const HOLSTER := {      # 收納位置：母節、握把位置（格）、刃尖
 	"greatsword": ["torso", [-7.0, 12.0, -5.2], [0.55, -0.83, 0.05], [0, 0.06, -1]],
 	"dagger": ["hips", [-4.8, 1.6, -4.4], [0.95, -0.25, -0.1], [0, 0, -1]],
 	"bow": ["torso", [0.6, 1.6, -5.6], [0.62, -0.78, 0], [0, 0.0, -1]],
-	"crossbow": ["torso", [1.0, 3.0, -5.6], [0.62, 0.78, 0], [0, 0, -1]],
-	"musket": ["torso", [3.4, -1.6, -5.4], [-0.52, 0.85, 0], [0, 0, -1]],
+	"spear": ["torso", [-3.0, -12.0, -5.4], [0.24, 0.97, 0.0], [0, 0, -1]],
+	"staff": ["torso", [-1.0, 2.6, -5.4], [0.30, 0.95, 0.0], [0, 0, -1]],
 }
 
 func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_who: String = "ryohaku") -> void:
@@ -138,35 +139,7 @@ func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_wh
 		body.add_strand("scB", body.torso, "torso", {"rest": Vector3(-0.05, -1, -0.45), "stiff": 4.8, "grav": 7.0, "back": -0.24, "drag": 0.89})
 		body.add_strand("skL", body.hips, "hips", {"rest": Vector3(0.10, -1, -0.14), "stiff": 9.0, "grav": 9.0, "back": -0.14, "drag": 0.84})
 		body.add_strand("skR", body.hips, "hips", {"rest": Vector3(-0.10, -1, -0.14), "stiff": 9.0, "grav": 9.0, "back": -0.14, "drag": 0.84})
-	for id in Weapons.DEFS:
-		var d: Dictionary = Weapons.DEFS[id]
-		var holder := Node3D.new()
-		var hs: Array = HOLSTER[id]
-		var hn := Node3D.new()
-		hn.position = Vector3(hs[1][0], hs[1][1], hs[1][2]) * Body.U
-		hn.quaternion = IK.aim(Vector3(hs[2][0], hs[2][1], hs[2][2]), Vector3(hs[3][0], hs[3][1], hs[3][2]))
-		(body.hips if hs[0] == "hips" else body.torso).add_child(hn)
-		_hol[id] = hn
-		hn.add_child(holder)
-		ModelLib.add_part(holder, d.model, body.mats)
-		_wn[id] = holder
-		if id == "bow":
-			for i in 2:
-				var s := Node3D.new()
-				holder.add_child(s)
-				ModelLib.add_part(s, "bowstr", body.mats, false)
-				_str.append(s)
-			_bend_string(BOW_MID)
-		if d.type == "gun":
-			loaded[id] = true
-		if id == "dao":
-			_saya = Node3D.new()
-			_saya.position = Vector3(0, 0, 5 * 0.036)
-			hn.add_child(_saya)
-			ModelLib.add_part(_saya, "h_saya", body.mats)
-	_off_hand = Node3D.new()
-	body.grip[1].add_child(_off_hand)
-	ModelLib.add_part(_off_hand, "dagger", body.mats)
+	_wnode("dao")
 	_shield = Node3D.new()
 	body.grip[1].add_child(_shield)
 	ModelLib.add_part(_shield, "shield", body.mats)
@@ -183,9 +156,67 @@ func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_wh
 	profile.changed.connect(refresh_equipment)
 	refresh_equipment()
 
+## 收納的位置。mirror 是左手那把，掛在另一邊
+func _holster(id: String, mirror: bool = false) -> Node3D:
+	var hs: Array = HOLSTER[id]
+	var x := -1.0 if mirror else 1.0
+	var hn := Node3D.new()
+	hn.position = Vector3(hs[1][0] * x, hs[1][1], hs[1][2]) * Body.U
+	hn.quaternion = IK.aim(Vector3(hs[2][0] * x, hs[2][1], hs[2][2]), Vector3(hs[3][0] * x, hs[3][1], hs[3][2]))
+	(body.hips if hs[0] == "hips" else body.torso).add_child(hn)
+	return hn
+
+## 武器的模型，第一次用到才做
+func _wnode(id: String) -> Node3D:
+	if _wn.has(id):
+		return _wn[id]
+	var holder := Node3D.new()
+	var hn := _holster(id)
+	hn.add_child(holder)
+	ModelLib.add_part(holder, Weapons.DEFS[id].model, body.mats)
+	_hol[id] = hn
+	_wn[id] = holder
+	if id == "bow":
+		for i in 2:
+			var s := Node3D.new()
+			holder.add_child(s)
+			ModelLib.add_part(s, "bowstr", body.mats, false)
+			_str.append(s)
+		_bend_string(BOW_MID)
+	elif id == "dao":
+		_saya = Node3D.new()
+		_saya.position = Vector3(0, 0, 5 * 0.036)
+		hn.add_child(_saya)
+		ModelLib.add_part(_saya, "h_saya", body.mats)
+	return holder
+
+func _lnode(id: String) -> Array:
+	if not _left.has(id):
+		var holder := Node3D.new()
+		var hn := _holster(id, true)
+		hn.add_child(holder)
+		ModelLib.add_part(holder, Weapons.DEFS[id].model, body.mats)
+		_left[id] = [holder, hn]
+	return _left[id]
+
 # ---------- 查詢 ----------
 func alive() -> bool:
 	return state != "dead"
+
+## 被動的加總。同伴沒有技能，一律是 0
+func perk(_key: String, _tag: String = "") -> float:
+	return 0.0
+
+## 藏起來了，敵人看不到
+func hidden() -> bool:
+	return false
+
+## 看破（翻滾閃過）、打倒敵人時的額外效果，Hero 用
+func dodged() -> void:
+	pass
+
+func killed(_e) -> void:
+	pass
 
 func weapon_id() -> String:
 	return profile.weapon()
@@ -193,16 +224,20 @@ func weapon_id() -> String:
 func wdef() -> Dictionary:
 	return Weapons.get_def(profile.weapon())
 
+## 左手拿的東西：shield 盾、sword 單手劍、dagger 短劍，空的是沒有
+func off_id() -> String:
+	return profile.off()
+
 func has_shield() -> bool:
-	var w := wdef()
-	return profile.shield_on and profile.count("shield") > 0 and w.type == "melee" and not w.get("two_hand", false)
+	return off_id() == "shield"
+
+## 兩手各拿一把
+func dual() -> bool:
+	return off_id() in ["sword", "dagger"]
 
 func ammo() -> int:
 	var w := wdef()
 	return profile.count(w.ammo) if w.has("ammo") else -1
-
-func is_loaded() -> bool:
-	return loaded.get(weapon_id(), false)
 
 const BOW_MID := Vector3(0, 0.216, 0)      ## 弓弦中點，弓臂末端在前後各 0.612 公尺
 
@@ -214,6 +249,8 @@ func _bend_string(nock: Vector3) -> void:
 		_str[i].transform = Transform3D(Basis(IK.aim(d, Vector3.RIGHT)) * Basis.from_scale(Vector3(1, 1, d.length())), tip)
 
 func _step_string() -> void:
+	if _str.is_empty():      # 沒帶過弓
+		return
 	var k := 0.0
 	if armed and weapon_id() == "bow":
 		k = 1.0 if state == "draw" else (2.0 + t if state == "shot" and t < 0.5 else 0.0)
@@ -247,53 +284,76 @@ func style() -> String:
 	var id := weapon_id()
 	match id:
 		"dao", "sword":
-			return "1h" if has_shield() else "2h"
+			return "2h" if off_id() == "" else "1h"
 		"greatsword":
 			return "gs"
 		"dagger":
 			return "dg"
-		"bow":
-			return "bow"
-	return "gun"
+		"spear":
+			return "sp"
+		"fist":
+			return "fs"
+		"staff":
+			return "st"
+	return "bow"
 
 func busy() -> bool:
 	return state in ["roll", "hurt", "down", "dead", "heal", "carve", "atk", "climb", "mantle"]
 
 func refresh_equipment() -> void:
-	if state in ["draw", "reload", "shot", "block", "ready"]:
+	if state in ["draw", "shot", "block", "ready"]:
 		set_state("idle")
 	_place_weapons()
 
-## 兩把隨身武器都看得到：手上那把或收在腰間、背上
+static func _move_to(n: Node3D, to: Node3D) -> void:
+	if n.get_parent() != to:
+		n.get_parent().remove_child(n)
+		to.add_child(n)
+
+## 帶在身上的武器都看得到：拿在手上，或收在腰間、背上
 func _place_weapons() -> void:
 	var act := weapon_id()
+	var off := off_id()
 	holster_side = "hip" if act == "dao" or act == "dagger" else "back"
 	for id in _wn:
 		_wn[id].visible = false
-	for i in 2:
-		var id: String = profile.slots[i]
-		var n: Node3D = _wn[id]
+	for id in _left:
+		_left[id][0].visible = false
+	for id in profile.carried():
+		if id == "fist":
+			continue
+		var n := _wnode(id)
 		n.visible = true
-		var to: Node3D = body.grip[1 if Weapons.DEFS[id].hand == "l" else 0] if id == act and armed else _hol[id]
-		if n.get_parent() != to:
-			n.get_parent().remove_child(n)
-			to.add_child(n)
-	_saya.visible = "dao" in profile.slots
-	var sh := has_shield()
-	_shield.visible = sh and armed
-	_shield_back.visible = sh and not armed
-	_off_hand.visible = armed and act == "dagger" and not sh
+		n.transform = Transform3D.IDENTITY
+		_move_to(n, body.grip[1 if Weapons.DEFS[id].hand == "l" else 0] if id == act and armed else _hol[id])
+	if off in ["sword", "dagger"] and (armed or profile.carried().size() == 1):      # 同伴的第二把短劍收起來就不畫了
+		var l := _lnode(off)
+		l[0].visible = true
+		_move_to(l[0], body.grip[1] if armed else l[1])
+	if act == "fist" and _fists.is_empty():
+		for i in 2:
+			var n := Node3D.new()
+			body.hand[i].add_child(n)
+			ModelLib.add_part(n, "fist", body.mats)
+			_fists.append(n)
+	for n in _fists:
+		n.visible = act == "fist"
+	_saya.visible = "dao" in profile.carried()
+	_shield.visible = off == "shield" and armed
+	_shield_back.visible = off == "shield" and not armed
 	_arrow.visible = false
 
 ## 村民用：什麼都不帶
 func hide_weapons() -> void:
-	for n in _wn.values() + [_saya, _shield, _shield_back, _off_hand, _arrow]:
+	for n in _wn.values() + [_saya, _shield, _shield_back, _arrow]:
 		n.visible = false
+	for l in _left.values():
+		l[0].visible = false
 
 func arm(on: bool, instant: bool = false) -> void:
 	if armed == on:
 		return
-	if instant:
+	if instant or weapon_id() == "fist":      # 拳套一直戴著，不用拔
 		armed = on
 		sheath_t = 0.0
 		_place_weapons()
@@ -302,28 +362,21 @@ func arm(on: bool, instant: bool = false) -> void:
 		_toggle = false
 		Sfx.play("draw" if on else "sheath", 1.0, -6.0)
 
+## 核心技能的集氣：靠命中、格擋、看破、討伐累積
 func gain_ult(v: float) -> void:
-	if who == "ryohaku" and not bot:
+	if not bot:
 		var full := ult >= 100.0
 		ult = minf(100.0, ult + v)
 		if ult >= 100.0 and not full:
-			_say("劍勢已滿", "y")
+			_say("核心技能可以用了", "y")
 			Sfx.play("iai_ready", 1.0, -4.0)
 
+## 按下核心鍵。Hero 才有核心技能
+func use_core() -> void:
+	pass
+
 # ---------- 次元斬 ----------
-func _try_iai() -> void:
-	if who != "ryohaku":
-		return
-	if ult < 100.0:
-		_say("劍勢不足", "d")
-		return
-	if weapon_id() != "dao":      # 居合要用打刀，帶在身上就自動換手
-		var i: int = profile.slots.find("dao")
-		if i < 0:
-			_say("要帶著打刀", "d")
-			return
-		profile.active = i
-		profile.changed.emit()
+func begin_iai() -> void:
 	input.attack = false
 	_buf_light = 0.0
 	_buf_heavy = 0.0
@@ -359,7 +412,7 @@ func _step_iai() -> void:
 			elif not input.ult and t >= IAI_MIN:
 				iai_p = 1
 				t = 0.0
-				ult = 0.0
+				ult = maxf(0.0, ult - core_cost())
 				iai_d = 0.0
 				world.rift.slash(self, iai_range())
 				world.add_shake(0.5)
@@ -395,6 +448,13 @@ func _step_iai() -> void:
 				set_state("idle")
 	_wn["dao"].position = Vector3(0, 0, -iai_d if not armed else 0.0)
 
+func core_cost() -> float:
+	return 100.0
+
+## 次元斬的傷害倍率
+func iai_mul() -> float:
+	return profile.melee_mul()
+
 ## 刀柄在世界中的位置
 func hilt() -> Vector3:
 	return _hol["dao"].global_position
@@ -409,7 +469,7 @@ func _iai_hit() -> void:
 	Sfx.play("iai_break")
 	Sfx.duck(1.0)
 	var r := iai_range()
-	var info := {"dmg": lerpf(95.0, 180.0, iai_c) * profile.melee_mul(), "dir": dir, "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
+	var info := {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": dir, "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
 	if world.net == null:
 		world.combo.release(self, r, info)      # 連打 12 下
 	else:      # 連線時傷害一次送出
@@ -439,11 +499,8 @@ func set_state(s: String) -> void:
 		if iai_p < 2:
 			Sfx.duck(1.0)
 			Sfx.stop("iai_charge", 0.12)
-	if not bot and not remote:      # 放箭、翻滾或被打斷時，拉弓與上弦的聲音跟著停
-		if state == "draw" and s != "draw":
-			Sfx.stop("bow_draw", 0.03)
-		elif state == "reload" and s != "reload":
-			Sfx.stop("xbow_load", 0.05)
+	if not bot and not remote and state == "draw" and s != "draw":      # 放箭、翻滾或被打斷時，拉弓的聲音跟著停
+		Sfx.stop("bow_draw", 0.03)
 	state = s
 	t = 0.0
 	_hitset.clear()
@@ -460,8 +517,6 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	eye_lock = 0.0
 	aid = 0.0
 	combo_i = 0
-	for k in loaded:
-		loaded[k] = true
 	warp()
 
 ## 瞬間移動後重設所有連續狀態
@@ -535,7 +590,7 @@ func step(dt: float) -> void:
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
 	if st_t <= 0.0 and st < profile.max_st() and alive():
-		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * (0.75 if heavy() else 1.0) * dt)
+		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0) * dt)
 	combo_t -= dt
 	if combo_t <= 0.0:
 		combo_i = 0
@@ -547,9 +602,9 @@ func step(dt: float) -> void:
 	_ult_prev = input.ult
 	if not input.ult:      # 還按著就一直算數：受擊或收招時按下去，恢復後馬上出招
 		_ult_buf = maxf(0.0, _ult_buf - dt)
-	if _ult_buf > 0.0 and state in ["idle", "run", "block", "ready", "reload", "draw"] and on_ground and not bot:
+	if _ult_buf > 0.0 and state in ["idle", "run", "block", "ready", "draw"] and on_ground and not bot:
 		_ult_buf = 0.0
-		_try_iai()
+		use_core()
 	match state:
 		"iai":
 			_step_iai()
@@ -557,11 +612,11 @@ func step(dt: float) -> void:
 			if m > 0.15:
 				dir = mvn
 				move_dir = dir
-				sp = RUN_SPEED * m
+				sp = run_speed() * m
 				state = "run"
 			else:
 				state = "idle"
-			if input.swap > 0.0:
+			if input.swap > 0.0:      # 只有同伴會用到；玩家的這顆鍵是副手，由 Hero 處理
 				input.swap = 0.0
 				profile.active = 1 - profile.active
 				profile.changed.emit()
@@ -604,13 +659,6 @@ func step(dt: float) -> void:
 						set_state("draw")
 						draw_t = 0.0
 						_bow_sound("bow_draw")
-			elif pressed:
-				if is_loaded():
-					_fire(w, 1.0)
-				elif ammo() > 0:
-					_reload()
-				else:
-					_say("沒有彈藥", "d")
 		"atk":
 			fast_turn = true
 			var a := atk
@@ -686,8 +734,7 @@ func step(dt: float) -> void:
 			elif not input.block or st <= 0.0 or not melee:
 				set_state("idle")
 		"draw":
-			var rate := 1.25 if profile.has_skill("hunter") else 1.0
-			draw_t = minf(1.0, draw_t + dt * rate / w.draw)
+			draw_t = minf(1.0, draw_t + dt * draw_rate() / w.draw)
 			charge = draw_t
 			dir = _aim_dir()
 			fast_turn = true
@@ -701,27 +748,9 @@ func step(dt: float) -> void:
 					_fire(w, draw_t)
 				else:
 					set_state("idle")
-		"reload":
-			var rate := 1.25 if profile.has_skill("hunter") else 1.0
-			reload_t += dt * rate
-			charge = clampf(reload_t / w.reload, 0.0, 1.0)
-			if m > 0.15:
-				dir = mvn
-				move_dir = dir
-				sp = 2.2 * m
-			if input.roll > 0.0 and st > 0.0:
-				_roll(mvn)
-			elif input.swap > 0.0:
-				set_state("idle")
-			elif reload_t >= w.reload:
-				loaded[weapon_id()] = true
-				set_state("idle")
-				Sfx.play("reload" if w.proj == "bullet" else "xbow_lock")      # 槍機聲只給步槍
 		"shot":
-			if t > 0.4:
+			if t > 0.4 / draw_rate():
 				set_state("idle")
-				if w.type == "gun" and not is_loaded() and ammo() > 0:
-					_reload()
 		"roll":
 			sp = 8.6 * (1.0 - smoothstep(0.3, ROLL_T, t))
 			fast_turn = true
@@ -731,7 +760,7 @@ func step(dt: float) -> void:
 			if m > 0.15:
 				dir = mvn
 				move_dir = dir
-				sp = RUN_SPEED * m
+				sp = run_speed() * m
 			if melee and (_buf_light > 0.0 or _buf_heavy > 0.0) and y - Forest.height(pos.x, pos.y) > 0.5 and st > 0.0:
 				arm(true, true)
 				_melee(Weapons.PLUNGE)
@@ -756,10 +785,9 @@ func step(dt: float) -> void:
 			if t > 1.05:
 				set_state("idle")
 		"heal":
-			var need := 1.6 * (0.65 if profile.has_skill("medic") else 1.0)
-			charge = clampf(t / need, 0.0, 1.0)
-			if t > need:
-				var amount := 45.0 + (15.0 if profile.has_skill("medic") else 0.0) + (10.0 if profile.count("salve") > 0 else 0.0)
+			charge = clampf(t / HEAL_T, 0.0, 1.0)
+			if t > HEAL_T:
+				var amount := 45.0 + (10.0 if profile.count("salve") > 0 else 0.0)
 				profile.add("bandage", -1)
 				hp = minf(profile.max_hp(), hp + amount)
 				Sfx.play("heal")
@@ -946,7 +974,7 @@ func _step_arm(dt: float) -> void:
 	var need: bool = look_at != Vector3.ZERO
 	if state == "iai":
 		return
-	if state in ["atk", "ready", "block", "draw", "shot", "reload"]:
+	if state in ["atk", "ready", "block", "draw", "shot"]:
 		_peace = 0.0
 		if not armed:
 			arm(true, true)
@@ -1050,16 +1078,25 @@ func _step_climb(dt: float) -> void:
 # ---------- 動作 ----------
 func _light(w: Dictionary) -> Dictionary:
 	var list: Array = w.light
-	var n := list.size() + (1 if profile.has_skill("combo") else 0)
-	var i := combo_i % n
+	var i := combo_i % combo_len(w)
 	if i < list.size():
 		return list[i]
 	var a: Dictionary = list[0].duplicate()
-	a.dmg = a.dmg * 1.3
+	a.dmg = a.dmg * (1.0 + perk("combo") / 100.0)
 	return a
 
+## 輕擊連段有幾下
+func combo_len(w: Dictionary) -> int:
+	return w.light.size() + (1 if perk("combo") > 0.0 else 0)
+
+func draw_rate() -> float:
+	return 1.0 + perk("draw") / 100.0
+
+func run_speed() -> float:
+	return RUN_SPEED * (1.0 + perk("run") / 100.0)
+
 func _roll(mvn: Vector2) -> void:
-	st = maxf(0.0, st - 22.0 * (0.7 if profile.has_skill("light_foot") else 1.0) * (1.5 if heavy() else 1.0))
+	st = maxf(0.0, st - 22.0 * (1.0 - perk("roll") / 100.0) * (1.5 if heavy() else 1.0))
 	st_t = 0.75
 	if mvn != Vector2.ZERO:
 		dir = mvn
@@ -1073,7 +1110,7 @@ func _roll(mvn: Vector2) -> void:
 func _melee(a: Dictionary, charged: bool = false) -> void:
 	if st <= 0.0:
 		return
-	st = maxf(0.0, st - a.st)
+	st = maxf(0.0, st - a.st * (1.0 - perk("st") / 100.0))
 	st_t = 0.75
 	atk = a
 	combo_n += 1
@@ -1132,24 +1169,18 @@ func _aim_dir() -> Vector2:
 		return (e.pos - pos).normalized()
 	return Vector2(sin(input.cam_yaw), cos(input.cam_yaw))
 
-func _reload() -> void:
-	set_state("reload")
-	reload_t = 0.0
-	if wdef().proj == "bolt":
-		_bow_sound("xbow_load")      # 上弦全程有聲音，扣住弦那一下（xbow_lock）在裝好時播
-
-## 拉弓與上弦的聲音，長度跟著動作的快慢走。只給玩家自己，同伴的不出聲
+## 拉弓的聲音，長度跟著動作的快慢走。只給玩家自己，同伴的不出聲
 func _bow_sound(n: String) -> void:
 	if not bot:
-		Sfx.play(n, 1.25 if profile.has_skill("hunter") else 1.0)
+		Sfx.play(n, draw_rate())
 
 func _fire(w: Dictionary, power: float) -> void:
 	profile.add(w.ammo, -1)
 	st = maxf(0.0, st - w.st)
 	st_t = 0.6
 	dir = _aim_dir()
-	var speed: float = lerpf(w.speed[0], w.speed[1], power) if w.type == "bow" else w.speed
-	var dmg: float = (lerpf(w.dmg[0], w.dmg[1], power) if w.type == "bow" else w.dmg) * profile.ranged_mul()
+	var speed: float = lerpf(w.speed[0], w.speed[1], power)
+	var dmg: float = lerpf(w.dmg[0], w.dmg[1], power) * profile.ranged_mul()
 	var from := ground() + Vector3(dir.x * 0.7, 1.05, dir.y * 0.7)
 	var aim := from + Vector3(dir.x, 0, dir.y) * 20.0
 	var e = _aim_target()
@@ -1158,28 +1189,22 @@ func _fire(w: Dictionary, power: float) -> void:
 		var ep: Vector2 = e.pos + e.velocity() * tt * 0.5
 		aim = Vector3(ep.x, e.y + e.hover + e.height * 0.6 + 0.5 * w.get("gravity", 0.0) * tt * tt, ep.y)
 	var lob: Array = []
-	if e != null and w.proj != "bullet":
+	if e != null:
 		lob = world.projectiles.arc(from, Vector3(aim.x, e.y + e.hover + e.height * 0.6, aim.z), speed)
 	if lob.is_empty():
-		world.projectiles.fire(self, w, from, (aim - from).normalized() * speed, dmg)
+		_loose(w, from, (aim - from).normalized() * speed, dmg, w.gravity, power)
 	else:
-		world.projectiles.fire(self, w, from, lob[0], dmg, lob[1])
-	if w.type == "gun":
-		loaded[weapon_id()] = false
-	if w.get("smoke", false):
-		world.fx.smoke(from, Vector3(dir.x, 0.1, dir.y), 14)
-		world.fx.sparks(from, 6)
-		world.add_shake(0.3)
-		for en in world.enemies:
-			if en.alive() and en.pos.distance_to(pos) < w.get("scare", 0.0) and en.state != "charge":
-				en.stagger()
-	var snd: String = "gun" if w.proj == "bullet" else ("xbow" if w.proj == "bolt" else "bow")
+		_loose(w, from, lob[0], dmg, lob[1], power)
 	if bot:      # 同伴放箭依距離變小聲
-		Sfx.at(snd, ground(), 1.0, -4.0)
+		Sfx.at("bow", ground(), 1.0, -4.0)
 	else:
-		Sfx.play(snd)
-	vel -= dir * (3.0 if w.proj == "bullet" else 0.5)
+		Sfx.play("bow")
+	vel -= dir * 0.5
 	set_state("shot")
+
+## 箭離弦。Hero 改成走 ArtFx，被動才會生效
+func _loose(w: Dictionary, from: Vector3, v: Vector3, dmg: float, grav: float, _power: float) -> void:
+	world.projectiles.fire(self, w, from, v, dmg, grav)
 
 # ---------- 受擊 ----------
 ## info：dmg、dir（攻擊行進方向）、down 是否擊倒、src 攻擊者、kind。回傳 miss / hit / block / parry
@@ -1194,7 +1219,7 @@ func take_hit(info: Dictionary) -> String:
 	var w := wdef()
 	if state == "block" and facing().dot((src.pos - pos).normalized()) > 0.2:
 		var shield := has_shield()
-		var window: float = w.parry + (0.08 if profile.has_skill("parry") else 0.0)
+		var window: float = w.parry + perk("parry") / 1000.0 + (0.05 if off_id() == "dagger" and weapon_id() != "dagger" else 0.0)
 		if block_t <= window:
 			world.hitstop(0.12)
 			world.add_shake(0.25)
@@ -1212,10 +1237,11 @@ func take_hit(info: Dictionary) -> String:
 			elif w.riposte > 0.0:
 				var r: Dictionary = Weapons.RIPOSTE.duplicate()
 				r.dmg = w.light[0].dmg * w.riposte
+				r.anim = w.get("rip", r.anim)
 				_auto(r, src)
 			world.player_event.emit(self, "parry")
 			return "parry"
-		var k: float = (Weapons.SHIELD.block if shield else w.block) * (0.7 if profile.has_skill("guard") else 1.0)
+		var k: float = (Weapons.SHIELD.block if shield else w.block) * (1.0 - perk("guard") / 100.0)
 		var red: float = (0.8 if down else 1.0) if shield else (0.4 if down else 0.75)
 		st -= info.dmg * k
 		st_t = 0.9
@@ -1269,5 +1295,5 @@ func _step_trail(dt: float) -> void:
 		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
 		var l: float = BLADE_LEN[id]
 		var big := 1.22 if atk.get("heavy", false) else 1.08
-		trail.add(x * Vector3(0, 0, l * 0.30), x * Vector3(0, 0, l * big))
+		trail.add(x * Vector3(0, 0, l * (0.68 if id == "spear" else 0.30)), x * Vector3(0, 0, l * big))
 	trail.step(dt)

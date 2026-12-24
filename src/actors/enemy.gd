@@ -108,7 +108,7 @@ func step(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 5.0)
 	var old := pos
 	if state != "dead" and not ghost:
-		if target == null or not target.alive() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
+		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
 		think(dt)
 	elif ghost and alive():
@@ -226,23 +226,27 @@ func take_hit(info: Dictionary) -> void:
 		i.dmg = dmg
 		world.net_hit(self, i)
 		impact(info)
+		if info.has("ail"):
+			world.ails.afflict(self, info.ail, info.dir, info.get("src"))
 		return
 	apply_hit(dmg, info)
 
 ## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
 func measure(info: Dictionary) -> Array:
 	var d: Vector2 = info.dir
-	var src = info.get("src")
 	var w := weak(info, -d.dot(facing()))
 	var mul: float = w[0]
 	var txt: String = w[1]
 	var col: String = w[2]
+	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
+		mul = maxf(mul, 1.0) * 1.25
 	if stun_state() or state == "skid" or state == "flinch":
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"
-		if src != null and src.profile.has_skill("execute"):
-			mul += 0.5
+	if info.get("crit", false):
+		txt = "會心"
+		col = "y"
 	if info.get("counter", false):
 		txt = "反擊"
 		col = "y"
@@ -278,6 +282,20 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
 	else:
 		on_hurt(heavy, info)
+	if alive() and info.has("ail"):
+		world.ails.afflict(self, info.ail, info.dir, by)
+
+## 燃燒、流血慢慢扣血：不會打斷動作
+func drain(dmg: int, by, col: String) -> void:
+	if not alive():
+		return
+	world.say(at() + Vector3(randf_range(-0.3, 0.3), height + 0.1, 0), str(dmg), col)
+	hp -= dmg
+	flash = maxf(flash, 0.35)
+	if hp <= 0.0:
+		hp = 0.0
+		die({"dir": Vector2.ZERO, "src": by})
+		world.on_enemy_killed(self, by)
 
 ## 其他玩家格擋的結果
 func react(what: String) -> void:
@@ -308,12 +326,17 @@ func on_ghost_state() -> void:
 func impact(info: Dictionary) -> void:
 	var d: Vector2 = info.dir
 	var heavy: bool = info.get("heavy", false)
+	if info.get("soft", false):      # 連續的小傷害（旋風、火牆）：不頓格也不搖畫面
+		flash = maxf(flash, 0.6)
+		world.fx.sparks(at() + Vector3(0, height * 0.6, 0), 2)
+		push += d * 0.6 * (0.25 if boss else 1.0)
+		return
 	flash = 1.0
 	world.hitstop(0.12 if heavy else 0.06)
 	world.add_shake(0.35 if heavy else 0.16)
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
-	var shaft: bool = info.get("proj", "") in ["arrow", "bolt"]      # 箭與弩箭是釘進去的悶響，不是刀聲
+	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
 	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
 	world.fx.impact(c, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false))

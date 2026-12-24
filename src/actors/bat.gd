@@ -215,7 +215,7 @@ func impact(info: Dictionary) -> void:
 	flash = 1.0
 	world.hitstop(0.05)
 	world.add_shake(0.12)
-	var shaft: bool = info.get("proj", "") in ["arrow", "bolt"]
+	var shaft: bool = info.get("proj", "") == "arrow"
 	Sfx.at("arrow_hit" if shaft else "cut", at(), 1.2, 6.0 if shaft else 0.0)
 	world.fx.impact(at(), false, not info.get("ranged", false), info.get("rift", false))
 	world.fx.blood(at(), 5, d)

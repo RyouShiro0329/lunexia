@@ -1,0 +1,1146 @@
+class_name ArtFx
+extends Node3D
+## 招式放出來的東西：劍氣、旋風、飛行物、落下物、地刺、火柱、地面區域、土牆、環繞的刃、裂地、殘影、陷阱、法陣、月亮、暗幕。
+## 平面的光全部畫在同一個 GlowMesh；岩石用幾個共用的模型輪流擺。
+## 每樣東西都記著 by（誰放的）與 c（出招那一刻的倍率，見 Hero.context），之後打到人用 by.hurt() 結算。
+
+const EL := {      # 屬性 -> [邊, 芯]
+	"moon": [Color(0.50, 0.68, 1.0), Color(0.90, 0.95, 1.0)],
+	"wind": [Color(0.40, 0.90, 0.66), Color(0.90, 1.0, 0.94)],
+	"fire": [Color(1.0, 0.40, 0.12), Color(1.0, 0.90, 0.55)],
+	"water": [Color(0.20, 0.56, 0.95), Color(0.80, 0.95, 1.0)],
+	"earth": [Color(0.70, 0.50, 0.28), Color(0.98, 0.88, 0.66)],
+	"dark": [Color(0.44, 0.25, 0.64), Color(0.82, 0.68, 0.96)],
+	"gold": [Color(1.0, 0.70, 0.28), Color(1.0, 0.97, 0.80)],
+	"ice": [Color(0.50, 0.82, 1.0), Color(0.94, 1.0, 1.0)],
+	"red": [Color(0.86, 0.16, 0.12), Color(1.0, 0.98, 0.93)],
+	"steel": [Color(0.60, 0.65, 0.72), Color(1.0, 1.0, 1.0)],
+	"bolt": [Color(0.55, 0.78, 1.0), Color(0.96, 1.0, 1.0)],
+}
+const ROCKS := 14                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
+const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark"]
+
+var world
+var gm := GlowMesh.new()
+var gloom := 0.0
+var _dark := MeshInstance3D.new()
+var _dark_m := ShaderMaterial.new()
+var _l := {}                     ## 種類 -> 正在飛的東西
+var _moon := {}
+var _rocks: Array = []           ## 岩石模型池：{n 節點, kind, mats, t}
+
+func _init(w) -> void:
+	world = w
+	add_child(gm)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	_dark.mesh = q
+	_dark_m.shader = preload("res://shaders/gloom.gdshader")
+	_dark_m.render_priority = -100
+	_dark.material_override = _dark_m
+	_dark.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dark.visible = false
+	add_child(_dark)
+	for k in KINDS:
+		_l[k] = []
+
+func clear() -> void:
+	for o in _l.shot:
+		if o.node != null:
+			o.node.queue_free()
+	for k in KINDS:
+		_l[k].clear()
+	for r in _rocks:
+		r.n.visible = false
+		r.t = -1.0
+	_moon = {}
+	gloom = 0.0
+	_dark.visible = false
+
+static func el(h: Dictionary, def: String = "moon") -> Array:
+	return EL[h.get("el", def)]
+
+static func vec(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b).lerp(Vector3.ONE, 0.35)
+
+func _add(k: String, o: Dictionary) -> Dictionary:
+	o.t = o.get("t", 0.0)
+	_l[k].append(o)
+	return o
+
+## 以 p 為中心、貼著地面的一圈點
+func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	for i in n:
+		var a := i * TAU / n
+		l.append(Forest.ground(p.x + cos(a) * r, p.y + sin(a) * r) + Vector3(0, 0.07, 0))
+	return l
+
+# ---------- 放出來 ----------
+func wave(by, c: Dictionary, p: Vector3, d: Vector2, h: Dictionary) -> void:
+	_add("wave", {"by": by, "c": c, "p": p + Vector3(d.x, 0, d.y) * 0.9, "d": d, "h": h, "hit": [], "turned": false, "drop": 0.0})
+
+func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
+	_add("gale", {"by": by, "c": c, "p": p, "d": d, "h": h, "tick": 0.0})
+
+func trap(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
+	_add("trap", {"by": by, "c": c, "p": p, "d": d, "h": h})
+	if _l.trap.size() > 4:
+		_l.trap.pop_front()
+
+func mine(by, c: Dictionary, p: Vector2, fuse: float, h: Dictionary) -> void:
+	_add("mine", {"by": by, "c": c, "p": p, "fuse": fuse, "h": h})
+
+func moonrise(by, secs: float, col: String = "moon") -> void:
+	_moon = {"by": by, "t": 0.0, "T": secs, "yaw": by.input.cam_yaw, "col": EL[col]}
+
+## 從天上陸續落下 n 個東西。at 決定落在哪裡：foe 敵人身上、front 前方、self 自己四周
+func rain(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
+	_add("rain", {"by": by, "c": c, "p": p, "h": h, "left": h.get("n", 8), "all": h.get("n", 8), "next": 0.0})
+
+func fall(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
+	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": randf() * TAU, "done": false, "g": Forest.ground(p.x, p.y), "rock": null})
+
+func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
+	var n = null
+	if proj in ["arrow", "dagger", "shield", "rock"]:
+		n = Node3D.new()
+		ModelLib.add_part(n, proj, ModelLib.make_mats())
+		add_child(n)
+	_add("shot", {"by": by, "c": c, "node": n, "proj": proj, "p": from, "v": v, "h": h, "g": grav, "stuck": 0.0, "hit": [], "left": int(h.get("pierce", 0)), "hop": int(h.get("bounce", 0)), "tail": [from], "back": false})
+
+## 地刺：l 是 [位置, 等幾秒] 的清單
+func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
+	for q in l:
+		_add("spike", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "a": randf() * TAU, "g": Forest.ground(q[0].x, q[0].y), "done": false, "rock": null, "s": h.get("size", 1.0) * randf_range(0.85, 1.15)})
+
+func pillars(by, c: Dictionary, l: Array, h: Dictionary) -> void:
+	for q in l:
+		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false})
+
+func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
+	var s: Array = []
+	for i in int(6 + h.r * 4.0):
+		var q: Vector2 = p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r * 0.92
+		s.append([Forest.ground(q.x, q.y), randf()])
+	_add("field", {"by": by, "c": c, "p": p, "h": h, "g": Forest.ground(p.x, p.y), "pts": _pts(p, h.r), "seed": s, "tick": 0.0})
+
+func wall(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
+	_add("wall", {"by": by, "c": c, "p": p, "d": d, "h": h, "rocks": [], "hit": []})
+	if _l.wall.size() > 2:
+		_l.wall.pop_front()
+
+func orbit(by, c: Dictionary, h: Dictionary) -> void:
+	_l.orbit = _l.orbit.filter(func(o): return o.by != by or o.c.id != c.id)
+	_add("orbit", {"by": by, "c": c, "h": h, "tick": 0.0})
+
+func rend(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
+	var l: Array = []
+	var n := int(h.d / 0.7) + 1
+	for i in n:
+		var q := p + d * i * 0.7 + Vector2(-d.y, d.x) * (randf_range(-0.22, 0.22) if i > 0 else 0.0)
+		l.append(Forest.ground(q.x, q.y) + Vector3(0, 0.08, 0))
+	_add("rend", {"by": by, "c": c, "p": p, "d": d, "h": h, "pts": l, "hit": [], "at": 0.0})
+
+## 過一會兒才打到的一刀（殘影、影子、咒印）
+func strike(by, c: Dictionary, e, h: Dictionary, delay: float, how: String = "") -> void:
+	_add("strike", {"by": by, "c": c, "e": e, "h": h, "t": -delay, "how": how})
+
+## 腳下的法陣，跟著人走
+func circle(by, r: float, col: String, secs: float, stay: bool = false) -> void:
+	_add("ring", {"by": by, "r": r, "col": EL[col], "T": secs, "stay": stay, "id": by.art, "p": by.pos})
+
+func _mark(o: Dictionary) -> void:
+	_l.mark.append(o)
+
+func slash(p: Vector3, d: Vector2, r: float, tilt: float, col: Color) -> void:
+	_mark({"k": "slash", "t": 0.0, "T": 0.2, "p": p, "d": d, "r": r, "tilt": tilt, "col": col})
+
+func trace(a: Vector3, b: Vector3) -> void:
+	_mark({"k": "line", "t": 0.0, "T": 1.1, "a": a, "b": b, "w": 0.035, "col": EL.moon[1]})
+
+func split(a: Vector3, b: Vector3, col: Color = EL.moon[1]) -> void:
+	_mark({"k": "line", "t": 0.0, "T": 0.4, "a": a, "b": b, "w": 0.34, "col": col})
+	for i in 9:
+		var c := a.lerp(b, (i + randf()) / 9.0) + Vector3(randf_range(-0.8, 0.8), randf_range(-0.4, 1.2), randf_range(-0.8, 0.8))
+		var s := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)).normalized() * randf_range(1.0, 2.2)
+		_mark({"k": "line", "t": -randf() * 0.1, "T": 0.3, "a": c - s, "b": c + s, "w": 0.09, "col": col})
+
+func beam(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	_mark({"k": "line", "t": 0.0, "T": 0.6, "a": a, "b": b, "w": 0.22 + 0.22 * w, "col": col})
+	for i in 24:
+		world.fx.add(a.lerp(b, randf()), Vector3(randf_range(-1, 1), randf_range(0, 2), randf_range(-1, 1)), randf_range(0.04, 0.10), randf_range(0.3, 0.8), col.lightened(randf() * 0.5), 0.0, 1.0)
+
+func bolt(a: Vector3, b: Vector3, col: Color = EL.bolt[0]) -> void:
+	var l: Array = [a]
+	for i in range(1, 6):
+		l.append(a.lerp(b, i / 6.0) + Vector3(randf_range(-0.35, 0.35), randf_range(-0.3, 0.4), randf_range(-0.35, 0.35)))
+	l.append(b)
+	for i in l.size() - 1:
+		_mark({"k": "line", "t": 0.0, "T": 0.22, "a": l[i], "b": l[i + 1], "w": 0.07, "col": col})
+
+func cuts(c: Vector3, r: float, col: Color = EL.moon[1], n: int = 7) -> void:
+	for i in n:
+		var p := c + Vector3(randf_range(-0.5, 0.5) * r, randf_range(0.4, 1.5), randf_range(-0.5, 0.5) * r)
+		var s := Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)).normalized() * randf_range(0.8, 1.7)
+		_mark({"k": "line", "t": -0.012 * i, "T": 0.22, "a": p - s, "b": p + s, "w": 0.08, "col": col})
+
+func glint(p: Vector3, r: float, col: Color = EL.moon[0]) -> void:
+	var s := Vector3(randf_range(-1, 1), randf_range(-0.7, 0.7), randf_range(-1, 1)).normalized() * r
+	_mark({"k": "line", "t": 0.0, "T": 0.18, "a": p - s, "b": p + s, "w": 0.06, "col": col})
+
+func spray(c: Vector3, n: int, v: float, col: Array, grav: float = -6.0) -> void:
+	for i in n:
+		var a := randf() * TAU
+		world.fx.add(c, Vector3(cos(a) * randf_range(0.2, 1.0) * v, randf_range(0.2, 1.0) * v, sin(a) * randf_range(0.2, 1.0) * v), randf_range(0.07, 0.20), randf_range(0.25, 0.6), col[0].lerp(col[1], randf()), grav, 1.5)
+
+func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
+	var col := el(h, "gold")
+	world.fx.shock(p, h.r, vec(col[0]))
+	if h.get("el", "") in ["fire", "gold"]:
+		world.fx.smoke(p, Vector3.UP, 6)
+	spray(p + Vector3(0, 0.3, 0), 18, 4.0, col)
+	world.add_shake(0.25 + 0.12 * h.r)
+	Sfx.at("crash" if h.get("el", "") in ["earth", "water", "wind"] else "gun", p, 0.7, -3.0)
+	for e in world.enemies:
+		if e.alive() and e.pos.distance_to(Vector2(p.x, p.z)) < h.r + e.radius and absf(e.y - p.y) < 3.0:
+			by.hurt(e, h, (e.pos - Vector2(p.x, p.z)).normalized(), c, true)
+
+# ---------- 岩石模型 ----------
+func _rock(kind: String, tint: Vector3 = Vector3.ONE) -> Dictionary:
+	var best = null
+	for r in _rocks:
+		if r.kind == kind and r.t < 0.0:
+			best = r
+	if best == null and _rocks.size() >= ROCKS:
+		for r in _rocks:
+			if r.kind == kind and (best == null or r.t > best.t):
+				best = r
+	if best == null:
+		var n := Node3D.new()
+		var mats := ModelLib.make_mats()
+		ModelLib.add_part(n, kind, mats)
+		add_child(n)
+		best = {"n": n, "kind": kind, "mats": mats}
+		_rocks.append(best)
+	best.t = 0.0
+	best.n.visible = true
+	best.mats[0].set_shader_parameter("tint", tint)
+	return best
+
+func _free_rock(r) -> void:
+	if r != null:
+		r.t = -1.0
+		r.n.visible = false
+
+# ---------- 每格 ----------
+func step(dt: float) -> void:
+	gm.cam = world.fx.cam_basis
+	gm.begin()
+	for k in KINDS:
+		for o in _l[k]:
+			o.t += dt
+	for r in _rocks:
+		if r.t >= 0.0:
+			r.t += dt
+			world.light_actor([r.mats[0]], Vector2(r.n.position.x, r.n.position.z))
+			if r.t > 12.0:
+				_free_rock(r)
+	_waves(dt)
+	_gales(dt)
+	_shots(dt)
+	_traps()
+	_rains(dt)
+	_falls()
+	_spikes()
+	_pillars(dt)
+	_fields(dt)
+	_walls(dt)
+	_orbits(dt)
+	_rends(dt)
+	_strikes()
+	_rings()
+	_marks()
+	_step_moon(dt)
+	_signs()
+	gm.commit()
+	var me = world.players[0]
+	gloom = move_toward(gloom, me.gloom if me.get("art") else 0.0, dt * 3.4)
+	_dark.visible = gloom > 0.01
+	_dark_m.set_shader_parameter("k", gloom)
+
+func _hurt(o: Dictionary, e, d: Vector2, h: Dictionary = o.h, ranged: bool = true, soft: bool = false) -> void:
+	o.by.hurt(e, h, d, o.c, ranged, soft)
+
+func _waves(dt: float) -> void:
+	var l: Array = _l.wave
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var life: float = h.life
+		if h.get("back", false) and not o.turned and o.t > life:
+			o.turned = true
+			o.hit.clear()
+			o.t = 0.0
+			o.d = -o.d
+		if o.t > life or o.turned and Vector2(o.p.x, o.p.z).distance_to(o.by.pos) < 0.8:
+			if h.has("boom") and not o.turned:
+				boom(o.by, o.c, o.p, h.boom)
+			l.remove_at(i)
+			continue
+		if o.turned:
+			o.d = (o.by.pos - Vector2(o.p.x, o.p.z)).normalized()
+		var d: Vector2 = o.d
+		o.p += Vector3(d.x, 0, d.y) * h.v * dt
+		var g := Forest.height(o.p.x, o.p.z)
+		o.p.y = maxf(o.p.y, g + 0.75) if g < o.p.y + 0.4 else o.p.y
+		if g > o.p.y + 0.3 or world.forest.blocked(Vector2(o.p.x, o.p.z), o.p.y):
+			world.fx.sparks(o.p, 8)
+			if h.has("boom"):
+				boom(o.by, o.c, o.p, h.boom)
+			l.remove_at(i)
+			continue
+		if h.has("drop"):      # 沿路留下一段一段的地面區域
+			o.drop -= dt
+			if o.drop <= 0.0:
+				o.drop = h.drop.get("gap", 0.09)
+				field(o.by, o.c, Vector2(o.p.x, o.p.z), h.drop)
+		var side := Vector2(-d.y, d.x)
+		var wheel: bool = h.get("wheel", false)
+		var hw: float = h.size * absf(cos(h.get("roll", 0.0))) * 0.95 + 0.3
+		for e in world.enemies:
+			if not e.alive() or o.hit.has(e) or absf(e.y + e.hover + e.height * 0.5 - o.p.y) > h.size * 0.6 + 1.1:
+				continue
+			var v: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
+			if wheel and v.length() < h.size + e.radius or absf(v.dot(d)) < 0.6 + e.radius and absf(v.dot(side)) < hw + e.radius:
+				o.hit.append(e)
+				_hurt(o, e, d)
+				if h.has("boom") and h.get("pop", false):
+					boom(o.by, o.c, o.p, h.boom)
+		var a := clampf((life - o.t) / 0.14, 0.0, 1.0) * clampf(o.t / 0.04 + 0.3, 0.0, 1.0) if not o.turned else 1.0
+		var col := el(h)
+		var f := Vector3(d.x, 0, d.y)
+		if wheel:      # 整圈的刃：兩片月牙背對背轉
+			for k in 3:
+				var an: float = o.t * 17.0 + k * TAU / 3.0
+				var ff := Vector3(cos(an), 0.10, sin(an))
+				var fs := Vector3(-ff.z, 0, ff.x)
+				gm.crescent(o.p + ff * h.size * 0.32, ff, fs, h.size * 0.9, h.size * 0.34, 1.15, col[0], col[1], a, 9)
+		elif h.get("tide", false):
+			_tide(o, h, a, col)
+		else:
+			var s := Vector3(side.x, 0, side.y).rotated(f, h.get("roll", 0.0))
+			gm.crescent(o.p, f, s, h.size, h.size * 0.42, 1.25, col[0], col[1], 1.1 * a)
+			gm.crescent(o.p - f * 0.4, f, s, h.size * 0.86, h.size * 0.2, 1.1, col[0], col[0], 0.5 * a, 8)
+		if randf() < dt * 40.0:
+			var s2 := Vector3(side.x, 0, side.y)
+			world.fx.add(o.p + s2 * randf_range(-1, 1) * h.size * 0.8 - f * 0.3, -f * 1.5 + Vector3(0, randf_range(0, 1), 0), randf_range(0.03, 0.08), randf_range(0.2, 0.45), col[0].lightened(randf() * 0.6), 0.0, 1.0)
+
+## 一整面往前推的水牆：頂端往前捲，腳下是白沫
+func _tide(o: Dictionary, h: Dictionary, a: float, col: Array) -> void:
+	var f := Vector3(o.d.x, 0, o.d.y)
+	var s := Vector3(-o.d.y, 0, o.d.x)
+	var n := int(h.size * 3.0)
+	var last := Vector3.ZERO
+	for k in n + 1:
+		var u := k * 2.0 / n - 1.0
+		var q: Vector3 = o.p + s * u * h.size - f * u * u * 0.9
+		q.y = Forest.height(q.x, q.z) + 0.05
+		var tall: float = h.get("tall", 2.3) * (1.0 - 0.45 * u * u) * (0.9 + 0.12 * sin(o.t * 13.0 + k * 1.3))
+		var top := q + Vector3(0, tall, 0) - f * 0.2
+		gm.tongue(q - f * 0.5, top, 0.46, col[0], col[0].lerp(col[1], 0.4), 0.85 * a)
+		gm.tongue(top - Vector3(0, 0.25, 0), top + f * 0.75 - Vector3(0, 0.15, 0), 0.20, col[1], col[1], a)
+		if k > 0:
+			gm.flat(last, q + f * 0.35 + Vector3(0, 0.05, 0), 0.30, col[1], 0.9 * a)
+		last = q + f * 0.35 + Vector3(0, 0.05, 0)
+	for k in 3:
+		var u := randf_range(-1.0, 1.0)
+		world.fx.add(o.p + s * u * h.size + Vector3(0, randf_range(0.2, 1.8), 0), f * randf_range(2.0, 6.0) + Vector3(0, randf_range(1.0, 3.5), 0), randf_range(0.06, 0.16), randf_range(0.3, 0.6), col[1], -9.0, 0.6)
+
+func _gales(dt: float) -> void:
+	var l: Array = _l.gale
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		if o.t > h.T:
+			if h.has("boom"):
+				boom(o.by, o.c, Forest.ground(o.p.x, o.p.y), h.boom)
+			l.remove_at(i)
+			continue
+		if h.get("hunt", false):
+			var e = world.nearest_enemy(o.p, 12.0)
+			if e != null and e.pos.distance_to(o.p) > 0.4:
+				o.d = o.d.slerp((e.pos - o.p).normalized(), 1.0 - exp(-3.0 * dt)).normalized()
+		o.p = world.walk(o.p, o.p + o.d * h.v * dt, Forest.height(o.p.x, o.p.y), 0.4)[0]
+		o.tick -= dt
+		var hit: bool = o.tick <= 0.0
+		if hit:
+			o.tick = h.get("gap", 0.28)
+			Sfx.at("swing", Vector3(o.p.x, 0, o.p.y), 0.55, -6.0)
+		for e in world.enemies:
+			var v: Vector2 = o.p - e.pos
+			if not e.alive() or v.length() > h.r + 1.2 + e.radius:
+				continue
+			if not e.boss and not e.ghost and v.length() > 0.3:
+				e.pos = world.walk(e.pos, e.pos + v.normalized() * h.get("pull", 3.6) * dt, e.y, e.radius)[0]
+			if hit and v.length() < h.r + e.radius:
+				_hurt(o, e, o.d, h, true, true)
+		var g := Forest.height(o.p.x, o.p.y)
+		var a := clampf(o.t / 0.25, 0.0, 1.0) * clampf((h.T - o.t) / 0.4, 0.0, 1.0)
+		var col := el(h)
+		if h.has("drop"):      # 經過的地方留下一塊一塊的地面區域
+			o.drop = o.get("drop", 0.0) - dt
+			if o.drop <= 0.0:
+				o.drop = h.drop.get("gap", 0.3)
+				field(o.by, o.c, o.p, h.drop)
+		if h.get("snake", false):
+			_snake(o, g, a, col)
+			continue
+		_twister(Vector3(o.p.x, g, o.p.y), h.r, h.get("tall", 1.0), o.t, a, col)
+		if randf() < dt * 30.0:
+			var an := randf() * TAU
+			world.fx.add(Vector3(o.p.x + cos(an) * h.r * 0.6, g + 0.1, o.p.y + sin(an) * h.r * 0.6), Vector3(-sin(an) * 3.0, randf_range(2.0, 4.5), cos(an) * 3.0), randf_range(0.05, 0.14), randf_range(0.4, 0.8), Fx.LEAF if randf() < 0.4 else col[0], 0.0, 0.6)
+
+## 貼著地游的蛇：記住走過的地方，頭昂起來、身體左右擺
+func _snake(o: Dictionary, g: float, a: float, col: Array) -> void:
+	if not o.has("path"):
+		o.path = []
+	var side := Vector2(-o.d.y, o.d.x) * sin(o.t * 11.0) * 0.42
+	o.path.push_front(Vector3(o.p.x + side.x, g + 0.45 + 0.2 * sin(o.t * 7.0), o.p.y + side.y))
+	if o.path.size() > 26:
+		o.path.pop_back()
+	var head: Vector3 = o.path[0] + Vector3(0, 0.55, 0)
+	gm.orb(head, 0.34, col[0], col[1], a)
+	gm.tongue(head, head + Vector3(o.d.x * 0.9, 0.35, o.d.y * 0.9), 0.24, col[1], col[0], a)
+	for k in range(0, o.path.size(), 2):
+		var u: float = k / 26.0
+		var q: Vector3 = o.path[k] + Vector3(0, 0.55 * maxf(0.0, 1.0 - u * 5.0), 0)
+		gm.orb(q, 0.30 * (1.0 - u * 0.7), col[0], col[1], a * (1.0 - u * 0.5))
+		gm.tongue(q, q + Vector3(0, 0.75 * (1.0 - u * 0.6), 0), 0.24 * (1.0 - u * 0.5), col[1], col[0], a * 0.9)
+	if randf() < 0.6:
+		world.fx.add(o.path.pick_random(), Vector3(0, randf_range(1.0, 2.6), 0), randf_range(0.05, 0.14), 0.5, col[0].lerp(col[1], randf()), 0.6, 0.6)
+
+## 一圈一圈的細風刃，越往上越寬、轉得越慢
+func _twister(p: Vector3, r: float, tall: float, t: float, a: float, col: Array) -> void:
+	for k in 10:
+		var rr: float = (0.30 + k * 0.14) * r / 2.0
+		var an: float = t * (11.0 - k * 0.5) + k * 1.15
+		var c := p + Vector3(sin(t * 5.0 + k * 0.6) * 0.10, 0.12 + k * 0.26 * tall, cos(t * 4.0 + k * 0.6) * 0.10)
+		for m in 3:
+			var ff := Vector3(cos(an + m * TAU / 3.0), 0.16, sin(an + m * TAU / 3.0))
+			gm.arc(c, ff, Vector3(-ff.z, 0.0, ff.x), rr, (0.050 + 0.008 * k) * tall, 1.0, col[1] if (m + k) % 3 != 1 else col[0], a * (1.35 - k * 0.06), 6)
+
+func _shots(dt: float) -> void:
+	var l: Array = _l.shot
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		if o.stuck > 0.0:
+			o.stuck -= dt
+			if o.stuck <= 0.0:
+				o.node.queue_free()
+				l.remove_at(i)
+			continue
+		var done := false
+		var sp: float = o.v.length()
+		if h.has("home") and o.t > 0.06:      # 會轉彎追人
+			var e = _chase(o)
+			if e != null:
+				var to: Vector3 = (e.at() + Vector3(0, e.height * 0.55, 0) - o.p).normalized()
+				o.v = o.v.normalized().slerp(to, 1.0 - exp(-h.home * dt)) * sp if o.v.normalized().dot(to) > -0.98 else o.v
+		if o.back:
+			var to: Vector3 = o.by.ground() + Vector3(0, 1.0, 0) - o.p
+			o.v = to.normalized() * sp
+			if to.length() < 0.9:
+				done = true
+				Sfx.play("grab", 1.2, -6.0)
+		elif h.get("back", false) and o.t > h.get("life", 0.7):
+			o.back = true
+			o.hit.clear()
+			o.left = 99
+		var n: int = maxi(1, ceili(sp * dt / 0.4))
+		for k in n:
+			if done:
+				break
+			o.v.y -= o.g * dt / n
+			o.p += o.v * dt / n
+			var p2 := Vector2(o.p.x, o.p.z)
+			for e in world.enemies:
+				if not e.alive() or o.hit.has(e):
+					continue
+				var gy: float = e.y + e.hover - 0.1
+				if p2.distance_to(e.pos) < e.radius + 0.25 + h.get("wide", 0.0) and o.p.y > gy - h.get("wide", 0.0) and o.p.y < gy + e.height + 0.25 + h.get("wide", 0.0):
+					o.hit.append(e)
+					_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
+					if h.has("net"):
+						for e2 in world.enemies:
+							if e2 != e and e2.alive() and e2.pos.distance_to(e.pos) < h.net + e2.radius:
+								world.ails.afflict(e2, {"root": h.get("root", 2.0)}, Vector2.ZERO)
+						field(o.by, o.c, e.pos, {"r": h.net, "T": 0.5, "el": "steel", "web": true})
+					if h.has("field"):
+						field(o.by, o.c, e.pos, h.field)
+					if h.has("boom"):
+						boom(o.by, o.c, o.p, h.boom)
+						done = true
+					elif o.hop > 0:
+						o.hop -= 1
+						var nx = _hop(o, e)
+						if nx != null:
+							o.v = (nx.at() + Vector3(0, nx.height * 0.5, 0) - o.p).normalized() * sp
+						elif h.get("back", false):
+							o.back = true
+						else:
+							done = true
+					elif o.left > 0:
+						o.left -= 1
+					elif h.get("back", false):
+						o.back = true
+					else:
+						done = true
+					if o.node == null:
+						spray(o.p, 6, 2.5, el(h))
+					break
+			if done or o.back:
+				break
+			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y):
+				if h.has("field"):
+					field(o.by, o.c, p2, h.field)
+				if h.has("boom"):
+					boom(o.by, o.c, o.p, h.boom)
+					done = true
+				elif h.get("back", false):
+					o.back = true
+				elif o.node == null:
+					spray(o.p, 8, 2.5, el(h))
+					done = true
+				else:
+					o.stuck = 5.0
+					Sfx.at("arrow_hit", o.p, 0.9, -6.0)
+				break
+		_draw_shot(o, dt)
+		if done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
+			if o.node != null:
+				o.node.queue_free()
+			l.remove_at(i)
+
+func _chase(o: Dictionary):
+	var best = null
+	var bd := 12.0
+	var f := Vector2(o.v.x, o.v.z).normalized()
+	for e in world.enemies:
+		if not e.alive() or o.hit.has(e):
+			continue
+		var v: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
+		if v.length() < bd and v.normalized().dot(f) > 0.3:
+			bd = v.length()
+			best = e
+	return best
+
+## 彈到下一個沒打過的敵人
+func _hop(o: Dictionary, from):
+	var best = null
+	var bd := 7.5
+	for e in world.enemies:
+		if e.alive() and not o.hit.has(e) and e.pos.distance_to(from.pos) < bd:
+			bd = e.pos.distance_to(from.pos)
+			best = e
+	return best
+
+func _draw_shot(o: Dictionary, dt: float) -> void:
+	var h: Dictionary = o.h
+	var col := el(h, "steel")
+	var s: float = h.get("size", 1.0)
+	if o.node != null:
+		o.node.position = o.p
+		if o.v.length() > 0.1:
+			o.node.look_at(o.p - o.v.normalized(), Vector3.UP)
+			if o.proj == "dagger":
+				o.node.rotate_object_local(Vector3.RIGHT, o.t * 26.0)
+			elif o.proj == "shield":
+				o.node.rotation = Vector3(0, o.t * 22.0, PI / 2.0)
+			elif o.proj == "rock":
+				o.node.rotate_object_local(Vector3.RIGHT, o.t * 7.0)
+		o.node.scale = Vector3.ONE * s
+	else:
+		var r := 0.17 * s
+		match o.proj:
+			"fireball":
+				gm.orb(o.p, r * (1.35 + 0.12 * sin(o.t * 50.0)), col[0], col[1], 1.0)
+				for k in 2:
+					world.fx.add(o.p + Vector3(randf_range(-r, r), randf_range(-r, r), randf_range(-r, r)), -o.v * 0.10 + Vector3(0, 0.8, 0), randf_range(0.06, 0.16) * (0.6 + 0.4 * s), randf_range(0.2, 0.45), col[0].lerp(col[1], randf()), 1.0, 1.0)
+			"water", "air", "needle":      # 細長的矛
+				var f: Vector3 = o.v.normalized()
+				var ln := (0.75 if o.proj != "needle" else 0.42) * s
+				gm.spindle(o.p - f * ln, o.p + f * ln, 0.15 * s if o.proj != "needle" else 0.06 * s, col[0], 1.0)
+				gm.spindle(o.p - f * ln * 0.7, o.p + f * ln * 0.9, 0.07 * s if o.proj != "needle" else 0.03 * s, col[1], 1.2)
+				if o.proj == "water" and randf() < dt * 40.0:
+					world.fx.add(o.p, -o.v * 0.05, 0.08, 0.35, col[1], -5.0, 1.0)
+			_:
+				gm.orb(o.p, r, col[0], col[1], 1.0)
+	o.tail.push_front(o.p)
+	if o.tail.size() > 6:
+		o.tail.pop_back()
+	var w := (0.05 if h.has("el") else 0.018) * s
+	for k in o.tail.size() - 1:
+		gm.line(o.tail[k], o.tail[k + 1], w * (1.0 - k / 6.0), col[0] if h.has("el") else col[1], 0.9 - k * 0.16)
+
+func _traps() -> void:
+	var l: Array = _l.trap
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var hit := false
+		var g := Forest.ground(o.p.x, o.p.y)
+		if h.get("what", "rope") == "rope":
+			var s: Vector2 = Vector2(-o.d.y, o.d.x) * h.r
+			var a := Forest.ground(o.p.x - s.x, o.p.y - s.y)
+			var b := Forest.ground(o.p.x + s.x, o.p.y + s.y)
+			for q in [a, b]:
+				gm.line(q, q + Vector3(0, 0.45, 0), 0.05, Color(0.62, 0.46, 0.28), 1.0)
+			gm.line(a + Vector3(0, 0.32, 0), b + Vector3(0, 0.32, 0), 0.022, Color(0.95, 0.86, 0.62), 1.0)
+			for e in world.enemies:
+				if e.alive() and not e.flying and absf(e.y - g.y) < 1.5 and Geometry2D.get_closest_point_to_segment(e.pos, o.p - s, o.p + s).distance_to(e.pos) < e.radius + 0.3:
+					hit = true
+					_hurt(o, e, -o.d, h, false)
+					world.say(e.at() + Vector3(0, e.height + 0.8, 0), "絆倒", "y")
+		else:      # 捕獸夾：張開的兩排鐵齒，踩到就合起來
+			for k in 8:
+				var an := k * TAU / 8.0 + 0.2
+				var d := Vector3(cos(an), 0, sin(an))
+				var q := g + d * 0.42 + Vector3(0, 0.05, 0)
+				gm.spindle(q, q + d * 0.10 + Vector3(0, 0.30, 0), 0.05, Color(0.72, 0.74, 0.76), 1.0)
+				var d2 := Vector3(cos(an + TAU / 8.0), 0, sin(an + TAU / 8.0))
+				gm.flat(q, g + d2 * 0.42 + Vector3(0, 0.05, 0), 0.035, Color(0.42, 0.40, 0.38), 1.0)
+			for e in world.enemies:
+				if e.alive() and not e.flying and absf(e.y - g.y) < 1.5 and e.pos.distance_to(o.p) < e.radius + h.r:
+					hit = true
+			if hit:
+				Sfx.at("parry", g, 0.8)
+				spray(g + Vector3(0, 0.3, 0), 8, 3.0, EL.steel)
+				for e in world.enemies:
+					if e.alive() and not e.flying and e.pos.distance_to(o.p) < e.radius + h.r + 0.3:
+						_hurt(o, e, (e.pos - o.p).normalized(), h, false)
+				if h.has("boom"):
+					boom(o.by, o.c, g, h.boom)
+		if hit or o.t > 25.0:
+			world.fx.dust(o.p.x, o.p.y, 8, 0.5)
+			l.remove_at(i)
+	l = _l.mine
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var c := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.12, 0)
+		var k: float = o.t / o.fuse
+		var on := fmod(o.t * lerpf(4.0, 12.0, k), 1.0) < 0.5
+		gm.disc(c, 0.26, Color(1.0, 0.45, 0.2) if on else Color(0.5, 0.36, 0.24), 1.0)
+		if o.t >= o.fuse:
+			boom(o.by, o.c, c, o.h)
+			l.remove_at(i)
+
+func _rains(dt: float) -> void:
+	var l: Array = _l.rain
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var gap: float = h.T / maxf(1.0, o.all)
+		if h.get("at", "") == "self":
+			o.p = o.by.pos
+		while o.t >= o.next and o.left > 0:
+			o.next += gap
+			o.left -= 1
+			var near: Array = world.enemies.filter(func(e): return e.alive() and e.pos.distance_to(o.p) < h.r)
+			var at: Vector2 = o.p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r
+			if o.all == 1:
+				at = o.p
+			elif not near.is_empty() and randf() < h.get("aim", 0.8):
+				at = near.pick_random().pos + Vector2.from_angle(randf() * TAU) * randf() * 0.6
+			fall(o.by, o.c, at, h)
+		if o.left <= 0:
+			l.remove_at(i)
+
+func _falls() -> void:
+	var l: Array = _l.fall
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var what: String = h.get("what", "moon")
+		var s: float = h.get("size", 1.0)
+		var secs: float = h.get("down", 0.16 if what in ["moon", "arrow", "blade"] else 0.34)
+		var col := el(h)
+		var g: Vector3 = o.g
+		var u := clampf(o.t / secs, 0.0, 1.0)
+		var lean := 0.23 if what in ["moon", "arrow", "blade"] else 0.55
+		var high := 7.0 + 3.0 * s
+		var top := g + Vector3(cos(o.a) * high * lean, high, sin(o.a) * high * lean)
+		if h.has("warn"):      # 先在地上畫圈，大招才看得出會落在哪裡
+			gm.hoop(_pts(o.p, h.warn, 20), g, 0.10, col[0], 0.9 * u)
+		if u < 1.0:
+			var c := top.lerp(g, u * u)
+			var f := (g - top).normalized()
+			match what:
+				"moon":
+					gm.crescent(c, f, Vector3(-sin(o.a), 0, cos(o.a)), 0.75 * s, 0.42 * s, 1.2, col[0], col[1], 1.1, 8)
+					gm.line(c, c - f * 2.2, 0.05, col[0], 0.7)
+				"arrow", "blade":
+					var w := 0.05 if what == "arrow" else 0.16
+					gm.spindle(c - f * 1.6 * s, c, w * s, col[0], 1.0)
+					gm.spindle(c - f * 1.2 * s, c, w * 0.5 * s, col[1], 1.1)
+				"rock":
+					if o.rock == null:
+						o.rock = _rock("rock")
+					o.rock.n.position = c
+					o.rock.n.scale = Vector3.ONE * 1.5 * s
+					o.rock.n.rotation = Vector3(o.t * 5.0, o.a, 0)
+				_:
+					gm.orb(c, 0.30 * s, col[0], col[1], 1.0)
+					gm.tongue(c, c - f * (1.5 + 1.2 * s), 0.34 * s, col[1], col[0], 1.0)
+					if randf() < 0.7:
+						world.fx.add(c, -f * 2.0, 0.2 * s, 0.4, col[0].lerp(col[1], randf()), 0.0, 1.0)
+		elif not o.done:
+			o.done = true
+			_free_rock(o.rock)
+			_land(o, g, what, s, col)
+			var r: float = h.get("hit_r", 1.0)
+			for e in world.enemies:
+				if e.alive() and e.pos.distance_to(o.p) < r + e.radius and absf(e.y - g.y) < 3.5:
+					_hurt(o, e, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else Vector2(cos(o.a), sin(o.a)))
+			if h.has("field"):
+				field(o.by, o.c, o.p, h.field)
+		if o.t > secs + (0.55 if what == "blade" else 0.2):
+			l.remove_at(i)
+		elif u >= 1.0:
+			var a: float = 1.0 - (o.t - secs) / (0.55 if what == "blade" else 0.2)
+			if what == "blade":      # 插在地上慢慢消失
+				gm.spindle(g - Vector3(0, 0.3, 0), g + (top - g).normalized() * 1.9 * s, 0.14 * s, col[0], a)
+				gm.spindle(g, g + (top - g).normalized() * 1.6 * s, 0.06 * s, col[1], a * 1.2)
+			elif what in ["moon", "arrow"]:
+				gm.line(g, g + Vector3(cos(o.a) * 0.5, 2.4 * a + 0.4, sin(o.a) * 0.5), 0.10 * a, col[1], a)
+
+func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> void:
+	match what:
+		"moon":
+			world.fx.shards(g + Vector3(0, 0.3, 0), 3, col[0])
+			if randf() < 0.35:
+				world.fx.shock(g, 1.3, vec(col[0]))
+		"arrow":
+			if randf() < 0.5:
+				world.fx.dust(g.x, g.z, 2, 0.3)
+			Sfx.at("arrow_hit", g, 1.0, -8.0)
+		"blade":
+			world.fx.sparks(g + Vector3(0, 0.3, 0), 3)
+			Sfx.at("cut", g, 1.3, -8.0)
+		"rock":
+			world.fx.dust(g.x, g.z, 6 + int(4 * s), 0.6)
+			spray(g + Vector3(0, 0.2, 0), 6, 3.5, EL.earth, -9.0)
+			Sfx.at("crash", g, 1.2 - 0.25 * s, -4.0)
+			world.add_shake(0.2 + 0.2 * s)
+		_:
+			world.fx.shock(g, o.h.get("hit_r", 1.0) * 1.1, vec(col[0]))
+			spray(g + Vector3(0, 0.3, 0), 8 + int(8 * s), 3.0 + s, col)
+			Sfx.at("gun", g, 1.1 - 0.2 * s, -9.0 + 3.0 * s)
+			world.add_shake(0.12 + 0.22 * s)
+
+func _spikes() -> void:
+	var l: Array = _l.spike
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		if o.t < 0.0:
+			continue
+		var h: Dictionary = o.h
+		var stay: float = h.get("T", 0.8)
+		var stone: bool = h.get("el", "earth") in ["earth", "ice"]
+		var col := el(h, "earth")
+		if not o.done:
+			o.done = true
+			if stone:
+				o.rock = _rock("spike", Vector3(0.75, 1.1, 1.6) if h.get("el", "") == "ice" else Vector3.ONE)
+				o.rock.n.position = o.g
+				o.rock.n.rotation = Vector3(randf_range(-0.22, 0.22), o.a, randf_range(-0.22, 0.22))
+			world.fx.dust(o.p.x, o.p.y, 4, 0.45)
+			spray(o.g + Vector3(0, 0.2, 0), 4, 3.0, col, -8.0)
+			Sfx.at("crash", o.g, 1.3, -8.0)
+			world.add_shake(0.18)
+			for e in world.enemies:
+				if e.alive() and e.pos.distance_to(o.p) < h.get("hit_r", 0.8) * o.s + e.radius and absf(e.y + e.hover * 0.6 - o.g.y) < 2.4 and not _shared(o, e):
+					_hurt(o, e, (e.pos - o.by.pos).normalized())
+		var up: float = smoothstep(0.0, 0.09, o.t) * (1.0 - smoothstep(stay, stay + 0.25, o.t))
+		if stone and o.rock != null:
+			o.rock.n.scale = Vector3(o.s, maxf(0.05, o.s * up), o.s)
+		elif not stone:
+			var tilt := Vector3(cos(o.a) * 0.3, 1.0, sin(o.a) * 0.3)
+			gm.spindle(o.g - Vector3(0, 0.4, 0), o.g + tilt * 2.3 * o.s * up, 0.26 * o.s, col[0], up)
+			gm.spindle(o.g - Vector3(0, 0.2, 0), o.g + tilt * 1.9 * o.s * up, 0.11 * o.s, col[1], up)
+		if o.t > stay + 0.25:
+			_free_rock(o.rock)
+			l.remove_at(i)
+
+## 同一招的好幾根地刺，同一個敵人最多吃 3 根
+func _shared(o: Dictionary, e) -> bool:
+	if not o.c.has("ate"):
+		o.c.ate = {}
+	var n: int = o.c.ate.get(e, 0)
+	o.c.ate[e] = n + 1
+	return n >= o.h.get("most", 3)
+
+func _pillars(dt: float) -> void:
+	var l: Array = _l.pillar
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var col := el(h, "fire")
+		var warn: float = h.get("warn", 0.35)
+		if o.t < 0.0:
+			if o.t > -warn:      # 噴出來之前先亮一圈
+				gm.hoop(o.pts, o.g, 0.12 * (1.0 + o.t / warn) + 0.04, col[0], 0.9)
+			continue
+		if not o.on:
+			o.on = true
+			world.fx.shock(o.g, h.r * 1.25, vec(col[0]))
+			world.add_shake(0.35)
+			Sfx.at("gun" if h.get("el", "fire") == "fire" else "crash", o.g, 0.75, -4.0)
+			spray(o.g + Vector3(0, 0.3, 0), 12, 5.0, col, -3.0)
+		if o.t > h.T:
+			l.remove_at(i)
+			continue
+		o.tick -= dt
+		if o.tick <= 0.0:
+			o.tick = h.get("tick", 0.25)
+			for e in world.enemies:
+				if e.alive() and e.pos.distance_to(o.p) < h.r + e.radius and absf(e.y - o.g.y) < 4.0:
+					_hurt(o, e, (e.pos - o.p).normalized(), h, true, not h.get("heavy", false))
+		var a := smoothstep(0.0, 0.08, o.t) * (1.0 - smoothstep(h.T - 0.22, h.T, o.t))
+		var tall: float = h.get("tall", 4.2) * a
+		if h.get("el", "fire") in ["wind", "water"]:
+			_twister(o.g, h.r * 1.3, h.get("tall", 4.2) / 2.6, o.t * 1.3, a, col)
+			if h.el == "water":
+				gm.tongue(o.g, o.g + Vector3(0, tall, 0), h.r * 0.75, col[1], col[0], a)
+		else:
+			gm.tongue(o.g - Vector3(0, 0.2, 0), o.g + Vector3(0, tall, 0), h.r * 0.95, col[1], col[0], 1.1 * a)
+			for k in 5:
+				var an: float = k * TAU / 5.0 + o.t * 6.0
+				var q: Vector3 = o.g + Vector3(cos(an), 0, sin(an)) * h.r * 0.62
+				gm.tongue(q, q + Vector3(cos(an) * 0.2, tall * (0.55 + 0.25 * sin(o.t * 21.0 + k * 2.0)), sin(an) * 0.2), h.r * 0.42, col[1], col[0], a)
+		gm.hoop(o.pts, o.g, 0.14, col[0], a)
+		for k in 2:
+			var an := randf() * TAU
+			world.fx.add(o.g + Vector3(cos(an) * h.r * 0.7, 0.2, sin(an) * h.r * 0.7), Vector3(cos(an) * 0.6, randf_range(3.0, 6.5), sin(an) * 0.6), randf_range(0.08, 0.22), randf_range(0.3, 0.7), col[0].lerp(col[1], randf()), 1.0, 0.8)
+
+func _fields(dt: float) -> void:
+	var l: Array = _l.field
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		if o.t > h.T:
+			if h.has("boom"):
+				boom(o.by, o.c, o.g, h.boom)
+			l.remove_at(i)
+			continue
+		if h.get("follow", false) and o.p.distance_to(o.by.pos) > 0.05:
+			var mv: Vector2 = o.by.pos - o.p
+			o.p = o.by.pos
+			o.g = Forest.ground(o.p.x, o.p.y)
+			for k in o.pts.size():
+				var q: Vector3 = o.pts[k] + Vector3(mv.x, 0, mv.y)
+				o.pts[k] = Vector3(q.x, Forest.height(q.x, q.z) + 0.07, q.z)
+			for s in o.seed:
+				s[0] += Vector3(mv.x, 0, mv.y)
+		o.tick -= dt
+		var hit: bool = o.tick <= 0.0 and h.has("dmg")
+		if o.tick <= 0.0:
+			o.tick = h.get("tick", 0.5)
+		for e in world.enemies:
+			var v: Vector2 = o.p - e.pos
+			if not e.alive() or v.length() > h.r + e.radius or absf(e.y - o.g.y) > 2.6 or e.flying and not h.get("air", false):
+				continue
+			if h.has("pull") and not e.boss and not e.ghost and v.length() > 0.4:
+				e.pos = world.walk(e.pos, e.pos + v.normalized() * h.pull * dt, e.y, e.radius)[0]
+			if hit:
+				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h, true, true)
+		_draw_field(o, dt)
+
+func _draw_field(o: Dictionary, dt: float) -> void:
+	var h: Dictionary = o.h
+	var col := el(h, "fire")
+	var a := smoothstep(0.0, 0.18, o.t) * (1.0 - smoothstep(h.T - 0.35, h.T, o.t))
+	var g: Vector3 = o.g + Vector3(0, 0.07, 0)
+	if h.get("web", false):      # 網：放射加同心
+		for k in range(0, o.pts.size(), 3):
+			gm.flat(g, o.pts[k], 0.03, col[1], a)
+		gm.hoop(o.pts, g, 0.05, col[1], a)
+		return
+	match h.get("el", "fire"):
+		"fire":
+			gm.floor_disc(o.pts, g, Color(0.55, 0.16, 0.05), 0.15 * a, 0.45 * a)
+			for s in o.seed:
+				var k := fmod(o.t * 2.2 + s[1], 1.0)
+				var tall: float = (0.5 + 0.9 * s[1]) * sin(PI * k) * a
+				gm.tongue(s[0], s[0] + Vector3(sin(o.t * 9.0 + s[1] * 40.0) * 0.12, tall, 0), 0.20, col[1], col[0], 1.0)
+			if randf() < dt * 14.0:
+				var q: Array = o.seed.pick_random()
+				world.fx.add(q[0], Vector3(0, randf_range(1.2, 2.6), 0), randf_range(0.05, 0.12), 0.6, col[0].lerp(col[1], randf()), 0.6, 0.6)
+		"earth":      # 泥沼
+			gm.floor_disc(o.pts, g, Color(0.30, 0.21, 0.13), 0.65 * a, 0.95 * a)
+			gm.hoop(o.pts, g, 0.16, Color(0.46, 0.34, 0.21), a)
+			for s in o.seed:
+				var k := fmod(o.t * 0.9 + s[1], 1.0)
+				gm.disc(s[0] + Vector3(0, 0.10, 0), 0.16 * sin(PI * k), Color(0.52, 0.40, 0.26), a)
+		"dark":      # 重壓：一圈一圈往裡縮
+			gm.floor_disc(o.pts, g, col[0].darkened(0.55), 0.2 * a, 0.75 * a)
+			for k in 3:
+				var r: float = 1.0 - fmod(o.t * 0.8 + k / 3.0, 1.0)
+				var pts := PackedVector3Array()
+				for q in o.pts:
+					pts.append(g.lerp(q, r))
+				gm.hoop(pts, g, 0.09, col[0].lerp(col[1], r), a * (1.0 - r * 0.4))
+		"wind", "ice", "water", "moon", "gold", _:
+			gm.floor_disc(o.pts, g, col[0], 0.28 * a, 0.02)
+			gm.hoop(o.pts, g, 0.10, col[1], a)
+			for k in 4:
+				var an: float = o.t * 2.4 + k * TAU / 4.0
+				var ff := Vector3(cos(an), 0, sin(an))
+				gm.arc(g + Vector3(0, 0.25 + 0.2 * k, 0), ff, Vector3(-ff.z, 0, ff.x), h.r * (0.95 - 0.1 * k), 0.05, 0.8, col[0] if k % 2 == 0 else col[1], a * 0.9, 6)
+
+func _walls(_dt: float) -> void:
+	var l: Array = _l.wall
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var side := Vector2(-o.d.y, o.d.x)
+		var n: int = h.get("n", 3)
+		var spear: bool = h.get("what", "slab") == "spear"
+		if o.rocks.is_empty() and not o.has("up"):
+			o.up = true
+			for k in n:
+				var q: Vector2 = o.p + side * (k - (n - 1) / 2.0) * 0.95
+				if spear:
+					world.fx.dust(q.x, q.y, 3, 0.4)
+					continue
+				var r := _rock("slab")
+				r.n.position = Forest.ground(q.x, q.y)
+				r.n.rotation = Vector3(0, atan2(o.d.x, o.d.y) + randf_range(-0.08, 0.08), 0)
+				o.rocks.append(r)
+				world.fx.dust(q.x, q.y, 5, 0.5)
+			Sfx.at("crash", Forest.ground(o.p.x, o.p.y), 0.9)
+			world.add_shake(0.35)
+		if o.t > h.T:
+			for r in o.rocks:
+				world.fx.dust(r.n.position.x, r.n.position.z, 5, 0.5)
+				_free_rock(r)
+			if h.has("boom"):
+				boom(o.by, o.c, Forest.ground(o.p.x, o.p.y), h.boom)
+			l.remove_at(i)
+			continue
+		if spear:      # 一排斜插的槍，尖端朝外
+			var k1 := smoothstep(0.0, 0.10, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
+			for k in n * 2:
+				var q: Vector2 = o.p + side * (k - (n * 2 - 1) / 2.0) * 0.5
+				var g := Forest.ground(q.x, q.y)
+				var tip := g + Vector3(o.d.x, 1.05 + 0.12 * (k % 3), o.d.y) * 1.25 * k1
+				gm.spindle(g - Vector3(o.d.x, 0.6, o.d.y) * 0.3, tip, 0.055, Color(0.42, 0.29, 0.18), k1)
+				gm.spindle(g.lerp(tip, 0.72), tip + (tip - g).normalized() * 0.18, 0.085, EL.steel[1], k1)
+		var up := smoothstep(0.0, 0.12, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
+		for r in o.rocks:
+			r.t = 0.0
+			r.n.scale = Vector3(1, maxf(0.05, up), 1)
+		var a: Vector2 = o.p - side * n * 0.48
+		var b: Vector2 = o.p + side * n * 0.48
+		for e in world.enemies:
+			if not e.alive() or e.flying or absf(e.y - o.by.y) > 2.0:
+				continue
+			var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.pos, a, b)
+			var v: Vector2 = e.pos - q
+			if v.length() > e.radius + 0.35:
+				continue
+			if not o.hit.has(e):
+				o.hit.append(e)
+				_hurt(o, e, o.d, h, false)
+				if e.state == "charge":      # 衝鋒撞牆
+					o.by.hurt(e, {"dmg": 40.0, "blunt": true, "stun": 2.6, "heavy": true}, -e.facing(), o.c)
+			if not e.boss and not e.ghost:
+				e.pos = world.walk(e.pos, q + (v.normalized() if v.length() > 0.05 else o.d) * (e.radius + 0.4), e.y, e.radius)[0]
+
+func _orbits(dt: float) -> void:
+	var l: Array = _l.orbit
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		if o.t > h.T or not o.by.alive():
+			l.remove_at(i)
+			continue
+		o.tick -= dt
+		var col := el(h)
+		var c: Vector3 = o.by.ground() + Vector3(0, 0.95, 0)
+		if o.tick <= 0.0:
+			o.tick = h.get("tick", 0.4)
+			for e in world.enemies:
+				if e.alive() and e.pos.distance_to(o.by.pos) < h.r + 0.5 + e.radius and absf(e.y + e.hover - o.by.y) < 2.6:
+					_hurt(o, e, (e.pos - o.by.pos).normalized(), h, true, true)
+		var a := smoothstep(0.0, 0.2, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
+		var n: int = h.get("n", 4)
+		for k in n:
+			var an: float = o.t * h.get("v", 5.5) + k * TAU / n
+			var out := Vector3(cos(an), 0, sin(an))
+			var go := Vector3(-out.z, 0, out.x)
+			var p: Vector3 = c + out * h.r + Vector3(0, 0.22 * sin(o.t * 4.0 + k * 1.9), 0)
+			if h.get("what", "blade") == "orb":
+				gm.orb(p, 0.17, col[0], col[1], a)
+			elif h.get("what", "blade") == "sword":
+				gm.spindle(p - go * 0.75, p + go * 0.75, 0.10, col[0], a)
+				gm.spindle(p - go * 0.6, p + go * 0.65, 0.045, col[1], a * 1.2)
+			else:
+				gm.crescent(p, go, out, 0.62, 0.28, 1.1, col[0], col[1], a, 7)
+
+func _rends(_dt: float) -> void:
+	var l: Array = _l.rend
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		var h: Dictionary = o.h
+		var stay: float = h.get("T", 0.9)
+		var was: float = o.at
+		o.at = minf(h.d, o.t * h.get("v", 26.0))
+		var col := el(h, "earth")
+		var tip: Vector2 = o.p + o.d * o.at
+		if o.at > was:
+			world.fx.dust(tip.x, tip.y, 2, 0.5)
+			spray(Forest.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
+			world.add_shake(0.22)
+		for e in world.enemies:
+			if e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
+				o.hit.append(e)
+				_hurt(o, e, o.d)
+		var a: float = 1.0 - smoothstep(stay * 0.5, stay, o.t)
+		var n: int = o.pts.size()
+		for k in n - 1:
+			if k * 0.7 > o.at:
+				break
+			var p: Vector3 = o.pts[k]
+			var q: Vector3 = o.pts[k + 1]
+			var w: float = h.w * 0.34 * (1.0 - 0.6 * float(k) / n)
+			gm.flat(p, q, w * 1.7, col[0].darkened(0.45), a)
+			gm.flat(p + Vector3(0, 0.02, 0), q + Vector3(0, 0.02, 0), w * 0.7, col[1], a)
+			if k % 2 == 0:      # 從裂縫噴上來的光
+				var b := maxf(0.0, 1.0 - (o.t - k * 0.7 / h.get("v", 26.0)) / 0.4)
+				if b > 0.0 and o.t * h.get("v", 26.0) > k * 0.7:
+					gm.tongue(p, p + Vector3(0, h.get("tall", 1.7) * b, 0), 0.34, col[1], col[0], b)
+		if o.t > stay:
+			l.remove_at(i)
+
+func _strikes() -> void:
+	var l: Array = _l.strike
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		if o.t < 0.0:
+			continue
+		l.remove_at(i)
+		var e = o.e
+		if not e.alive():
+			continue
+		var col := el(o.h, "dark")
+		var c: Vector3 = e.at() + Vector3(0, e.height * 0.55, 0)
+		var a := randf() * TAU
+		var d := Vector2(cos(a), sin(a))
+		match o.how:
+			"clone":      # 殘影從旁邊穿過去
+				var by = o.by
+				var p0: Vector3 = by.body.root.position
+				by.body.root.position = e.at() - Vector3(d.x, 0, d.y) * (1.2 + e.radius)
+				world.fx.after_image(by, col[0])
+				by.body.root.position = p0
+				slash(c - Vector3(d.x, 0, d.y) * 0.4, d, 1.5, randf_range(-0.7, 0.7), col[0])
+				Sfx.at("swing", c, 1.3, -6.0)
+			"burst":
+				world.fx.shock(e.at(), o.h.get("r", 1.6), vec(col[0]))
+				spray(c, 14, 4.0, col, -3.0)
+				Sfx.at("shatter", c, 1.1, -4.0)
+			_:
+				glint(c, 1.3, col[0])
+				glint(c, 1.0, col[1])
+		_hurt(o, e, d, o.h, false)
+		if o.how == "burst" and o.h.has("r"):
+			for e2 in world.enemies:
+				if e2 != e and e2.alive() and e2.pos.distance_to(e.pos) < o.h.r + e2.radius:
+					_hurt(o, e2, (e2.pos - e.pos).normalized(), o.h, false)
+
+func _rings() -> void:
+	var l: Array = _l.ring
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		if not o.stay and o.by.art != o.id and o.t < o.T - 0.2:      # 詠唱結束或被打斷
+			o.t = o.T - 0.2
+		if o.t > o.T:
+			l.remove_at(i)
+			continue
+		var a := smoothstep(0.0, 0.2, o.t) * (1.0 - smoothstep(o.T - 0.2, o.T, o.t))
+		if not o.stay:
+			o.p = o.by.pos
+		var g := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.07, 0)
+		var r: float = o.r * (0.7 + 0.3 * smoothstep(0.0, 0.4, o.t))
+		var pts := _pts(o.p, r, 24)
+		gm.hoop(pts, g, 0.07, o.col[1], a)
+		var inner := PackedVector3Array()
+		for q in pts:
+			inner.append(g.lerp(q, 0.72))
+		gm.hoop(inner, g, 0.045, o.col[0], a)
+		for k in 2:      # 兩個反向轉的三角形
+			for m in 3:
+				var a0: float = o.t * (1.3 if k == 0 else -1.3) + m * TAU / 3.0 + k * 0.5
+				var a1 := a0 + TAU / 3.0
+				gm.flat(g + Vector3(cos(a0), 0, sin(a0)) * r * 0.72, g + Vector3(cos(a1), 0, sin(a1)) * r * 0.72, 0.03, o.col[k], a)
+		if randf() < 0.5:
+			var an := randf() * TAU
+			world.fx.add(g + Vector3(cos(an), 0, sin(an)) * r, Vector3(0, randf_range(0.8, 1.8), 0), randf_range(0.03, 0.08), 0.7, o.col[1], 0.0, 0.4)
+
+func _marks() -> void:
+	var l: Array = _l.mark
+	for i in range(l.size() - 1, -1, -1):
+		var o: Dictionary = l[i]
+		if o.t > o.T:
+			l.remove_at(i)
+			continue
+		if o.t < 0.0:
+			continue
+		var u: float = o.t / o.T
+		if o.k == "line":
+			var mid: Vector3 = (o.a + o.b) * 0.5
+			var e := smoothstep(0.0, 0.18, u)
+			var a: Vector3 = mid.lerp(o.a, e)
+			var b: Vector3 = mid.lerp(o.b, e)
+			var w: float = o.w * (1.0 - u)
+			gm.spindle(a, b, w * 1.6, o.col, 1.0 - u * u)
+			gm.spindle(a, b, w * 0.7, Color.WHITE, 1.2 - u)
+		else:
+			var f := Vector3(o.d.x, 0, o.d.y)
+			var s := Vector3(-o.d.y, 0, o.d.x).rotated(f, o.tilt)
+			gm.crescent(o.p + f * 0.3 * u, f, s, o.r * (0.85 + 0.25 * u), o.r * 0.36 * (1.0 - u), 1.35, o.col, Color(1, 0.98, 0.94), 1.2 * (1.0 - u))
+
+## 標記與破甲畫在敵人頭上
+func _signs() -> void:
+	for e in world.ails.of:
+		if not e.alive():
+			continue
+		var c: Vector3 = e.at() + Vector3(0, e.height + 0.45, 0)
+		if world.ails.has(e, "mark"):
+			var r := 0.24 + 0.03 * sin(world.time * 8.0)
+			for k in 4:
+				var a0 := k * PI / 2.0
+				var a1 := a0 + PI / 2.0
+				gm.line(c + (gm.cam.x * cos(a0) + gm.cam.y * sin(a0)) * r, c + (gm.cam.x * cos(a1) + gm.cam.y * sin(a1)) * r, 0.03, EL.gold[0], 1.0)
+			gm.rounds(c, gm.cam.x, gm.cam.y, 0.06, EL.gold[1], 1.0, 4)
+
+func _step_moon(dt: float) -> void:
+	if _moon.is_empty():
+		return
+	_moon.t += dt
+	if _moon.t > _moon.T + 0.5:
+		_moon = {}
+		return
+	var a := clampf(_moon.t / 0.5, 0.0, 1.0) * clampf((_moon.T + 0.5 - _moon.t) / 0.5, 0.0, 1.0)
+	var p: Vector3 = _moon.by.ground()
+	var y: float = _moon.by.input.cam_yaw
+	var f := Vector3(sin(y), 0, cos(y))
+	var c := p + f * 9.5 + Vector3(0, 2.6 + 1.5 * smoothstep(0.0, 1.0, _moon.t), 0)
+	var s := Vector3(-f.z, 0, f.x)
+	gm.rounds(c, s, Vector3.UP, 3.15, _moon.col[0].darkened(0.12), 0.30 * a, 12)
+	gm.rounds(c - f * 0.1, s, Vector3.UP, 2.5, _moon.col[1], 1.1 * a, 12)
+	for k in [[-0.9, 0.7, 0.5], [0.8, -0.4, 0.68], [0.5, 1.2, 0.32], [-0.6, -1.1, 0.36]]:
+		gm.rounds(c - f * 0.2 + s * k[0] + Vector3(0, k[1], 0), s, Vector3.UP, k[2], _moon.col[1].darkened(0.18), 0.8 * a, 6)
