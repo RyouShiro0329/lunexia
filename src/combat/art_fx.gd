@@ -33,6 +33,7 @@ var rubble := Rubble.new(self)   ## 重劍砸地：犁溝、裂痕、土塊、�
 var wakes := Wake.new(self)      ## 劍走過的地方留下的光
 var slabs := Slab.new(self)      ## 被劍掀起來翻過去的整塊地
 var hurls := Hurl.new(self)      ## 被重劍轟飛的敵人、借月腳下的月光
+var cages := Cage.new(self)      ## 月環（試作）
 var gloom := 0.0
 var rush := 0.0                  ## 奮力一擊的瞬間，畫面往四周拉開的模糊
 var _dark := MeshInstance3D.new()
@@ -72,6 +73,7 @@ func clear() -> void:
 	wakes.l.clear()
 	slabs.clear()
 	hurls.clear()
+	cages.clear()
 	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
@@ -491,6 +493,7 @@ func step(dt: float) -> void:
 	wakes.step(dt)
 	slabs.step(dt)
 	hurls.step(dt)
+	cages.step(dt)
 	_waves(dt)
 	_gales(dt)
 	_shots(dt)

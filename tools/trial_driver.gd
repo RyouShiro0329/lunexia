@@ -2543,6 +2543,8 @@ func _film(id: String, lv: int) -> void:
 	main.hud.visible = false
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
+	if env.call("RING", "") != "":      # 月環的試作
+		Arts.W["greatsword"].arts["m-ring"].seq = load("res://tools/ring_spike.gd").ART[env.call("RING", "")]
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
 	var fps := float(env.call("FPS", "30"))
 	if env.call("APEX", "") != "":
@@ -2552,12 +2554,26 @@ func _film(id: String, lv: int) -> void:
 	for e in main.world.enemies:
 		e.pos.y -= float(env.call("NEAR", "1.7"))
 		e.home = e.pos
+	var mid := Vector2.ZERO
+	for e in main.world.enemies:
+		mid += e.pos / main.world.enemies.size()
+	for e in main.world.enemies:      # CLOSE 小於 1：敵人站近一點
+		e.pos = mid + (e.pos - mid) * float(env.call("CLOSE", "1"))
+		e.home = e.pos
 	for i in 20:
 		main._process(1.0 / 30.0)
 	main.player.press(id)
 	var k := 0
 	var turn := float(env.call("YAW", "0"))      # 從側面看幾度
 	for i in roundi(float(env.call("LEN", "1.8")) * fps):
+		if env.call("WALK", "") != "":      # 繞著敵人走一圈，敵人在左手邊
+			var p = main.player
+			var v: Vector2 = mid - p.pos
+			var d := v.normalized()
+			var w := (Vector2(-d.y, d.x) + d * clampf((v.length() - float(env.call("WALK", "2"))) * 1.2, -0.8, 0.8)).normalized()
+			var s := sin(p.input.cam_yaw)
+			var c := cos(p.input.cam_yaw)
+			p.input.move = Vector2(s * w.y - c * w.x, s * w.x + c * w.y) if p.cur.has("walk") else Vector2.ZERO
 		if turn != 0.0:
 			main.cam.yaw = main.player.yaw + turn
 			main.cam.drag_t = 0.0
