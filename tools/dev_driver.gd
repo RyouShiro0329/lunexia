@@ -1801,6 +1801,7 @@ func _trip() -> void:
 	var last := p.pos
 	var stuck := 0.0
 	var side := 1.0
+	var on_bridge := func(v: Vector2) -> bool: return absf((v - B).dot(Forest.BR_D)) < 5.2 and absf((v - B).cross(Forest.BR_D)) < 1.5
 	while t < 300.0 and not win[0]:
 		await get_tree().process_frame
 		t += 1.0 / 30.0
@@ -1814,7 +1815,11 @@ func _trip() -> void:
 		var m = q.marker()
 		var goal := Vector2(m.x, m.z) if m != null else p.pos
 		var bank := Forest.river_z(p.pos.x)
-		if (p.pos.y > bank) != (goal.y > Forest.river_z(goal.x)):      # 隔著河：走橋
+		if on_bridge.call(goal):      # 屍體在橋上：從橋頭走上去，不能站在河裡往上爬
+			var foot := B + Forest.BR_D * 5.6 * (1.0 if p.pos.y > bank else -1.0)
+			if not on_bridge.call(p.pos) and p.pos.distance_to(foot) > 1.0:
+				goal = foot
+		elif (p.pos.y > bank) != (goal.y > Forest.river_z(goal.x)):      # 隔著河：走橋
 			var s := 1.0 if goal.y > Forest.river_z(goal.x) else -1.0
 			var foot := B - Forest.BR_D * 5.6 * s
 			goal = B + Forest.BR_D * 6.5 * s if p.pos.distance_to(foot) < 1.6 or p.pos.distance_to(B) < 5.5 else foot
