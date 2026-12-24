@@ -20,13 +20,13 @@ func _page(v: VBoxContainer) -> void:
 func _field(v: VBoxContainer) -> void:
 	v.add_child(_label("對手", UiTheme.GOLD))
 	var g := GridContainer.new()
-	g.columns = 3
+	g.columns = 2 if tall() else 3
 	v.add_child(g)
 	for f in world.FIELDS:
 		var d: Array = world.FIELDS[f]
 		var b := UiTheme.choice("%s\n%s" % [d[0], d[1]], _fs, world.field == f, func(): close(); go.emit(f))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(_fs * 12, _fs * 4.4)
+		b.custom_minimum_size = Vector2(_fs * 9, _fs * 4.4)
 		b.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		g.add_child(b)
 	v.add_child(_label("規則", UiTheme.GOLD))

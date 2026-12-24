@@ -42,7 +42,11 @@ func close() -> void:
 
 ## 內容可以用多寬
 func wide() -> float:
-	return size.x - 44 * _fs / 12.0
+	return size.x - 38 * _fs / 12.0
+
+## 直向拿手機：左右放不下兩欄，要改成上下排
+func tall() -> bool:
+	return size.x < size.y
 
 func _build() -> void:
 	if skill.get_parent() != null:
@@ -66,16 +70,16 @@ func _build() -> void:
 	panel.add_child(v)
 	_tabs = HBoxContainer.new()
 	v.add_child(_tabs)
-	var tight := UiTheme.narrow(wide(), _fs)
+	var tight := tall()
 	for e in tabs:
-		var b := UiTheme.choice(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), 4.0 if tight else 5.0)
+		var b := UiTheme.choice(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), 3.4 if tight else 5.0)
 		b.set_meta("tab", e[0])
 		_tabs.add_child(b)
-	var l := UiTheme.label("" if tight else note, UiTheme.DIM, false)
+	var l := UiTheme.label(note if wide() > _fs * 44 else "", UiTheme.DIM, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tabs.add_child(l)
-	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 4.0 if tight else 5.0))
+	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 3.4 if tight else 5.0))
 	_body = VBoxContainer.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_body)
@@ -117,10 +121,12 @@ func _refresh() -> void:
 			var w := WeaponPage.new()
 			w.to_skills.connect(_open_tab.bind("skill"))
 			_body.add_child(w)
+			w.vertical = tall()
 			w.setup(profile, _fs, wide(), home)
 		"skill":
 			_body.add_child(skill)
 			skill.home = home
+			skill.vertical = tall()
 			skill.setup(profile, _fs, wide())
 		_:
 			_page(UiTheme.column(_body))

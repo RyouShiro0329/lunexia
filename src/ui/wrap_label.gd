@@ -15,6 +15,13 @@ func _init(s: String = "") -> void:
 	clip_text = true             # 寬度由外面決定，高度照行數
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
+## 換一句話。不能直接改 text：下次換行會蓋回原本那句
+func tell(s: String) -> void:
+	say = s
+	text = s
+	_now = []
+	_fold()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_THEME_CHANGED:
 		_fold()

@@ -1,7 +1,7 @@
 class_name SkillPage
 extends BoxContainer
 ## 技能頁：左邊是通用／職業兩頁的技能樹（還沒選職業時是三張職業卡），右邊是說明、加點與四招＋核心的配置。
-## 直向拿手機時改成上下排。
+## 直向拿手機時改成上下排（vertical 由選單設定）。
 ## 正式版選單與招式試玩版共用；試玩版的 growth.free 開著時，每招直接選強化到第幾級。
 
 var profile: PlayerProfile
@@ -23,7 +23,6 @@ func setup(p: PlayerProfile, fs: int, wide: float) -> void:
 	growth = p.growth
 	_fs = fs
 	_w = wide
-	vertical = UiTheme.narrow(wide, fs)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", fs / 2 if vertical else fs)
 	refresh()
@@ -100,11 +99,11 @@ func _restore(sc: ScrollContainer, tree: SkillTree) -> void:
 		sc.scroll_vertical = at
 
 func _head(to: Control, picking: bool) -> void:
-	var row: Container = HFlowContainer.new() if vertical else HBoxContainer.new()
+	var row := HFlowContainer.new()      # 一列放不下就自己換行
 	to.add_child(row)
 	var name: String = Arts.job_name(growth.main, growth.job(), growth.lv())
-	row.add_child(UiTheme.choice("通用", _fs, tab == "common", func(): _go(func(): tab = "common"; cards = false; peek = -1; ask = "")))
-	row.add_child(UiTheme.choice(name if name != "" else "職業", _fs, tab == "job", func(): _go(func(): tab = "job"; cards = false; peek = -1; ask = ""), 5.0))
+	row.add_child(UiTheme.choice("通用", _fs, tab == "common", func(): _go(func(): tab = "common"; cards = false; peek = -1; ask = ""), 3.4))
+	row.add_child(UiTheme.choice(name if name != "" else "職業", _fs, tab == "job", func(): _go(func(): tab = "job"; cards = false; peek = -1; ask = ""), 4.2))
 	var t := "全部學會" if growth.free else "剩 %d 點" % growth.left()
 	var l := UiTheme.label(t, UiTheme.DIM if growth.free or growth.left() <= 0 else UiTheme.LIT, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -115,7 +114,7 @@ func _head(to: Control, picking: bool) -> void:
 		if peek >= 0:
 			row.add_child(UiTheme.button("回職業卡", _fs, func(): _go(func(): peek = -1; cards = true), true, 6.0))
 		else:
-			row.add_child(UiTheme.button("換職業", _fs, func(): _go(func(): cards = true; ask = ""), true, 5.0))
+			row.add_child(UiTheme.button("換職業", _fs, func(): _go(func(): cards = true; ask = ""), true, 4.0))
 	elif picking and growth.job() >= 0:
 		row.add_child(UiTheme.button("返回", _fs, func(): _go(func(): cards = false; ask = "")))
 
@@ -125,7 +124,7 @@ func _jumps(row: Control, tree: SkillTree) -> void:
 		return
 	var sc := _sc
 	for s in tree.tops:
-		var b := UiTheme.button(["", "職", "一", "二", "三"][s], _fs, func(): sc.scroll_vertical = int(tree.tops[s]), true, 2.2)
+		var b := UiTheme.button(["", "職", "一", "二", "三"][s], _fs, func(): sc.scroll_vertical = int(tree.tops[s]), true, 2.0)
 		b.add_theme_color_override("font_color", Arts.COL[s].lightened(0.2))
 		row.add_child(b)
 
@@ -148,8 +147,16 @@ func _cards(to: Control) -> void:
 	var row := BoxContainer.new()
 	row.vertical = vertical
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", _fs * 2 / 3)
-	to.add_child(row)
+	if vertical:      # 上下排時三張卡一起捲，橫排時各捲各的
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		to.add_child(sc)
+		sc.add_child(row)
+	else:
+		to.add_child(row)
 	for j in Arts.W[w].jobs.size():
 		var d: Dictionary = Arts.W[w].jobs[j]
 		var on: bool = growth.job() == j
@@ -160,7 +167,10 @@ func _cards(to: Control) -> void:
 		row.add_child(p)
 		var box := VBoxContainer.new()
 		p.add_child(box)
-		var v := UiTheme.column(box)
+		var v: VBoxContainer = VBoxContainer.new() if vertical else UiTheme.column(box)
+		if vertical:
+			v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			box.add_child(v)
 		var h := HBoxContainer.new()
 		v.add_child(h)
 		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
@@ -287,9 +297,13 @@ func loadout(to: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", _fs / 4)
 	to.add_child(row)
+	var room := ((_w if vertical else _w * 0.43 - _fs) / _fs - 1.0) / 5.0 - 0.35      # 一格放得下幾個字
 	for i in 5:
 		var id: String = growth.core() if i == 4 else growth.slots()[i]
-		var b := UiTheme.button("%s\n%s" % ["核心" if i == 4 else str(i + 1), Arts.name_of(growth.main, id) if id != "" else "空"], _fs, func(): show_node(id), id != "")
+		var name := Arts.name_of(growth.main, id) if id != "" else "空"
+		if name.length() > room:
+			name = name.insert(ceili(name.length() / 2.0), "\n")
+		var b := UiTheme.slim(UiTheme.button("%s\n%s" % ["核心" if i == 4 else str(i + 1), name], _fs, func(): show_node(id), id != ""), _fs)
 		b.custom_minimum_size = Vector2(0, _fs * 3.2)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = 1.0

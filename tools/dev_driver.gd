@@ -57,6 +57,7 @@ func _ready() -> void:
 		"shots": _shots()
 		"rift": await _rift()
 		"resume": await _resume()
+		"pages": await _pages()
 		"trap": await _trap()
 		"perf": await _perf()
 		"film": await _film()
@@ -1595,6 +1596,93 @@ func _loop() -> void:
 	ck.call("只帶步槍與弩的存檔：拿回起始的打刀，不會空手，熟練度算在刀上", old.weapon() == "dao" and old.owns("dao") and old.growth.lv("dao") == 5 and old.coin == Items.REFUND.musket + Items.REFUND.crossbow, "%s %d" % [old.weapon(), old.growth.lv("dao")])
 	q.from_dict({"stage": 2, "count": 3, "x": 0.0, "z": -34.0})
 	ck.call("0.8 的委託進度接成主線", q.contract == "source" and q.stage == 2)
+	print("RESULT 通過 %d 失敗 %d" % n)
+
+## 每一頁在各種手機尺寸都要放得下，加上幾個跨頁的行為
+func _pages() -> void:
+	var p = main.player
+	var w: GameWorld = main.world
+	var pf: PlayerProfile = p.profile
+	var g := pf.growth
+	var n := [0, 0]
+	var ck := func(name: String, ok: bool, extra = "") -> void:
+		n[0 if ok else 1] += 1
+		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	for k in Items.GEAR:
+		pf.bag[k] = 1
+	for k in Items.LOOT:
+		pf.bag[k] = 12
+	for k in Items.PACK:
+		pf.bag[k] = Items.PACK[k].max
+	pf.coin = 987654
+	Game.settings.pack = {"bandage": 5}
+	g.pick("sword")
+	g.of().lv = 40
+	g.choose(1)
+	pf.equip_off("shield")
+	Game.settings.landscape = false
+	var show := {
+		"標題": func(): main._show_title(),
+		"倒下": func(): main._start(false); main._on_finished(false),
+		"連線": func(): main._show_net(),
+	}
+	for t in ["bag", "weapon", "attr", "set"]:
+		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
+	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 2], ["確認換職業", "job", true, -2]]:
+		show["技能 " + q[0]] = func():
+			main._open_menu()
+			main.menu._open_tab("skill")
+			var s: SkillPage = main.menu.skill
+			s.tab = q[1]
+			s.cards = q[2]
+			s.peek = maxi(-1, q[3])
+			s.ask = "job:0" if q[3] == -2 else ""
+			s.refresh()
+	for t in ["work", "crew"]:
+		show["公告欄 " + t] = func(): main.board_page.open(pf, "boar" if t == "crew" else "", main._fs); main.board_page.tab = t; main.board_page._build()
+	show["公告欄 已接"] = func(): main.board_page.open(pf, "source", main._fs)
+	for t in ["pack", "gear", "sell"]:
+		show["補給處 " + t] = func(): main.pack_page.open(pf, main._fs); main.pack_page.tab = t; main.pack_page._build()
+	var pics := DisplayServer.get_name() != "headless"      # 有畫面時只拍現在這個大小
+	for s in ([[get_tree().root.size.x, get_tree().root.size.y]] if pics else FitCheck.SIZES):
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		var no: Array = []
+		if main._area != Vector2(s[0], s[1]):
+			no.append("版面沒有跟著變：%s" % main._area)
+		for k in show:
+			main.menu.visible = false
+			main.board_page.visible = false
+			main.pack_page.visible = false
+			main._clear_page()
+			show[k].call()
+			for i in 3:
+				await get_tree().process_frame
+			for e in FitCheck.bad(main.ui, main._area):
+				no.append("%s：%s" % [k, e])
+			if pics:
+				await _wait(0.2)
+				await _save("pages_%s" % k.replace(" ", "_"))
+		main.menu.visible = false
+		main.pack_page.visible = false
+		main.board_page.visible = false
+		main._start(false)
+		await get_tree().process_frame
+		for k in main.touch._btn:
+			var b: Dictionary = main.touch._btn[k]
+			if not Rect2(Vector2.ZERO, main._area).grow(-b.r).has_point(b.c):
+				no.append("按鍵 %s 超出畫面" % k)
+		main._code = ""
+		main._show_net()
+		await get_tree().process_frame
+		for d in "407":
+			main.page.find_children("*", "Button", true, false).filter(func(b): return b.text == d)[0].pressed.emit()
+		for i in 2:
+			await get_tree().process_frame
+		if not main.page.find_children("*", "Label", true, false).any(func(l): return l.text.contains("4 0 7 _")):
+			no.append("連線：看不到輸入的代碼")
+		main._start(false)
+		ck.call("%d×%d（字級 %d、寬 %.1f 字）" % [s[0], s[1], main._fs, main._area.x / main._fs], no.is_empty(), "\n        ".join(no))
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## 從接委託到交付自動跑一趟：買補給、出門、打獵、剝取、回村交付、賣掉多的，最後報告賺了多少

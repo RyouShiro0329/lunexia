@@ -8,6 +8,7 @@ extends Node
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
+##   --trial=pages         每一頁在各種手機尺寸都放得下
 ##   --trial=ui            介面截圖
 
 ## 本來就不直接造成傷害的招：增益、位移、只撞暈
@@ -34,6 +35,7 @@ func _ready() -> void:
 		"fields": _fields(ws)
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
+		"pages": await _pages()
 		"ui": await _ui()
 	print("［試玩版］問題 %d 件" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
@@ -537,6 +539,28 @@ func _case_swap() -> void:
 	ok(p.art == "" and p.state != "iai", "拿著盾還能放一閃")
 	g.set_off("")
 	ok(g.slots() == was and g.core() == "flash", "換副手再換回來，格子變成 %s、核心 %s" % [g.slots(), g.core()])
+
+## 每一頁在各種手機尺寸都要放得下
+func _pages() -> void:
+	Game.settings.landscape = false
+	for s in FitCheck.SIZES:
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		var no: Array = []
+		for t in ["標題", "場上", "weapon", "skill", "field", "set"]:
+			main.menu.visible = false
+			main._start(false)
+			if t == "標題":
+				main._show_title()
+			elif t != "場上":
+				main._open_tab(t)
+			for i in 3:
+				await get_tree().process_frame
+			for e in FitCheck.bad(main.ui, main._area):
+				no.append("%s：%s" % [t, e])
+		ok(no.is_empty(), "%d×%d（寬 %.1f 字）：%s" % [s[0], s[1], main._area.x / main._fs, "\n    ".join(no)])
+	main.menu.visible = false
+	print("試了 %d 種畫面大小" % FitCheck.SIZES.size())
 
 ## 每個場地都跑二十秒，照按四招、核心、副手和普攻
 func _fields(ws: Array) -> void:

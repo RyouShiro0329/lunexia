@@ -36,9 +36,9 @@ static func warm(fs: int) -> void:
 			ts.font_render_glyph(rid, Vector2i(s[0], 0), g)
 			ts.font_render_glyph(rid, Vector2i(s[0], maxi(2, s[0] / 4)), g)
 
-## 字級一律是 12 的整數倍
+## 字級一律是 12 的整數倍。直拿時寬度本來就少，寧可小一級，一行至少放得下 28 個字
 static func font_size(area: Vector2) -> int:
-	return 12 * max(1, roundi(min(area.x, area.y) / 340.0))
+	return 12 * maxi(1, floori(area.x / 340.0) if area.x < area.y else roundi(area.y / 340.0))
 
 # ---------- 圖示 ----------
 static func region(id: String) -> Rect2:
@@ -126,6 +126,16 @@ static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float =
 	b.button_pressed = now
 	return b
 
+## 左右內距縮到最小的按鈕，給很窄的格子用
+static func slim(b: Button, fs: int) -> Button:
+	var u: int = maxi(1, fs / 12)
+	for e in [["normal", PANEL, FINE], ["hover", PANEL, LINE], ["pressed", SEL, GOLD], ["disabled", Color(PANEL, 0.35), Color(FINE, 0.2)]]:
+		var s := box(e[1], e[2], u, 5 * u)
+		s.content_margin_left = u
+		s.content_margin_right = u
+		b.add_theme_stylebox_override(e[0], s)
+	return b
+
 ## 按鈕左邊放圖示
 static func with_icon(b: Button, id: String) -> Button:
 	b.icon = tex(id)
@@ -142,10 +152,6 @@ static func picture(id: String, size: float, col: Color) -> TextureRect:
 	t.custom_minimum_size = Vector2.ONE * size
 	t.modulate = col
 	return t
-
-## 直向拿手機時一欄放不下兩邊，要改成上下排
-static func narrow(wide: float, fs: int) -> bool:
-	return wide < fs * 50
 
 ## 裡面可以上下捲動的一欄。w 是 0 就吃掉剩下的寬度
 static func column(parent: Control, w: float = 0.0) -> VBoxContainer:

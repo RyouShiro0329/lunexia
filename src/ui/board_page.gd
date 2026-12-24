@@ -31,52 +31,29 @@ func _close() -> void:
 	closed.emit()
 
 func _build() -> void:
-	var v := _panel()
-	var tabs := HBoxContainer.new()
-	for e in [["work", "委託"], ["crew", "同伴"]]:
-		var b := _button(e[1], func(): tab = e[0]; _build(), _fs * 7.0)
-		b.toggle_mode = true
-		b.button_pressed = tab == e[0]
-		tabs.add_child(b)
-	v.add_child(tabs)
+	_frame(52, tab)
+	_tabs([["work", "委託"], ["crew", "同伴"]], tab, func(t): tab = t; _build())
 	if tab == "work":
-		_tab_work(v)
+		_tab_work()
 	else:
-		_tab_crew(v)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_child(_button("離開", _close, _fs * 6.0))
-	v.add_child(row)
+		_tab_crew()
+	foot.add_child(_button("離開", _close, 6.0))
 
-func _tab_work(v: VBoxContainer) -> void:
-	v.add_child(_label("冒險者公會委託所　　帶回驗證部位才算數" if _now == "" else "冒險者公會委託所　　一次只能接一件", UiTheme.LIT))
+func _tab_work() -> void:
+	head.add_child(UiTheme.label("冒險者公會委託所　　帶回驗證部位才算數" if _now == "" else "冒險者公會委託所　　一次只能接一件", UiTheme.LIT))
 	for id in Contracts.DEFS:
 		var k: String = id
 		var d: Dictionary = Contracts.DEFS[k]
 		var mine := k == _now
 		var ink := UiTheme.INK if _now == "" or mine else UiTheme.DIM
-		var b := _button("放棄", func(): _pick(""), _fs * 6.0) if mine else _button("接下", func(): _pick(k), _fs * 6.0, _now == "")
-		_entry(v, d.grade, "%s　%s　%s" % [d.name, Contracts.coin(d.pay), Contracts.parts_text(d)], "%s。%s%s" % [d.place, d.note, "%s會一起去。" % "、".join(d.with.map(func(c): return Companions.DEFS[c].name)) if d.has("with") else ""], b, ink)
+		var b := _button("放棄", func(): _pick(""), 5.0) if mine else _button("接下", func(): _pick(k), 5.0, _now == "")
+		var with := "%s會一起去。" % "、".join(d.with.map(func(c): return Companions.DEFS[c].name)) if d.has("with") else ""
+		_line("%s　%s　%s　%s" % [d.grade, d.name, Contracts.coin(d.pay), Contracts.parts_text(d)], 0.0, ink, "%s。%s%s" % [d.place, d.note, with], UiTheme.DIM, [b], true)
 
-func _tab_crew(v: VBoxContainer) -> void:
-	v.add_child(_label("和誰一起出門", UiTheme.LIT))
+func _tab_crew() -> void:
+	head.add_child(UiTheme.label("和誰一起出門", UiTheme.LIT))
 	var d: Dictionary = Companions.DEFS.maggie
 	var on := world.buddy_of("maggie") != null
-	_entry(v, "", "%s　%s" % [d.name, "同行中" if on else "留在村裡"], d.note, _button("留在村裡" if on else "一起走", func(): request_buddy.emit(not on); _build(), _fs * 7.0), UiTheme.INK)
-	v.add_child(_label("有些委託會有人自己加入，寫在委託的說明裡。", UiTheme.DIM))
-	v.add_child(_label("路上用左側的指令鍵指揮：跟緊、進攻、守住這裡。", UiTheme.DIM))
-
-## 一列：前面的等級、兩行說明、右邊的按鈕
-func _entry(v: VBoxContainer, head: String, title: String, note: String, b: Button, ink: Color) -> void:
-	var h := HBoxContainer.new()
-	if head != "":
-		h.add_child(_label(head, UiTheme.LIT, _fs * 1.6))
-	var t := VBoxContainer.new()
-	t.add_theme_constant_override("separation", 0)
-	t.custom_minimum_size.x = _fs * 31.0
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t.add_child(_label(title, ink))
-	t.add_child(_label(note, UiTheme.DIM))
-	h.add_child(t)
-	h.add_child(b)
-	v.add_child(h)
+	_line("%s　%s" % [d.name, "同行中" if on else "留在村裡"], 0.0, UiTheme.INK, d.note, UiTheme.DIM, [_button("留在村裡" if on else "一起走", func(): request_buddy.emit(not on); _build(), 6.0)], true)
+	body.add_child(UiTheme.label("有些委託會有人自己加入，寫在委託的說明裡。", UiTheme.DIM))
+	body.add_child(UiTheme.label("路上用左側的指令鍵指揮：跟緊、進攻、守住這裡。", UiTheme.DIM))

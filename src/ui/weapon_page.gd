@@ -1,6 +1,7 @@
 class_name WeaponPage
 extends BoxContainer
-## 武器頁：左邊八種武器，右邊是主武器的說明、副手與目前帶的招。正式版選單與招式試玩版共用。
+## 武器頁：左邊八種武器，右邊是主武器的說明、副手與目前帶的招。直向拿手機時上下排（vertical 由選單設定）。
+## 正式版選單與招式試玩版共用。
 
 signal to_skills                 ## 按了「技能與職業」
 
@@ -14,7 +15,6 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 	_fs = fs
 	_w = wide
 	home = at_home
-	vertical = UiTheme.narrow(wide, fs)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", fs)
 	refresh()
@@ -24,7 +24,7 @@ func refresh() -> void:
 	var g := profile.growth
 	var left := UiTheme.column(self, _w if vertical else _w * 0.46)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 2 if left.get_parent().custom_minimum_size.x > _fs * 20 else 1
 	left.add_child(grid)
 	for w in Arts.ORDER:
 		var own: bool = profile.owns(w)

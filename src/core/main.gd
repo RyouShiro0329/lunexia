@@ -195,6 +195,9 @@ func _layout() -> void:
 		_show_title()
 	if menu.visible:
 		menu.open(player.profile, _fs)
+	for q in [pack_page, board_page]:
+		if q.visible:
+			q.refit(_fs)
 
 func _clear_page() -> void:
 	if page != null:
@@ -242,7 +245,7 @@ func _btn(text: String, cb: Callable) -> Button:
 	btn.pressed.connect(func(): Sfx.play("ui"); cb.call())
 	return btn
 
-func _line(v: Control, s: String, z: int, col: Color, outline: int) -> Label:
+func _line(v: Control, s: String, z: int, col: Color, outline: int) -> WrapLabel:
 	var l := WrapLabel.new(s)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", z)
@@ -358,13 +361,14 @@ func _show_net(note: String = "") -> void:
 	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [], 0.66)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", int(26 * u))
+	var tall := _area.x < _area.y      # 直拿時兩欄靠近一點才放得下
+	row.add_theme_constant_override("separation", int((12 if tall else 26) * u))
 	v.add_child(row)
 	var left := VBoxContainer.new()
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_theme_constant_override("separation", int(7 * u))
 	row.add_child(left)
-	var w := Vector2(_fs * 13, _fs * 2.7)
+	var w := Vector2(_fs * (11.5 if tall else 13.0), _fs * 2.7)
 	var s: Dictionary = Game.settings
 	var who: String = s.get("hero", "ryohaku")
 	for e in [
@@ -389,8 +393,8 @@ func _show_net(note: String = "") -> void:
 	right.add_theme_constant_override("separation", int(4 * u))
 	row.add_child(right)
 	var lb := _line(right, "", _fs * 2, UiTheme.LIT, 3)
-	lb.custom_minimum_size.x = _fs * 14
-	var show := func(): lb.text = "代碼 " + " ".join((_code + "____").left(4).split(""))
+	lb.custom_minimum_size.x = _fs * 13.4
+	var show := func(): lb.tell("代碼 " + " ".join((_code + "____").left(4).split("")))
 	show.call()
 	var g := GridContainer.new()
 	g.columns = 3
