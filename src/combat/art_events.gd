@@ -190,7 +190,8 @@ static func _spikes(p: Hero, o: Dictionary) -> Array:
 					l.append([p.pos + d * lerpf(1.4, o.d, float(i) / maxi(1, n - 1)), i * gap])
 		"ring":
 			for i in n:
-				l.append([p.pos + p.dir.rotated(i * TAU / n) * o.r, i * gap])
+				var s := p.dir.rotated((i + 0.5) * TAU / n)
+				l.append([p.pos + s * o.r, i * gap, s if o.get("out", false) else Vector2.ZERO])
 		"rift":      # 裂縫兩側，一左一右往前排，石頭往外倒
 			for i in n:
 				var s := Vector2(-p.dir.y, p.dir.x) * (1.0 if i % 2 == 0 else -1.0)

@@ -128,7 +128,7 @@ const ARTS := {
 		{"pose": "hoist", "hold": [0.3, 1.6], "dur": 0.24, "gloom": 0.5, "inv": [0.0, 0.4], "ev": [[0.0, "turn"]]},
 		{"pose": "slam", "hold": [1.3, 0.0], "dur": 0.28, "gloom": 0.5, "inv": [0.0, 0.4], "again": [3, 5, 1], "ev": [[0.12, "throw", {"dmg": 62, "r": 3.0, "stun": 1.6, "more": true, "blunt": true, "heavy": true, "skull": 1.0}]]},
 		{"pose": "hoist", "hold": [0.3, 1.5], "spin": 3.0, "dur": 1.0, "gloom": 0.6, "inv": [0.0, 1.2], "ev": [[0.0, "sfx", ["jump", 0.5]], [0.0, "leap", {"v": 15.0, "d": 1.0, "T": 1.0, "to": "front"}], [0.8, "gleam"]]},
-		{"anim": "plunge", "hold": [0.35, -0.2], "dur": 1.4, "a0": 0.05, "a1": 0.16, "dmg": 0, "reach": 0.0, "arc": 0.1, "gloom": 0.5, "inv": [0.0, 1.2], "glow": "gold", "trail": true, "onland": [["throw", {"dmg": 250, "r": 6.0, "stun": 3.2, "blunt": true, "heavy": true, "skull": 1.4}],
+		{"anim": "plunge", "hold": [0.35, -0.2], "dur": 1.4, "a0": 0.05, "a1": 0.16, "dmg": 0, "reach": 0.0, "arc": 0.1, "gloom": 0.5, "inv": [0.0, 1.2], "glow": "gold", "trail": true, "onland": [["spike", {"shape": "ring", "out": true, "n": 8, "r": 2.8, "gap": 0.0, "size": 1.15, "T": 1.0, "show": true, "el": "earth"}], ["rend", {"n": 7, "fan": 0.898, "d": 5.5, "w": 0.9, "T": 1.2, "show": true, "el": "gold"}], ["throw", {"dmg": 250, "r": 6.0, "stun": 3.2, "blunt": true, "heavy": true, "skull": 1.4}],
 			["burst", {"r": 4.5, "dmg": 90, "blunt": true, "stun": 2.0, "lift": 5.0, "heavy": true}], ["sfx", ["crash", 0.5, 5.0]], ["sfx", ["iai_break", 0.8]], ["shake", {"k": 1.5}]]}]},
 	# ---------- 術拳士・氣 ----------
 	"f-ball": {"cd": 5.0, "mp": 14, "tag": "qi", "t3": "爆炸範圍更大，把敵人震退", "seq": [

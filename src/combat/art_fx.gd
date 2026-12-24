@@ -17,7 +17,7 @@ const EL := {      # 屬性 -> [邊, 芯]
 	"steel": [Color(0.60, 0.65, 0.72), Color(1.0, 1.0, 1.0)],
 	"bolt": [Color(0.55, 0.78, 1.0), Color(0.96, 1.0, 1.0)],
 }
-const ROCKS := 14                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
+const ROCKS := 18                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
 const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark"]
 
 var world
@@ -118,6 +118,8 @@ func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Diction
 ## 地刺：l 是 [位置, 等幾秒] 的清單
 func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 	for q in l:
+		if h.get("show", false) and (_by_cam(q[0]) or absf(Forest.height(q[0].x, q[0].y) - by.y) > 0.8):
+			continue
 		_add("spike", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "a": randf() * TAU, "g": Forest.ground(q[0].x, q[0].y), "done": false, "rock": null, "out": q[2] if q.size() > 2 else Vector2.ZERO, "s": h.get("size", 1.0) * randf_range(0.85, 1.15)})
 
 func pillars(by, c: Dictionary, l: Array, h: Dictionary) -> void:
@@ -145,7 +147,10 @@ func rend(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	var n := int(h.d / 0.7) + 1
 	for i in n:
 		var q := p + d * i * 0.7 + Vector2(-d.y, d.x) * (randf_range(-0.22, 0.22) if i > 0 else 0.0)
-		l.append(Forest.ground(q.x, q.y) + Vector3(0, 0.08, 0))
+		var g := Forest.ground(q.x, q.y) + Vector3(0, 0.08, 0)
+		if i > 0 and absf(g.y - l[-1].y) > 0.8:      # 碰到陡壁就停，裂痕不會沿著牆往上爬
+			break
+		l.append(g)
 	_add("rend", {"by": by, "c": c, "p": p, "d": d, "h": h, "pts": l, "hit": [], "at": 0.0})
 
 ## 過一會兒才打到的一刀（殘影、影子、咒印）
@@ -251,6 +256,11 @@ func _rock(kind: String, tint: Vector3 = Vector3.ONE) -> Dictionary:
 	best.n.visible = true
 	best.mats[0].set_shader_parameter("tint", tint)
 	return best
+
+## 太靠近鏡頭：大石頭放在這裡會整個擋住畫面
+func _by_cam(p: Vector2) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and p.distance_to(Vector2(cam.global_position.x, cam.global_position.z)) < 4.5
 
 func _free_rock(r) -> void:
 	if r != null:
@@ -677,10 +687,8 @@ func _rains(dt: float) -> void:
 				at = o.p
 			elif not near.is_empty() and randf() < h.get("aim", 0.8):
 				at = near.pick_random().pos + Vector2.from_angle(randf() * TAU) * randf() * 0.6
-			if h.get("what", "") == "rock":      # 大石頭不要落在鏡頭旁邊，會整個擋住畫面
-				var cam := get_viewport().get_camera_3d()
-				if cam != null and at.distance_to(Vector2(cam.global_position.x, cam.global_position.z)) < 4.5:
-					at = o.p + (at - o.p) * 0.35
+			if h.get("what", "") == "rock" and _by_cam(at):
+				at = o.p + (at - o.p) * 0.35
 			fall(o.by, o.c, at, h)
 			for k in int(h.get("more", 0)):
 				fall(o.by, o.c, o.p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r * 0.8, h, true)
@@ -1069,7 +1077,7 @@ func _rends(_dt: float) -> void:
 			spray(Forest.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
 			o.by.quake(0.22)
 		for e in world.enemies:
-			if e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
+			if not h.get("show", false) and e.alive() and not o.hit.has(e) and o.at > 0.0 and absf(e.y - o.by.y) < 2.6 and Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip).distance_to(e.pos) < h.w + e.radius:
 				o.hit.append(e)
 				if not _shared(o, e, "rend"):
 					_hurt(o, e, o.d)

@@ -107,7 +107,7 @@ const ARTS := {
 		{"pose": "leap", "aim": "foe", "dur": 0.62, "gloom": 0.45, "inv": [0.0, 0.7], "ev": [[0.0, "leap", {"v": 10.0, "d": 8.0, "T": 0.58}], [0.0, "sfx", ["jump", 0.6]]]},
 		{"anim": "plunge", "dur": 0.2, "a0": 0.05, "a1": 0.16, "dmg": 30, "blunt": true, "reach": 2.4, "arc": 3.2, "gloom": 0.45, "inv": [0.0, 1.0]},
 		{"anim": "edge", "dur": 1.3, "a0": 0.05, "a1": 0.18, "dmg": 60, "blunt": true, "reach": 2.6, "arc": 3.2, "heavy": true, "gloom": 0.45, "inv": [0.0, 1.0], "ev": [
-			[0.06, "burst", {"r": 4.0, "dmg": 148, "blunt": true, "stun": 2.6, "heavy": true}], [0.06, "sfx", ["crash", 0.6, 4.0]], [0.06, "shake", {"k": 1.2}],
+			[0.06, "burst", {"r": 4.0, "dmg": 148, "blunt": true, "stun": 2.6, "heavy": true}], [0.08, "spike", {"shape": "ring", "out": true, "n": 6, "r": 2.4, "gap": 0.0, "size": 0.8, "T": 0.8, "show": true, "el": "earth"}], [0.36, "spike", {"shape": "ring", "out": true, "n": 10, "r": 4.6, "gap": 0.0, "size": 1.2, "T": 0.8, "show": true, "el": "earth"}], [0.06, "sfx", ["crash", 0.6, 4.0]], [0.06, "shake", {"k": 1.2}],
 			[0.34, "burst", {"r": 6.5, "dmg": 148, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.85}], [0.62, "burst", {"r": 9.0, "dmg": 148, "blunt": true, "stun": 2.0, "heavy": true, "pitch": 0.7, "x3": {"lift": 7.0}}]]}]},
 	# ---------- 魔劍士・火 ----------
 	"s-flame": {"cd": 7.0, "mp": 14, "tag": "wave fire", "t3": "火燒得更遠更久", "seq": [

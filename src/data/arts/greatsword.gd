@@ -111,9 +111,9 @@ const ARTS := {
 		{"anim": "dash", "dur": 0.66, "a0": 0.1, "a1": 0.24, "dmg": 52, "bleed": 8.0, "reach": 2.9, "arc": 1.6, "lunge": 2.0, "heavy": true}]},
 	"g-dragon": {"tag": "half thrust air", "t3": "炸開的範圍更大", "seq": [
 		{"pose": "leap", "half": true, "aim": "foe", "dur": 0.8, "gloom": 0.5, "inv": [0.0, 0.9], "ev": [[0.0, "sfx", ["iai_charge", 1.0]], [0.0, "leap", {"v": 13.0, "d": 9.0, "T": 0.8}], [0.6, "gleam"]]},
-		{"anim": "plunge", "dur": 0.36, "a0": 0.05, "a1": 0.3, "dmg": 190, "reach": 2.6, "arc": 3.2, "heavy": true, "skull": 1.4, "crack": 8.0, "stun": 3.0, "gloom": 0.5, "glow": "gold", "inv": [0.0, 1.2], "onland": [["sfx", ["crash", 0.6, 4.0]], ["shake", {"k": 1.2}], ["shock", {"r": 4.0}]]},
+		{"anim": "plunge", "dur": 0.36, "a0": 0.05, "a1": 0.3, "dmg": 190, "reach": 2.6, "arc": 3.2, "heavy": true, "skull": 1.4, "crack": 8.0, "stun": 3.0, "gloom": 0.5, "glow": "gold", "inv": [0.0, 1.2], "onland": [["sfx", ["crash", 0.6, 4.0]], ["shake", {"k": 1.2}], ["shock", {"r": 4.0}], ["rend", {"n": 6, "fan": 1.047, "d": 5.0, "w": 0.7, "T": 1.0, "show": true, "el": "fire"}]]},
 		{"pose": "stake", "go": 0.02, "dur": 1.2, "cancel": 0.95, "gloom": 0.5, "inv": [0.0, 1.0], "ev": [[0.15, "glow", {"n": 16, "v": 3.0, "el": "fire"}], [0.35, "glow", {"n": 20, "v": 4.0, "el": "fire"}],
-			[0.55, "burst", {"r": 5.0, "dmg": 240, "stun": 2.6, "lift": 7.0, "skull": 1.4, "heavy": true, "el": "gold", "x3": {"r": 7.5}}], [0.55, "sfx", ["iai_break", 0.8]], [0.55, "shake", {"k": 1.3}]]}]},
+			[0.55, "burst", {"r": 5.0, "dmg": 240, "stun": 2.6, "lift": 7.0, "skull": 1.4, "heavy": true, "el": "gold", "x3": {"r": 7.5}}], [0.55, "spike", {"shape": "ring", "out": true, "n": 8, "r": 2.8, "gap": 0.0, "size": 1.2, "T": 0.6, "show": true, "el": "earth"}], [0.55, "sfx", ["iai_break", 0.8]], [0.55, "shake", {"k": 1.3}]]}]},
 	# ---------- 魔劍士・月 ----------
 	"m-claw": {"cd": 6.0, "mp": 15, "tag": "wave moon", "t3": "再多兩道", "seq": [
 		{"anim": "hv", "dur": 0.72, "a0": 0.28, "a1": 0.42, "dmg": 24, "reach": 2.6, "arc": 0.9, "lunge": 2.0, "glow": "moon", "ev": [
