@@ -36,7 +36,7 @@
 - 原地的大範圍斬擊（`src/combat/reap.gd`）：光跟著劍掃，掃到誰就打誰，不會飛出去；寫了 `wall` 的，斬完再沿著弧線炸起一整排光刃，另外算一段傷害。出劍時的放射狀模糊由 `flash` 事件的 `rush` 控制，畫在 `shaders/grade.gdshader`，平常不跑。
 - 特效與命中判定（`src/combat/art_fx.gd`）由 `world.fxs` 推進。連線時每個人只有自己放的招會造成傷害，別人的招只播畫面。
 - 異常狀態（`src/combat/ailments.gd`）：緩慢、定身、燃燒、流血、破甲、標記、浮空、暈眩、擊退。連線時由房主生效。
-- 斬擊的氣流與爆焰另外畫（`src/combat/brush_mesh.gd` 只排帶子的形狀，圖案由 `slash.gdshader`、`blaze.gdshader` 即時算），邊緣是柔的，不用網點。弦月有四種畫法（`Reap.LOOKS`），主人挑定後只留一種。
+- 斬擊的氣流與爆焰另外畫（`src/combat/brush_mesh.gd` 只排帶子的形狀，圖案由 `slash.gdshader`、`blaze.gdshader` 即時算），邊緣是柔的，不用網點。
 - 發光的圖形用 `glow.gdshader`：比玩家更靠近鏡頭的部分會淡掉，大招才不會蓋住自己。
 - 副手（`Arts.OFFS`）：盾、單手劍、短劍，或什麼都不拿。副手鍵做一個動作就回到主武器，`Arts.BUTT` 是沒拿副手時的動作。雙手武器不能帶副手。換副手時格子裡的招留著，和副手合不來的變暗、按了會說原因（`Growth.clash`）。
 - 被動的效果寫成 `["vs", "slow|root", 2.5]` 這種格式，直線是「或」：兩種狀態都中也只加一次。

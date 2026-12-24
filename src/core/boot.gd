@@ -7,7 +7,7 @@ extends Node
 ##
 ## 更新包有任何一點不對就丟掉，改用 APK 內建的內容，避免遊戲開不起來。
 
-const SHELL := 1                 ## App 本體是第幾代。什麼時候要加一見 docs/RULES.md〈五、版本與發布〉
+const SHELL := 2                 ## App 本體是第幾代。什麼時候要加一見 docs/RULES.md〈五、版本與發布〉
 const MAX_FAILED_BOOTS := 2      ## 連續幾次沒開到標題畫面就放棄這個更新包
 const DIR := "user://update"
 const VERSION_FILE := "res://apk_version.json"      ## 打包時才產生，開發環境沒有這個檔

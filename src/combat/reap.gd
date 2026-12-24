@@ -9,16 +9,7 @@ extends RefCounted
 const RIM := 0.05                ## 遠的那一緣抬高多少，從背後看才看得出是一整片
 const HIGH := 0.9                ## 斬在離地多高的地方
 const BLAZE := [Color("ff9d3a"), Color("ffe79a")]      ## 光刃剛炸起來的顏色：火光、刃緣
-## 同一刀的四種畫法，只差在特效，打的範圍、傷害、節奏都一樣。主人挑定之後只留一種。
-## in、out 光帶的內外緣（相對於 r）、lift 外緣抬高多少、hang 沒有光刃接手時留多久、col 主色、fade 不等光刃、自己先散、curtain 立起來的焰幕
-const LOOKS := [
-	{"name": "甲 氣流", "in": 0.54, "out": 1.04, "lift": 0.10, "hang": 0.34, "col": Color("46c4f4")},
-	{"name": "乙 銳月", "in": 0.66, "out": 1.03, "lift": 0.08, "hang": 0.26, "col": Color("3f9cf2"), "fade": true},
-	{"name": "丙 重鋼", "in": 0.30, "out": 1.02, "lift": 0.03, "hang": 0.22, "col": Color("a9c4e4"), "fade": true},
-	{"name": "丁 月焰", "in": 0.98, "out": 1.04, "lift": 0.40, "hang": 0.40, "col": Color("52b4ff"), "curtain": true},
-]
-static var look := 0
-
+const GLOW := Color("46c4f4")    ## 月色的氣流
 const EDDY := Color("ffe28a")    ## 腳邊跟著捲起來的氣流
 
 var fx: ArtFx
@@ -220,19 +211,16 @@ func _draw(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var b := _plane(o)
 	var dim: bool = o.has("dim")
-	var k: Dictionary = LOOKS[look]
-	var col: Color = k.col if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
+	var col: Color = GLOW if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
 	var up: Vector3 = b[3]
 	# 外緣一大道、劍身旁邊再一小道
-	_sweep(o, col, 0.0, k.hang, 0.55 if dim else 1.0, func(an: float, x: float):
+	_sweep(o, col, 0.0, 0.34, 0.55 if dim else 1.0, func(an: float, x: float):
 		var R: float = h.r * lerpf(0.52, 1.0, smoothstep(-1.6, 0.3, x))      # 身後繞得近，甩到眼前才放到最遠
-		return [_at(b, an, R * k.in) - up * (0.45 if k.has("curtain") else 0.0), _at(b, an, R * k.out) + up * R * k.lift * smoothstep(-1.2, 0.6, x)])
+		return [_at(b, an, R * 0.54), _at(b, an, R * 1.04) + up * R * 0.10 * smoothstep(-1.2, 0.6, x)])
 	if dim:
 		return
-	_sweep(o, col, 0.01, 0.24, 0.9, func(an: float, x: float):
-		if k.has("curtain"):
-			return [_at(b, an, h.r * 0.42) - up * 0.3, _at(b, an, h.r * 0.45) + up * h.r * 0.12]
-		return [_at(b, an, h.r * lerpf(0.47, 0.26, (1.0 - k.in) / 0.46)), _at(b, an, h.r * 0.47)])
+	_sweep(o, col, 0.01, 0.24, 0.9, func(an: float, _x: float):
+		return [_at(b, an, h.r * 0.26), _at(b, an, h.r * 0.47)])
 	_eddy(o, b)
 	if not h.get("wall", {}).is_empty():
 		_blades(o, col)
@@ -250,7 +238,7 @@ func _sweep(o: Dictionary, col: Color, late: float, hang: float, a: float, at: C
 	for i in maxi(5, ceili((x1 - x0) / 0.10)) + 1:
 		var x := lerpf(x0, x1, float(i) / maxi(5, ceili((x1 - x0) / 0.10)))
 		var was: float = h.T * (x - x0) / (_span(h) - x0)      # 刀經過這裡的時間
-		var stay: float = hang if q.is_empty() or LOOKS[look].has("fade") else h.T + q.T + q.run * clampf(x / _span(h), 0.0, 1.0) + 0.09 - was      # 光一直亮著，等光刃炸到這裡才被吞掉
+		var stay: float = hang if q.is_empty() else h.T + q.T + q.run * clampf(x / _span(h), 0.0, 1.0) + 0.09 - was      # 光一直亮著，等光刃炸到這裡才被吞掉
 		var gone: float = (t - was) / lerpf(0.11, stay, smoothstep(-0.9, 0.1, x))
 		if gone < 1.0:
 			l.append([x, gone])

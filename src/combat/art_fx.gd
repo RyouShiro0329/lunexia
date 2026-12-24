@@ -465,7 +465,6 @@ func step(dt: float) -> void:
 	gm.begin()
 	for m in [sm, bm]:
 		m.begin()
-		m.material_override.set_shader_parameter("style", Reap.look)
 	for k in KINDS:
 		for o in _l[k]:
 			o.t += dt

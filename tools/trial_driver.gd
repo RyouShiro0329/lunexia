@@ -1056,20 +1056,43 @@ func _case_half() -> void:
 	ok(p.world.shake == 0.0, "別人放弦月，自己的畫面晃了 %.2f" % p.world.shake)
 	p.remote = false
 	f.clear()
-	# 四種畫法只差在特效：打到誰、打幾下都要一樣，而且真的有畫出東西
-	for i in Reap.LOOKS.size():
-		Reap.look = i
-		ok(cut.call(run.call(10, {}, -1, [[60, 4.0], [-60, 4.0], [180, 5.2]])) == [4, 4, 0], "%s：打中的次數和別種畫法不一樣" % Reap.LOOKS[i].name)
-		only("m-half", 1, {})
+	# 代價：從蓄力到斬完都不能走、不能翻滾逃掉；斬完才接得了下一個動作
+	for lv in [1, 10]:
+		foe("boar", 30.0)
+		tick(60)      # 等上一段測試的招放完
+		only("m-half", lv, {})
 		f.clear()
 		foe("boar", 4.0)
+		p.input.move = Vector2.ZERO
 		cast("m-half")
-		var most := 0
-		for k in 60:
+		tick(2)
+		var stood: Vector2 = p.pos
+		var locked := 0
+		var slid := 0.0
+		for k in 90:
+			p.input.move = Vector2(1, 0)
+			p.input.roll = 0.28
 			tick()
-			most = maxi(most, mini(f.sm.V.size(), f.bm.V.size()))
-		ok(most > 40, "%s：斬擊或爆焰沒有畫出來" % Reap.LOOKS[i].name)
-	Reap.look = 0
+			if p.art != "m-half":
+				break
+			locked += 1
+			slid = maxf(slid, p.pos.distance_to(stood))
+		p.input.move = Vector2.ZERO
+		p.input.roll = 0.0
+		tick(30)
+		ok(slid < 0.1, "弦月第 %d 級出招時還能走，滑了 %.2f 公尺" % [lv, slid])
+		ok(locked >= (34 if lv == 1 else 54), "弦月第 %d 級只鎖住 %d 格就能翻滾逃掉" % [lv, locked])
+		print("弦月第 %d 級：鎖住 %.2f 秒，滑動 %.2f 公尺" % [lv, locked / 30.0, slid])
+	# 斬擊的氣流與爆焰真的有畫出東西
+	only("m-half", 1, {})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-half")
+	var most := 0
+	for k in 60:
+		tick()
+		most = maxi(most, mini(f.sm.V.size(), f.bm.V.size()))
+	ok(most > 40, "弦月：斬擊或爆焰沒有畫出來")
 	# 雙交打得到天上的（在 _case_moon）；滿月前後左右都打得到，而且只斬一次
 	ok(cut.call(run.call(10, {}, 0, [[60, 4.0], [-60, 4.0], [180, 3.0]])) == [3, 3, 0], "雙交該斬兩刀，第二刀帶光刃")
 	var lb: Array = run.call(10, {}, 1, [[90, 4.0], [0, 4.0], [-90, 4.0], [180, 4.0]])
@@ -1669,7 +1692,6 @@ func _film(id: String, lv: int) -> void:
 	main.quick.visible = false
 	var env := func(k: String, def: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else def
 	use(weapon_of(id), id, lv, int(env.call("PIC", "-1")))
-	Reap.look = int(env.call("LOOK", "0"))
 	if env.call("APEX", "") != "":
 		apex()
 	main.world.go(env.call("FOE", "dummy"))
