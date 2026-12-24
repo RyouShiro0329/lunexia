@@ -68,7 +68,9 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
 			told[i] += int(s)
 	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
-	a.w.float_text.connect(func(_p, t, _k): num.call(t, 1))
+	a.w.float_text.connect(func(q, t, _k):      # 只算靶子身上的：老獵人在別處打別隻，不能算進來
+		if Vector2(q.x, q.z).distance_to(prey.pos) < 6.0:
+			num.call(t, 1))
 	for w in Arts.ORDER:
 		for j in 3:
 			g.main = w

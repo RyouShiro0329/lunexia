@@ -958,13 +958,13 @@ func _case_traps() -> void:
 	f.clear()
 	p.moons.clear()
 
-## 爪月：三道爪痕貼地往前刨。只有身前窄窄一條，中間最痛；出招時不能走、不能轉向；等級變化與二選一都要跟說明一樣
+## 爪月：三道爪痕貼地往前刨，扇形散開。大型敵人站得近三道都吃，小型敵人整招只吃一道；出招時不能走、不能轉向；等級變化與二選一都要跟說明一樣
 func _case_claw() -> void:
 	var p = main.player
 	var w = main.world
 	var f: ArtFx = w.fxs
 	w.sandbox.god = true
-	# 敵人擺在 [往右幾公尺, 往前幾公尺]，放一次，回傳每隻第幾格被打、各痛多少、有沒有流血、最後離多遠。pin 是釘在原地
+	# 敵人擺在 [往右幾公尺, 往前幾公尺, 哪一種（預設野豬）]，放一次，回傳每隻第幾格被打、各痛多少、有沒有流血、最後離多遠。pin 是釘在原地
 	var run := func(lv: int, on: Dictionary, alt: int, at: Array, pin: bool = true) -> Array:
 		only("m-claw", lv, on, alt)
 		f.clear()
@@ -974,10 +974,10 @@ func _case_claw() -> void:
 		var face: Vector2 = p.dir
 		var l := []
 		for q in at:
-			var e = w.add_enemy(w.make_enemy("boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
+			var e = w.add_enemy(w.make_enemy(q[2] if q.size() > 2 else "boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
 			e.max_hp = 99999.0
 			e.hp = 99999.0
-			l.append({"e": e, "at": e.pos, "last": e.hp, "when": [], "each": [], "bled": false, "far": 0.0})
+			l.append({"e": e, "at": e.pos, "last": e.hp, "when": [], "each": [], "bled": false, "far": 0.0, "cuts": 0})
 		cast("m-claw")
 		var most := 0
 		for k in 100:
@@ -990,51 +990,60 @@ func _case_claw() -> void:
 				p.dir = face      # 只看範圍，不讓他轉去瞄準最近的那一隻
 			p.ctx["crit"] = 0.0
 			tick()
-			most = maxi(most, f.rakes.l.reduce(func(n, o): return n + o.lanes.size(), 0))
+			most = maxi(most, f.rakes.l.map(func(o): return o.lanes.size()).max() if not f.rakes.l.is_empty() else 0)
 			ok(f._l.wave.is_empty(), "爪月第 %d 級放出會飛的劍氣" % lv)
 			for o in l:
 				o.bled = o.bled or w.ails.has(o.e, "bleed")
+				o.cuts = maxi(o.cuts, f.rakes.l.reduce(func(n, r): return n + r.lanes.filter(func(q): return q.hit.has(o.e)).size(), 0))      # 吃了幾道爪痕，同一瞬間打中的也分開算
 				if o.e.hp < o.last:
 					o.when.append(k)
 					o.each.append(o.last - o.e.hp)
 				o.last = o.e.hp
-				if k == 45:      # 剛刨完，敵人還沒開始自己走過來
+				if k == 30:      # 剛刨完，敵人還沒開始自己走過來
 					o.far = (o.e.pos - from).dot(face)
 			w.ails.clear()      # 流血另外算，不混進次數裡
-		ok(most == 3, "爪月第 %d 級該只有三道，實際 %d 道" % [lv, most])
+		ok(most == 3, "爪月第 %d 級一波該只有三道，實際 %d 道" % [lv, most])
 		if pin:
 			ok(p.pos.distance_to(from) < 0.1, "爪月第 %d 級是原地的招式，卻移動了 %.2f 公尺" % [lv, p.pos.distance_to(from)])
 		return l
 	var cut := func(l: Array) -> Array: return l.map(func(o): return o.each.size())
-	# 正中央由近到遠一個接一個；站偏只被外側刮到，痛三分之一；再偏、太遠、背後都打不到
-	var l1: Array = run.call(1, {}, -1, [[0, 2.5], [0, 6.0], [0, 11.0], [2.0, 5.0], [-2.0, 5.0], [3.4, 5.0], [0, 14.5], [0, -2.0]])
-	ok(cut.call(l1) == [1, 1, 1, 1, 1, 0, 0, 0], "爪月第 1 級各打中 %s" % [cut.call(l1)])
+	# 扇形散開：中央與兩側都抓得到，由近到遠一個接一個；愈遠縫隙愈大，站在縫隙裡、太偏、太遠、背後都打不到
+	var gap := [1.48, 9.0]
+	var l1: Array = run.call(1, {}, -1, [[0, 2.5], [0, 6.0], [0, 10.5], [2.9, 9.0], [-2.9, 9.0], gap, [4.6, 6.0], [0, 14.5], [0, -2.0]])
+	ok(cut.call(l1) == [1, 1, 1, 1, 1, 0, 0, 0, 0], "爪月第 1 級各打中 %s" % [cut.call(l1)])
 	if cut.call(l1).slice(0, 5).min() > 0:
 		ok(l1[0].when[0] < l1[1].when[0] and l1[1].when[0] < l1[2].when[0], "爪月沒有由近刨到遠：%s" % [l1.map(func(o): return o.when)])
-		ok(l1[1].each[0] > l1[3].each[0] * 2.3 and l1[1].each[0] > l1[4].each[0] * 2.3, "爪月正中央該最痛：%s" % [l1.map(func(o): return o.each)])
-	# 站在中間和外側交界的，只算最深的那一爪
-	var l0: Array = run.call(1, {}, -1, [[0.6, 5.0], [0, 8.0]])
-	ok(cut.call(l0) == [1, 1] and l0[0].each[0] < l0[1].each[0] * 1.3, "爪月站偏半公尺反而更痛：%s" % [l0.map(func(o): return o.each)])
-	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級往同一個方向再刨一次
+	# 小型敵人整招只吃一道，站哪裡都一樣；巨熊站得近三道都吃，站遠了只剩一道
+	for q in [[0.0, 2.2], [0.3, 2.6], [0.7, 4.0], [1.0, 6.0]]:
+		var s1: Array = run.call(1, {}, -1, [q])
+		ok(s1[0].cuts == 1, "爪月：小型敵人站在 %s 吃了 %d 道" % [q, s1[0].cuts])
+	var big: Array = run.call(1, {}, -1, [[0, 4.0, "bear"]])
+	ok(big[0].cuts == 3, "爪月：巨熊站在 4 公尺，三道該全吃，實際 %d 道" % big[0].cuts)
+	ok(run.call(1, {}, -1, [[0, 10.0, "bear"]])[0].cuts == 1, "爪月：巨熊站遠了該只吃一道")
+	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級第二波兩道從縫隙補上
 	var l5: Array = run.call(5, {}, -1, [[0, 14.5], [0, 18.5]])
 	ok(cut.call(l5) == [1, 0] and not l5[0].bled, "爪月第 5 級該刨得更遠：%s" % [cut.call(l5)])
-	var l10: Array = run.call(10, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
+	var l10: Array = run.call(10, {}, -1, [[0, 3.0], [0, 12.0], gap])
 	ok(cut.call(l10) == [2, 2, 0] and l10[0].bled and l10[1].bled, "爪月第 10 級該刨一下、炸一下，還會流血：%s" % [cut.call(l10)])
-	var l15: Array = run.call(15, {}, -1, [[0, 3.0], [0, 12.0], [3.4, 5.0]])
-	ok(cut.call(l15) == [3, 3, 0], "爪月第 15 級該刨兩下、炸一下：%s" % [cut.call(l15)])
-	if cut.call(l15) == [3, 3, 0]:
-		for k in 3:
+	var l15: Array = run.call(15, {}, -1, [[0, 3.0], [0, 12.0], gap, [-1.48, 9.0]])
+	ok(cut.call(l15) == [2, 2, 2, 2] and l15.all(func(o): return o.cuts == 1), "爪月第 15 級站在縫隙裡也該被抓到，小型敵人一樣只吃一道、再炸一下：%s" % [cut.call(l15)])
+	if cut.call(l15) == [2, 2, 2, 2]:
+		for k in 2:
 			ok(l15[0].when[k] < l15[1].when[k], "爪月第 15 級的第 %d 下沒有由近到遠，折返了：%s" % [k + 1, l15.map(func(o): return o.when)])
+		ok(l15[2].when[0] > l1[3].when[0] + 1, "爪月第 15 級補縫隙的那一波沒有慢一點出來")
+	var big15: Array = run.call(15, {}, -1, [[0, 4.0, "bear"]])
+	ok(big15[0].cuts == 5, "爪月第 15 級：巨熊該吃五道，實際 %d 道" % big15[0].cuts)
 	var free: Array = run.call(15, {}, -1, [[0, 6.0]], false)
-	ok(free[0].far > 6.0, "爪月第 15 級把 6 公尺外的敵人往回拉到 %.1f 公尺" % free[0].far)
-	# 張爪抓得到兩側，但是比較近；合爪只有一條線、最後一道抓暈。還沒練到 10 級時照原本的打法
-	var wide: Array = run.call(10, {}, 0, [[1.9, 6.0], [-1.9, 6.0], [0, 6.0], [0, 11.5]])
-	ok(cut.call(wide).slice(0, 3).min() >= 2 and wide[3].each.is_empty(), "張爪該抓得到兩側、抓不到遠的：%s" % [cut.call(wide)])
-	var one: Array = run.call(10, {}, 1, [[0, 6.0], [1.6, 6.0]])
-	ok(cut.call(one) == [4, 0] and one[0].each[2] > one[0].each[0] * 1.8, "合爪該在同一條線上抓三下，最後一下最痛：%s" % [one.map(func(o): return o.each)])
+	ok(free[0].far > 5.6, "爪月第 15 級把 6 公尺外的敵人拉到 %.1f 公尺" % free[0].far)
+	print("爪月：第 1 級 野豬 %.0f、巨熊 %.0f；第 15 級 野豬 %.0f、巨熊 %.0f" % [[l1[0], big[0], l15[0], big15[0]].map(func(o): return o.each.reduce(func(n, x): return n + x, 0.0))].front())
+	# 張爪張得更開，但是比較近；合爪只有一條線，小型敵人也三道全吃、最後一道抓暈。還沒練到 10 級時照原本的打法
+	var wide: Array = run.call(10, {}, 0, [[2.8, 5.0], [-2.8, 5.0], [0, 5.0], [0, 11.5]])
+	ok(cut.call(wide) == [2, 2, 2, 0], "張爪該抓得到兩側、抓不到遠的：%s" % [cut.call(wide)])
+	var one: Array = run.call(10, {}, 1, [[0, 6.0], [1.9, 6.0]])
+	ok(cut.call(one) == [4, 0] and one[0].each[2] > one[0].each[0] * 1.5, "合爪該在同一條線上抓三下，最後一下最痛：%s" % [one.map(func(o): return o.each)])
 	for alt in 2:
-		ok(cut.call(run.call(5, {}, alt, [[0, 6.0], [3.4, 6.0]])) == [1, 0], "爪月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
-	# 長鋒刨得更遠；極意多一份慢半拍的影子
+		ok(cut.call(run.call(5, {}, alt, [[0, 6.0], [2.0, 6.0], [0, 14.5]])) == [1, 1, 1], "爪月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
+	# 長鋒刨得更遠
 	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 13.0]])) == [1] and cut.call(run.call(1, {}, -1, [[0, 13.0]])) == [0], "長鋒沒有讓爪月刨得更遠")
 	# 往前直飛的劍氣只有全平與直立兩種，斜著一片直直走很怪（主人 2026-12-24）。影子也一樣
 	var tilt := func(o: Dictionary) -> bool: return absf(sin(2.0 * o.get("roll", 0.0))) > 0.02

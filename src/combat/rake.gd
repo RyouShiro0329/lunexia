@@ -1,17 +1,18 @@
 class_name Rake
 extends RefCounted
-## 貼著地面往前刨的爪痕：一次三道，直直往前、不會轉彎。中間那一爪最長也最深，正中央最痛；站偏只被外側的爪子刮到，再偏就完全打不到。
-## 爪子刨到誰就打誰，所以一整排敵人是由近到遠一個接一個被抓開的。
-## 參數：d 刨多遠、v 每秒幾公尺、n 幾道、mid 中間那一爪的傷害是外側的幾倍、gap 兩道隔多寬、fan 往兩側張開幾弧度、late 一道比一道慢幾秒、w 每一道的半寬、tall 爪子多高、high 打得到多高、
-##   hold 抓到第一個敵人時頓幾秒、last 最後一道換掉的命中欄位、其他是命中欄位
-##   after 爪痕沿路炸開 {T 刨完幾秒開始, run 幾秒炸到盡頭, stay 站多久, tall 多高, 其他是命中欄位}
-##   again 沿著同樣的溝、往同一個方向再刨一次 {T 出手後幾秒, v 每秒幾公尺, tall 多高, 其他是命中欄位}。有 again 的話，after 跟在第二次的爪子後面一路炸
-## 爪子放出去就不會回頭（主人 2026-12-24）
+## 貼著地面往前刨的爪痕：一次三道，扇形散開，各自直直往前、不會轉彎，也不會回頭（主人 2026-12-24）。
+## 爪子刨到誰就打誰，所以是由近到遠一個接一個被抓開。大型敵人身體寬，站得近三道都吃得到；小型敵人被抓中一次就掀開了，整招只吃一道。
+## 愈遠張得愈開，三道之間會有縫隙，站在縫隙裡的打不到；要到有 again 才會補起來。
+## 參數：d 刨多遠、v 每秒幾公尺、n 幾道、fan 兩道之間張開幾弧度、gap 起點隔多寬、late 一道比一道慢幾秒、w 每一道的半寬、tall 爪子多高、high 打得到多高、
+##   all 小型敵人也每一道都吃、hold 抓到第一個敵人時頓幾秒、last 最後一道換掉的命中欄位、其他是命中欄位
+##   after 爪痕沿路炸開，每個敵人只炸一次 {T 刨完幾秒開始, run 幾秒炸到盡頭, stay 站多久, tall 多高, 其他是命中欄位}
+##   again 第二波，少一道，剛好走在第一波的縫隙裡 {T 出手後幾秒, 其他欄位蓋掉第一波的}
 
 const STEP := 0.4                ## 每一節多長
 const FROM := 0.9                ## 從身前多遠開始刨
 const CUT := 0.17                ## 地上的溝半寬
 const HANG := 0.26               ## 光在原地留多久
+const SMALL := 1.0               ## 身體半徑不到幾公尺算小型敵人（野豬 0.6、巨熊 1.25）
 
 var fx: ArtFx
 var l: Array = []
@@ -24,16 +25,28 @@ func _init(f: ArtFx) -> void:
 	fx = f
 
 func add(by, c: Dictionary, h: Dictionary) -> void:
-	var o := {"by": by, "c": c, "h": h, "d": by.dir, "t": 0.0, "lanes": _lanes(by, h), "met": [], "up": [], "beat": 0, "held": false}
-	o.out = o.lanes.map(func(q): return q.len / h.v + q.late).max()      # 幾秒刨完
-	l.append(o)
+	var o := {"by": by, "c": c, "h": h, "d": by.dir, "t": 0.0, "lanes": _lanes(by, h), "met": [], "up": [], "thin": [], "beat": 0, "held": false}
+	_go(o)
+	if h.has("again"):      # 第二波補在第一波的縫隙裡。打過誰、炸過誰和第一波一起算
+		var k := h.merged(h.again, true)
+		for x in ["again", "hold", "last", "late"]:
+			k.erase(x)
+		k.n = h.n - 1
+		var p := o.merged({"h": k, "t": -h.again.T, "fill": true, "lanes": _lanes(by, k)}, true)
+		_go(p)
+		if h.has("after"):      # 兩波的溝同一時間炸開
+			k.after = h.after.merged({"T": o.out + h.after.T - h.again.T - p.out}, true)
 	if by.apex() & 1 == 1:      # 月牙極意：慢半拍再刨一次
 		var q := h.duplicate()
 		for k in ["after", "again", "last", "knock", "stun", "hold"]:
 			q.erase(k)
 		q.dmg = h.dmg * 0.4
 		q.tall = h.tall * 0.8
-		l.append(o.merged({"h": q, "t": -ArtFx.ECHO, "dim": true, "lanes": _lanes(by, q), "met": [], "up": []}, true))
+		_go(o.merged({"h": q, "t": -ArtFx.ECHO, "dim": true, "lanes": _lanes(by, q), "met": [], "up": [], "thin": []}, true))
+
+func _go(o: Dictionary) -> void:
+	o.out = o.lanes.map(func(q): return q.len / o.h.v + q.late).max()      # 幾秒刨完
+	l.append(o)
 
 ## 每一道爪痕經過的地面。碰到岩壁、樹、太高的坎就停在那裡
 func _lanes(by, h: Dictionary) -> Array:
@@ -55,7 +68,7 @@ func _lanes(by, h: Dictionary) -> Array:
 		var rise := PackedVector2Array()      # 每一節火光多高、多亮：腳邊矮、愈遠愈高，才不會擋住人
 		for k in at.size():
 			rise.append(Vector2(lerpf(0.35, 1.0, smoothstep(0.0, 5.0, k * STEP)), 0.35 + 0.65 * sin(PI * clampf(k / maxf(1.0, at.size() - 1.0), 0.05, 0.95))))
-		r.append({"rise": rise, "x": x, "p": p, "d": d, "at": at, "len": (at.size() - 1) * STEP, "late": h.get("late", 0.0) * i + 0.02 * absf(x), "rim": [], "s": -1.0, "b": 0.0, "hit": [], "got": [], "last": i == n - 1})
+		r.append({"rise": rise, "x": x, "p": p, "d": d, "at": at, "len": (at.size() - 1) * STEP, "late": h.get("late", 0.0) * i + 0.02 * absf(x), "rim": [], "s": -1.0, "hit": [], "last": i == n - 1})
 	return r
 
 func step(dt: float) -> void:
@@ -65,19 +78,12 @@ func step(dt: float) -> void:
 		if o.t < 0.0:
 			continue
 		var h: Dictionary = o.h
-		var again: Dictionary = h.get("again", {})
 		for q in o.lanes:
 			var s: float = clampf((o.t - q.late) * h.v, 0.0, q.len)
 			if s > q.s and o.t >= q.late:
-				_bite(o, q, q.s, s, h.merged(h.get("last", {}), true) if q.last else h, q.hit)
+				_bite(o, q, q.s, s, h.merged(h.get("last", {}), true) if q.last else h)
 				_dirt(o, q, maxf(q.s, 0.0), s)
 				q.s = s
-			if not again.is_empty():
-				var b := clampf((o.t - again.T) * again.v, 0.0, q.len)
-				if b > q.b:
-					_bite(o, q, q.b, b, again.merged({"el": h.get("el", "moon")}), q.got)
-					_dirt(o, q, q.b, b)
-					q.b = b
 		if h.has("after"):
 			_erupt(o)
 		if o.t > _life(o):
@@ -92,30 +98,27 @@ func _life(o: Dictionary) -> float:
 
 ## 爪痕上第 f 成的地方幾秒時炸開
 func _when(o: Dictionary, f: float) -> float:
-	var h: Dictionary = o.h
-	if h.has("again"):
-		return h.again.T + f * o.lanes.map(func(q): return q.len).max() / h.again.v + h.after.T
-	return o.out + h.after.T + h.after.run * f
+	return o.out + o.h.after.T + o.h.after.run * f
 
 ## 爪子剛刨過 a 到 b 這一段
-func _bite(o: Dictionary, q: Dictionary, a: float, b: float, h: Dictionary, hit: Array) -> void:
+func _bite(o: Dictionary, q: Dictionary, a: float, b: float, h: Dictionary) -> void:
 	var by = o.by
-	var deep: float = o.h.get("mid", 1.0)
-	var core: Array = _near(o, o.lanes[o.lanes.size() / 2]) if deep > 1.0 and q.x != 0.0 else []      # 被中間那爪掃到的，外側不再刮一次，才不會站偏反而更痛
 	for e in _near(o, q):
-		if hit.has(e) or core.has(e):
+		if q.hit.has(e) or o.thin.has(e):
 			continue
 		var v: Vector2 = e.pos - q.p
 		var s: float = v.dot(q.d)
 		if s + e.radius < (a if a > 0.0 else -FROM) or s - e.radius > b:
 			continue
-		hit.append(e)
+		q.hit.append(e)
+		if e.radius < SMALL and not h.get("all", false):
+			o.thin.append(e)
 		var more: float = by.perk("pierce") * mini(o.met.size() - int(o.met.has(e)), 3 + int(by.perk("piercen")))      # 穿月：愈穿愈痛
 		if not o.met.has(e):
 			o.met.append(e)
 			if not by.remote and not o.has("dim"):
 				by.mp = minf(100.0, by.mp + by.perk("wavemp"))
-		var k := {"dmg": h.dmg * (deep if q.x == 0.0 else 1.0) * (1.0 + more / 100.0), "stop": 0.0, "gash": Vector3(q.d.x, 0.7, q.d.y)}
+		var k := {"dmg": h.dmg * (1.0 + more / 100.0), "stop": 0.0, "gash": Vector3(q.d.x, 0.7, q.d.y)}
 		by.hurt(e, h.merged(k, true), q.d, o.c, true)
 		if not o.held and h.has("hold") and not by.remote:
 			o.held = true
@@ -142,8 +145,9 @@ func _erupt(o: Dictionary) -> void:
 	var by = o.by
 	var a: Dictionary = h.after
 	while o.beat < 4 and o.t >= _when(o, o.beat / 3.0):
-		by.snd("crash", 0.75 + 0.08 * o.beat, -7.0)
-		by.quake(0.35)
+		if not o.has("fill"):      # 兩波一起炸，只響一次
+			by.snd("crash", 0.75 + 0.08 * o.beat, -7.0)
+			by.quake(0.35)
 		o.beat += 1
 	if o.beat == 0:
 		return
@@ -174,23 +178,22 @@ func _draw(o: Dictionary, q: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var col: Color = Reap.GLOW if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
 	var a := 0.55 if o.has("dim") else 1.0
-	_claw(o, q, o.t - q.late, h.v, h.tall, col, a)
-	if q.b > 0.0:
-		_claw(o, q, o.t - h.again.T, h.again.v, h.again.tall, col, a)
+	var many: bool = h.has("again") or o.has("fill")      # 五道一起出來時夠密了：殘影少一層、火光每隔一節取一點
+	_claw(q, o.t - q.late, h.v, h.tall, col, a, 2 if many else 3)
 	if o.has("dim"):
 		return
 	_ditch(o, q, clampf((_life(o) - o.t) / 0.6, 0.0, 1.0))
-	_fire(q, o.t - q.late - 0.03, -1.0 / h.v, 0.02, h.tall * 0.28)
+	_fire(q, o.t - q.late - 0.03, -1.0 / h.v, 0.02, h.tall * 0.28, 2 if many else 1)
 	if h.has("after") and o.beat > 0:
 		var z: float = o.t - _when(o, 0.0)
-		_fire(q, z, (o.t - _when(o, 1.0) - z) / maxf(q.len, 0.1), h.after.stay, h.after.tall)
+		_fire(q, z, (o.t - _when(o, 1.0) - z) / maxf(q.len, 0.1), h.after.stay, h.after.tall, 2 if many else 1)
 
-## 一道爪子：直立的一彎月牙，貼著地面往前刨。後面拖兩道殘影和一線貼地的光；刨到盡頭往天空撕開才散
-func _claw(o: Dictionary, q: Dictionary, t: float, v: float, tall: float, col: Color, a: float) -> void:
+## 一道爪子：直立的一彎月牙，貼著地面往前刨。後面拖一兩道殘影和一線貼地的光；刨到盡頭往天空撕開才散
+func _claw(q: Dictionary, t: float, v: float, tall: float, col: Color, a: float, many: int) -> void:
 	var end: float = q.len
 	if t <= 0.0 or end <= 0.0:
 		return
-	for k in 3:
+	for k in many:
 		var s := v * (t - 0.045 * k)
 		if s <= 0.0:
 			continue
@@ -235,8 +238,8 @@ static func _hook() -> void:
 			UVS.append(Vector2(y * 2.6, k))
 			TIPS.append(Vector2(0, minf(y, 1.0 - y) * 5.0))
 
-## 從溝裡往兩側竄出來的火光，底邊就貼著溝。離起點 s 公尺的地方炸開了 z0 + k * s 秒
-func _fire(q: Dictionary, z0: float, k: float, stay: float, tall: float) -> void:
+## 從溝裡往兩側竄出來的火光，底邊就貼著溝。離起點 s 公尺的地方炸開了 z0 + k * s 秒；每 hop 節取一點
+func _fire(q: Dictionary, z0: float, k: float, stay: float, tall: float, hop: int) -> void:
 	var n := q.at.size() as int
 	var j0 := n
 	var j1 := -1
@@ -245,14 +248,16 @@ func _fire(q: Dictionary, z0: float, k: float, stay: float, tall: float) -> void
 		if z > -0.03 and z <= stay + 0.6:
 			j0 = mini(j0, j)
 			j1 = j
+	j0 -= j0 % hop
 	var side := Vector3(-q.d.y, 0, q.d.x)
 	for sg in [-1.0, 1.0]:
 		var up: Vector3 = (Vector3.UP + side * (0.34 * sg + 0.12 * q.x)) * tall
 		var u: float = q.x * 17.0 + sg * 7.0
-		for j in range(j0, j1 + 1):
+		for i in range(j0, j1 + hop, hop):
+			var j := mini(i, n - 1)
 			var g: Vector3 = q.at[j]
 			var e: Vector2 = q.rise[j]
-			fx.bm.rung(g, g + up * e.x, j * STEP * 0.62 + u, Vector2(z0 + k * j * STEP, stay), Color(Reap.GLOW, e.y), j > j0)
+			fx.bm.rung(g, g + up * e.x, j * STEP * 0.62 + u, Vector2(z0 + k * j * STEP, stay), Color(Reap.GLOW, e.y), i > j0)
 
 ## 刨開的溝：兩側翻起來的土、中間一條深的，剛刨開時還燒著，慢慢冷掉
 func _ditch(o: Dictionary, q: Dictionary, k: float) -> void:
@@ -264,10 +269,8 @@ func _ditch(o: Dictionary, q: Dictionary, k: float) -> void:
 	for lay in 2:
 		fx.gm.quads(q.rim[lay].slice(0, n * 4), Color(0.34, 0.27, 0.19, 0.85 * k) if lay == 0 else Color(0.12, 0.09, 0.08, k))
 	var l: PackedVector3Array = q.rim[2]
-	for j in n:      # 剛刨過的還燒著；再刨一次就再燒一次
-		var z: float = o.t - o.h.again.T - j * STEP / o.h.again.v if j * STEP < q.b else o.t - q.late - j * STEP / o.h.v
-		if z > 0.55:
-			continue
+	for j in range(maxi(0, floori((o.t - q.late - 0.55) * o.h.v / STEP)), n):      # 剛刨過的還燒著
+		var z: float = o.t - q.late - j * STEP / o.h.v
 		var c := Color(Color.WHITE.lerp(Reap.GLOW, smoothstep(0.0, 0.3, z)), 1.0 - smoothstep(0.05, 0.55, z))
 		fx.gm.quad(l[j * 4], l[j * 4 + 1], l[j * 4 + 2], l[j * 4 + 3], c, c)
 
