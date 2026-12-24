@@ -1311,6 +1311,7 @@ func _local(d: Vector2) -> Vector2:
 # ---------- 刀光 ----------
 func _step_trail(dt: float) -> void:
 	var id := weapon_id()
+	trail.plain = Flare.SILVER if id == "dao" else Reap.GLOW      # 刀是銀白，其他武器是月色的藍（主人 2026-12-24 定的）
 	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
 		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
 		var l: float = BLADE_LEN[id]

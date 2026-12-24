@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // 斬擊甩過去的光。UV.x 沿著刀勢第幾弧度、UV.y 內緣 0 到外緣 1；UV2.x 散掉幾成、UV2.y 離兩端多遠（0 就是尖端）；COLOR 主色與濃淡
+#include "moonlight.gdshaderinc"
 uniform sampler2D grain : filter_linear, repeat_enable;
 float g(float x, float y) { return texture(grain, vec2(x, y)).r; }
 
@@ -14,12 +15,13 @@ vec4 flow(vec2 p, float old, float tip, vec3 col) {
 	d -= old * (0.35 + 1.3 * (1.0 - n));
 	float a = smoothstep(0.02, 0.52, d);
 	vec3 c = mix(col * col, col, smoothstep(0.06, 0.50, d));
-	return vec4(mix(c, vec3(1.0), smoothstep(0.50, 0.92, d)), a);
+	c = mix(c, vec3(1.0), smoothstep(0.50, 0.92, d));
+	return vec4(moonlit(col) ? moonlight(p.y, d, col.b) : c, a);
 }
 
 void fragment() {
 	vec4 q = flow(UV, UV2.x, UV2.y, COLOR.rgb);
 	q.a *= COLOR.a;
 	ALBEDO = q.rgb * q.a;
-	ALPHA = q.a * 0.80 * COLOR.a;      // 低於 1 的部分會往上加亮，光才會「發光」
+	ALPHA = q.a * (moonlit(COLOR.rgb) ? 0.90 : 0.80) * COLOR.a;      // 低於 1 的部分會往上加亮，光才會「發光」
 }

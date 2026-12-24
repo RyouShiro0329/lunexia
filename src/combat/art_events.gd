@@ -55,7 +55,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"leap":
 			leap(p, o)
 		"slash":
-			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.EL[o.el][0] if o.has("el") else p.trail.edge)
+			w.fxs.slash(g + Vector3(0, 1.0 + o.get("y", 0.0), 0), d.rotated(o.get("a", 0.0)), o.r, o.get("tilt", randf_range(-0.35, 0.35)), ArtFx.tone(ArtFx.EL[o.el][0]) if o.has("el") else p.trail.color())
 		"reap":      # 原地的大範圍斬擊
 			w.fxs.reaps.add(p, p.ctx, p.widen(o))
 		"rake":      # 貼著地面往前刨的爪痕

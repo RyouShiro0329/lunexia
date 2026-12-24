@@ -27,6 +27,7 @@ var world
 var gm := GlowMesh.new()
 var sm := BrushMesh.new(preload("res://shaders/slash.gdshader"), 9)       ## 斬擊甩過去的氣流
 var bm := BrushMesh.new(preload("res://shaders/blaze.gdshader"), 11)      ## 從地面炸起來的爆焰（蓋在地上的斬痕上面）
+var pm := BrushMesh.new(preload("res://shaders/flare.gdshader"), 9)      ## 月牙、刀光與月亮
 var reaps := Reap.new(self)      ## 原地的大範圍斬擊
 var rakes := Rake.new(self)      ## 貼著地面往前刨的爪痕
 var rubble := Rubble.new(self)   ## 重劍砸地：犁溝、裂痕、土塊、炸開的光
@@ -50,6 +51,7 @@ func _init(w) -> void:
 	add_child(gm)
 	add_child(sm)
 	add_child(bm)
+	add_child(pm)
 	add_child(_ghost)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -74,7 +76,7 @@ func clear() -> void:
 	slabs.clear()
 	hurls.clear()
 	lunges.clear()
-	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
+	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
 		m.begin()
 		m.commit()
 	_draw_packs()
@@ -91,6 +93,10 @@ func clear() -> void:
 
 static func el(h: Dictionary, def: String = "moon") -> Array:
 	return EL[h.get("el", def)]
+
+## 屬性的主色換成刀光用的：月色與鋼另外調過
+static func tone(c: Color) -> Color:
+	return Reap.GLOW if c == EL.moon[0] else (Flare.SILVER if c == EL.steel[0] else c)
 
 static func vec(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b).lerp(Vector3.ONE, 0.35)
@@ -419,16 +425,24 @@ func glint(p: Vector3, r: float, col: Color = EL.moon[0]) -> void:
 	_mark({"k": "line", "t": 0.0, "T": 0.18, "a": p - s, "b": p + s, "w": 0.06, "col": col})
 
 func spray(c: Vector3, n: int, v: float, col: Array, grav: float = -6.0) -> void:
+	if col == EL.moon:
+		for i in n:
+			var a := randf() * TAU
+			world.fx.flare.spark(c, Vector3(cos(a) * randf_range(0.4, 1.4), randf_range(0.3, 1.3), sin(a) * randf_range(0.4, 1.4)) * v, randf_range(0.25, 0.6), 0.024, Reap.GLOW.lightened(randf() * 0.7), grav * 1.5)
+		return
 	for i in n:
 		var a := randf() * TAU
 		world.fx.add(c, Vector3(cos(a) * randf_range(0.2, 1.0) * v, randf_range(0.2, 1.0) * v, sin(a) * randf_range(0.2, 1.0) * v), randf_range(0.07, 0.20), randf_range(0.25, 0.6), col[0].lerp(col[1], randf()), grav, 1.5)
 
 func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 	var col := el(h, "gold")
-	world.fx.shock(p, h.r, vec(col[0]))
-	if h.get("el", "") in ["fire", "gold"]:
-		world.fx.smoke(p, Vector3.UP, 6)
-	spray(p + Vector3(0, 0.3, 0), 18, 4.0, col)
+	if h.get("el", "") == "fire":
+		world.fx.flare.explode(p, h.r)
+	else:
+		world.fx.shock(p, h.r, vec(col[0]))
+		if h.get("el", "") == "gold":
+			world.fx.smoke(p, Vector3.UP, 6)
+		spray(p + Vector3(0, 0.3, 0), 18, 4.0, col)
 	by.quake(0.25 + 0.12 * h.r)
 	Sfx.at("crash" if h.get("el", "") in ["earth", "water", "wind"] else "gun", p, 0.7, -3.0)
 	for e in world.enemies:
@@ -476,7 +490,7 @@ func _free_rock(r) -> void:
 func step(dt: float) -> void:
 	gm.cam = world.fx.cam_basis
 	gm.begin()
-	for m in [sm, bm]:
+	for m in [sm, bm, pm]:
 		m.begin()
 	for k in KINDS:
 		for o in _l[k]:
@@ -518,6 +532,7 @@ func step(dt: float) -> void:
 	gm.commit()
 	sm.commit()
 	bm.commit()
+	pm.commit()
 	rush = maxf(0.0, rush - dt * 8.0)
 	var me = world.players[0]
 	gloom = move_toward(gloom, me.gloom if me.get("art") else 0.0, dt * 3.4)
@@ -600,87 +615,16 @@ func _waves(dt: float) -> void:
 		if h.get("tide", false):
 			_tide(o, h, a, col)
 		else:
-			_moonblade(o, h, a, col, dt)
-		if randf() < dt * 40.0:
-			var s2 := Vector3(side.x, 0, side.y)
-			world.fx.add(o.p + s2 * randf_range(-1, 1) * h.size * 0.8 - f * 0.3, -f * 1.5 + Vector3(0, randf_range(0, 1), 0), randf_range(0.03, 0.08), randf_range(0.2, 0.45), col[0].lightened(randf() * 0.6), 0.0, 1.0)
-
-## 飛行的月牙。本身有厚度，後面拖著殘影與流線；大的那種還有往上捲的光幕，貼著地面捲起塵土。
-## 鏡頭在玩家背後，月牙又是往前飛的，扁扁一片只看得到一條線，所以橫的前緣要揚起來、直的要夠厚
-func _moonblade(o: Dictionary, h: Dictionary, a: float, col: Array, dt: float) -> void:
-	var f := Vector3(o.d.x, 0, o.d.y)
-	var side := Vector3(-o.d.y, 0, o.d.x)
-	var s := side.rotated(f, h.get("roll", 0.0))
-	var u := s.cross(f)
-	if u.y < 0.0:
-		u = -u
-	var big: bool = h.size >= 3.0
-	var tip: float = absf(s.y) * h.size * 0.62 - 0.5      # 斜著飛的，低的那一端離中心多遠
-	var c: Vector3 = o.p + Vector3(0, maxf(0.12 * h.size - 0.2, tip), 0) if big else o.p + Vector3(0, clampf(tip, 0.0, 0.7), 0)      # 抬高一點，尖端才不會埋進土裡
-	var r: float = h.size * (0.72 + 0.28 * smoothstep(0.0, 0.10, o.t))
-	var t := (f + u * 0.34 * u.y).normalized()
-	var un := s.cross(t)
-	var n := 18 if big else 10
-	var deep: Color = col[0].darkened(0.16)
-	deep.s = minf(1.0, deep.s * 1.45)
-	for k in range((1 if o.t > 0.14 else 0) if big else 2, 0, -1):      # 殘影。大的剛出手時殘影會落在人身上，等飛出去再畫
-		gm.crescent(c - f * (0.22 if big else 0.34) * r * k, t, s, r * (1.0 - 0.09 * k), r * 0.26, 1.15, col[0], col[0], a * (0.42 - 0.14 * k), n - 4)
-	var seed := floorf(o.t * 24.0)
-	for k in 5 + int(h.size * 2.5):      # 往後拉的流線
-		var x := fposmod(sin((k + 1) * 12.9898 + seed * 4.1) * 43758.5, 1.0) * 1.7 - 0.85
-		var q: Vector3 = c - t * r * 0.75 + (t * cos(x * 1.15) + s * sin(x * 1.15)) * r * 0.86
-		gm.streak(q, q - f * r * (0.35 + 0.6 * fposmod(x * 7.3, 1.0)), 0.012 + 0.006 * r, col[1] if k % 3 == 0 else col[0], 0.9 * a)
-	if big and not o.has("dim"):
-		_curtain(o, c, a, col, t, s, r, n, dt)
-	gm.blade(c, t, s, un, r * 1.02, r * 0.55, r * 0.125 + 0.05, 1.22, deep, col[0], 0.6 * a, n)
-	gm.blade(c, t, s, un, r, r * 0.38, r * 0.075 + 0.03, 1.22, col[0], col[1] if o.has("dim") else Color.WHITE, 1.2 * a, n)
-	if big and not o.has("dim"):      # 刃裡的流光
-		for k in 2:
-			var q := r * (0.86 - 0.10 * k)
-			gm.crescent(c - t * (r - q) * 0.25 + un * r * (0.05 - 0.02 * k), t, s, q, r * (0.034 - 0.010 * k), 0.96 - 0.22 * k, col[1], Color.WHITE, 1.0 * a, 12)
-
-## 大月牙外緣往上捲的光幕，和它在地上推出來的光與塵土
-func _curtain(o: Dictionary, at: Vector3, a: float, col: Array, t: Vector3, s: Vector3, r: float, m: int, dt: float) -> void:
-	var f := Vector3(o.d.x, 0, o.d.y)
-	var c := at - t * r * 0.75
-	var a0 := Vector3.ZERO
-	var b0 := Vector3.ZERO
-	var g0 := Vector3.ZERO
-	for i in m + 1:
-		var x := lerpf(-1.0, 1.0, float(i) / m)
-		var k := pow(maxf(0.0, cos(x * PI / 2.0)), 0.6)
-		var q := c + (t * cos(x * 1.22) + s * sin(x * 1.22)) * r
-		var tall := r * 0.30 * k * (0.74 + 0.2 * sin(i * 1.9 + o.t * 34.0) + 0.14 * sin(i * 3.3 - o.t * 47.0))
-		var b := q + Vector3(0, tall, 0) - f * tall * 0.75
-		var g := q - f * 0.3
-		g.y = Forest.height(g.x, g.z) + 0.05
-		if i > 0:
-			gm.quad(a0, q, b, b0, Color(col[0].lerp(col[1], 0.45), 0.62 * a), Color(col[0], 0.0))
-			gm.flat(g0, g, 0.34 * k * r * 0.3 + 0.05, col[0], 0.34 * a)
-		a0 = q
-		b0 = b
-		g0 = g
-	for i in 3:
-		if randf() < dt * 45.0:
-			var x := randf_range(-0.85, 0.85)
-			var q := c + (t * cos(x * 1.2) + s * sin(x * 1.2)) * r
-			var y := Forest.height(q.x, q.z)
-			if q.y - y < 2.4:
-				world.fx.dust(q.x, q.z, 1, 0.5)
-				world.fx.add(Vector3(q.x, y + 0.1, q.z), f * randf_range(3.0, 7.0) + Vector3(randf_range(-1, 1), randf_range(2.0, 4.5), randf_range(-1, 1)), randf_range(0.05, 0.12), randf_range(0.5, 0.9), Fx.LEAF if randf() < 0.6 else col[1], -7.0, 0.8)
+			Flare.flying(pm, world.fx, o, h, a, dt)
 
 ## 繞著身體轉的一片月刃：立著、微微往外倒，後面拖一道弧光。c 圓心、an 轉到哪、r 離多遠、s 刃多大
 func _sickle(c: Vector3, an: float, r: float, s: float, a: float, col: Array) -> void:
-	var out := Vector3(cos(an), 0, sin(an))
-	var go := Vector3(-out.z, 0, out.x)
-	var w := 0.85
-	var tail := out * cos(w) - go * sin(w)
-	gm.arc(c, tail, Vector3(-tail.z, 0, tail.x), r, s * 0.34, w, col[0], 0.75 * a, 9)
-	gm.arc(c, tail, Vector3(-tail.z, 0, tail.x), r, s * 0.13, w, col[1], 0.9 * a, 9)
-	var up := (Vector3.UP + out * 0.30).normalized()
-	var p := c + out * r + go * s * 0.1
-	gm.blade(p, go, up, out, s, s * 0.60, s * 0.16, 1.22, col[0], col[0].lerp(col[1], 0.5), 0.7 * a, 9)
-	gm.blade(p, go, up, out, s * 0.97, s * 0.36, s * 0.08, 1.22, col[1], Color.WHITE, 1.2 * a, 9)
+	for i in 15:
+		var x := i / 14.0      # 0 尾、1 頭
+		var q := an - (1.0 - x) * 1.7
+		var out := Vector3(cos(q), 0, sin(q))
+		var h := s * 0.75 * pow(x, 0.7) * minf(1.0, (1.0 - x) * 7.0)
+		pm.rung(c + out * r * 0.92 - Vector3(0, h * 0.6, 0), c + out * (r + h * 0.35) + Vector3(0, h, 0), x * r * 2.0 + r, Vector2(minf(x * 1.6, (1.0 - x) * 7.0), 8.03), Color(tone(col[0]), 0.35 + 0.65 * clampf(a, 0.0, 1.0)), i > 0)
 
 ## 月輪極意：砍中人就多一輪月刃跟著自己轉
 func _moons(dt: float) -> void:
@@ -967,9 +911,8 @@ func _draw_shot(o: Dictionary, dt: float) -> void:
 		var r := 0.17 * s
 		match o.proj:
 			"fireball":
-				gm.orb(o.p, r * (1.35 + 0.12 * sin(o.t * 50.0)), col[0], col[1], 1.0)
-				for k in 2:
-					world.fx.add(o.p + Vector3(randf_range(-r, r), randf_range(-r, r), randf_range(-r, r)), -o.v * 0.10 + Vector3(0, 0.8, 0), randf_range(0.06, 0.16) * (0.6 + 0.4 * s), randf_range(0.2, 0.45), col[0].lerp(col[1], randf()), 1.0, 1.0)
+				world.fx.flare.fireball(o, r)
+				return
 			"water", "air", "needle":      # 細長的矛
 				var f: Vector3 = o.v.normalized()
 				var ln := (0.75 if o.proj != "needle" else 0.42) * s
@@ -1085,9 +1028,12 @@ func _falls() -> void:
 			match what:
 				"moon":
 					var side: Vector3 = gm.face(f)      # 正面朝著鏡頭
-					gm.crescent(c, f, side, 0.75 * s, 0.42 * s, 1.2, col[0], col[1], 1.1, 8)
-					gm.crescent(c - f * 0.55 * s, f, side, 0.62 * s, 0.18 * s, 1.1, col[0], col[0], 0.45, 6)
-					gm.line(c, c - f * 2.2 * s, 0.05 * s, col[0], 0.6)
+					Flare.blade(pm, c, f, side, f.cross(side), 0.85 * s, 0.50 * s, 0.0, 1.25, tone(col[0]), 1.0, -1.0, 1.0, 10, o.a)
+					for q in 7:      # 尾巴：中間長、兩側短而淡
+						var x := (q - 3) / 3.0
+						var k := 1.0 - x * x
+						var top2 := c + side * x * 0.62 * s - f * 0.1 * s
+						pm.rung(top2, top2 - side * x * 0.35 * s - f * minf(2.4 * s, 4.0) * (0.35 + 0.65 * k), x * 0.8 * s + o.a, Vector2(k, 9.03), Color(tone(col[0]), 0.7), q > 0)
 				"arrow", "blade":
 					var w := 0.05 if what == "arrow" else 0.16
 					gm.spindle(c - f * 1.6 * s, c, w * s, col[0], 1.0)
@@ -1150,13 +1096,16 @@ func _falls() -> void:
 			elif what == "blade":      # 插在地上慢慢消失
 				gm.spindle(g - Vector3(0, 0.3, 0), g + (top - g).normalized() * 1.9 * s, 0.14 * s, col[0], a)
 				gm.spindle(g, g + (top - g).normalized() * 1.6 * s, 0.06 * s, col[1], a * 1.2)
-			elif what in ["moon", "arrow"]:
+			elif what == "arrow":
 				gm.spindle(g, g + Vector3(cos(o.a) * 0.5, 2.4 * a + 0.4, sin(o.a) * 0.5) * maxf(1.0, s), 0.12 * a * s, col[1], a)
 
 func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> void:
 	match what:
 		"moon":
-			world.fx.shards(g + Vector3(0, 0.3, 0), 3, col[0])
+			var pl: Flare = world.fx.flare
+			pl.puff(g + Vector3(0, 0.3, 0) + gm.cam.z * 0.4, Vector3.ZERO, 0.5 * s, 0.9 * s, 0.18, 0.0, 1.0, 3, tone(col[0]))
+			for k in 5:
+				pl.spark(g + Vector3(0, 0.2, 0), Vector3(randf_range(-3, 3), randf_range(1.5, 5.0), randf_range(-3, 3)), randf_range(0.25, 0.5), 0.022, tone(col[0]).lightened(randf() * 0.7))
 			if randf() < 0.35:
 				world.fx.shock(g, 1.3, vec(col[0]))
 		"arrow":
@@ -1436,7 +1385,7 @@ func _orbits(dt: float) -> void:
 				gm.spindle(p - go * 0.75, p + go * 0.75, 0.10, col[0], a)
 				gm.spindle(p - go * 0.6, p + go * 0.65, 0.045, col[1], a * 1.2)
 			else:
-				gm.crescent(p, go, out, 0.62, 0.28, 1.1, col[0], col[1], a, 7)
+				Flare.blade(pm, p, go, out, Vector3.UP, 0.62, 0.32, 0.03, 1.1, tone(col[0]), a, -1.0, 1.0, 8, k)
 
 func _rends(_dt: float) -> void:
 	var l: Array = _l.rend
@@ -1584,8 +1533,7 @@ func _marks() -> void:
 			var a0: float = -head if o.turn > 0.0 else tail
 			var a1: float = -tail if o.turn > 0.0 else head
 			var r: float = o.r * (0.92 + 0.12 * u)
-			gm.blade(o.p + f * r * 0.75, f, s, un, r * 1.04, r * 0.55, 0.26, 2.1, o.el[0], o.el[0].lerp(o.el[1], 0.5), 0.6 * (1.0 - u * u), 16, a0, a1)
-			gm.blade(o.p + f * r * 0.75, f, s, un, r, r * 0.34, 0.14, 2.05, o.el[1], Color.WHITE, 1.25 * (1.0 - u * u), 16, a0, a1)
+			Flare.blade(pm, o.p + f * r * 0.75, f, s, un, r * 1.04, r * 0.50, 0.12, 2.1, tone(o.el[0]), 1.0 - u * u, a0, a1, 22)
 		elif o.k == "scar":
 			var glow := 1.0 - smoothstep(0.0, 0.55, o.t)
 			var dark := 1.0 - smoothstep(o.T * 0.55, o.T, o.t)
@@ -1607,8 +1555,7 @@ func _marks() -> void:
 				var s := Vector3(-f.z, 0, f.x)
 				var t := (f + Vector3.UP * 0.5).normalized()
 				var w: float = minf(o.r * 0.46, far * PI / o.n * 1.5)
-				gm.blade(q, t, s, s.cross(t), w * 1.04, w * 0.8 * (1.0 - u), w * 0.26 * (1.0 - u), 1.2, o.el[0], o.el[0], 0.7 * (1.0 - u * u), 8)
-				gm.blade(q, t, s, s.cross(t), w, w * 0.5 * (1.0 - u), w * 0.14 * (1.0 - u), 1.2, o.el[1], Color.WHITE, 1.2 * (1.0 - u * u), 8)
+				Flare.blade(pm, q, t, s, s.cross(t), w * 1.1, w * 0.62, 0.0, 1.25, tone(o.el[0]), 1.0 - u * u, -1.0, 1.0, 10, k)
 		elif o.k == "ring":
 			var r: float = o.r * (0.5 + 0.8 * sqrt(u))
 			gm.ring(o.p, o.x, o.y, r, r * 0.20 * (1.0 - u), o.col, 1.1 * (1.0 - u))
@@ -1616,7 +1563,7 @@ func _marks() -> void:
 		else:
 			var f := Vector3(o.d.x, 0, o.d.y)
 			var s := Vector3(-o.d.y, 0, o.d.x).rotated(f, o.tilt)
-			gm.crescent(o.p + f * 0.3 * u, f, s, o.r * (0.85 + 0.25 * u), o.r * 0.36 * (1.0 - u), 1.35, o.col, Color(1, 0.98, 0.94), 1.2 * (1.0 - u))
+			Flare.blade(pm, o.p + f * 0.3 * u, f, s, s.cross(f), o.r * (0.85 + 0.25 * u), o.r * 0.42, 0.08, 1.35, o.col, 1.0 - u * u)
 
 ## 標記與破甲畫在敵人頭上
 func _signs() -> void:
@@ -1645,7 +1592,4 @@ func _step_moon(dt: float) -> void:
 	var f := Vector3(sin(y), 0, cos(y))
 	var c := p + f * 9.5 + Vector3(0, 2.6 + 1.5 * smoothstep(0.0, 1.0, _moon.t), 0)
 	var s := Vector3(-f.z, 0, f.x)
-	gm.rounds(c, s, Vector3.UP, 3.15, _moon.col[0].darkened(0.12), 0.30 * a, 12)
-	gm.rounds(c - f * 0.1, s, Vector3.UP, 2.5, _moon.col[1], 1.1 * a, 12)
-	for k in [[-0.9, 0.7, 0.5], [0.8, -0.4, 0.68], [0.5, 1.2, 0.32], [-0.6, -1.1, 0.36]]:
-		gm.rounds(c - f * 0.2 + s * k[0] + Vector3(0, k[1], 0), s, Vector3.UP, k[2], _moon.col[1].darkened(0.18), 0.8 * a, 6)
+	Flare.moon(pm, c, s, 2.6, Reap.GLOW, a)
