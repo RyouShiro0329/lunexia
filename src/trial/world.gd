@@ -16,6 +16,13 @@ var field := "dummy"
 var auto := true                 ## 打完自動補上
 var tally := {"n": 0, "dmg": 0.0, "t": 9.0}      ## 這一輪連擊打了幾下、總傷害、離上一下幾秒
 var last_used := ""
+var neo: bool:                   ## 次元斬用重做版還是原本的
+	get: return rift == _rifts[1]
+	set(v):
+		rift.clear()
+		players[0].set_state("idle")
+		rift = _rifts[1 if v else 0]
+var _rifts: Array = []
 var _hp := {}
 var _wait := -1.0
 var _down := -1.0
@@ -25,6 +32,9 @@ func _init() -> void:
 	quest = FreeQuest.new(self)
 	sandbox = {"nocd": false, "god": true, "core": true}
 	_open_view()
+	_rifts = [rift, RiftNeo.new(self)]
+	add_child(_rifts[1])
+	rift = _rifts[1]
 
 ## 起點正後方的樹拿掉：往後滑的招不會把鏡頭塞進樹裡
 func _open_view() -> void:

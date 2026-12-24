@@ -7,6 +7,7 @@ const TrialHud := preload("res://src/trial/hud.gd")
 const TrialMenu := preload("res://src/trial/menu.gd")
 
 var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
+var swap: Button                     ## 切換次元斬的新舊版
 
 func _ready() -> void:
 	var p := Game.local_profile()
@@ -21,6 +22,9 @@ func _ready() -> void:
 	touch.skip = ["item", "eye", "order", "use"]
 	ui.add_child(quick)
 	ui.move_child(quick, menu.get_index())
+	swap = _btn("次元斬：新", _swap)      # 只在拿刀、核心是次元斬時出現
+	ui.add_child(swap)
+	ui.move_child(swap, menu.get_index())
 	for e in [["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
@@ -51,15 +55,20 @@ func _layout() -> void:
 		b.custom_minimum_size = Vector2(_fs * 4.0, _fs * 2.5)
 	quick.reset_size()
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
+	if swap == null:
+		return
+	swap.custom_minimum_size = Vector2(_fs * 7.0, _fs * 2.5)
+	swap.reset_size()
+	swap.position = Vector2(_area.x - swap.size.x - 10 * u, 12 * u + _fs * 2.5)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["雙手劍的魔劍士換了新的技能樹：\n月牙打遠，月輪打近，滿級只走得完一條。\n其他武器和職業照舊，一樣可以玩。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：按住核心鍵蓄力，放開就斬。\n右上角可以隨時切換重做版和原本的。\n傷害和範圍一樣，只有演出不同。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1
 
 func _title_buttons() -> Array:
-	var l := [["試魔劍士・月牙", _moon.bind(0)], ["試魔劍士・月輪", _moon.bind(1)]]
+	var l := [["試刀・次元斬", _rift.bind(true)], ["試魔劍士・月牙", _moon.bind(0)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
@@ -69,6 +78,23 @@ func _moon(side: int) -> void:
 	menu.profile = player.profile
 	menu.moon(side, Arts.MAX_LV)
 	_start(false)
+
+## 拿刀、選好會次元斬的職業就開打
+func _rift(on: bool) -> void:
+	var g: Growth = player.profile.growth
+	player.profile.equip("dao")
+	g.free = true
+	g.of("dao").job = maxi(0, Arts.node("dao", "rift").job)
+	g.of("dao").off = ""
+	g.touch()
+	g.set_core("rift")
+	world.neo = on
+	_start(false)
+
+func _swap() -> void:
+	if player.state != "iai":
+		world.neo = not world.neo
+		world.message.emit("次元斬換成%s" % ("重做版" if world.neo else "原本的"), 1.4)
 
 func _show_title() -> void:
 	quick.visible = false
@@ -127,3 +153,32 @@ func _process(delta: float) -> void:
 	bag_btn.visible = false
 	quick.modulate.a = 1.0 - world.rift.bars
 	quick.visible = playing and not menu.visible and not touch.editing
+	swap.modulate.a = quick.modulate.a
+	swap.visible = quick.visible and player.weapon_id() == "dao" and player.core_id() == "rift"
+	swap.text = "次元斬：%s" % ("新" if world.neo else "舊")
+
+## 重做版次元斬的著色器也先各畫一次，第一次放才不會卡
+func _warm_up() -> void:
+	super()
+	for s in ["tear", "pane", "shade"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * 0.003
+		mm.mesh = q
+		mm.instance_count = 1
+		mm.set_instance_custom_data(0, Color(0, 0.5, 0.003, 2))
+		var n: GeometryInstance3D = MultiMeshInstance3D.new() if s == "tear" else MeshInstance3D.new()
+		if s == "tear":
+			n.multimesh = mm
+		else:
+			n.mesh = q
+		var mt := ShaderMaterial.new()
+		mt.shader = load("res://src/trial/%s.gdshader" % s)
+		n.material_override = mt
+		n.position = Vector3(0.1, 0.05, -1.0)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.cam.add_child(n)
+		_warm.append(n)

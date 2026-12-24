@@ -80,6 +80,10 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 			else:
 				to = [0.66, 0.04 - pitch, 3.25 - dist, -4.0, 0.55, 0.62]
 				rate = 11.0
+		if p.world.rift.has_method("lens"):      # 試玩版的重做版次元斬自己運鏡
+			var l: Array = p.world.rift.lens(p, pitch, dist)
+			to = l[0]
+			rate = l[1]
 		drag_t = 0.0
 	elif not p.cine().is_empty():      # 大招：蓄力時壓低推近，砍出去的瞬間往後拉開
 		var c := p.cine()

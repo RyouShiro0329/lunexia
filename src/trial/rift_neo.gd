@@ -1,0 +1,353 @@
+class_name RiftNeo
+extends Rift
+## 重做版次元斬（只在招式試玩版）。流程、時間、傷害照舊，全部是演出：
+## 一刀橫切，畫面上下錯開 → 十三刀各劈出一道裂口，裡面是黑空 → 收刀時空間凍住 → 喀的一聲，眼前的畫面像玻璃碎掉落地，露出後面已經被斬的敵人。
+
+const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
+const ARCS := 13
+const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
+var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
+var safe := Vector4(0, 0, 0, 0)        ## 主角在畫面上的位置與範圍，這裡不錯開
+var drain := 0.0                       ## 世界褪色
+var _at := PackedFloat32Array()        ## 每一刀的時間
+var _axis: Array = []                  ## 每道裂口 [中心, 方向（半長）]
+var _beat := 0
+var _kick := 0.0
+var _mote := 0.0
+var _ink := 0.0
+var _shot := SubViewport.new()
+var _eye := Camera3D.new()
+var _pane := MeshInstance3D.new()
+var _pane_m := ShaderMaterial.new()
+var _pane_t := -1.0                    ## 拍照之後過了幾秒；-1 是沒拍
+var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃也不會露邊
+var _last := false
+var _drawn := 0                        ## 拍照時畫到第幾格，照片要下一格才拍好
+
+func _init(w) -> void:
+	super(w)
+	_line.shader = preload("res://src/trial/tear.gdshader")
+	_line.set_shader_parameter("grain", BrushMesh.grain())
+	_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_shot.size = Vector2i(16, 16)
+	_shot.positional_shadow_atlas_size = 0
+	_shot.gui_disable_input = true
+	_shot.add_child(_eye)
+	_pane_m.shader = preload("res://src/trial/pane.gdshader")
+	_pane_m.render_priority = 19      # 暗幕之後、裂口之前：照片裡已經是暗的
+	_pane.material_override = _pane_m
+	_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pane.custom_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))
+	_pane.visible = false
+	_pane.top_level = true
+	add_child(_shot)
+	add_child(_pane)
+	_at.append(0.0)
+	for i in ARCS:
+		_at.append(0.10 + 0.86 * pow((2.0 + 5.0 * i) / LINES, 0.75))
+	lines.resize(7)
+
+func begin(p) -> void:
+	super(p)
+	_beat = 0
+	_last = false
+	_drop()
+
+func clear() -> void:
+	super()
+	drain = 0.0
+	_drop()
+
+func _drop() -> void:
+	_pane_t = -1.0
+	_pane.visible = false
+	_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func slash(p, r: float) -> void:
+	super(p, r)
+	_cuts.clear()
+	_axis.clear()
+	_beat = 0
+	flash = 0.35
+	var f := Vector3(p.dir.x, 0, p.dir.y)
+	var s := Vector3(-f.z, 0, f.x)
+	var mid: Vector3 = p.ground() + f * r * 0.42
+	var l := IaiCombo.within(world, p, r)
+	if l.size() > 0:
+		mid = Vector3.ZERO
+		for e in l:
+			mid += e.at() / l.size()
+	var turn := randf_range(0.5, 0.9)
+	for i in LINES:
+		_mm.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
+	for i in CUTS:
+		var c := mid + Vector3(0, 1.15, 0)
+		var d := s * r * 1.5
+		var wide := 1.3
+		if i > 0:
+			turn += 2.4      # 黃金角：每一刀的方向都和前幾刀差很多
+			var a := wrapf(turn, -PI / 2, PI / 2)
+			a = clampf(a, -1.15, 1.15)      # 太直的會插進地裡看不到
+			c += s * randf_range(-2.6, 2.6) + f * randf_range(-1.4, 1.8) + Vector3(0, randf_range(-0.2, 1.5), 0)
+			d = (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.35, 0.35)).normalized() * randf_range(3.6, 7.0)
+			wide = randf_range(0.55, 1.0)
+			if i == CUTS - 1:      # 最後一刀從左上劈到右下，貫穿全場
+				c = mid + Vector3(0, 1.6, 0)
+				d = (s * 0.86 + Vector3.UP * -0.50).normalized() * r * 1.1
+				wide = 1.5
+			var o := d * (0.8 if randf() < 0.6 else -0.8)      # 正反都有，才不會疊成一個圓頂
+			_mm.set_instance_transform(CUTS + i - 1, _along(c - o, c + o))
+			_mm.set_instance_custom_data(CUTS + i - 1, Color(_at[i], randf(), randf_range(1.3, 2.2), -randf_range(0.75, 1.25)))
+		_mm.set_instance_transform(i, _along(c - d, c + d) if i % 2 else _along(c + d, c - d))
+		_mm.set_instance_custom_data(i, Color(_at[i], randf(), wide, 2.0))
+		_axis.append([c, d])
+	for i in range(CUTS + ARCS, LINES):      # 細線只是陪襯
+		var c := mid + s * randf_range(-6.0, 6.0) + f * randf_range(-3.0, 5.0) + Vector3(0, randf_range(0.2, 4.0), 0)
+		var a := randf_range(-1.2, 1.2)
+		var d := (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(4.0, 11.0)
+		_mm.set_instance_transform(i, _along(c - d, c + d))
+		_mm.set_instance_custom_data(i, Color(randf_range(0.16, 0.98), randf(), randf_range(0.03, 0.09), 0.0))
+
+func shatter(p) -> void:
+	_brk = 0.0
+	cut = 0.0
+	seams = 0.0
+	flash = 0.30
+	_ring.show_at(p.ground(), _r, 2, Vector3(0.84, 0.87, 0.92))
+	for i in 26:      # 銀色碎光，從主角背後往四周飛
+		var a := randf() * TAU
+		var k := sqrt(randf()) * _r * 0.8
+		var q := Vector3(p.pos.x + cos(a) * k, p.y + randf_range(0.4, 3.5), p.pos.y + sin(a) * k)
+		world.fx.flare.spark(q, Vector3(cos(a) * 4.0, randf_range(1.0, 6.0), sin(a) * 4.0), randf_range(0.4, 0.9), 0.05, Flare.SILVER, -9.0)
+	for i in LINES:      # 裂口都在照片裡，跟著玻璃一起碎
+		_mm.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
+
+func step(dt: float) -> void:
+	var p = world.players[0] if world.players.size() > 0 else null
+	_dust = 1.0      # 原本往上飄的方塊離鏡頭太近，會擋住主角，改用細小的光點
+	super(dt)
+	_dome.visible = false
+	if p == null:
+		return
+	var act: bool = _on and p.state == "iai"
+	var ph: int = p.iai_p if act else -1
+	_kick *= exp(-9.0 * dt)
+	match ph:
+		0:
+			drain = move_toward(drain, 0.62 * p.iai_c, dt * 1.2)
+			if p.iai_c >= 1.0:
+				world.add_shake(0.07)
+			_mote -= dt
+			if _mote < 0.0:
+				_mote = 0.05
+				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(0.7, 3.2)
+				world.fx.flare.spark(o + Vector3(0, 0.05, 0), Vector3(0, randf_range(1.0, 2.4), 0), randf_range(0.4, 0.8), 0.025, Flare.SILVER, 0.5)
+		1:
+			drain = move_toward(drain, 0.62, dt * 8.0)
+			while _beat < CUTS and _at[_beat] <= _now:
+				var big: bool = _beat in [0, CUTS - 1]
+				_kick = (0.055 if big else 0.018) * (1.0 if _beat % 2 == 0 else -1.0)
+				world.add_shake(0.44 if big else 0.22)
+				if big:
+					Game.buzz(30)
+				if _beat > 0:
+					var q: Array = _axis[_beat]
+					_shade(p, q)
+					world.rift_spark(p, _r, _beat * 2)
+				_beat += 1
+			gloom = minf(gloom, 0.52)
+			seams = float(mini(_beat, 4))
+			cut = 0.004 + _kick
+		2:
+			drain = move_toward(drain, 0.55, dt * 3.0)
+			gloom = move_toward(gloom, 0.62, dt * 4.0) if _brk < 0.0 else 0.0
+			if _brk < 0.0:
+				seams = 6.0
+				cut = 0.007 if _pane_t < 0.0 else 0.0
+			if p._seated and _pane_t < 0.0 and _brk < 0.0:
+				_photo(p)
+		_:
+			drain = move_toward(drain, 0.0, dt * 3.0)
+	if _brk >= 0.0:
+		drain = move_toward(drain, 0.0, dt * 8.0)
+		if world.combo.count >= IaiCombo.HITS and not _last:
+			_last = true
+			world.add_shake(0.9)
+			for e in IaiCombo.within(world, p, _r + 2.0).slice(0, 6):
+				world.fx.flare.ring(e.at() + Vector3(0, 0.05, 0), 2.6, Flare.SILVER)
+	if _pane_t >= 0.0:
+		_pane_t += dt
+		_pane.visible = Engine.get_frames_drawn() > _drawn and _brk * 0.7 < 1.35      # 照片要下一格才拍好
+		_pane_m.set_shader_parameter("now", _brk * 0.7 if _brk >= 0.0 else -1.0)
+		_pane_m.set_shader_parameter("crack", minf(1.0, _pane_t * 14.0))
+		if not _pane.visible and _brk > 0.5:
+			_drop()
+	_line.set_shader_parameter("hush", exp(-_pane_t * 16.0) if _pane_t > 0.0 and _brk < 0.0 and _pane.visible else 0.0)
+	_project(p)
+
+## 揮刀的殘影：站在裂口靠鏡頭的這一側，亮到暗幕蓋不住
+func _shade(p, q: Array) -> void:
+	var e: Vector3 = q[0] + q[1].normalized() * randf_range(1.6, 3.0) * (1.0 if _beat % 2 else -1.0)
+	var at: Vector2 = Vector2(e.x, e.z) - p.dir * randf_range(0.2, 1.4)
+	var h := Forest.height(at.x, at.y)
+	if absf(h - p.y) > 4.0:
+		return
+	p.body.reset_pose(Vector3(at.x, h + (randf_range(0.0, 1.1) if _beat % 3 == 0 else 0.0), at.y), atan2(q[0].x - e.x, q[0].z - e.z) + randf_range(-0.5, 0.5))
+	Swings.sample(["l1", "l2", "l3", "dash"][_beat % 4], randf_range(1.2, 1.8), p.body.tg)
+	p.body.tg.l = p.body.tg.r + Vector3(0.12, -0.05, -0.05)
+	p.body.apply(0.0, "echo%d" % randi(), 0.0001)
+	p.body.rig.sync(p.body.root.global_transform.affine_inverse())
+	world.fx.after_image(p, Color(0.62, 0.68, 0.80), 0.34)
+	world.fx._after.back().m.shader = preload("res://src/trial/shade.gdshader")
+
+## 把裂口投影到畫面上，畫面就沿著看得到的裂口錯開
+func _project(p) -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or _axis.is_empty() or seams < 0.5:
+		return
+	var z := Vector2(get_viewport().size)
+	var pt := func(v: Vector3) -> Vector2: return (cam.unproject_position(v) - z * 0.5) / z.y
+	for k in 7:
+		var q: Array = _axis[0 if k == 0 else mini(CUTS - 1, k * 2)] if p.iai_p == 2 else _axis[clampi(_beat - 1 - k, 0, CUTS - 1)]
+		var a: Vector3 = q[0] - q[1] * 0.3
+		var b: Vector3 = q[0] + q[1] * 0.3
+		lines[k] = Vector3.ZERO
+		if cam.is_position_behind(a) or cam.is_position_behind(b):
+			continue
+		var u: Vector2 = pt.call(a)
+		var w: Vector2 = pt.call(b)
+		if u.distance_to(w) < 0.02:
+			continue
+		var n := (w - u).normalized().orthogonal()
+		lines[k] = Vector3(n.x, n.y, n.dot(u))
+	safe = Vector4.ZERO
+	if p.iai_p == 2 and not cam.is_position_behind(p.ground()):
+		var c: Vector2 = pt.call(p.ground() + Vector3(0, 0.75, 0))
+		var h: float = absf((pt.call(p.ground() + Vector3(0, 1.7, 0)) as Vector2).y - (pt.call(p.ground()) as Vector2).y)
+		safe = Vector4(c.x, c.y, h * 0.62, h * 0.70)
+
+## 刀入鞘的那一刻，把主角背後的世界拍成一張照片，貼在他身後的一片玻璃上
+func _photo(p) -> void:
+	_pane_t = 0.0
+	_drawn = Engine.get_frames_drawn()
+	_line.set_shader_parameter("hush", 0.0)
+	var cam := get_viewport().get_camera_3d()
+	var vp: Vector2 = Vector2(get_viewport().size)
+	_shot.world_3d = get_viewport().world_3d if get_viewport().world_3d != null else get_viewport().find_world_3d()
+	_shot.size = Vector2i(vp * minf(1.0, 720.0 / minf(vp.x, vp.y)))
+	_eye.global_transform = cam.global_transform
+	_eye.near = cam.near
+	_eye.far = cam.far
+	_eye.environment = cam.environment
+	var tall := tan(deg_to_rad(cam.fov) * 0.5) * _wide
+	_eye.fov = rad_to_deg(atan(tall)) * 2.0
+	_eye.cull_mask = 0xFFFFF & ~LAYER
+	_eye.current = true
+	for m in p.body.root.find_children("*", "GeometryInstance3D", true, false):
+		m.layers = LAYER
+	_shot.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_pane_m.set_shader_parameter("shot", _shot.get_texture())
+	var o := cam.global_transform
+	var far: float = -(o.affine_inverse() * (p.ground() + Vector3(0, 0.8, 0))).z + 0.75
+	var asp := vp.x / vp.y
+	_pane.global_transform = Transform3D(o.basis, o.origin - o.basis.z * far)
+	_pane_m.set_shader_parameter("down", o.basis.inverse() * Vector3.DOWN)
+	_pane.mesh = _break(cam, asp, tall * far)
+
+## 一整面玻璃沿著裂口切開，太大的再補幾刀。座標：x -asp~asp、y -1~1
+func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
+	var vp := Vector2(get_viewport().size)
+	var all: Array = [PackedVector2Array([Vector2(-asp, -1), Vector2(asp, -1), Vector2(asp, 1), Vector2(-asp, 1)])]
+	var to := func(v: Vector3) -> Vector2:
+		var q := cam.unproject_position(v) / vp * 2.0 - Vector2.ONE
+		return Vector2(q.x * asp, -q.y) / _wide
+	for i in CUTS:
+		var a: Vector3 = _axis[i][0] - _axis[i][1] * 0.3
+		var b: Vector3 = _axis[i][0] + _axis[i][1] * 0.3
+		if not cam.is_position_behind(a) and not cam.is_position_behind(b):
+			var u: Vector2 = to.call(a)
+			var w: Vector2 = to.call(b)
+			if u.distance_to(w) > 0.05:
+				all = _split(all, u, (w - u).orthogonal().normalized(), 0.0)
+	for i in 3:
+		all = _split(all, Vector2(randf_range(-0.5, 0.5) * asp, randf_range(-0.5, 0.5)), Vector2.from_angle(randf() * TAU), 0.10)
+		all = _split(all, Vector2.INF, Vector2.ZERO, 0.16)
+	var V := PackedVector3Array()
+	var U := PackedVector2Array()
+	var W := PackedVector2Array()
+	var A := PackedFloat32Array()
+	var B := PackedFloat32Array()
+	for g in all:
+		var c := Vector2.ZERO
+		for v in g:
+			c += v / g.size()
+		var rnd := randf()
+		var ax := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-0.3, 0.3)).normalized()
+		var sp := randf_range(1.6, 5.5) * (1.0 if randf() < 0.5 else -1.0)
+		var wait := 0.13 * c.length() / asp + 0.05 * rnd
+		for i in g.size():
+			for v in [c, g[i], g[(i + 1) % g.size()]]:
+				V.append(Vector3(v.x, v.y, 0) * k)
+				U.append(Vector2(v.x / asp * 0.5 + 0.5, 0.5 - v.y * 0.5))
+				W.append(Vector2(1.0 if v == c else 0.0, rnd))
+				A.append_array([c.x * k, c.y * k, 0.0, wait])
+				B.append_array([ax.x, ax.y, ax.z, sp])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_TEX_UV2] = W
+	arr[Mesh.ARRAY_CUSTOM0] = A
+	arr[Mesh.ARRAY_CUSTOM1] = B
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	return m
+
+## 用一條線把多邊形切成兩半；小於 least 的不切。at 是 INF 時每一片各自從中間切
+static func _split(all: Array, at: Vector2, n: Vector2, least: float) -> Array:
+	var out: Array = []
+	for g in all:
+		var area := 0.0
+		var c := Vector2.ZERO
+		for i in g.size():
+			area += g[i].cross(g[(i + 1) % g.size()]) * 0.5
+			c += g[i] / g.size()
+		var q := at
+		var m := n
+		if at == Vector2.INF:
+			q = c
+			m = Vector2.from_angle(randf() * TAU)
+		if absf(area) < least or all.size() + out.size() > 150:
+			out.append(g)
+			continue
+		var l := PackedVector2Array()
+		var r := PackedVector2Array()
+		for i in g.size():
+			var a: Vector2 = g[i]
+			var b: Vector2 = g[(i + 1) % g.size()]
+			var da := (a - q).dot(m)
+			var db := (b - q).dot(m)
+			if da >= 0.0:
+				l.append(a)
+			else:
+				r.append(a)
+			if (da > 0.0 and db < 0.0) or (da < 0.0 and db > 0.0):
+				var h := a.lerp(b, da / (da - db))
+				l.append(h)
+				r.append(h)
+		for z in [l, r]:
+			if z.size() >= 3:
+				out.append(z)
+	return out
+
+## 運鏡。回傳 [目標（高度、俯仰、距離、視角、側移、轉角、傾斜）, 快慢]
+func lens(p, pitch: float, dist: float) -> Array:
+	match p.iai_p:
+		0:
+			var c: float = p.iai_c
+			return [[0.70, 0.03 - pitch, 3.0 - 0.9 * c - dist, -6.0 * c, 0.50, -2.2 + 0.25 * c, 2.0 * c], 3.0]
+		1:
+			return [[1.35, 0.10 - pitch, 2.7 + 1.3 * _now - dist, 8.0, 0.0, -0.30 + 0.60 * _now, _kick * 90.0], 10.0]
+	if p._clicked:
+		return [[1.5, 0.20 - pitch, 1.8, 6.0, 0.4, 0.25, 0.0], 3.2]
+	return [[0.85, 0.05 - pitch, 3.7 - dist, 2.0, 0.75, 0.50, -1.5], 11.0]
