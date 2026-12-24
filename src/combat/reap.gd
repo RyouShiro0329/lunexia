@@ -20,7 +20,7 @@ func _init(f: ArtFx) -> void:
 
 func add(by, c: Dictionary, h: Dictionary) -> void:
 	var g: Vector3 = by.ground()
-	var o := {"by": by, "c": c, "h": h, "p": Vector2(g.x, g.z), "y": g.y, "d": by.dir, "t": 0.0, "u": 0.0, "hit": [], "end": false, "broke": false, "up": [], "beat": 0, "n": by.serial, "a0": by.cur.get("a0", 0.0)}
+	var o := {"by": by, "c": c, "h": h, "p": Vector2(g.x, g.z), "y": g.y, "d": by.dir, "t": 0.0, "u": 0.0, "hit": [], "end": false, "broke": false, "up": [], "beat": 0, "n": by.serial, "a0": by.cur.get("a0", 0.0), "geo": {}}
 	l.append(o)
 	if by.apex() & 1 == 1:      # 月牙極意：慢半拍再斬一次
 		var q := h.duplicate()
@@ -28,7 +28,7 @@ func add(by, c: Dictionary, h: Dictionary) -> void:
 			q.erase(k)
 		q.dmg = h.dmg * 0.4
 		q.roll = h.get("roll", 0.0) - 0.42
-		l.append(o.merged({"h": q, "hit": [], "t": -ArtFx.ECHO, "n": -1, "dim": true}, true))
+		l.append(o.merged({"h": q, "hit": [], "t": -ArtFx.ECHO, "n": -1, "dim": true, "geo": {}}, true))
 
 ## 掃到第幾弧度了（從斬擊的起點算起，還在身後捲的時候是負的）
 static func swept(h: Dictionary, u: float) -> float:
@@ -40,7 +40,7 @@ func step(dt: float) -> void:
 		fx.world.punch = minf(fx.world.punch, 0.15)
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
-		if o.by.serial == o.n and o.by.state == "atk" and o.u < 1.0:      # 還在揮：直接看動作做到哪裡，光才會黏著劍
+		if o.by.serial == o.n and o.by.state == "atk" and o.u < 1.0 and fx.world.players.has(o.by):      # 還在揮：直接看動作做到哪裡，光才會黏著劍。揮到一半離線的人不會再動，改用自己的時間
 			o.t = maxf(0.0, o.by.t - o.a0)
 		else:
 			o.t += dt
@@ -207,9 +207,12 @@ func _shatter(o: Dictionary) -> void:
 		var out: Vector3 = (q - b[0]).normalized()
 		fx.world.fx.add(q, out * randf_range(0.6, 2.6) + Vector3(0, randf_range(-0.2, 1.4), 0), randf_range(0.05, 0.13), randf_range(0.35, 0.8), col[1] if randf() < 0.5 else col[0], -1.2, 1.6)
 
+## 光的位置整刀都不會動，算過一次就記在 geo 裡。查地形在手機上很慢，不能每格重算
 func _draw(o: Dictionary) -> void:
 	var h: Dictionary = o.h
-	var b := _plane(o)
+	if not o.geo.has("plane"):
+		o.geo.plane = _plane(o)
+	var b: Array = o.geo.plane
 	var dim: bool = o.has("dim")
 	var col: Color = GLOW if h.get("el", "moon") == "moon" else ArtFx.el(h)[0]
 	var up: Vector3 = b[3]
@@ -221,7 +224,8 @@ func _draw(o: Dictionary) -> void:
 		return
 	_sweep(o, col, 0.01, 0.24, 0.9, func(an: float, _x: float):
 		return [_at(b, an, h.r * 0.26), _at(b, an, h.r * 0.47)])
-	_eddy(o, b)
+	if o.t < h.T + 0.75:
+		_eddy(o, b)
 	if not h.get("wall", {}).is_empty():
 		_blades(o, col)
 
@@ -235,30 +239,41 @@ func _sweep(o: Dictionary, col: Color, late: float, hang: float, a: float, at: C
 	var x1 := swept(h, minf(1.0, t / h.T))
 	var q: Dictionary = h.get("wall", {})
 	var l := []
-	for i in maxi(5, ceili((x1 - x0) / 0.10)) + 1:
-		var x := lerpf(x0, x1, float(i) / maxi(5, ceili((x1 - x0) / 0.10)))
+	var g: Array = o.geo.get_or_add(late, [])      # 每隔固定的弧度一節，只有最前端那一節跟著刀跑
+	var n := ceili((_span(h) - x0) / 0.10)
+	var gap: float = (_span(h) - x0) / n
+	for i in n + 1:
+		var x := minf(x0 + gap * i, x1)
+		if i > 0 and x - (x0 + gap * (i - 1)) < 0.001:
+			break
 		var was: float = h.T * (x - x0) / (_span(h) - x0)      # 刀經過這裡的時間
 		var stay: float = hang if q.is_empty() else h.T + q.T + q.run * clampf(x / _span(h), 0.0, 1.0) + 0.09 - was      # 光一直亮著，等光刃炸到這裡才被吞掉
 		var gone: float = (t - was) / lerpf(0.11, stay, smoothstep(-0.9, 0.1, x))
+		if x < x0 + gap * i - 0.001:
+			if gone < 1.0:
+				l.append([x, gone, at.call(_angle(o, x), x)])
+			break
+		if g.size() <= i:
+			g.append(at.call(_angle(o, x), x))
 		if gone < 1.0:
-			l.append([x, gone])
+			l.append([x, gone, g[i]])
 	for i in l.size():
 		var x: float = l[i][0]
-		var w: Array = at.call(_angle(o, x), x)
+		var w: Array = l[i][2]
 		fx.sm.rung(w[0], w[1], x + o.d.x * 7.0 + late * 90.0, Vector2(maxf(0.0, l[i][1] - 0.45) / 0.55, minf(x1 - x, x - l[0][0]) / 0.75), Color(col, a), i > 0)
 
 ## 刀風把腳邊的氣焰也帶著捲出去：貼著地面、慢半拍跟在刀後面
 func _eddy(o: Dictionary, b: Array) -> void:
 	var h: Dictionary = o.h
 	var x0: float = -h.get("pre", 0.0)
+	var g: Array = o.geo.get_or_add("eddy", [])
 	for i in 47:
 		var f := i / 46.0
-		var x := lerpf(x0, _span(h), f)
-		var a := _angle(o, x)
-		var d: Vector3 = b[1] * cos(a) + b[2] * sin(a)
-		var p := Forest.ground(o.p.x + d.x * 0.8, o.p.y + d.z * 0.8) + Vector3(0, 0.12, 0)
-		var q := Forest.ground(o.p.x + d.x * 3.6, o.p.y + d.z * 3.6)
-		fx.bm.rung(p, q + Vector3(0, 1.0, 0), f * 11.0 + 50.0, Vector2(o.t - 0.03 - h.T * f, 0.16), Color(EDDY, 0.35 + 0.65 * sin(PI * f)), i > 0)
+		if g.size() <= i:
+			var a := _angle(o, lerpf(x0, _span(h), f))
+			var d: Vector3 = b[1] * cos(a) + b[2] * sin(a)
+			g.append([Forest.ground(o.p.x + d.x * 0.8, o.p.y + d.z * 0.8) + Vector3(0, 0.12, 0), Forest.ground(o.p.x + d.x * 3.6, o.p.y + d.z * 3.6) + Vector3(0, 1.0, 0)])
+		fx.bm.rung(g[i][0], g[i][1], f * 11.0 + 50.0, Vector2(o.t - 0.03 - h.T * f, 0.16), Color(EDDY, 0.35 + 0.65 * sin(PI * f)), i > 0)
 
 ## 沿著斬痕炸起來的光刃：外面一道又高又尖，裡面一道矮的。剛炸開時帶火光，要散的時候退成月色
 func _blades(o: Dictionary, col: Color) -> void:
@@ -271,11 +286,15 @@ func _blades(o: Dictionary, col: Color) -> void:
 	for row in [[0.48, 0.34, 7.0], [0.93, 1.25, 5.0]]:      # 離多遠、多高、半圈有幾根刺
 		var n := ceili(span / 0.09)
 		var link := false
+		var at: Array = o.geo.get_or_add(row[0], [])
 		for i in n + 1:
 			var f := float(i) / n
 			var z: float = t - q.run * f
-			var d: Vector2 = o.d.rotated(_angle(o, span * f))
-			var g := Forest.ground(o.p.x + d.x * h.r * row[0], o.p.y + d.y * h.r * row[0])
+			if at.size() <= i:
+				var e: Vector2 = o.d.rotated(_angle(o, span * f))
+				at.append([e, Forest.ground(o.p.x + e.x * h.r * row[0], o.p.y + e.y * h.r * row[0])])
+			var d: Vector2 = at[i][0]
+			var g: Vector3 = at[i][1]
 			if z <= -0.03 or z > q.stay + 0.6 or g.y > o.y + 1.6:
 				link = false
 				continue

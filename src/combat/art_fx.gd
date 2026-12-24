@@ -62,6 +62,9 @@ func clear() -> void:
 	for k in KINDS:
 		_l[k].clear()
 	reaps.l.clear()
+	for m in [gm, sm, bm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
+		m.begin()
+		m.commit()
 	_draw_packs()
 	for r in _rocks:
 		r.n.visible = false
@@ -333,6 +336,8 @@ func _charges() -> void:
 func _crown(p, u: float) -> void:
 	var g: Vector3 = p.ground()
 	var side := Vector3(-p.dir.y, 0, p.dir.x)
+	# 腳邊這麼小一圈當成斜面就好，四個點量出坡度，不用每一節都去查地形
+	var tilt := Vector2(Forest.height(g.x + 1.0, g.z) - Forest.height(g.x - 1.0, g.z), Forest.height(g.x, g.z + 1.0) - Forest.height(g.x, g.z - 1.0)) * 0.5
 	for i in 4:
 		var z: float = p.t - 0.10 - 0.16 * i
 		if z <= 0.0 or z >= 0.5:
@@ -342,7 +347,7 @@ func _crown(p, u: float) -> void:
 		for j in 37:
 			var an := j * TAU / 36.0 + i * 0.7
 			var d := Vector3(cos(an), 0, sin(an))
-			var q := Forest.ground(g.x + d.x * r, g.z + d.z * r) - Vector3(0, 0.05, 0)
+			var q := g + d * r + Vector3(0, (tilt.x * d.x + tilt.y * d.z) * r - 0.05, 0)
 			bm.rung(q, q + (Vector3.UP + d * 0.75) * 1.25 * k, j * 0.36 + i * 13.0, Vector2(z, 0.10), Color(Reap.BLAZE[1], 0.45 + 0.55 * absf(d.dot(side))), j > 0)
 
 func trace(a: Vector3, b: Vector3) -> void:

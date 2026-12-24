@@ -51,7 +51,7 @@ void fragment() {
 		float sheen = smoothstep(0.10, 0.0, abs(UV.y - 0.34 - 0.10 * sin(u * 5.0 + cu.y * 6.3)));
 		a += sheen * 0.30 * (1.0 - brk);
 	}
-	// 用混色而不是疊亮，在草地或岩壁上都是同一種銀白。（blend_premul_alpha 在 WebGL 編譯會失敗，不要用）
+	// 用混色而不是疊亮，在草地或岩壁上都是同一種銀白。（這裡用 blend_premul_alpha 在 WebGL 編譯會失敗）
 	ALBEDO = mix(edge * 1.3, vec3(1.0), clamp(a * 1.2 - 0.35, 0.0, 1.0));
 	ALPHA = clamp(a * 1.1, 0.0, 1.0);
 }

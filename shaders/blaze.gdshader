@@ -23,7 +23,7 @@ void fragment() {
 	float old = clamp((z - UV2.y) / 0.32, 0.0, 1.0);
 	float fire = 1.0 - smoothstep(0.10, 0.34, z);
 	float a = smoothstep(-0.015, 0.035, f) * smoothstep(old * 1.25 - 0.25, old * 1.25, puff);
-	vec3 c = mix(COLOR.rgb, vec3(1.0, 0.86, 0.48), 1.0 - smoothstep(0.16, UV2.y, z));
+	vec3 c = mix(COLOR.rgb, vec3(1.0, 0.86, 0.48), 1.0 - smoothstep(0.16, max(UV2.y, 0.17), z));
 	c = mix(c, vec3(1.0), smoothstep(0.02, 0.13, f) * (1.0 - 0.45 * old));
 	float glow = exp(-max(-f, 0.0) * 7.0) * fire * smoothstep(0.0, 0.05, z) * smoothstep(0.20, 0.62, puff) * (1.0 - smoothstep(0.75, 1.0, UV.y));
 	float dust = smoothstep(0.30, 0.75, puff) * (1.0 - smoothstep(0.05, 0.34, y)) * smoothstep(0.06, 0.2, z) * (1.0 - smoothstep(UV2.y + 0.10, UV2.y + 0.55, z)) * 0.42;

@@ -121,7 +121,8 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 - 相容渲染模式直接輸出螢幕色，著色器不可再做 pow(2.2) 的線性轉換，否則全部變暗。
 - Godot 4.4 相容模式把 `CUSTOM0` 的 RGBA8 格式誤當成一個分量，只能用 FLOAT 系列格式。
 - MultiMesh 只開 `use_custom_data` 不開 `use_colors` 時，頂點色會變成全黑。
-- `blend_premul_alpha` 的著色器在電腦版正常，在 WebGL 編譯失敗，而且會連印上萬行錯誤、卡住好幾秒。加新著色器後要用瀏覽器版實測。
+- `blend_premul_alpha` 的著色器曾經在電腦版正常、在 WebGL 編譯失敗，而且連印上萬行錯誤、卡住好幾秒。`slash.gdshader` 與 `blaze.gdshader` 用了它，但是只寫 `ALBEDO` 和 `ALPHA`，在瀏覽器實測沒有錯誤。加新著色器後要用瀏覽器版實測。
+- 查地形高度（`Forest.height`）在手機上很貴。特效的落點如果整招不動，算一次記下來，不要每格重算（`Reap` 的 `geo`）。
 - 字級每格改變時，每個大小都要重畫字形並上傳貼圖，會掉幀。跳動的數字用固定字級加縮放（`UiPaint.text` 的 `zoom`），會用到的字先由 `UiTheme.warm` 畫好；新增介面文字後 `tools/charset.py` 會在建置時重新整理字表。
 - 腳本檔名若和內建函式同名（`_get`、`free`）會編譯失敗。
 

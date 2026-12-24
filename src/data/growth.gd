@@ -101,12 +101,14 @@ func level(id: String) -> int:
 func top(id: String) -> int:
 	return Arts.node(main, id).top
 
-## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法是 0
+## 這一招有沒有被改過：進階是幾級，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法、或原本那一招還沒練到 SPLIT 級是 0
 func extra(id: String) -> int:
 	for k in Arts.W[main].order:
 		var n: Dictionary = Arts.W[main].nodes[k]
 		if n.of == id and level(k) > 0:
-			return level(k) if n.kind == "x" else picked(k) + 1
+			if n.kind == "x":
+				return level(k)
+			return picked(k) + 1 if level(id) >= Arts.SPLIT else 0
 	return 0
 
 ## 二選一選了哪個：0 或 1，-1 是切回原本的打法

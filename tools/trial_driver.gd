@@ -8,7 +8,7 @@ extends Node
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
-##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、LOOK 弦月用第幾種畫法（0～3）、APEX=1 極意也打開
+##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
 ##   --trial=pages         每一頁在各種手機尺寸都放得下
 ##   --trial=ui            介面截圖
 
@@ -579,6 +579,7 @@ func _case_rift() -> void:
 	var w = main.world
 	var hit := func(perks: Array, mark: bool, hold: int) -> float:
 		var sum := 0.0
+		seed(11)      # 傷害有 ±8% 的亂數，每一組都用同一串才比得準
 		for i in 6:
 			use("dao", "rift", 10)
 			for k in perks:
@@ -611,6 +612,7 @@ func _case_rift() -> void:
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
+	randomize()
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來
 func _case_saves() -> void:
@@ -1008,6 +1010,7 @@ func _case_half() -> void:
 					o.first = k if o.first < 0 else o.first
 					o.last = o.e.hp
 			held = held or w._hold > 0.0
+			ok(w._hold <= 0.0 or f.reaps.l.all(func(o): return o.u <= 0.0 or o.u >= 1.0), "弦月第 %d 級刀還在掃，畫面就頓住了" % lv)
 			ok(not held or l.any(func(o): return o.n > 0), "弦月第 %d 級還沒打到人畫面就先頓住" % lv)
 		if not at.any(func(q): return q[1] < 1.5):      # 貼身的敵人釘在原地會把人擠開，那不算招式自己在動
 			ok(p.pos.distance_to(from) < 0.1, "弦月（第 %d 級、敵人在 %s）是原地的招式，卻移動了 %.2f 公尺" % [lv, at, p.pos.distance_to(from)])
@@ -1051,11 +1054,37 @@ func _case_half() -> void:
 	f.clear()
 	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.1, "wall": {"T": 0.0, "run": 0.1, "stay": 0.1, "tall": 3.0, "dmg": 1.0}})
 	p.world.shake = 0.0
+	p.world._hold = 0.0
+	var near = foe("boar", 3.0)      # 就站在範圍裡：傷害、頓格、魔力都由出招的人那邊算，這邊只有畫面
+	p.mp = 50.0
 	for i in 12:
 		f.reaps.step(1.0 / 30.0)
 	ok(p.world.shake == 0.0, "別人放弦月，自己的畫面晃了 %.2f" % p.world.shake)
-	p.remote = false
+	ok(p.world._hold <= 0.0 and p.mp == 50.0 and near.hp == near.max_hp, "別人放弦月，自己這邊頓了 %.2f 秒、魔力 %.0f、敵人少了 %.0f" % [p.world._hold, p.mp, near.max_hp - near.hp])
+	# 隊友揮到一半離線：光要自己散掉，不能永遠停在畫面上
 	f.clear()
+	p.state = "atk"
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.13})
+	p.t = f.reaps.l[0].a0 + 0.05      # 剛好揮到一半，之後沒有人再推進他的動作
+	f.reaps.step(1.0 / 30.0)
+	w.players.erase(p)
+	for i in 40:
+		f.reaps.step(1.0 / 30.0)
+	ok(f.reaps.l.is_empty(), "隊友揮到一半離線，弦月的光一直留在畫面上")
+	w.players.append(p)
+	p.remote = false
+	p.set_state("idle")
+	f.clear()
+	# 回標題時最後一格的光要擦掉
+	f.reaps.add(p, p.ctx, {"dmg": 1.0, "r": 6.0, "w": 1.66, "T": 0.1})
+	f.step(0.1)
+	ok(f.sm._am.get_surface_count() == 1, "弦月的光沒有畫出來")
+	f.clear()
+	ok(f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，弦月的光還留在畫面上")
+	# 還沒練到 10 級時二選一不算數，照原本的打法
+	for lv in [1, 5]:
+		for alt in 2:
+			ok(cut.call(run.call(lv, {}, alt, [[0, 4.0], [180, 3.0]])) == [2, 0], "弦月第 %d 級選了第 %d 種變化，該照原本的打法" % [lv, alt + 1])
 	# 代價：從蓄力到斬完都不能走、不能翻滾逃掉；斬完才接得了下一個動作
 	for lv in [1, 10]:
 		foe("boar", 30.0)

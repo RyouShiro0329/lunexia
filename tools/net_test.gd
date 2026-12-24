@@ -75,7 +75,12 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")
 			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
-			for id in l:
+			if "m-half" in l and Arts.is_grid(w, j):      # 弦月的三種打法都要對得起來（平常是雙交）
+				l = l + ["m-half:-1", "m-half:1"]
+			for e in l:
+				var id: String = e.get_slice(":", 0)
+				if ":" in e:
+					g.choose_alt("g-halfx", int(e.get_slice(":", 1)))
 				b.p.profile.bag.arrow = 60
 				b.p.pos = at
 				b.p.dir = Vector2(0, 1)
