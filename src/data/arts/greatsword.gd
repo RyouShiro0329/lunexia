@@ -266,7 +266,7 @@ const ARTS := {
 			[0.80, "rubble", {"k": "boom", "earth": true, "f": 1.3, "s": -0.4, "r": 4.6, "high": 3.0, "dmg": 90, "heavy": true, "knock": 8.0, "slam": 28.0, "el": "moon", "x2": {"r": 5.6}}, "b"],
 			[0.84, "rubble", {"k": "rift", "f": 1.75, "s": -0.62, "n": 5, "d": 4.4, "v": 17.0, "w": 0.8, "dmg": 74, "heavy": true, "el": "moon"}, [4, "b"]],
 			[0.80, "flash", {"k": 0.2, "rush": 0.5}, "b"], [0.86, "flash", {"hold": 0.15}, "b"], [1.50, "rubble", {"k": "bite", "w": 1.0}, "b"]]},
-		{"anim": "pry", "aim": "keep", "only": "a", "dur": 1.72, "a0": 0.60, "a1": 0.90, "ease": 1.3, "keep": 2.9, "heavy": true, "cancel": 1.40, "plain": true, "glow": "moon", "gloom": 0.16, "cam": [1.5, 0.20, 3.2, 7.0, 9.0, 0.0, 0.0, 7.0, 0.75], "ev": [
+		{"anim": "pry", "aim": "keep", "only": "a", "dur": 1.72, "a0": 0.60, "a1": 0.90, "ease": 1.3, "keep": 2.9, "heavy": true, "cancel": 1.40, "plain": true, "glow": "moon", "gloom": 0.16, "cam": [0.8, 0.10, 0.5, 1.0, 6.0, 0.0, 0.0, 7.0, 0.85], "ev": [
 			[0.02, "sfx", ["iai_charge", 0.8, -3.0]], [0.06, "sfx", ["stomp", 0.6, -2.0]], [0.10, "shake", {"k": 0.25}], [0.34, "shake", {"k": 0.35}],
 			[0.22, "rubble", {"k": "flip", "f": 0.95, "r": 2.4, "wait": 0.40, "dmg": 62, "heavy": true, "lift": 5.4, "el": "moon",
 				"drop": {"dmg": 120, "heavy": true, "slam": 20.0, "stun": 1.4, "el": "moon"}, "x4": {"rift": {"k": "rift", "d": 4.4, "v": 17.0, "w": 0.8, "dmg": 74, "heavy": true, "el": "moon"}}}],
