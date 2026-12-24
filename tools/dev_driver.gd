@@ -1741,6 +1741,16 @@ func _pages() -> void:
 	show["公告欄 已接"] = func(): main.board_page.open(pf, "source", main._fs)
 	for t in ["pack", "gear", "sell"]:
 		show["補給處 " + t] = func(): main.pack_page.open(pf, main._fs); main.pack_page.tab = t; main.pack_page._build()
+	# 更新視窗蓋在標題上：每一種狀態都用最長的字。放最後，因為回到標題之後選單就打不開了
+	var up: UpdatePage = main.update_page
+	up._version = "v10.10.10"
+	up._bytes = 23680928
+	var over_title := func(f: Callable): up.state = ""; main._show_title(); f.call()
+	show["標題 載入中"] = over_title.bind(func(): main.loader.done = false; main._show_title(); main.loader.done = true)
+	show["更新視窗 遊戲內"] = over_title.bind(func(): up._kind = "pack"; up.offer())
+	show["更新視窗 重新安裝"] = over_title.bind(func(): up._kind = "apk"; up.offer())
+	show["更新視窗 下載中"] = over_title.bind(func(): up.set_state("loading", "更新中", ""); up._on_progress(23000000, 23680928))
+	show["更新視窗 失敗"] = over_title.bind(func(): up._on_finished("存不進去，空間可能不夠"))
 	var pics := DisplayServer.get_name() != "headless"      # 有畫面時只拍現在這個大小
 	for s in ([[get_tree().root.size.x, get_tree().root.size.y]] if pics else FitCheck.SIZES):
 		get_tree().root.size = Vector2i(s[0], s[1])
@@ -1761,6 +1771,7 @@ func _pages() -> void:
 			if pics:
 				await _wait(0.2)
 				await _save("pages_%s" % k.replace(" ", "_"))
+		up.state = ""
 		main.menu.visible = false
 		main.pack_page.visible = false
 		main.board_page.visible = false
