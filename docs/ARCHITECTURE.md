@@ -28,6 +28,7 @@
 
 - 武器八種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖。基本數值與普攻在 `src/data/weapons.gd`。
 - 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。刀、單手劍、雙手劍共用的魔劍士招式在 `mage.gd`。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
+- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版只有雙手劍的通用頁與魔劍士。
 - `Growth`（`src/data/growth.gd`）管每把武器的熟練度、職業、點數、四格招式與核心，存在 `PlayerProfile` 裡。階段門檻在 `Arts.GATE`，熟練度跟著武器走，換職業只退回職業頁的點數。
 - 角色等級另外算（`src/data/skills.gd`），每升一級給 2 點屬性點。五種屬性：體魄、耐力、力量、技巧、精神。
 - 玩家是 `Hero`（`src/actors/hero.gd`，繼承 `PlayerActor`）。`PlayerActor` 管走、跑、滾、擋、普攻、拉弓、次元斬；`Hero` 管招式：讀一筆招式資料，依序做每個動作，時間到就觸發事件。同伴仍用 `PlayerActor`，不會放招式。

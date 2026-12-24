@@ -66,9 +66,7 @@ func moon(side: int, n: int) -> void:
 	g.choose(MOON[1])
 	if side >= 0:
 		g.plan(side)
-	skill.tab = "job"
-	skill.cards = false
-	skill.peek = -1
+	skill.aim_at(MOON[0], MOON[1], g.slots()[0] if side >= 0 else "")
 
 ## n 是每把武器的熟練度，0 是全部學會
 func _rule(n: int) -> void:

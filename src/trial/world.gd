@@ -24,6 +24,24 @@ func _init() -> void:
 	super()
 	quest = FreeQuest.new(self)
 	sandbox = {"nocd": false, "god": true, "core": true}
+	_open_view()
+
+## 起點正後方的樹拿掉：往後滑的招不會把鏡頭塞進樹裡
+func _open_view() -> void:
+	var c := center()
+	var gone := {}
+	for k in forest._cols:
+		forest._cols[k] = forest._cols[k].filter(func(q):
+			if q.kind != "tree" or absf(q.x - c.x) > 6.0 or q.z > c.y or q.z < c.y - 13.0:
+				return true
+			gone[Vector2(q.x, q.z)] = true
+			return false)
+	for m in forest.find_children("*", "MultiMeshInstance3D", true, false):
+		for i in m.multimesh.instance_count:
+			var t: Transform3D = m.multimesh.get_instance_transform(i)
+			var at: Vector3 = m.position + t.origin      # 每一塊的位置是相對於那一塊的中心
+			if gone.keys().any(func(p): return p.distance_to(Vector2(at.x, at.z)) < 0.1):
+				m.multimesh.set_instance_transform(i, t.scaled_local(Vector3.ONE * 0.001))
 
 func used(id: String) -> void:
 	last_used = id

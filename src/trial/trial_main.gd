@@ -53,7 +53,7 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試雙手劍的魔劍士：新的技能樹，左邊月牙、右邊月輪。\n其他武器和職業還是舊的技能樹，一樣可以玩。\n這裡的紀錄和平常玩的版本完全分開。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["雙手劍的魔劍士換了新的技能樹：\n月牙打遠，月輪打近，滿級只走得完一條。\n其他武器和職業照舊，一樣可以玩。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1

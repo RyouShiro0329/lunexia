@@ -46,6 +46,15 @@ func show_node(id: String) -> void:
 	_key = ""      # 不然重畫時會記成現在捲到的地方，就跳不過去了
 	refresh()
 
+## 下次打開時停在這個職業的這一招（空的就是第一格）
+func aim_at(w: String, j: int, id: String) -> void:
+	tab = "job"
+	cards = false
+	peek = -1
+	_key = ""
+	_sel["%s:%d" % [w, j]] = id if id != "" else Arts.page(w, j)[0]
+	_scroll.erase("%s:%d" % [w, j])
+
 func _job() -> int:
 	return peek if peek >= 0 else growth.job()
 
