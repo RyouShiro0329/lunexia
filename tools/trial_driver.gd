@@ -514,6 +514,7 @@ func _cases() -> void:
 	_case_basics()
 	_case_moon()
 	_case_half()
+	_case_claw()
 	_case_traps()
 
 ## 抓投第一下就打死敵人：只能算一次，也不能把死的拉活
@@ -844,20 +845,6 @@ func _case_traps() -> void:
 	var c0: Dictionary = edge.call({})
 	var c1: Dictionary = edge.call({"m-flow": 5, "g-full": 5, "m-keen": 5})
 	ok(absf(c1.pw / maxf(0.01, c0.pw) - 1.35) < 0.02 and c1.crit > 12.0, "附刃的劍氣：學滿被動之後倍率 %.2f → %.2f、會心 %.1f" % [c0.pw, c1.pw, c1.crit])
-	# 合爪第 15 級也有變化
-	var claws := []
-	for lv in [10, 15]:
-		only("m-claw", lv, {}, 1)
-		f.clear()
-		cast("m-claw")
-		var n := 0
-		var was := 0
-		for k in 45:
-			tick()
-			n += maxi(0, f._l.wave.size() - was)
-			was = f._l.wave.size()
-		claws.append(n)
-	ok(claws[1] > claws[0], "合爪第 10、15 級各放出 %s 道" % [claws])
 	# 推不進村莊
 	only("m-half", 1, {})
 	f.clear()
@@ -970,6 +957,222 @@ func _case_traps() -> void:
 	ok(grow().level("g-grip") == grow().top("g-grip"), "g-grip 變成 %d／%d 級" % [grow().level("g-grip"), grow().top("g-grip")])
 	f.clear()
 	p.moons.clear()
+
+## 爪月：三道爪痕貼地往前刨，扇形散開。大型敵人站得近三道都吃，小型敵人整招只吃一道；出招時不能走、不能轉向；等級變化與二選一都要跟說明一樣
+func _case_claw() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	w.sandbox.god = true
+	# 敵人擺在 [往右幾公尺, 往前幾公尺, 哪一種（預設野豬）]，放一次，回傳每隻第幾格被打、各痛多少、有沒有流血、最後離多遠。pin 是釘在原地
+	var run := func(lv: int, on: Dictionary, alt: int, at: Array, pin: bool = true) -> Array:
+		only("m-claw", lv, on, alt)
+		f.clear()
+		foe("boar", 30.0).root().queue_free()
+		w.enemies.clear()
+		var from: Vector2 = p.pos
+		var face: Vector2 = p.dir
+		var l := []
+		for q in at:
+			var e = w.add_enemy(w.make_enemy(q[2] if q.size() > 2 else "boar", from + Vector2(-face.y, face.x) * q[0] + face * q[1], 0))
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			l.append({"e": e, "at": e.pos, "last": e.hp, "when": [], "each": [], "bled": false, "far": 0.0, "cuts": 0})
+		cast("m-claw")
+		var most := 0
+		for k in 100:
+			for o in l:
+				if pin:
+					o.e.push = Vector2.ZERO
+					o.e.pos = o.at
+				o.e.yaw = atan2(-face.x, -face.y)
+			if pin:
+				p.dir = face      # 只看範圍，不讓他轉去瞄準最近的那一隻
+			p.ctx["crit"] = 0.0
+			tick()
+			most = maxi(most, f.rakes.l.map(func(o): return o.lanes.size()).max() if not f.rakes.l.is_empty() else 0)
+			ok(f._l.wave.is_empty(), "爪月第 %d 級放出會飛的劍氣" % lv)
+			for o in l:
+				o.bled = o.bled or w.ails.has(o.e, "bleed")
+				o.cuts = maxi(o.cuts, f.rakes.l.reduce(func(n, r): return n + r.lanes.filter(func(q): return q.hit.has(o.e)).size(), 0))      # 吃了幾道爪痕，同一瞬間打中的也分開算
+				if o.e.hp < o.last:
+					o.when.append(k)
+					o.each.append(o.last - o.e.hp)
+				o.last = o.e.hp
+				if k == 30:      # 剛刨完，敵人還沒開始自己走過來
+					o.far = (o.e.pos - from).dot(face)
+			w.ails.clear()      # 流血另外算，不混進次數裡
+		ok(most == 3, "爪月第 %d 級一波該只有三道，實際 %d 道" % [lv, most])
+		if pin:
+			ok(p.pos.distance_to(from) < 0.1, "爪月第 %d 級是原地的招式，卻移動了 %.2f 公尺" % [lv, p.pos.distance_to(from)])
+		return l
+	var cut := func(l: Array) -> Array: return l.map(func(o): return o.each.size())
+	# 扇形散開：中央與兩側都抓得到，由近到遠一個接一個；愈遠縫隙愈大，站在縫隙裡、太偏、太遠、背後都打不到
+	var gap := [1.48, 9.0]
+	var l1: Array = run.call(1, {}, -1, [[0, 2.5], [0, 6.0], [0, 10.5], [2.9, 9.0], [-2.9, 9.0], gap, [4.6, 6.0], [0, 14.5], [0, -2.0]])
+	ok(cut.call(l1) == [1, 1, 1, 1, 1, 0, 0, 0, 0], "爪月第 1 級各打中 %s" % [cut.call(l1)])
+	if cut.call(l1).slice(0, 5).min() > 0:
+		ok(l1[0].when[0] < l1[1].when[0] and l1[1].when[0] < l1[2].when[0], "爪月沒有由近刨到遠：%s" % [l1.map(func(o): return o.when)])
+	# 小型敵人整招只吃一道，站哪裡都一樣；巨熊站得近三道都吃，站遠了只剩一道
+	for q in [[0.0, 2.2], [0.3, 2.6], [0.7, 4.0], [1.0, 6.0]]:
+		var s1: Array = run.call(1, {}, -1, [q])
+		ok(s1[0].cuts == 1, "爪月：小型敵人站在 %s 吃了 %d 道" % [q, s1[0].cuts])
+	var big: Array = run.call(1, {}, -1, [[0, 4.0, "bear"]])
+	ok(big[0].cuts == 3, "爪月：巨熊站在 4 公尺，三道該全吃，實際 %d 道" % big[0].cuts)
+	ok(run.call(1, {}, -1, [[0, 10.0, "bear"]])[0].cuts == 1, "爪月：巨熊站遠了該只吃一道")
+	# 第 5 級更遠；第 10 級沿路炸開，炸到才流血；第 15 級第二波兩道從縫隙補上
+	var l5: Array = run.call(5, {}, -1, [[0, 14.5], [0, 18.5]])
+	ok(cut.call(l5) == [1, 0] and not l5[0].bled, "爪月第 5 級該刨得更遠：%s" % [cut.call(l5)])
+	var l10: Array = run.call(10, {}, -1, [[0, 3.0], [0, 12.0], gap])
+	ok(cut.call(l10) == [2, 2, 0] and l10[0].bled and l10[1].bled, "爪月第 10 級該刨一下、炸一下，還會流血：%s" % [cut.call(l10)])
+	var l15: Array = run.call(15, {}, -1, [[0, 3.0], [0, 12.0], gap, [-1.48, 9.0]])
+	ok(cut.call(l15) == [2, 2, 2, 2] and l15.all(func(o): return o.cuts == 1), "爪月第 15 級站在縫隙裡也該被抓到，小型敵人一樣只吃一道、再炸一下：%s" % [cut.call(l15)])
+	if cut.call(l15) == [2, 2, 2, 2]:
+		for k in 2:
+			ok(l15[0].when[k] < l15[1].when[k], "爪月第 15 級的第 %d 下沒有由近到遠，折返了：%s" % [k + 1, l15.map(func(o): return o.when)])
+		ok(l15[2].when[0] > l1[3].when[0] + 1, "爪月第 15 級補縫隙的那一波沒有慢一點出來")
+	var big15: Array = run.call(15, {}, -1, [[0, 4.0, "bear"]])
+	ok(big15[0].cuts == 5, "爪月第 15 級：巨熊該吃五道，實際 %d 道" % big15[0].cuts)
+	var free: Array = run.call(15, {}, -1, [[0, 6.0]], false)
+	ok(free[0].far > 5.6, "爪月第 15 級把 6 公尺外的敵人拉到 %.1f 公尺" % free[0].far)
+	print("爪月：第 1 級 野豬 %.0f、巨熊 %.0f；第 15 級 野豬 %.0f、巨熊 %.0f" % [[l1[0], big[0], l15[0], big15[0]].map(func(o): return o.each.reduce(func(n, x): return n + x, 0.0))].front())
+	# 張爪張得更開，但是比較近；合爪只有一條線，小型敵人也三道全吃、最後一道抓暈。還沒練到 10 級時照原本的打法
+	var wide: Array = run.call(10, {}, 0, [[2.8, 5.0], [-2.8, 5.0], [0, 5.0], [0, 11.5]])
+	ok(cut.call(wide) == [2, 2, 2, 0], "張爪該抓得到兩側、抓不到遠的：%s" % [cut.call(wide)])
+	var one: Array = run.call(10, {}, 1, [[0, 6.0], [1.9, 6.0]])
+	ok(cut.call(one) == [4, 0] and one[0].each[2] > one[0].each[0] * 1.5, "合爪該在同一條線上抓三下，最後一下最痛：%s" % [one.map(func(o): return o.each)])
+	for alt in 2:
+		ok(cut.call(run.call(5, {}, alt, [[0, 6.0], [2.0, 6.0], [0, 14.5]])) == [1, 1, 1], "爪月第 5 級選了第 %d 種變化，該照原本的打法" % (alt + 1))
+	# 長鋒刨得更遠
+	ok(cut.call(run.call(1, {"m-long": 5}, -1, [[0, 13.0]])) == [1] and cut.call(run.call(1, {}, -1, [[0, 13.0]])) == [0], "長鋒沒有讓爪月刨得更遠")
+	# 往前直飛的劍氣只有全平與直立兩種，斜著一片直直走很怪（主人 2026-12-24）。影子也一樣
+	var tilt := func(o: Dictionary) -> bool: return absf(sin(2.0 * o.get("roll", 0.0))) > 0.02
+	var bad := {}
+	for m in Arts.ORDER:
+		for id in Arts.W[m].arts:
+			var todo: Array = [Arts.art(m, id)]
+			while not todo.is_empty():
+				var x = todo.pop_back()
+				if x is Array:
+					if x.size() > 2 and x[1] is String and x[1] == "wave" and x[2] is Dictionary:
+						for y in [x[2]] + x[2].values().filter(func(v): return v is Dictionary):
+							if tilt.call(y):
+								bad[m + " " + id] = y.roll
+					todo.append_array(x)
+				elif x is Dictionary:
+					todo.append_array(x.values())
+	ok(bad.is_empty(), "有歪一邊往前飛的劍氣：%s" % [bad])
+	only("m-leap", 15, {"m-apex": 1})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-leap")
+	var flew := 0
+	for k in 60:
+		tick()
+		flew = maxi(flew, f._l.wave.size())
+		ok(not f._l.wave.any(func(o): return tilt.call(o.h)), "月牙極意的影子歪一邊")
+	ok(flew > 2, "躍月沒有放出劍氣")
+	# 劍氣放出去就不折返（主人 2026-12-24）：會放劍氣的招式每一招都放一次，從出手到散掉只能往前。會回到手上的只有丟出去的短劍與盾
+	foe("boar", 30.0)
+	tick(60)
+	var sent := 0
+	for m in Arts.ORDER:
+		for id in Arts.W[m].arts:
+			var d := str(Arts.art(m, id))
+			if d.contains('"proj"') and d.contains('"back": true'):
+				ok(id in ["k-boom", "s-disc"], "%s %s 丟出去會飛回來" % [m, id])
+			if not d.contains('"wave", {'):
+				continue
+			for alt in ([-1, 0, 1] if id in ["g-wheel", "m-leap"] else [-1]):
+				if m == "greatsword":
+					only(id, 15, {}, alt)
+				else:
+					use(m, id, 10)
+				f.clear()
+				foe("boar", 6.0)
+				var seen := {}      # 每一道劍氣走到哪裡：[出手的地方, 往哪裡飛, 走了多遠]
+				cast(id)
+				for k in 130:
+					tick()
+					for o in f._l.wave:
+						var at := Vector2(o.p.x, o.p.z)
+						var key: int = o.get("no", 0)
+						if key == 0:
+							sent += 1
+							o.no = sent
+							key = sent
+							seen[key] = [at, o.d, 0.0]
+						var go: float = (at - seen[key][0]).dot(seen[key][1])
+						ok(go >= seen[key][2] - 0.02, "%s %s 的劍氣折返了" % [m, id])
+						seen[key][2] = go
+	ok(sent > 60, "只看到 %d 道劍氣，檢查不夠" % sent)
+	print("劍氣不折返：看了 %d 道" % sent)
+	# 代價：從蓄力到劈完都不能走、不能翻滾、不能轉向
+	foe("boar", 30.0)
+	tick(60)
+	only("m-claw", 1, {})
+	f.clear()
+	foe("boar", 4.0)
+	cast("m-claw")
+	tick(2)
+	var stood: Vector2 = p.pos
+	var way := Vector2.ZERO
+	var locked := 0
+	var slid := 0.0
+	for k in 90:
+		p.input.move = Vector2(1, 0)
+		p.input.roll = 0.28
+		tick()
+		if p.art != "m-claw":
+			break
+		locked += 1
+		slid = maxf(slid, p.pos.distance_to(stood))
+		if p._i == 1:
+			way = p.dir if way == Vector2.ZERO else way
+			ok(p.dir.distance_to(way) < 0.02, "爪月劈下去之後還能轉向")
+	p.input.move = Vector2.ZERO
+	p.input.roll = 0.0
+	tick(30)
+	ok(slid < 0.1 and locked >= 22, "爪月出招時滑了 %.2f 公尺、鎖住 %d 格" % [slid, locked])
+	print("爪月：鎖住 %.2f 秒，滑動 %.2f 公尺" % [locked / 30.0, slid])
+	# 碰到圍牆就停，不會刨進村子裡
+	var keep: Vector2 = p.pos
+	var x := Village.gate_x() + 9.0
+	p.pos = Vector2(x, Village.wall_z(x) + 5.0)
+	p.warp()
+	p.dir = Vector2(0, -1)
+	f.clear()
+	p.ctx = {"pw": 1.0, "tags": ["wave", "moon"], "core": false, "id": "m-claw", "soak": 0.0, "crit": 0.0, "hid": false}
+	var rake := {"dmg": 30.0, "mid": 3.0, "n": 3, "gap": 1.25, "w": 0.6, "d": 15.0, "v": 26.0, "tall": 3.0, "hold": 0.05, "after": {"T": 0.1, "run": 0.2, "stay": 0.3, "tall": 2.4, "dmg": 30.0}}
+	f.rakes.add(p, p.ctx, rake)
+	ok(f.rakes.l[0].lanes.all(func(q): return q.len < 5.0), "爪月刨穿村莊的圍牆：%s" % [f.rakes.l[0].lanes.map(func(q): return q.len)])
+	p.pos = keep
+	p.warp()
+	# 別人放的爪月：這邊只有畫面。他中途離線，光也要自己散掉
+	f.clear()
+	tick(10)
+	p.remote = true
+	w.shake = 0.0
+	w._hold = 0.0
+	p.mp = 50.0
+	var near = foe("boar", 3.0)
+	p.dir = p.facing()
+	f.rakes.add(p, p.ctx, rake)
+	for i in 30:
+		f.rakes.step(1.0 / 30.0)
+	ok(w.shake == 0.0 and w._hold <= 0.0 and p.mp == 50.0 and near.hp == near.max_hp, "別人放爪月，自己這邊晃 %.2f、頓 %.2f、魔力 %.0f、敵人少了 %.0f" % [w.shake, w._hold, p.mp, near.max_hp - near.hp])
+	w.players.erase(p)
+	for i in 90:
+		f.rakes.step(1.0 / 30.0)
+	ok(f.rakes.l.is_empty(), "隊友離線後，爪月一直留在畫面上")
+	w.players.append(p)
+	p.remote = false
+	# 畫得出來；回標題時擦掉
+	f.rakes.add(p, p.ctx, rake)
+	f.step(0.2)
+	ok(f.sm._am.get_surface_count() == 1 and f.gm.mesh.get_surface_count() > 0, "爪月的爪子或地上的溝沒有畫出來")
+	f.clear()
+	ok(f.rakes.l.is_empty() and f.sm._am.get_surface_count() + f.bm._am.get_surface_count() + f.gm.mesh.get_surface_count() == 0, "回標題之後，爪月還留在畫面上")
 
 ## 弦月：原地蓄力、往前掃開一大片，不會有東西飛出去。範圍、先後、等級變化、二選一、被動都要跟說明一樣
 func _case_half() -> void:

@@ -1,6 +1,6 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
-## shot 開場、tour 森林巡禮、cave 礦坑巡禮、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
+## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
 ## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
 
 var main
@@ -42,6 +42,7 @@ func _ready() -> void:
 		"layout": await _layout_edit()
 		"tour": await _tour()
 		"cave": await _cave()
+		"climb": await _climb()
 		"anim": await _anim()
 		"foes": await _foes()
 		"play": await _play()
@@ -170,6 +171,96 @@ func _cave() -> void:
 		var a := Vector3(s[1].x, Cave.height(s[1].x, s[1].y) + s[3], s[1].y)
 		_look_from(a, Vector3(s[2].x, Cave.height(s[2].x, s[2].y) + s[4], s[2].y))
 		await _save(s[0])
+
+## 爬上兩面藤蔓牆再往前走，用遊戲的跟隨鏡頭，檢查鏡頭到主角之間有沒有模型擋著。有畫面時順便拍照
+func _climb() -> void:
+	main.set_process(false)
+	main.world.remove_buddies()
+	_solo()
+	var p: PlayerActor = main.player
+	var ok := 0
+	var bad := 0
+	for q in [["森林岩壁", Vector2(Forest.PX, Forest.PZ - 5.0), Vector2(Forest.PX, Forest.PZ + 7.0), Forest.TOP], ["礦坑高台", Cave.WALL.c + Vector2(0, -5.0), Cave.WALL.c + Vector2(0, 5.5), Cave.height(Cave.WALL.c.x, Cave.WALL.c.y + 1.6)]]:
+		p.set_state("idle")
+		p.pos = q[1]
+		p.dir = Vector2(0, 1)
+		p.yaw = 0.0
+		p.st = 100.0
+		p.warp()
+		main._set_zone(p.pos.x > Cave.X0)
+		main.cam.yaw = 0.0
+		main.cam.pitch = 0.28
+		main.cam.step(0.0, p, main.view.cam, 0.0, true)
+		var box := _solids(main.world.cave if p.pos.x > Cave.X0 else main.world.forest)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var space: PhysicsDirectSpaceState3D = box.get_world_3d().direct_space_state
+		var hid := 0
+		var worst := ""
+		var up := false
+		var n := 0
+		while n < 420 and p.pos.distance_to(q[2]) > 0.6:
+			main.input.move = Vector2(0, 1) if p.pos.y < q[2].y else Vector2.ZERO
+			_run(1)
+			main.cam.step(1.0 / 30.0, p, main.view.cam, 0.0)
+			n += 1
+			up = up or (p.on_ground and p.y > q[3] - 0.4)
+			var eye: Vector3 = main.view.cam.position
+			var back := p.ground() + Vector3(0, 1.1, 0)      # 量看得見的那一面：貼著牆爬時身體中心會陷進岩面的凸起
+			back += ((eye - back) * Vector3(1, 0, 1)).normalized() * 0.4
+			var who := _between(space, eye, back)
+			if who != "":
+				hid += 1
+				worst = "%s，主角在 %s（%s）" % [who, p.ground().snappedf(0.1), p.state]
+			if n % 12 == 0 and DisplayServer.get_name() != "headless":
+				main.world.fx.cam_basis = main.view.cam.global_basis
+				RenderingServer.global_shader_parameter_set("player_pos", p.ground())
+				RenderingServer.global_shader_parameter_set("lamp", Vector4(0.42, 0.34, 0.24, 8.0) if p.pos.x > Cave.X0 else Vector4(0, 0, 0, 1))
+				await _save("%s_%03d" % ["climb_c" if p.pos.x > Cave.X0 else "climb_f", n])
+		main.input.move = Vector2.ZERO
+		box.free()
+		for c in [["%s爬得上去" % q[0], up and p.pos.distance_to(q[2]) <= 0.6, "走到 %s、高 %.1f" % [p.pos, p.y]], ["%s：鏡頭沒有被牆擋住" % q[0], hid == 0, "%d 格裡擋住 %d 格 %s" % [n, hid, worst]]]:
+			ok += int(c[1])
+			bad += int(not c[1])
+			print("  %s %s  %s" % ["通過" if c[1] else "失敗", c[0], c[2]])
+	print("RESULT 通過 %d 失敗 %d" % [ok, bad])
+
+## 把場景裡看得見的模型變成看不見的硬殼，才能用射線量有沒有擋到。發光的光暈、光束和水不算
+func _solids(root: Node3D) -> Node3D:
+	var box := Node3D.new()
+	add_child(box)
+	for m in root.find_children("*", "GeometryInstance3D", true, false):
+		var mat = m.material_override
+		if not m.is_visible_in_tree() or mat is ShaderMaterial and mat.shader.resource_path.get_file().get_basename() in ["ray", "halo", "water", "fall", "sky"]:
+			continue
+		var l: Array = []
+		var ms: Mesh = null
+		if m is MeshInstance3D:
+			ms = m.mesh
+			l = [m.global_transform]
+		elif m is MultiMeshInstance3D:
+			ms = m.multimesh.mesh
+			for i in m.multimesh.instance_count:
+				l.append(m.global_transform * m.multimesh.get_instance_transform(i))
+		if ms == null or ms.get_surface_count() == 0:
+			continue
+		var sh = ms.create_trimesh_shape()
+		if sh == null:
+			continue
+		sh.backface_collision = true
+		for t in l:
+			var body := StaticBody3D.new()
+			var c := CollisionShape3D.new()
+			c.shape = sh
+			body.add_child(c)
+			body.set_meta("who", "%s（在 %s）" % [ms.surface_get_name(0) if ms is ArrayMesh else ms.get_class(), t.origin.snappedf(0.1)])
+			box.add_child(body)
+			body.global_transform = t
+	return box
+
+func _between(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> String:
+	var r := space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b))
+	return "" if r.is_empty() else str(r.collider.get_meta("who"))
 
 func _anim() -> void:
 	main.set_process(false)

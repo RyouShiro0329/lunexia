@@ -207,8 +207,9 @@ func _build_props() -> void:
 		if q[0].begins_with("crystal"):
 			h.append([Vector3(q[1], q[2] + (0.9 * q[5] if q[0] != "crystalW" else 0.0), q[3]), 1.9 * q[5], Color(0.05, 0.30, 0.36)])
 	add_child(Forest.halos(h))
-	# 高台的藤蔓牆
-	one("ivycave", Vector3(WALL.c.x, 0, WALL.c.y + 0.35), 0.0, 1.0, self)
+	# 高台的藤蔓牆。擺的位置在崖面上，高度要用崖腳的地面算，不然整片會飄到高台上方擋住視線
+	var foot := height(WALL.c.x, WALL.c.y - 0.8) - height(WALL.c.x, WALL.c.y + 0.35)
+	one("ivycave", Vector3(WALL.c.x, foot, WALL.c.y + 0.35), 0.0, 1.0, self)
 
 func _build_water() -> void:
 	var c := Vector2(222.0, -12.5)

@@ -131,7 +131,7 @@ const ARTS := {
 		{"pose": "dash", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "behind", "el": "dark", "cut": {"dmg": 44}}], [0.04, "clone", {"n": 1, "r": 8.0, "dmg": 44, "el": "dark"}], [0.05, "slash", {"r": 2.4, "tilt": 0.6, "el": "dark"}], [0.05, "slash", {"r": 2.4, "tilt": -0.6, "el": "wind"}], [0.05, "sfx", ["cut", 1.1]]]},
 		{"pose": "dash", "only": "x", "aim": "foe", "dur": 0.2, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "dash", {"d": 6.0, "T": 0.14, "to": "behind", "skew": 1.0, "el": "dark", "cut": {"dmg": 28}}], [0.04, "clone", {"n": 1, "r": 8.0, "dmg": 28, "el": "dark"}], [0.05, "sfx", ["cut", 1.2]]]},
 		{"anim": "l3", "aim": "foe", "dur": 0.46, "a0": 0.1, "a1": 0.22, "dmg": 22, "reach": 2.2, "arc": 2.4, "lunge": 2.0, "glow": "dark", "ev": [
-			[0.12, "wave", {"n": 2, "fan": 0.5, "dmg": 34, "size": 1.4, "v": 17.0, "life": 0.5, "roll": 0.5, "el": "wind"}, "x"], [0.14, "burst", {"r": 2.8, "f": 1.0, "dmg": 38, "stun": 1.2, "heavy": true, "el": "dark"}, 3]]}]},
+			[0.12, "wave", {"n": 2, "fan": 0.5, "dmg": 34, "size": 1.4, "v": 17.0, "life": 0.5, "el": "wind"}, "x"], [0.14, "burst", {"r": 2.8, "f": 1.0, "dmg": 38, "stun": 1.2, "heavy": true, "el": "dark"}, 3]]}]},
 	"k-ring": {"cd": 16.0, "mp": 24, "tag": "shade", "t3": "九把影刃", "seq": [
 		{"pose": "focus", "dur": 0.46, "cancel": 0.32, "ev": [[0.0, "sfx", ["eye", 0.9]], [0.24, "orbit", {"n": 6, "r": 1.9, "T": 8.0, "tick": 0.36, "dmg": 14, "what": "sword", "el": "dark", "x3": {"n": 9, "dmg": 18}}], [0.24, "shock", {"r": 2.0, "el": "dark"}]]}]},
 	"k-myriad": {"mp": 30, "tag": "shade dash", "t3": "影子更多", "seq": [

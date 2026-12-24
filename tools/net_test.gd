@@ -68,19 +68,21 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
 			told[i] += int(s)
 	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
-	a.w.float_text.connect(func(_p, t, _k): num.call(t, 1))
+	a.w.float_text.connect(func(q, t, _k):      # 只算靶子身上的：老獵人在別處打別隻，不能算進來
+		if Vector2(q.x, q.z).distance_to(prey.pos) < 6.0:
+			num.call(t, 1))
 	for w in Arts.ORDER:
 		for j in 3:
 			g.main = w
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")
 			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
-			if "m-half" in l and Arts.is_grid(w, j):      # 弦月的三種打法都要對得起來（平常是雙交）
-				l = l + ["m-half:-1", "m-half:1"]
+			if "m-half" in l and Arts.is_grid(w, j):      # 弦月、爪月的三種打法都要對得起來（平常是第一種變化）
+				l = l + ["m-half:-1", "m-half:1", "m-claw:-1", "m-claw:1"]
 			for e in l:
 				var id: String = e.get_slice(":", 0)
 				if ":" in e:
-					g.choose_alt("g-halfx", int(e.get_slice(":", 1)))
+					g.choose_alt("g-halfx" if id == "m-half" else "g-clawx", int(e.get_slice(":", 1)))
 				b.p.profile.bag.arrow = 60
 				b.p.pos = at
 				b.p.dir = Vector2(0, 1)

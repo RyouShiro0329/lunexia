@@ -1103,6 +1103,13 @@ func hone(o: Dictionary, c: Dictionary = ctx) -> Dictionary:
 func widen(o: Dictionary) -> Dictionary:
 	return o if remote else o.merged({"r": o.r * (1.0 + (perk("wide") + perk("wsize")) / 100.0)}, true)
 
+## 貼著地面的爪痕：飛得遠是刨得更遠，劍氣變大是每一道更寬、更高
+func deepen(o: Dictionary) -> Dictionary:
+	if remote:
+		return o
+	var big := 1.0 + perk("wsize") / 100.0
+	return o.merged({"d": o.d * (1.0 + perk("range") / 100.0), "w": o.w * big, "tall": o.tall * big}, true)
+
 ## HeroAnim 遇到 art 狀態時來問姿勢
 func art_pose(b: Body, g: Pose, sty: String, vf: float, vs: float, time: float, dt: float) -> Dictionary:
 	return ArtPoses.pose(self, b, g, sty, vf, vs, time, dt)

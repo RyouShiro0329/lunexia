@@ -58,8 +58,8 @@ const ARTS := {
 	"s-low": {"cd": 6.0, "st": 12, "tag": "", "t3": "倒地時間加倍", "seq": [
 		{"anim": "sweep", "low": true, "dur": 0.7, "a0": 0.26, "a1": 0.4, "dmg": 32, "reach": 2.2, "arc": 1.7, "lunge": 3.0, "skull": 1.0, "stun": 1.3, "x3": {"stun": 2.6}}]},
 	"s-cross": {"cd": 5.0, "st": 14, "tag": "", "t3": "交叉的劍光往前飛出去", "seq": [
-		{"anim": "hv", "dur": 0.36, "a0": 0.13, "a1": 0.24, "dmg": 26, "reach": 2.2, "arc": 0.9, "lunge": 5.0, "ev": [[0.17, "slash", {"r": 2.0, "tilt": 1.4}], [0.2, "wave", {"dmg": 18, "size": 1.4, "v": 16.0, "life": 0.45, "roll": 1.4, "el": "steel"}, 3]]},
-		{"anim": "sweep", "dur": 0.58, "a0": 0.12, "a1": 0.26, "dmg": 38, "reach": 2.3, "arc": 1.7, "lunge": 3.0, "heavy": true, "ev": [[0.16, "slash", {"r": 2.1, "tilt": 0.0}], [0.18, "wave", {"dmg": 24, "size": 1.6, "v": 16.0, "life": 0.45, "roll": 0.0, "el": "steel"}, 3]]}]},
+		{"anim": "hv", "dur": 0.36, "a0": 0.13, "a1": 0.24, "dmg": 26, "reach": 2.2, "arc": 0.9, "lunge": 5.0, "ev": [[0.17, "slash", {"r": 2.0, "tilt": 1.4}], [0.2, "wave", {"dmg": 18, "size": 1.4, "v": 16.0, "life": 0.45, "roll": 1.57, "el": "steel"}, 3]]},
+		{"anim": "sweep", "dur": 0.58, "a0": 0.12, "a1": 0.26, "dmg": 38, "reach": 2.3, "arc": 1.7, "lunge": 3.0, "heavy": true, "ev": [[0.16, "slash", {"r": 2.1, "tilt": 0.0}], [0.18, "wave", {"dmg": 24, "size": 1.6, "v": 16.0, "life": 0.45, "el": "steel"}, 3]]}]},
 	"s-side": {"cd": 6.0, "st": 10, "tag": "dash", "t3": "命中會流血五秒", "seq": [
 		{"pose": "dash", "dur": 0.18, "inv": [0.0, 0.28], "ev": [[0.0, "dash", {"d": 2.4, "T": 0.15, "to": "side"}]]},
 		{"anim": "l2", "aim": "foe", "dur": 0.5, "a0": 0.1, "a1": 0.22, "dmg": 46, "reach": 2.5, "arc": 1.4, "lunge": 6.0, "heavy": true, "x3": {"bleed": 5.0}}]},

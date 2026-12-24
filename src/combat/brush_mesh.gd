@@ -64,3 +64,16 @@ func rung(a: Vector3, b: Vector3, u: float, w: Vector2, c: Color, link: bool) ->
 	W.append(w)
 	if link:
 		I.append_array(PackedInt32Array([n - 2, n - 1, n + 1, n - 2, n + 1, n]))
+
+## 一次放一整條算好的帶子（點兩兩一節）：u、w 是整條一起位移多少
+func strip(v: PackedVector3Array, uv: PackedVector2Array, wt: PackedVector2Array, u: Vector2, w: Vector2, c: Color) -> void:
+	var n := V.size()
+	V.append_array(v)
+	U.append_array(Transform2D(0.0, u) * uv)
+	W.append_array(Transform2D(0.0, w) * wt)
+	var cs := PackedColorArray()
+	cs.resize(v.size())
+	cs.fill(c)
+	C.append_array(cs)
+	for i in range(n + 2, n + v.size(), 2):
+		I.append_array(PackedInt32Array([i - 2, i - 1, i + 1, i - 2, i + 1, i]))

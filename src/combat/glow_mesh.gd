@@ -47,6 +47,14 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color) 
 	C.append(cb)
 	C.append(cb)
 
+## 一次放很多片同一個顏色的，四個點一片
+func quads(l: PackedVector3Array, c: Color) -> void:
+	V.append_array(l)
+	var cs := PackedColorArray()
+	cs.resize(l.size())
+	cs.fill(c)
+	C.append_array(cs)
+
 func face(d: Vector3) -> Vector3:
 	var s := d.cross(cam.z)
 	return s.normalized() if s.length_squared() > 1e-6 else Vector3.RIGHT
