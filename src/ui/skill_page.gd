@@ -14,6 +14,7 @@ var ask := ""                    ## 等玩家確認的事：job:編號、wipe
 var _sel := {}                   ## 每一頁選到哪個節點
 var _scroll := {}
 var _key := ""
+var _shown: Array = []           ## 目前畫出來的是哪些數字
 var _sc: ScrollContainer
 var _fs := 12
 var _w := 0.0
@@ -49,7 +50,16 @@ func _job() -> int:
 func _page_key() -> String:
 	return "%s:%d" % [growth.main, -1 if tab == "common" else _job()]
 
+## 熟練度、點數、武器、職業有沒有被別處改掉
+func _facts() -> Array:
+	return [growth.main, growth.off(), growth.lv(), growth.left(), growth.job()]
+
+func catch_up() -> void:
+	if _shown != _facts():
+		refresh()
+
 func refresh() -> void:
+	_shown = _facts()
 	if _sc != null and is_instance_valid(_sc) and _key != "":
 		_scroll[_key] = _sc.scroll_vertical
 	_sc = null

@@ -132,6 +132,17 @@ func renew() -> void:
 			e.set_state("dead")
 			e.t = 60.0
 
+## 回標題時把放到一半的招式與特效收掉，不然標題畫面會停在那一格（大招會壓暗畫面）
+func settle() -> void:
+	hazards.clear()
+	projectiles.clear()
+	fxs.clear()
+	combo.clear()
+	rift.clear()
+	for p in players:
+		if p is Hero and p.alive() and (p.state == "iai" or p.art != ""):
+			p.set_state("idle")
+
 ## 重新開始一場：敵人重生、玩家回起點
 func reset() -> void:
 	_clear_field()
@@ -484,7 +495,9 @@ func on_enemy_killed(e, killer) -> void:
 		var w: String = p.weapon_id()
 		var was: int = p.profile.growth.lv(w)
 		if p.profile.growth.gain(w, e.xp) > 0:
-			player_event.emit(p, "job" if Arts.stage_at(p.profile.growth.lv(w)) > Arts.stage_at(was) else "skill")
+			player_event.emit(p, "skill")
+			if Arts.stage_at(p.profile.growth.lv(w)) > Arts.stage_at(was):
+				player_event.emit(p, "job")
 	if killer != null:
 		killer.killed(e)
 	if e.boss:

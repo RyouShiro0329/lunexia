@@ -261,10 +261,8 @@ func _show_title() -> void:
 	pack_page.visible = false
 	board_page.visible = false
 	act_btn.visible = false
-	world.rift.clear()
+	world.settle()
 	Sfx.duck(1.0)
-	if player.state == "iai":
-		player.set_state("idle")
 	touch.visible = false
 	hud.visible = false
 	bag_btn.visible = false
@@ -634,18 +632,18 @@ func _on_player_event(p, what: String) -> void:
 	elif what == "heavy":
 		Game.buzz(18)
 	elif what == "level":
-		hud.banner("升級！等級 %d　屬性點 +%d" % [p.profile.level, Skills.ATTR_PER_LEVEL])
+		hud.news(what, "升級！等級 %d　可用屬性點 %d" % [p.profile.level, p.profile.attr_pts])
 		Sfx.play("level")
 	elif what == "skill":
 		var g: Growth = p.profile.growth
-		hud.banner("%s熟練度 %d　技能點 +1" % [Arts.W[g.main].name, g.lv()])
+		hud.news(what, "%s熟練度 %d　可用技能點 %d" % [Arts.W[g.main].name, g.lv(), g.left()])
 		Sfx.play("level", 1.2)
 	elif what == "job":
 		var g: Growth = p.profile.growth
 		if g.job() < 0:
-			hud.banner("%s熟練度 %d，可以選職業了" % [Arts.W[g.main].name, g.lv()], 4.0)
+			hud.news(what, "%s熟練度 %d，可以選職業了" % [Arts.W[g.main].name, g.lv()], 4.0)
 		else:
-			hud.banner("%s：%s" % [Arts.STAGE[Arts.stage_at(g.lv())], g.title()], 4.0)
+			hud.news(what, "%s：%s" % [Arts.STAGE[Arts.stage_at(g.lv())], g.title()], 4.0)
 		Sfx.play("level")
 
 ## 依狀況換配樂

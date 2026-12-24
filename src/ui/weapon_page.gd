@@ -7,6 +7,7 @@ signal to_skills                 ## 按了「技能與職業」
 
 var profile: PlayerProfile
 var home := true                 ## 人在村裡才能換武器
+var _shown: Array = []           ## 目前畫出來的是哪些數字
 var _fs := 12
 var _w := 0.0
 
@@ -19,7 +20,27 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 	add_theme_constant_override("separation", fs)
 	refresh()
 
+## 熟練度、經驗有沒有被別處改掉
+func _facts() -> Array:
+	var g := profile.growth
+	return [g.main, g.off(), g.lv(), g.of().xp, g.title()]
+
+func catch_up() -> void:
+	if _shown != _facts():
+		refresh()
+
 func refresh() -> void:
+	var at := get_children().filter(func(c): return c is ScrollContainer and c.visible).map(func(c): return c.scroll_vertical)
+	_shown = _facts()
+	_fill()
+	if at.any(func(k): return k > 0):      # 重畫之後捲回原來的位置
+		var now := get_children().filter(func(c): return c is ScrollContainer and c.visible)
+		await get_tree().process_frame
+		for i in mini(at.size(), now.size()):
+			if is_instance_valid(now[i]):
+				now[i].scroll_vertical = at[i]
+
+func _fill() -> void:
 	UiTheme.empty(self)
 	var g := profile.growth
 	var left := UiTheme.column(self, _w if vertical else _w * 0.46)

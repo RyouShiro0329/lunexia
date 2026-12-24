@@ -11,6 +11,7 @@ var hurt := 0.0                  ## 受傷泛紅，交給調色著色器
 var _floats: Array = []
 var _banner := ""
 var _banner_t := 0.0
+var _news: Array = []            ## 排隊等著說的：[種類, 文字, 幾秒]
 var _say := ["", ""]
 var _say_t := 0.0
 var _say_q: Array = []
@@ -46,6 +47,7 @@ func reset() -> void:
 	_say_q.clear()
 	_say_t = 0.0
 	_banner_t = 0.0
+	_news.clear()
 	_lag.clear()
 	hurt = 0.0
 
@@ -64,6 +66,11 @@ func add_float(pos: Vector3, text: String, kind: String) -> void:
 		if f.p.distance_to(pos) < 0.5 and f.t < 0.35:
 			n += 1
 	_floats.append({"p": pos + Vector3(0, n * 0.28, 0), "s": text, "k": kind, "t": 0.0, "b": 0.0, "x": randf_range(-0.25, 0.25)})
+
+## 升級、熟練度、轉職常常同時發生：排隊一句一句說，同一種只留最新的
+func news(kind: String, text: String, secs: float = 2.5) -> void:
+	_news = _news.filter(func(b): return b[0] != kind)
+	_news.append([kind, text, secs])
 
 func banner(text: String, secs: float = 2.5) -> void:
 	_banner = text
@@ -90,6 +97,9 @@ func step(dt: float) -> void:
 		f.b += dt
 	_floats = _floats.filter(func(f): return f.t < 1.0)
 	_banner_t -= dt
+	if _banner_t <= 0.0 and not _news.is_empty():
+		var b: Array = _news.pop_front()
+		banner(b[1], b[2])
 	_title_t -= dt
 	hurt = maxf(0.0, hurt - dt * 2.4)
 	_say_t -= dt

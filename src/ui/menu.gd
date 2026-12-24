@@ -16,6 +16,7 @@ var skill := SkillPage.new()     ## 一直留著，才記得看到哪一頁、�
 var note := ""                   ## 分頁列中間的一句話
 var _body: Control
 var _tabs: HBoxContainer
+var _late := false               ## 已經排好等一下要補畫
 var _fs := 12
 
 func _init() -> void:
@@ -102,10 +103,18 @@ func _row(to: Control, parts: Array) -> HBoxContainer:
 	to.add_child(h)
 	return h
 
-## 武器頁與技能頁自己會重畫，其他頁才由這裡重畫
+## 武器頁與技能頁按出來的變動它們自己會重畫。別處來的（連線時世界不會停，同伴打倒敵人照樣升級）在這裡補
 func _on_changed() -> void:
 	if not tab in ["weapon", "skill"]:
 		_refresh()
+	elif visible and not _late:
+		_late = true
+		_catch_up.call_deferred()
+
+func _catch_up() -> void:
+	_late = false
+	if visible and tab in ["weapon", "skill"] and _body.get_child_count() > 0:
+		_body.get_child(-1).catch_up()
 
 func _refresh() -> void:
 	if not visible or _body == null:
@@ -210,4 +219,12 @@ func _more_help() -> Array:
 		"魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。"]
 
 func _last_settings(v: VBoxContainer) -> void:
-	_row(v, [_button("重置進度（等級、熟練度、點數、錢、裝備、委託歸零）", func(): Game.reset_progress(); _refresh())])
+	var ask := HFlowContainer.new()
+	var first := _button("重置進度（等級、熟練度、點數、錢、裝備、委託歸零）", func(): pass)
+	first.pressed.connect(func(): first.visible = false; ask.visible = true)
+	ask.visible = false
+	ask.add_child(_label("真的要全部重來？之後救不回來。", UiTheme.RED, false))
+	ask.add_child(_button("全部歸零", func(): Game.reset_progress(); _refresh()))
+	ask.add_child(_button("不要", func(): first.visible = true; ask.visible = false))
+	v.add_child(first)
+	v.add_child(ask)

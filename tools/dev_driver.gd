@@ -1683,7 +1683,86 @@ func _pages() -> void:
 			no.append("連線：看不到輸入的代碼")
 		main._start(false)
 		ck.call("%d×%d（字級 %d、寬 %.1f 字）" % [s[0], s[1], main._fs, main._area.x / main._fs], no.is_empty(), "\n        ".join(no))
+	if not pics:
+		await _flow(ck)
 	print("RESULT 通過 %d 失敗 %d" % n)
+
+## 跨頁的行為：升級、重置、回標題
+func _flow(ck: Callable) -> void:
+	var p = main.player
+	var w: GameWorld = main.world
+	var pf: PlayerProfile = p.profile
+	var g := pf.growth
+	var says := func(t: String) -> bool: return main.menu.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text.contains(t))
+	var push := func(t: String) -> bool:
+		for b in main.menu.find_children("*", "Button", true, false):
+			if b.is_visible_in_tree() and b.text.begins_with(t):
+				b.pressed.emit()
+				return true
+		return false
+	get_tree().root.size = Vector2i(2400, 1080)
+	Game.reset_progress()
+	main._start(false)
+	await get_tree().process_frame
+	# 一次升好幾級：說的點數要和手上的一樣，兩種升級都要看得到
+	var e = w.make_enemy("boar", Vector2.ZERO, 900)
+	e.xp = 3000
+	var said: Array = []
+	w.on_enemy_killed(e, p)
+	for i in 300:
+		await get_tree().process_frame
+		if main.hud._banner_t > 0.0 and not main.hud._banner in said:
+			said.append(main.hud._banner)
+	ck.call("一次升好幾級，屬性點與技能點都說對", pf.level > 2 and g.lv() > 2 and said.any(func(t): return t.contains("屬性點 %d" % pf.attr_pts)) and said.any(func(t): return t.contains("技能點 %d" % g.left())), said)
+	e.root().queue_free()
+	# 開著技能頁、武器頁時升級（連線時世界不會停）：頁面上的數字要跟著變
+	for t in ["skill", "weapon"]:
+		main._open_menu()
+		main.menu._open_tab(t)
+		await get_tree().process_frame
+		g.gain("dao", 4000)
+		for i in 3:
+			await get_tree().process_frame
+		ck.call("開著%s頁時升級，數字會更新" % ("技能" if t == "skill" else "武器"), says.call("剩 %d 點" % g.left() if t == "skill" else "熟練度 %d" % g.lv()), "熟練度 %d、剩 %d 點" % [g.lv(), g.left()])
+		main.menu.close()
+	# 重置要問過才做
+	main._open_menu()
+	main.menu._open_tab("set")
+	await get_tree().process_frame
+	var had := pf.level
+	push.call("重置進度")
+	await get_tree().process_frame
+	var kept: bool = pf.level == had
+	var no: bool = push.call("不要")
+	await get_tree().process_frame
+	push.call("重置進度")
+	await get_tree().process_frame
+	push.call("全部歸零")
+	await get_tree().process_frame
+	ck.call("重置進度要再確認一次", kept and no and pf.level == 1 and g.lv() == 1, "按一下之後 %d 級、確認之後 %d 級" % [had if kept else 1, pf.level])
+	main.menu.close()
+	# 放大招途中回標題：畫面不能一直暗著，也不能留著特效
+	g.free = true
+	g.pick("greatsword")
+	for id in Arts.W.greatsword.arts:      # 找一招會壓暗畫面的核心技能
+		if Arts.node("greatsword", id).kind == "c" and Arts.art("greatsword", id).seq.any(func(q): return q.has("gloom")):
+			g.choose(Arts.node("greatsword", id).job)
+			g.set_core(id)
+			break
+	_solo()
+	p.ult = 100.0
+	p.press(g.core())
+	var dark := 0.0
+	for i in 40:
+		await get_tree().process_frame
+		dark = maxf(dark, w.fxs.gloom)
+	var mid: String = p.art
+	main._show_title()
+	for i in 3:
+		await get_tree().process_frame
+	ck.call("放大招途中回標題，畫面不會一直暗著", mid != "" and dark > 0.1 and w.fxs.gloom == 0.0 and not w.fxs._dark.visible and p.art == "" and p.state == "idle", "放到一半 %s 暗 %.2f；回標題後暗 %.2f、%s" % [mid, dark, w.fxs.gloom, p.state])
+	g.free = false
+	Game.reset_progress()
 
 ## 從接委託到交付自動跑一趟：買補給、出門、打獵、剝取、回村交付、賣掉多的，最後報告賺了多少
 func _trip() -> void:
