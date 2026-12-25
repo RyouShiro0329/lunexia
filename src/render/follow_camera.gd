@@ -60,7 +60,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 			yaw += clampf((a - signf(a) * free) * (1.0 - exp(-1.5 * dt)), -2.2 * dt, 2.2 * dt)
 	elif drag_t > 2.5 and p.input.move.length() > 0.2 and p.state in ["run", "idle", "air"]:
 		yaw -= p.input.move.x * 0.95 * dt
-	# 次元斬運鏡：蓄力時推近壓低，斬擊時拉開看全場，收刀時貼近主角，碎裂後再拉開
+	# 次元斬運鏡（Rift.lens）：蓄力時在背後往前看，斬擊時拉開看全場，收刀時貼近主角，碎裂後再拉開
 	var to := [1.18, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var rate := 3.0
 	var pull := 3.0                 # 往後拉開的快慢
@@ -68,18 +68,11 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 		var face := atan2(p.dir.x, p.dir.y)
 		if p.iai_p == 0:
 			yaw = lerp_angle(yaw, face, 1.0 - exp(-3.0 * dt))
-			to = [0.72, 0.07 - pitch, -2.1 - 0.5 * p.iai_c, -5.0 * p.iai_c, 0.45, -2.25]      # 繞到側面，看得到壓低身體、手按刀柄
-		elif p.iai_p == 1:
-			to = [1.9, 0.24 - pitch, 3.2, 10.0, 0.0, 0.0]
-			rate = 9.0
-		else:
+		elif p.iai_p == 2:
 			yaw = lerp_angle(yaw, face + PI, 1.0 - exp(-8.0 * dt))      # 主角已經背對敵人，鏡頭在他面前，敵人在他身後
-			if p._clicked:
-				to = [1.5, 0.24 - pitch, 2.0, 6.0, 0.4, 0.25]
-				rate = 5.0
-			else:
-				to = [0.66, 0.04 - pitch, 3.25 - dist, -4.0, 0.55, 0.62]
-				rate = 11.0
+		var l: Array = p.world.rift.lens(p, pitch, dist)
+		to = l[0]
+		rate = l[1]
 		drag_t = 0.0
 	elif not p.cine().is_empty():      # 大招：蓄力時壓低推近，砍出去的瞬間往後拉開
 		var c := p.cine()

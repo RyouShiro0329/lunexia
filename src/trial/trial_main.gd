@@ -53,13 +53,13 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["雙手劍的魔劍士換了新的技能樹：\n月牙打遠，月輪打近，滿級只走得完一條。\n其他武器和職業照舊，一樣可以玩。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：劍勢集滿後按住核心鍵，蓄滿再放開就會出手。\n沒蓄滿就放開或被打斷，會扣一半劍勢。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1
 
 func _title_buttons() -> Array:
-	var l := [["試魔劍士・月牙", _moon.bind(0)], ["試魔劍士・月輪", _moon.bind(1)]]
+	var l := [["試刀・次元斬", _rift], ["試魔劍士・月牙", _moon.bind(0)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
@@ -68,6 +68,17 @@ func _title_buttons() -> Array:
 func _moon(side: int) -> void:
 	menu.profile = player.profile
 	menu.moon(side, Arts.MAX_LV)
+	_start(false)
+
+## 拿刀、選好會次元斬的職業就開打
+func _rift() -> void:
+	var g: Growth = player.profile.growth
+	player.profile.equip("dao")
+	g.free = true
+	g.of("dao").job = maxi(0, Arts.node("dao", "rift").job)
+	g.of("dao").off = ""
+	g.touch()
+	g.set_core("rift")
 	_start(false)
 
 func _show_title() -> void:

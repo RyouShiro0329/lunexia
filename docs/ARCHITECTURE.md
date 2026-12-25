@@ -97,12 +97,17 @@
 
 ## 次元斬
 
-刀的三轉核心技能，學會之後威力是 4.6 倍（`Hero.iai_mul`），和其他招式一樣吃被動、增益、標記與會心；借勢時放開就是滿蓄。了白本來就會，所以還沒選核心技能時，拿刀按核心鍵就是它；拿盾時不能用。
+刀的三轉核心技能，學會之後威力是 4.6 倍（`Hero.iai_mul`），和其他招式一樣吃被動、增益、標記與會心；借勢時一按就是滿蓄。了白本來就會，所以還沒選核心技能時，拿刀按核心鍵就是它；拿盾時不能用。
 
-流程在 `PlayerActor` 的 `iai` 狀態（蓄力、斬、收刀）。畫面分兩塊：
+劍勢集滿才能用。按住 `IAI_CHARGE` 秒蓄滿，之後可以繼續按著，放開才出手；沒蓄滿就鬆手、翻滾或被打斷都是施放失敗，扣一半劍勢（在 `PlayerActor.set_state` 判斷）。範圍固定 `IAI_R` 公尺，按多久都一樣。
 
-- `src/combat/rift.gd`：全場的東西。暗幕、滿場斬光與彎月、範圍圈、畫面裂縫、白光。
+流程在 `PlayerActor` 的 `iai` 狀態（蓄力、斬、收刀）。畫面分三塊：
+
+- `src/combat/rift.gd`：全場的東西。刀痕以主角為中心隨機散開、照順序一刀一刀出現（空中與地面用同一種畫法，地面的要貼地）；刀入鞘時把主角背後拍成一張照片，貼在一片玻璃上，「喀」之後碎開；也管自己的運鏡（`lens`）。著色器是 `shaders/rift_tear`（刀痕）、`rift_pane`（玻璃）、`rift_shade`（殘影）。
+- `src/combat/rift_field.gd`：蓄力時地面往外變暗的範圍，碰到岩壁停在牆腳。著色器是 `shaders/rift_field`。
 - `src/combat/iai_combo.gd`：收刀後的 12 下傷害，每 `GAP` 秒扣一次血。總傷害由 `Enemy.measure` 算一次，再照 `PART` 的百分比拆成 12 份；前 11 下不會讓敵人倒下。每隻敵人只有一個往上累加的數字，敵人身上不留傷痕。
+
+收尾只響「喀」和碎開各一聲：碎開後 `Rift.quiet` 秒內，命中、哀號、倒下與拔刀都不出聲；碎開聲由 `Sfx.stop` 平滑衰減，約 1.4 秒聽不見（`TAIL`）。`native_audio.gd` 和 `audio.js` 的 `stop` 要維持同一條曲線。
 
 核心鍵只認「按下去」那一刻，但只要還按著就一直算數：受擊、收招時按下，恢復後馬上蓄力。被打斷或翻滾取消後要放開重按。
 
@@ -118,7 +123,7 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 
 音量設定走 `Sfx.refresh()`，兩種輸出的 `volume(全部, 配樂, 音效, 環境音)` 參數相同，改一邊要改另一邊。殘響也照各自的音量送，不然配樂關掉了還聽得到餘音。
 
-次元斬連斬的 13 個聲音對準 `src/combat/rift.gd` 的彎月斬光；改 `LINES` 或出刀時間時，`mix.py` 的 `ARC` 要一起改。`IAI_SEAT` 是入鞘的「喀」，`IAI_CLICK` 才是碎裂與結算。
+次元斬連斬的 13 個聲音對準 `src/combat/rift.gd` 的 13 道裂口（`_at`）；改 `LINES` 或出刀時間時，`mix.py` 的 `ARC` 要一起改。`IAI_SEAT` 是入鞘的「喀」，`IAI_CLICK` 才是碎裂與結算。
 
 ## 手機效能
 
@@ -194,7 +199,7 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 - 敵人進不了村莊，也不會追進來（`Village.inside`）。
 
 ## 次元斬
-- 流程與傷害在 `PlayerActor` 的 `iai` 狀態（`iai_p`：0 蓄力、1 斬、2 收刀）；畫面在 `src/combat/rift.gd`；運鏡在 `FollowCamera` 的 `_cine`；姿勢在 `HeroAnim._iai_stance`、`_iai_noto`。
+- 流程與傷害在 `PlayerActor` 的 `iai` 狀態（`iai_p`：0 蓄力、1 斬、2 收刀）；畫面在 `src/combat/rift.gd`；運鏡在 `Rift.lens`，由 `FollowCamera` 套用；姿勢在 `HeroAnim._iai_stance`、`_iai_noto`。
 - 單人時 `GameWorld.step` 讓主角以外的一切變慢或停住；連線時不停時間。
 - 全域著色器參數 `cine` 開著時，比主角靠近鏡頭的場景物件都不畫，低角度運鏡才不會被樹叢擋住。
 - 劍勢 `ult` 開場就是滿的，之後靠命中、完美格擋、看破、討伐累積。
