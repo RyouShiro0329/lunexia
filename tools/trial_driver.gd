@@ -11128,6 +11128,18 @@ func _pages() -> void:
 		ok(no.is_empty(), "%d×%d（寬 %.1f 字）：%s" % [s[0], s[1], main._area.x / main._fs, "\n    ".join(no)])
 	main.menu.visible = false
 	print("試了 %d 種畫面大小" % FitCheck.SIZES.size())
+	# 標題的兩顆開始鍵：自己配點的從選職業開始，直接停在技能頁；全部學會的直接上場
+	grow().pick("dao")
+	main._show_title()
+	main._begin(Arts.MAX_LV)
+	await get_tree().process_frame
+	ok(not grow().free and grow().lv() == Arts.MAX_LV and grow().job() < 0 and grow().left() == Arts.MAX_LV - 1, "「自己配點」：全部學會 %s、熟練度 %d、職業 %d、剩 %d 點" % [grow().free, grow().lv(), grow().job(), grow().left()])
+	ok(main.playing and main.menu.visible and main.menu.tab == "skill", "「自己配點」沒有停在技能頁")
+	main.menu.close()
+	main._show_title()
+	main._begin(0)
+	await get_tree().process_frame
+	ok(grow().free and main.playing and not main.menu.visible, "「全部學會」沒有直接上場")
 
 ## 每個場地都跑二十秒，照按四招、核心、副手和普攻
 func _fields(ws: Array) -> void:

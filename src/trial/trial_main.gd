@@ -1,6 +1,6 @@
 extends "res://src/core/main.gd"
 ## 招式試玩版的進入點。地圖、戰鬥、介面都是正式版的，只換掉流程：沒有委託，武器全給，直接進試招場。
-## 這一輪的主角是雙手劍・魔劍士的新技能樹，第一次開就拿好、配好。
+## 九種武器都換成新技能樹了：標題選「全部學會」直接試，或照正式規則自己配點。
 
 const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
@@ -55,22 +55,24 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["刀、雙手劍、法杖和了白換了新的技能樹：\n每個職業兩條路線，滿級只走得完一條。\n其他武器照舊，一樣可以玩。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["九種武器都換了新的技能樹：\n每個職業兩條路線，滿級只走得完一條。\n武器頁可以多帶一把，戰鬥中換著用。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1
 
 func _title_buttons() -> Array:
-	var l := [["試魔劍士・月牙", _moon.bind(0)], ["試魔劍士・月輪", _moon.bind(1)]]
+	var l := [["全部學會，直接試", _begin.bind(0)], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
 
-## 熟練度 150，照一條路線配好點數就開打
-func _moon(side: int) -> void:
+## n 是 0 就全部學會；不然每把武器都是這個熟練度，從選職業開始自己配，所以直接打開技能頁
+func _begin(n: int) -> void:
 	menu.profile = player.profile
-	menu.moon(side, Arts.MAX_LV)
+	menu._rule(n)
 	_start(false)
+	if n > 0:
+		_open_tab("skill")
 
 func _show_title() -> void:
 	quick.visible = false
