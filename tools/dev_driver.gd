@@ -2261,10 +2261,10 @@ func _rift() -> void:
 				e.home = e.pos
 				i += 1
 	var heard: Dictionary = Sfx.log.duplicate()
-	for i in 235:
+	for i in 245:
 		if i == 40:
 			main.input.ult = true
-		elif i == 85:
+		elif i == 95:
 			main.input.ult = false
 		await get_tree().process_frame
 		for k in Sfx.log:
@@ -2274,7 +2274,7 @@ func _rift() -> void:
 	print("EVENTS ", events, "  劍勢 %d　階段 %s　討伐 %d　頭目血 %s" % [p.ult, p.state, w.kills, w.boss.hp if w.boss != null else -1])
 
 
-## 次元斬規則：取消、中斷、劍勢不足、換刀、累積、頭目傷害
+## 次元斬規則：沒蓄滿就鬆手、翻滾、中斷、劍勢不足、換刀、累積、頭目傷害
 func _iai_rules() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
@@ -2311,19 +2311,19 @@ func _iai_rules() -> void:
 	boar.pos = p.pos + Vector2(0, 6)
 	main.input.roll = 0.2
 	go.call(2)
-	ok.call("翻滾取消，劍勢不扣", p.state != "iai" and p.ult >= 100.0)
+	ok.call("蓄力中翻滾是施放失敗，劍勢扣一半（%.0f）" % p.ult, p.state != "iai" and absf(p.ult - 50.0) < 1.0)
 	main.input.ult = false
 	go.call(40)
+	p.ult = 100.0
 	main.input.ult = true
 	go.call(10)
-	var was_hp: float = p.hp
 	p.take_hit({"dmg": 10.0, "dir": Vector2(0, -1), "src": boar})
 	go.call(1)
-	ok.call("蓄力是三級抵抗：被打不會中斷，血照扣（%s %.0f → %.0f）" % [p.state, was_hp, p.hp], p.state == "iai" and p.hp < was_hp)
+	ok.call("蓄力中被打是施放失敗，劍勢扣一半（%s %.0f）" % [p.state, p.ult], p.state == "hurt" and absf(p.ult - 50.0) < 1.0 and p.body.root.visible)
+	p.ult = 100.0
 	boar.pos = p.pos + Vector2(0, 60)
-	main.input.roll = 0.2
-	go.call(30)
-	ok.call("翻滾取消後一直按著不會自己重來", p.state != "iai" and p.ult >= 100.0)
+	go.call(20)
+	ok.call("被打斷後一直按著不會自己重來", p.state != "iai")
 	main.input.ult = false
 	go.call(30)
 	p.take_hit({"dmg": 10.0, "dir": Vector2(0, -1), "src": boar})
@@ -2336,6 +2336,7 @@ func _iai_rules() -> void:
 	go.call(2)
 	main.input.ult = false
 	go.call(40)
+	p.ult = 100.0
 	_wear("bow", null, 0)
 	p.profile.growth.of().got["b-sun"] = 1
 	p.profile.growth.set_core("b-sun")
@@ -2376,9 +2377,16 @@ func _iai_rules() -> void:
 	main.input.ult = true
 	go.call(3)
 	main.input.ult = false
-	var hp0: float = p.hp
 	go.call(20)
-	ok.call("只點一下也會蓄到最短時間再出手", p.iai_p >= 1 or p.state == "iai")
+	ok.call("只點一下放不出來，劍勢扣一半（%s %.0f）" % [p.state, p.ult], p.state != "iai" and absf(p.ult - 50.0) < 1.0 and boar.hp == boar.max_hp)
+	p.ult = 100.0
+	main.input.ult = true
+	go.call(60)
+	ok.call("蓄滿後可以繼續按著，不會自己出手", p.state == "iai" and p.iai_p == 0 and p.iai_c >= 1.0)
+	main.input.ult = false
+	go.call(2)
+	ok.call("蓄滿後放開就出手", p.state == "iai" and p.iai_p == 1)
+	var hp0: float = p.hp
 	var bp: Vector2 = boar.pos
 	go.call(20)
 	var res: String = p.take_hit({"dmg": 50.0, "dir": Vector2(0, -1), "src": boar})
@@ -2399,7 +2407,7 @@ func _iai_rules() -> void:
 	p.ult = 100.0
 	go.call(60)
 	main.input.ult = true
-	go.call(40)
+	go.call(50)
 	main.input.ult = false
 	var b0: float = bear.hp
 	var was := b0
@@ -2528,7 +2536,7 @@ func _spam() -> void:
 	await _wait(0.3)
 	print("MARK 蓄力")
 	main.input.ult = true
-	for j in 14:      # 測試時不讓敵人打斷
+	for j in 18:      # 要超過 1.5 秒才蓄得滿；測試時不讓敵人打斷
 		p.inv = 1.0
 		await _wait(0.1)
 	main.input.ult = false

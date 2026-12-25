@@ -12,14 +12,13 @@ const CARVE_T := 1.8             ## 剝取一刀要幾秒
 const JUMP_V := 7.4
 const GRAV := 21.0
 # 次元斬（居合）
-const IAI_CHARGE := 1.15         ## 蓄滿的秒數
-const IAI_MIN := 0.45            ## 放太快也至少要蓄這麼久
+const IAI_CHARGE := 1.5          ## 蓄滿的秒數。沒蓄滿就鬆手、翻滾或被打斷都算施放失敗，扣一半劍勢（iai_fail）
 const IAI_CUT := 1.20            ## 斬擊演出
 const IAI_CLICK := 1.18          ## 收刀到結算（斬光碎裂）
 const IAI_SEAT := 1.05           ## 刀入鞘的「喀」；之後空一拍，IAI_CLICK 才全部爆開
 const IAI_END := 1.95
-const IAI_R0 := 7.0              ## 範圍：最短蓄力、蓄滿
-const IAI_R1 := 12.0
+const IAI_R := 15.0              ## 範圍（公尺）
+const IAI_DMG := 180.0
 
 var world
 var profile: PlayerProfile
@@ -397,7 +396,8 @@ func arm(on: bool, instant: bool = false) -> void:
 	elif sheath_t <= 0.0:
 		sheath_t = SHEATH_T
 		_toggle = false
-		Sfx.play("draw" if on else "sheath", 1.0, -6.0)
+		if world.rift.quiet <= 0.0:
+			Sfx.play("draw" if on else "sheath", 1.0, -6.0)
 
 ## 核心技能的集氣：靠命中、格擋、看破、討伐累積
 func gain_ult(v: float) -> void:
@@ -427,7 +427,7 @@ func begin_iai() -> void:
 	eye_on = false
 	vcur = Vector2.ZERO
 	world.rift.begin(self)
-	Sfx.play("iai_charge")
+	Sfx.play("iai_charge", 1.15 / iai_time())      # 錄音的頂點在 1.15 秒，放慢到剛好蓄滿
 	Sfx.duck(0.35)
 
 func _step_iai() -> void:
@@ -438,20 +438,19 @@ func _step_iai() -> void:
 			charge = iai_c
 			var c := Vector2.ZERO
 			for e in world.enemies:      # 面向敵人最多的方向
-				if e.alive() and e.pos.distance_to(pos) < iai_max() and absf(e.y - y) < 6.0:
+				if e.alive() and e.pos.distance_to(pos) < IAI_R and absf(e.y - y) < 6.0:
 					c += (e.pos - pos) / maxf(1.0, e.pos.distance_to(pos))
 			if c.length() > 0.2:
 				dir = c.normalized()
-			if input.roll > 0.0:      # 翻滾可以取消，劍勢不會消耗
+			if input.roll > 0.0 or not input.ult and t < iai_time():      # 翻滾取消或沒蓄滿就鬆手：施放失敗，見 set_state
 				input.roll = 0.0
-				Sfx.duck(1.0)
 				set_state("idle")
-			elif not input.ult and t >= IAI_MIN:
+			elif not input.ult:
 				iai_p = 1
 				t = 0.0
 				ult = maxf(0.0, ult - core_cost())
 				iai_d = 0.0
-				world.rift.slash(self, iai_range())
+				world.rift.slash(self, IAI_R)
 				world.add_shake(0.5)
 				world.player_event.emit(self, "iai")
 				body.root.visible = false
@@ -497,19 +496,17 @@ func iai_mul() -> float:
 func hilt() -> Vector3:
 	return _hol["dao"].global_position
 
-func iai_range() -> float:
-	return lerpf(IAI_R0, iai_max(), iai_c)
-
-## 次元斬蓄滿要幾秒、蓄滿時斬得到多遠
+## 次元斬蓄滿要幾秒
 func iai_time() -> float:
 	return IAI_CHARGE
 
-func iai_max() -> float:
-	return IAI_R1
+## 次元斬施放失敗，劍勢扣掉幾成
+func iai_fail() -> float:
+	return 0.5
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
-	return {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true, "lv": 3}
+	return {"dmg": IAI_DMG * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true, "lv": 3}
 
 ## 收刀那一聲：範圍內同時結算
 func _iai_hit() -> void:
@@ -517,11 +514,10 @@ func _iai_hit() -> void:
 	world.add_shake(1.1)
 	Sfx.play("iai_break")
 	Sfx.duck(1.0)
-	var r := iai_range()
 	if world.net == null:
-		world.combo.release(self, r)      # 連打 12 下
+		world.combo.release(self, IAI_R)      # 連打 12 下
 	else:      # 連線時傷害一次送出
-		for e in IaiCombo.within(world, self, r):
+		for e in IaiCombo.within(world, self, IAI_R):
 			e.take_hit(iai_info(e))
 	world.slow(0.55, 0.30)
 
@@ -529,23 +525,14 @@ func _iai_hit() -> void:
 func _iai_left() -> void:
 	pass
 
-## 斬擊途中留在各處的殘影
-func echo(at: Vector2) -> void:
-	var h := Forest.height(at.x, at.y)
-	if absf(h - y) > 4.0:
-		return
-	body.reset_pose(Vector3(at.x, h + randf_range(0.0, 0.9), at.y), randf() * TAU)
-	Swings.sample(["l1", "l2", "l3", "dash"].pick_random(), randf_range(1.1, 1.9), body.tg)
-	body.tg.l = body.tg.r + Vector3(0.12, -0.05, -0.05)
-	body.apply(0.0, "echo%d" % randi(), 0.0001)
-	body.rig.sync(body.root.global_transform.affine_inverse())
-	world.fx.after_image(self, IaiCombo.SILVER)
-
 func set_state(s: String) -> void:
 	if state == "iai" and s != "iai":
 		_wn["dao"].position = Vector3.ZERO
 		body.root.visible = true
 		world.rift.stop()
+		if iai_p == 0 and not bot and not remote:      # 還沒出手就中斷：扣一半劍勢
+			ult *= 1.0 - iai_fail()
+			_say("施放失敗", "d")
 		if iai_p < 2:
 			Sfx.duck(1.0)
 			Sfx.stop("iai_charge", 0.12)

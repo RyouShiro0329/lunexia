@@ -69,7 +69,7 @@ class_name Arts
 ##   pillar 的 ring 可以寫 turn 一根一根輪流冒；orbit 的 sling 是轉完朝敵人射出去；field 的 bog 是自己踩進去也走不快；gale 的 what "well" 是引力球、pop 碰到人就炸。動作的 pan 是站著每秒最多轉幾弧度。
 ##   命中欄位 deep：標記的加傷從兩成變四成。fire 的 range 是找多遠的敵人、fly 是飛幾公尺就往下掉（石頭）
 ## 特殊角色的樹（CAST）：INFO 多寫 base 手上拿的是什麼武器、innate 天生就會的。了白的招式留在場上的東西見 src/combat/fates.gd
-## 次元斬 rift 的動作在 PlayerActor，資料只有 hit 命中欄位、full 幾秒蓄滿、far 蓄滿斬得到多遠、left 斬完留下的裂口
+## 次元斬 rift 的動作在 PlayerActor，資料只有 hit 命中欄位、full 幾秒蓄滿、fail 沒蓄滿就中斷時扣掉幾成劍勢、left 斬完留下的裂口。hold 是畫面上寫的抵抗幾級（核心沒寫就是三級）
 ## 單手劍的事件：hound 對方還站不穩就給增益 chase，可以再追（most 最多幾次，ctx.turn 是第幾次）、nail 追到最後一次把人推去撞牆、usher 撥開的那隻往前栽、
 ##   lend 撥開的力道改打旁邊的敵人、refund 冷卻馬上好、balm 吃下的力道有幾成變回生命、skewer 這一招打過的每一隻再中一次（光往後穿 d 公尺）、
 ##   taunt 叫陣（ult 每引來一隻多集幾 % 核心，最多算五隻）、rampart 四周翻起 n 面石牆、recall 把盾叫回來
@@ -86,7 +86,7 @@ class_name Arts
 ## 短劍（留在場上的東西見 src/combat/knives.gd）：fire 的 peg 是釘住這一隻，之後的飛刀都打牠；fuse 黏在敵人身上過幾秒才炸；hang [停幾秒, 每隔幾秒割一次, 傷害幾成] 是迴刃停在盡頭轉；
 ##   backk 回程多痛幾倍、catch 接回來時回復幾點耐力。field 的 oil 是碰到火之後換成的欄位、scald 自己踩進去每一跳扣幾點血。trap 的 uses 可以絆幾次、cry 踩到時跳的字。
 ##   bury 把刀藏在地上、rouse 全部彈起來、spark 把自己灑的油點著、relight 灑了油才可以再按、legion 每隻敵人身後站一個影子、encore 還可以再按（most 總共幾次）、clatter 落地的聲音引來敵人。
-##   mist 的 murky 是灰煙、blind 裡面的敵人看不見、dim 自己在裡面也看不遠。clone 的 lead 是先撲自己盯著的那隻。dash 的 to "home" 是回到出招的地方。
+##   mist 的 murky 是灰煙、blind 裡面的敵人看不見、dim 自己在裡面也看不遠。clone 的 lead 是先撲自己盯著的那隻。dash 的 to "home" 是回到出招的地方，chase 是撲的時候盯著牠，牠退落點就跟著往前（最遠還是 d）。
 ##   動作欄位：steep 每重複一次多痛幾成、hasten [每次剩下幾成時間, 最快到幾成]。命中欄位：aback 一定算打在背後、rearonly 不是背後時傷害剩下幾成而且沒有附帶效果、
 ##   gush 流血多痛幾倍、cull 生命低於幾成必定會心、maim 不能撲、不能衝、不能震地（秒，頭目減半）
 ## 弓（留在場上的東西與打中那一刻的加成見 src/combat/bows.gd）：招式的拉弓（動作的 draw，pose 是 bow、belly 的）照拉弓速度縮短。
@@ -413,7 +413,7 @@ static func art(w: String, id: String) -> Dictionary:
 ## 放這一招的時候抵抗幾級（見 Grit），取整串動作裡最高的
 static func hold(w: String, id: String) -> int:
 	if node(w, id).get("kind", "") == "c":
-		return 3
+		return art(w, id).get("hold", 3)      # 次元斬蓄力時會被打斷
 	# 二選一與覺醒才有的動作不算，那是另外選的
 	var l: Array = art(w, id).get("seq", []).filter(func(a): return not ["a", "b", "x"].any(func(k): return a.get("only", 0) is String and a.only == k or a.get("only", 0) is Array and a.only.has(k)))
 	return l.reduce(func(m, a): return maxi(m, int(a.get("armor", 1))), 1)

@@ -356,7 +356,7 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 	hp -= dmg
 	impact(info)
 	_held(Grit.of(info))
-	if randf() < 0.6:
+	if randf() < 0.6 and not _hushed(info):
 		cry()
 	if hp <= 0.0:
 		hp = 0.0
@@ -427,7 +427,8 @@ func impact(info: Dictionary) -> void:
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
 	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
-	Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
+	if not _hushed(info):
+		Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
 	if info.has("gash"):      # 被大範圍斬擊掃過，畫切口就好，星芒會蓋住出招的人
 		world.fxs.gash(at() + Vector3(0, height * 0.55, 0), info.gash, radius + 0.75, ArtFx.EL[info.el][0] if ArtFx.EL.has(info.get("el", "")) else Color.WHITE)
@@ -443,12 +444,17 @@ func impact(info: Dictionary) -> void:
 	q.kick(1, Vector3(l.y * 3.0, -l.x * 2.5, -l.x * 4.0) * k)
 	q.kick(3, Vector3(-3.0, -l.x * 7.0, 0) * k)
 
+## 次元斬收尾只響碎開那一聲，命中、哀號與倒下都不再疊上去。其他核心技能的 rift 也是 true，所以要看是不是正在收尾
+func _hushed(info: Dictionary) -> bool:
+	return info.get("rift", false) and world.rift.quiet > 0.0
+
 func die(info: Dictionary) -> void:
 	set_state("dead")
 	push += info.get("dir", Vector2.ZERO) * 4.0
 	world.fx.dust(pos.x, pos.y, 8, 0.5)
 	world.fx.shards(at() + Vector3(0, height * 0.7, 0), 14, crystal)
-	Sfx.at("shatter", at(), 1.0, -2.0)
+	if not _hushed(info):
+		Sfx.at("shatter", at(), 1.0, -2.0)
 
 ## 頭要轉多少才看著目標
 func _aim(lim: float) -> float:

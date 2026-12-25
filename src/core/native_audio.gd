@@ -113,8 +113,8 @@ func stop(n: String, sec: float) -> void:
 	if p == null or not p.playing or p.stream not in _bank.get(n, {}).get("parts", []):
 		return
 	var s: AudioStream = p.stream
-	var t := create_tween()
-	t.tween_property(p, "volume_linear", 0.0, maxf(sec, 0.01))
+	var t := create_tween()      # 音量每秒掉一樣多分貝，和網頁版 audio.js 的 stop 同一條曲線，收尾才不會突然斷掉
+	t.tween_property(p, "volume_db", p.volume_db - 52.0, maxf(sec * 2.0, 0.01))
 	t.tween_callback(func():
 		if p.stream == s:
 			p.stop())

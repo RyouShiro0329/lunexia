@@ -792,6 +792,8 @@ static func dash(p: Hero, o: Dictionary) -> void:
 	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold"), "ease": o.get("ease", 1.0), "plain": o.get("plain", false)}
 	if face != null:
 		p._dash.face = face
+	if o.get("chase", false) and e != null:
+		p._dash.chase = [e, o.d, o.get("stop", 0.9)]
 	if o.has("cut"):
 		var cut: Dictionary = p.res(o.cut)
 		p._dash.cut = cut.merged({"dmg": cut.dmg * p.ctx.get("dull", 1.0)}, true)

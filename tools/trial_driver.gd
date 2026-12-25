@@ -141,7 +141,7 @@ func cast(id: String) -> void:
 		main.player.buffs.hide = 5.0
 	if id == "rift":
 		main.input.ult = true
-		tick(40)
+		tick(48)
 		main.input.ult = false
 	else:
 		main.player.press(id)
@@ -209,7 +209,7 @@ func _moves(ws: Array, solo: bool = false) -> void:
 						last[e] = e.hp
 					began = began or not idle()
 					if began and idle() and secs < 0.0:
-						secs = i / 30.0 + (1.33 if id == "rift" else 0.0)
+						secs = i / 30.0 + (1.6 if id == "rift" else 0.0)
 					if secs >= 0.0 and i / 30.0 > secs + (7.0 if hp <= 0.0 else 3.5):
 						break
 				ok(began, "%s 第%s：放不出來（%s）" % [id, what, p.blocked(id)])
@@ -707,6 +707,7 @@ func _cases() -> void:
 	_case_grab()
 	_case_tired()
 	_case_rift()
+	_case_field()
 	_case_saves()
 	_case_swap()
 	_case_words()
@@ -791,11 +792,10 @@ func _case_grit() -> void:
 			if id == "rift":      # 次元斬是按住蓄力，不走一般招式的流程
 				main.input.ult = true
 				tick(6)
-				ok(p.state == "iai" and p.resist() == 3, "次元斬蓄力時的抵抗：%s、%d" % [p.state, p.resist()])
-				ok(hit.call(3)[0] == "iai", "次元斬蓄力時被三級打斷：%s" % p.state)
+				ok(p.state == "iai" and p.resist() == 1 and Arts.hold(m, id) == 1, "次元斬蓄力時的抵抗：%s、%d" % [p.state, p.resist()])
+				ok(hit.call(1)[0] == "hurt", "次元斬蓄力時該被打斷：%s" % p.state)
 				main.input.ult = false
-				held[3] += 1
-				tried[3] += 1
+				held[1] += 1
 				continue
 			cast(id)
 			for k in 8:
@@ -1835,7 +1835,7 @@ func _case_tired() -> void:
 		ok(shots <= swings, "%s 揮 %d 下卻射了 %d 發" % [q[0], swings, shots])
 		print("重擊 %s：十秒 %d 下、%d 發" % [q[0], swings, shots])
 
-## 次元斬也要吃被動、增益、標記；借勢時放開就是滿蓄
+## 次元斬也要吃被動、增益、標記；借勢時一按就是滿蓄
 func _case_rift() -> void:
 	var p = main.player
 	var w = main.world
@@ -1861,22 +1861,160 @@ func _case_rift() -> void:
 			main.input.ult = true
 			tick(hold)
 			main.input.ult = false
-			for k in 100:
+			for k in 150:
 				tick()
 				low = minf(low, e.hp)
 			sum += h - low
 		return sum / 6.0
-	var bare: float = hit.call([], false, 40)
-	var trained: float = hit.call(["y-tear", "y-eye", "y-keen", "y-fate"], false, 40)      # 張著魔眼 +25%、會心率 +15%
-	var marked: float = hit.call([], true, 40)      # 不帶會心的被動，數字才不會跳
+	var bare: float = hit.call([], false, 50)
+	var trained: float = hit.call(["y-tear", "y-eye", "y-keen", "y-fate"], false, 50)      # 張著魔眼 +25%、會心率 +15%
+	var marked: float = hit.call([], true, 50)      # 不帶會心的被動，數字才不會跳
 	var quick: float = hit.call([], false, 12)
 	var flow: float = hit.call(["flow!"], false, 12)
 	print("次元斬：沒被動 %d、被動點滿 %d、只加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
 	ok(trained > bare * 1.25, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
-	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
 	p.eye_on = false
+	ok(flow > quick * 1.3 and flow > bare * 0.9, "借勢沒有讓次元斬直接滿蓄")
+	ok(quick == 0.0, "次元斬沒蓄滿還是打出 %d 傷害" % quick)
+	_rift_strict(p, w)
+	var reach: Array = []      # 蓄滿之後按多久都一樣
+	var seen: Array = []
+	for hold in [48, 55, 90]:
+		use("ryohaku", "rift", 1)
+		go()
+		tick(4)
+		main.input.ult = true
+		tick(hold)
+		main.input.ult = false
+		for k in 40:
+			if p.iai_p == 0:
+				tick()
+		reach.append(w.rift._r)
+		# 刀砍到地面的落點要真的貼著地
+		for q in w.rift._hits.values():
+			ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
+		ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
+		var a0: Vector3 = w.rift._axis[0][1].normalized()      # 起手那一刀不能又是一條橫跨畫面的水平線
+		ok(absf(a0.y) > 0.3 and w.rift._axis[0][1].length() < 13.0, "次元斬起手又是一條橫線")
+		ok(w.rift._floor.size() >= 12, "次元斬地面的細刀痕只有 %d 條" % w.rift._floor.size())
+		for e in w.rift._laid + w.rift._floor:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
+			for k in 13:
+				var q: Vector3 = e[0].lerp(e[1], k / 12.0)
+				var gap: float = q.y - Forest.height(q.x, q.z)
+				ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
+		var side := [0, 0, 0, 0]      # 刀痕以自己為中心，前後左右都要有
+		for e in w.rift._floor + w.rift._laid + w.rift._axis.map(func(q): return [q[0], q[0]]):
+			var g: Vector3 = (e[0] + e[1]) * 0.5 - w.rift._field.position
+			side[posmod(int(floorf(atan2(g.x, g.z) / (PI / 2))), 4)] += 1
+		ok(side.min() >= 5, "次元斬的刀痕偏向一邊：四個方向各 %s 條" % [side])
+		ok(w.rift._laid.size() >= 6, "次元斬貼地的刀只有 %d 刀" % w.rift._laid.size())
+		for k in range(1, w.rift._laid.size()):      # 一刀接一刀，不能同時整批出現
+			ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
+		ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
+		seen.append(w.rift._laid[0])
+		Sfx.ear(p.ground(), Vector3.RIGHT)      # 耳朵在主角身上，遠近才算得對；沒設的話會當成太遠而不響
+		var rang := Sfx.log.duplicate()
+		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
+		for k in 200:
+			tick()
+			w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
+			if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
+				late += 1
+		# 收尾只能響一次
+		var extra := []
+		for n in Sfx.log:
+			if Sfx.log[n] > rang.get(n, 0) and not n.begins_with("step") and not n.begins_with("mood"):
+				extra.append("%s×%d" % [n, Sfx.log[n] - rang.get(n, 0)])
+		extra.sort()
+		ok(extra == ["iai_break×1", "iai_click×1", "iai_slide×1"], "次元斬收尾還有別的聲音：%s" % [extra])
+		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
+	print("次元斬範圍：按 1.6 秒 %.1f、1.8 秒 %.1f、3 秒 %.1f" % reach)
+	ok(reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")
+	use("dao", "triple", 10)      # 收尾安靜只限次元斬，其他核心技能的命中聲要照響
+	go()
+	tick(90)
+	Sfx.ear(p.ground(), Vector3.RIGHT)
+	var cuts: int = Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0)
+	p.press("triple")
+	for k in 90:
+		tick()
+	ok(Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) > cuts, "三連雷步打中了卻沒有命中聲")
 	randomize()
+
+## 蓄力的地面範圍：空地鋪滿 15 公尺，碰到岩壁停在牆腳，不能爬上去
+func _case_field() -> void:
+	var f := RiftField.new()
+	main.world.add_child(f)
+	var spots := [Vector2(2, 25.5), Vector2(2, 40), Vector2(2, 33), Vector2(-12, 38), Vector2(30, 28), Vector2(-34, 20), Vector2(2, 44), Cave.ARENA, Cave.ARENA + Vector2(0, -12), Vector2(-20, 10), Vector2(38, 14)]
+	for q in spots:
+		var t0 := Time.get_ticks_usec()
+		f.open(Forest.ground(q.x, q.y), 15.0)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		var near := 15.0
+		var steep := 0.0
+		for i in 56:
+			near = minf(near, f.edge[i])
+			for j in 14:
+				var a: Vector3 = f._v[j * 57 + i]
+				var b: Vector3 = f._v[(j + 1) * 57 + i]
+				var d := Vector2(b.x - a.x, b.z - a.z).length()
+				if d > 0.3:
+					steep = maxf(steep, absf(b.y - a.y) / d)
+		print("範圍 %s：最近 %.1f 公尺、最陡 %.2f、%.1f 毫秒" % [q, near, steep, ms])
+		ok(steep < 1.45, "次元斬的地面範圍在 %s 爬上牆（坡度 %.1f）" % [q, steep])
+	f.open(Forest.ground(2, 25.5), 15.0)
+	ok(Array(f.edge).min() > 14.9, "空地上的範圍沒有鋪滿 15 公尺")
+	f.open(Forest.ground(2, 40), 15.0)
+	ok(f.edge[14] < 1.8 and f.edge[14] > 0.8, "正對岩壁 1.6 公尺，範圍卻鋪到 %.1f 公尺" % f.edge[14])
+	f.free()
+
+## 次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
+func _rift_strict(p, w) -> void:
+	use("ryohaku", "rift", 1)      # 一直按著不會自己出手，放開才出
+	go()
+	tick(4)
+	main.input.ult = true
+	tick(80)
+	ok(p.state == "iai" and p.iai_p == 0 and p.iai_c >= 1.0, "次元斬還沒放開就出手")
+	main.input.ult = false
+	tick(2)
+	ok(p.state == "iai" and p.iai_p == 1, "次元斬蓄滿後放開沒有出手")
+	tick(140)
+	var core: bool = w.sandbox.core
+	w.sandbox.core = false
+	use("ryohaku", "rift", 1)      # 劍勢沒滿：按了沒反應
+	go()
+	tick(4)
+	p.ult = p.core_cost() - 5.0
+	main.input.ult = true
+	tick(3)
+	main.input.ult = false
+	ok(p.state != "iai", "劍勢沒滿也放得出次元斬")
+	for how in ["鬆手", "差一點", "挨打", "翻滾"]:      # 蓄力中斷：不出手，劍勢扣一半
+		use("ryohaku", "rift", 1)
+		go()
+		tick(4)
+		main.input.ult = true
+		tick(42 if how == "差一點" else 12)
+		ok(p.state == "iai" and p.iai_p == 0, "次元斬沒有開始蓄力")
+		var had: float = p.ult
+		if how == "翻滾":
+			main.input.roll = 0.2
+		elif how == "挨打":
+			p.inv = 0.0
+			p.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": w.enemies[0]})
+		else:
+			main.input.ult = false
+		tick(1)
+		ok(absf(p.ult - had * 0.5) < 1.0, "次元斬%s，劍勢從 %.0f 變成 %.0f" % [how, had, p.ult])
+		main.input.ult = false
+		var fired := false
+		for k in 60:
+			tick()
+			fired = fired or p.state == "iai"
+		ok(not fired, "次元斬中斷了還是放出來")
+	w.sandbox.core = core
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來
 func _case_saves() -> void:
@@ -8325,7 +8463,7 @@ func _case_ryohaku() -> void:
 	ok(z[0] > 400.0 and z[1] < z[0] * 0.25 and z[2] > z[0] * 1.5, "陷界：站在裡面 %.0f、走出去 %.0f、覺醒 %.0f" % z)
 
 	# ---- 次元斬 ----
-	var rift := func(lv: int, alt: int, d: float, held: int = 40) -> float:
+	var rift := func(lv: int, alt: int, d: float, held: int = 50) -> float:
 		set_up.call("rift", lv, {}, alt)
 		var l: Array = put.call("boar", [d])
 		main.input.ult = true
@@ -8336,8 +8474,20 @@ func _case_ryohaku() -> void:
 	var r := [rift.call(1, -1, 5.0), rift.call(5, -1, 5.0), rift.call(10, -1, 5.0), rift.call(15, -1, 5.0)]
 	ok(r[0] > 120.0 and r[1] > r[0] * 1.4 and r[2] > r[1] * 1.3 and r[3] > r[2] * 1.2, "次元斬：第 1、5、10、15 級 %s" % [r])
 	ok(w.ails.has(w.enemies[0], "crack"), "次元斬第 15 級：沒有破甲")
-	ok(rift.call(5, -1, 13.8) == 0.0 and rift.call(10, -1, 13.8) > 100.0, "次元斬第 10 級：該斬到十五公尺")
-	ok(is_equal_approx(p.iai_time(), 0.8), "次元斬第 5 級之後該零點八秒蓄滿（%.2f）" % p.iai_time())
+	ok(rift.call(1, -1, 13.8) > 100.0 and rift.call(15, -1, 17.0) == 0.0, "次元斬每一級都該剛好斬到十五公尺")
+	ok(rift.call(1, -1, 5.0, 36) == 0.0 and rift.call(5, -1, 5.0, 36) > 100.0, "次元斬第 5 級：該一秒就蓄滿")
+	# 沒蓄滿就放開：扣一半，第 10 級起只扣四分之一
+	var fail := func(lv: int) -> float:
+		set_up.call("rift", lv)
+		put.call("boar", [5.0])
+		p.ult = 100.0
+		main.input.ult = true
+		tick(8)
+		main.input.ult = false
+		tick()
+		return p.ult
+	var left := [fail.call(5), fail.call(10)]
+	ok(absf(left[0] - 50.0) < 2.0 and absf(left[1] - 75.0) < 2.0, "次元斬施放失敗後的劍勢：第 5 級剩 %.0f、第 10 級剩 %.0f" % left)
 	var apex_: float = rift.call(15, 2, 5.0)
 	ok(apex_ > r[3] * 1.25 and apex_ < r[3] * 2.4, "斷界：留下的刀痕該再補一輪（%.0f → %.0f）" % [r[3], apex_])
 	ok(not f.cuts.is_empty() or apex_ > 0.0, "斷界：沒有留下刀痕")
@@ -9494,6 +9644,21 @@ func _case_fist() -> void:
 		opt.calm = true
 
 	# ---- 擒抱 ----
+	for v in [1.0, 2.5, 4.0]:      # 就在面前、但是一直往後退的，也要撲得到
+		set_up.call("f-tackle", 1)
+		var back = put.call([["wolf", 1.7]])[0]
+		p.press("f-tackle")
+		var got := false
+		for i in 16:
+			if p.held != back:
+				back.pos += Vector2(p.dir) * v / 30.0
+				back.set_state("roam")
+				back.cd = 5.0
+			tick()
+			got = got or p.held == back
+		ok(got, "擒抱：狼在面前每秒退 %.1f 公尺，就撲空了" % v)
+		tick(90)
+		clean("f-tackle")
 	for q in [[1, -1, [26, 84]], [15, -1, [26, 56, 84]], [10, 0, [26, 84]], [10, 1, [26, 22, 22, 22, 22, 22, 22, 44]]]:
 		r = act.call(["f-tackle", q[0], q[1]], [["wolf", 5.0], ["wolf", 5.0, 3.4]])
 		ok(fits.call(r[0], "f-tackle", q[0], q[2]), "擒抱 %s：%s" % [q, r])

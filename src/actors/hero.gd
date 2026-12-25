@@ -1115,8 +1115,8 @@ func step(dt: float) -> void:
 	shown += dt
 	if buffs.has("sheath") and armed and sheath_t <= 0.0:      # 舉刀格擋之類的，刀已經出鞘
 		buffs.erase("sheath")
-	if world.sandbox.core:
-		ult = 100.0
+	if world.sandbox.core:      # 慢慢補，才看得出次元斬失敗扣了多少
+		ult = minf(100.0, ult + (0.0 if state == "iai" else 40.0 * dt))
 	_basics(dt)
 	if on_ground:
 		_hopped = false
@@ -1416,23 +1416,23 @@ func _step_iai() -> void:
 	buffs.erase("hide")
 
 func iai_info(e) -> Dictionary:
-	return _reckon(e, res(def_of("rift").hit).merged({"dmg": lerpf(95.0, 180.0, iai_c)}), (e.pos - pos).normalized(), ctx)
+	return _reckon(e, res(def_of("rift").hit).merged({"dmg": IAI_DMG}), (e.pos - pos).normalized(), ctx)
 
 func iai_time() -> float:
 	return res(def_of("rift")).get("full", IAI_CHARGE)
 
-func iai_max() -> float:
-	return res(def_of("rift")).get("far", IAI_R1)
+func iai_fail() -> float:
+	return res(def_of("rift")).get("fail", super())
 
 ## 覺醒：斬完之後裂口不會闔上，停在原地等人碰
 func _iai_left() -> void:
 	var o: Dictionary = res(def_of("rift")).get("left", {})
 	if o.is_empty():
 		return
-	var l := IaiCombo.within(world, self, iai_range()).slice(0, 6)
+	var l := IaiCombo.within(world, self, IAI_R).slice(0, 6)
 	for i in o.n:
 		var a := randf() * TAU
-		var p := pos + Vector2.from_angle(a) * iai_range() * randf_range(0.2, 0.85)
+		var p := pos + Vector2.from_angle(a) * IAI_R * randf_range(0.2, 0.85)
 		if i < l.size() * 3:
 			p = l[i % l.size()].pos + Vector2.from_angle(a) * 0.4
 		world.fxs.fates.put(self, ctx, o, p, Vector2.from_angle(randf() * TAU))
@@ -1557,6 +1557,10 @@ func _move(dt: float) -> void:
 func _step_dash(dt: float) -> void:
 	_dash.t += dt
 	var u := clampf(_dash.t / _dash.T, 0.0, 1.0)
+	if _dash.has("chase") and _dash.chase[0].alive():      # 撲的時候盯著牠：牠往後退，落點就跟著往前
+		var e = _dash.chase[0]
+		var v: Vector2 = e.pos - _dash.a
+		_dash.b = _dash.a + v.normalized() * clampf(v.length() - e.radius - _dash.chase[2], 0.0, _dash.chase[1])
 	var to: Vector2 = _dash.a.lerp(_dash.b, pow(u, _dash.get("ease", 1.0)))      # ease 大於 1 就是起步慢、愈衝愈快
 	var p0 := pos
 	var n := maxi(1, ceili(pos.distance_to(to) / 0.35))
@@ -1944,7 +1948,7 @@ func numb() -> bool:
 
 ## 抵抗幾級：核心技能三級，招式與增益照資料寫的，其他時候一級
 func resist() -> int:
-	if state == "iai" or art != "" and is_core(art):
+	if state == "iai" and iai_p > 0 or art != "" and is_core(art):      # 次元斬蓄力時會被打斷（主人 2026-12-25），放開之後才打不斷
 		return 3
 	var v := maxi(super(), int(cur.get("armor", 1)) if art != "" else 1)
 	for b in buffs:

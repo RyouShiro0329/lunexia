@@ -145,14 +145,14 @@ func _confirm_boot() -> void:
 ## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
 func _warm_up() -> void:
 	var i := 0
-	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "rift_line", "rift_dome", "gloom", "glow", "slash", "blaze"]:
+	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "rift_pane", "rift_shade", "rift_field", "gloom", "glow", "slash", "blaze"]:
 		var m := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * 0.003
 		m.mesh = q
 		var mt := ShaderMaterial.new()
 		mt.shader = load("res://shaders/%s.gdshader" % s)
-		if s in ["rift_dome", "gloom"]:      # 只要編譯，不要真的壓暗標題畫面
+		if s == "gloom":      # 只要編譯，不要真的壓暗標題畫面
 			mt.set_shader_parameter("k", 0.0)
 		m.material_override = mt
 		m.position = Vector3(-0.3 + i * 0.05, 0, -1.0)
@@ -160,6 +160,21 @@ func _warm_up() -> void:
 		view.cam.add_child(m)
 		_warm.append(m)
 		i += 1
+	var cut := MultiMesh.new()      # 次元斬的刀痕是 MultiMesh，要照樣畫一次才會編到同一種
+	cut.transform_format = MultiMesh.TRANSFORM_3D
+	cut.use_colors = true
+	cut.use_custom_data = true
+	cut.mesh = _warm[0].mesh
+	cut.instance_count = 1
+	cut.set_instance_custom_data(0, Color(0, 0.5, 0.003, 2))
+	var tear := MultiMeshInstance3D.new()
+	tear.multimesh = cut
+	tear.material_override = ShaderMaterial.new()
+	tear.material_override.shader = load("res://shaders/rift_tear.gdshader")
+	tear.position = Vector3(0.1, 0.05, -1.0)
+	tear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.cam.add_child(tear)
+	_warm.append(tear)
 	for e in ["torch", "crystalA", "support"]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

@@ -11,6 +11,10 @@ uniform float seams = 0.0;
 uniform float flash = 0.0;
 uniform float neg = 0.0;
 uniform float aspect = 1.8;
+uniform vec3 lines[7];              // 次元斬的切線（法線 xy、距離），由 Rift 每格算好
+uniform vec2 spans[7];              // 每條切線從哪裡到哪裡，超出刀痕的地方不切（不然會一路劃進地面）
+uniform vec4 safe = vec4(0.0);      // 主角的位置（xy）與範圍（zw），這裡不錯開
+uniform float drain = 0.0;         // 世界褪成冷灰
 void fragment() {
 	vec2 uv = UV;
 	float crack = 0.0;
@@ -19,12 +23,17 @@ void fragment() {
 		for (int i = 0; i < 7; i++) {
 			float f = float(i);
 			if (f >= seams) break;
-			float a = f * 2.39 + 0.42;
-			vec2 n = vec2(cos(a), sin(a));
-			float d = dot(p, n) - (fract(f * 0.618 + 0.31) - 0.5) * 0.85;
-			uv += vec2(-n.y / aspect, n.x) * sign(d) * cut * (0.35 + fract(f * 0.371 + 0.2));
-			crack += smoothstep(0.0035 + cut * 0.05, 0.0, abs(d)) * min(1.0, cut * 60.0);
+			if (dot(lines[i].xy, lines[i].xy) < 0.5) continue;
+			vec2 n = lines[i].xy;
+			float d = dot(p, n) - lines[i].z;
+			float s = dot(p, vec2(-n.y, n.x));
+			float on = smoothstep(spans[i].x, spans[i].x + 0.06, s) * smoothstep(spans[i].y, spans[i].y - 0.06, s);
+			uv += vec2(-n.y / aspect, n.x) * sign(d) * cut * (0.35 + fract(f * 0.371 + 0.2)) * on;
+			crack += smoothstep(0.0035 + cut * 0.05, 0.0, abs(d)) * min(1.0, cut * 60.0) * on;
 		}
+		float k = safe.z > 0.0 ? smoothstep(0.75, 1.25, length((p - safe.xy) / safe.zw)) : 1.0;
+		uv = mix(UV, uv, k);
+		crack *= k * 0.6;
 		uv = 1.0 - abs(1.0 - abs(uv));      // 錯開後露出的邊緣用鏡射補
 	}
 	vec2 q = UV - 0.5;
@@ -41,6 +50,7 @@ void fragment() {
 	} else c = texture(TEXTURE, uv).rgb;
 	float g = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, vec3(g), low * 0.45);
+	c = mix(c, vec3(g) * vec3(0.80, 0.88, 1.06), drain * (1.0 - 0.8 * smoothstep(0.10, 0.35, c.r - max(c.g, c.b))));      // 紅色留著：圍巾、眼睛
 	vec3 e = mix(vec3(g) * vec3(0.62, 0.66, 0.80), c * vec3(1.25, 0.9, 0.9), clamp((c.r - max(c.g, c.b)) * 3.0, 0.0, 1.0));
 	c = mix(c, e, eye * 0.85);
 	float v = smoothstep(0.34, 0.80, r);
