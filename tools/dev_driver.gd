@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
+## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、heavy、charge、layout
 
 var main
 var arg := ""
@@ -41,6 +41,7 @@ func _ready() -> void:
 		"charge": await _charge()
 		"layout": await _layout_edit()
 		"tour": await _tour()
+		"look": await _look()
 		"cave": await _cave()
 		"climb": await _climb()
 		"anim": await _anim()
@@ -61,6 +62,7 @@ func _ready() -> void:
 		"pages": await _pages()
 		"trap": await _trap()
 		"perf": await _perf()
+		"cost": await _cost()
 		"film": await _film()
 		"spam": await _spam()
 	get_tree().quit()
@@ -140,6 +142,141 @@ func _tour() -> void:
 		_look_from(a, s[2])
 		main.world.forest.sun.reset_physics_interpolation()
 		await _save(s[0])
+
+## 固定鏡頭的對照圖：場景、主角近照、每個角色與魔物、揮刀。改美術前後各拍一次來比，環境變數 SPOTS 只拍其中幾張（逗號分隔）
+func _look() -> void:
+	main.set_process(false)
+	for n in main._warm:      # 標題畫面用來預先編譯著色器的小方塊，拉近看會入鏡
+		n.queue_free()
+	main._warm.clear()
+	main.world.remove_buddies()
+	var F: Forest = main.world.forest
+	_run(10)
+	var only := OS.get_environment("SPOTS")
+	var spots := [
+		["village", Forest.ground(F.start.x, F.start.y - 5.5) + Vector3(0.6, 2.0, 0), Forest.ground(F.start.x, F.start.y + 4.0) + Vector3(0, 1.2, 0)],
+		["square", Forest.ground(5.5, -40.0) + Vector3(0, 3.4, 0), Forest.ground(-4.0, -29.0) + Vector3(0, 1.2, 0)],
+		["bridge", Vector3(0.5, 3.4, -4.0), Vector3(9.0, 0.0, 8.0)],
+		["fall", Vector3(-31.0, 2.2, Forest.river_z(-31.0) + 0.5), Vector3(-45.0, 4.5, Forest.river_z(-45.0))],
+		["wall", Forest.ground(2.0, 32.0) + Vector3(0, 1.8, 0), Vector3(Forest.PX, 5.0, 44.0)],
+		["wide", Vector3(20, 30, -60), Vector3(0, 0, 10)],
+	]
+	for s in spots:
+		if only != "" and not s[0] in only.split(","):
+			continue
+		main.player.pos = Vector2(s[2].x, s[2].z)
+		main.player.warp()
+		main.player.body.root.visible = false
+		_run(3)
+		_look_from(s[1], s[2])
+		main.world.forest.sun.reset_physics_interpolation()
+		await _save(s[0])
+	var p: PlayerActor = main.player
+	var fov0: float = main.view.cam.fov
+	p.body.root.visible = true
+	_solo()
+	for s in [["hero", -1.45, -0.42, 0.92, 5.6], ["back", -1.5, PI - 0.55, 0.95, 5.6], ["face", -1.55, -0.40, 1.40, 3.4]]:      # 主角近照（順光）：鏡頭方位、身體相對鏡頭的角度、看的高度、距離
+		if only != "" and not s[0] in only.split(","):
+			continue
+		p.pos = Vector2(Forest.path_x(-6.0), -6.0)
+		p.yaw = s[1] + s[2]
+		p.dir = Vector2(sin(p.yaw), cos(p.yaw))
+		p.warp()
+		_run(20)
+		var c := p.ground() + Vector3(0, s[3], 0)
+		_look_from(c + Vector3(sin(s[1]), 0.12, cos(s[1])) * s[4], c)
+		main.view.cam.fov = 17.0 if s[0] == "face" else 24.0
+		await _save(s[0])
+	main.view.cam.fov = fov0
+	if only == "" or "wolf" in only.split(","):
+		p.pos = Vector2(Forest.path_x(14.0) + 1.0, 14.0)
+		p.warp()
+		p.body.root.visible = false
+		var e = main.world.make_enemy("wolf", p.pos + Vector2(2.0, 2.0), 0)
+		main.world.add_enemy(e)
+		e.yaw = -0.9
+		e.target = p
+		_run(8)
+		var c: Vector3 = e.at() + Vector3(0, 0.55, 0)
+		main.view.cam.fov = 24.0
+		_look_from(c + Vector3(-3.6, 0.9, 2.6), c)
+		await _save("wolf")
+		main.view.cam.fov = fov0
+		p.body.root.visible = true
+		_solo()
+	if only == "" or "cast" in only.split(","):      # 每個角色與魔物的近照
+		p.body.root.visible = false
+		main.view.cam.fov = 24.0
+		var at := Vector2(Forest.path_x(-6.0), -6.0)
+		for q in [["maggie", 0.98, 5.4], ["hunter", 0.98, 5.4]]:
+			var b: PlayerActor = main.world.add_buddy(q[0])
+			b.pos = at
+			b.yaw = -1.45 - 0.42
+			b.dir = Vector2(sin(b.yaw), cos(b.yaw))
+			b.warp()
+			p.pos = at + Vector2(0.0, 1.0)
+			_run(1)
+			for i in 12:
+				b.body.apply(1.0 / 30.0, "idle", 0.1)
+			var c: Vector3 = b.ground() + Vector3(0, q[1], 0)
+			_look_from(c + Vector3(sin(-1.45), 0.12, cos(-1.45)) * q[2], c)
+			await _save("cast_" + q[0])
+			main.world.remove_buddies()
+		for n in main.world.folk:
+			var c: Vector3 = n.me.ground() + Vector3(0, 0.98, 0)
+			var y: float = n.me.yaw + 0.45
+			_look_from(c + Vector3(sin(y), 0.12, cos(y)) * (3.2 if n == main.world.folk[0] else 5.4), c)
+			p.pos = Vector2(c.x + sin(y) * 2.0, c.z + cos(y) * 2.0)
+			_run(2)
+			await _save("cast_folk%d" % main.world.folk.find(n))
+		for q in [["wolf", 0.6, 4.6], ["boar", 0.75, 6.0], ["bat", 0.0, 5.4], ["bear", 1.3, 11.0]]:
+			var e = main.world.make_enemy(q[0], at, 0)
+			main.world.add_enemy(e)
+			p.pos = at + Vector2(-3.0, 1.0)
+			e.target = p
+			_run(6)
+			var c: Vector3 = e.at() + Vector3(0, q[1], 0)
+			_look_from(c + Vector3(sin(e.yaw + 0.8), 0.22, cos(e.yaw + 0.8)) * q[2], c)
+			await _save("cast_" + q[0])
+			_solo()
+		main.view.cam.fov = fov0
+		p.body.root.visible = true
+	for s in ["fight"]:
+		if only != "" and not s in only.split(","):
+			continue
+		p.pos = Vector2(Forest.path_x(14.0) + 1.0, 14.0)
+		p.yaw = 0.9
+		p.warp()
+		for q in [["wolf", Vector2(2.6, 2.0), -2.2], ["wolf", Vector2(0.6, 4.2), 3.0]]:
+			var e = main.world.make_enemy(q[0], p.pos + q[1], 0)
+			main.world.add_enemy(e)
+			e.yaw = q[2]
+			e.target = p
+		_run(8)
+		_look_from(p.ground() + Vector3(-1.7, 1.75, -2.5), p.ground() + Vector3(1.1, 0.75, 2.0))
+		await _save(s)
+		_solo()
+	if only == "" or "slash" in only.split(","):      # 揮刀：同一招同一格
+		var inp: PlayerInput = main.input
+		p.pos = Vector2(Forest.path_x(12.0) + 0.6, 12.0)
+		p.yaw = 0.0
+		p.dir = Vector2(0, 1)
+		p.warp()
+		p.arm(true, true)
+		var e = main.world.make_enemy("wolf", p.pos + Vector2(0.5, 2.1), 0)
+		main.world.add_enemy(e)
+		e.yaw = PI - 0.3
+		e.target = p
+		p.inv = 9.0
+		_run(6)
+		p.combo_i = 2
+		p.combo_t = 1.0
+		for i in 9:
+			inp.attack = i == 0
+			_run(1)
+			if i in [5, 6, 7, 8]:
+				_look_from(p.ground() + Vector3(2.7, 1.25, -0.6), p.ground() + Vector3(0.0, 0.85, 0.9))
+				await _save("slash%d" % i)
 
 func BRX(s: float) -> float:
 	return Forest.BR.x + Forest.BR_D.x * s + 1.2
@@ -366,6 +503,36 @@ func _foes() -> void:
 		_solo()
 
 ## 各地點的繪製量：物件數、三角形數、繪製呼叫
+## 每個像素的算圖成本：同一個鏡頭用兩種解析度各畫一段，差值除以多出來的像素。用軟體繪圖量，只能拿來比較兩個版本
+func _cost() -> void:
+	main.set_process(false)
+	main.world.remove_buddies()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	for s in [["起點", Vector2(Forest.path_x(-36.0), -36.0), 0.0], ["河邊", Vector2(0, -3), 0.4], ["林間", Vector2(5, 20), 2.6], ["高台", Vector2(-1.2, 46), PI]]:
+		var p: PlayerActor = main.player
+		p.pos = s[1]
+		p.warp()
+		main.cam.yaw = s[2]
+		main.cam.pitch = 0.2
+		main.cam.step(0.0, p, main.view.cam, 0.0, true)
+		_run(2)
+		var ms := []
+		var px := []
+		for h in [400, 900]:
+			main.view.short_px = h
+			main.view._resize()
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var best := 1e9
+			for i in 10:
+				var t0 := Time.get_ticks_usec()
+				await RenderingServer.frame_post_draw
+				best = minf(best, (Time.get_ticks_usec() - t0) / 1000.0)
+			ms.append(best)
+			px.append(main.view.world_vp.size.x * main.view.world_vp.size.y / 1e6)
+		print("COST %s 400 行 %.1f ms、900 行 %.1f ms，每百萬像素 %.1f ms" % [s[0], ms[0], ms[1], (ms[1] - ms[0]) / (px[1] - px[0])])
+
 func _perf() -> void:
 	main.set_process(false)
 	main.world.remove_buddies()
@@ -1729,6 +1896,15 @@ func _pages() -> void:
 	var ck := func(name: String, ok: bool, extra = "") -> void:
 		n[0 if ok else 1] += 1
 		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	for q in [[60, 60.0, PixelView.AUTO_MAX], [30, 30.0, PixelView.AUTO_MAX], [60, 30.0, PixelView.AUTO_MIN], [30, 15.0, PixelView.AUTO_MIN], [30, 25.0, 600.0], [120, 120.0, PixelView.AUTO_MAX], [120, 50.0, 600.0]]:      # 自動畫質：跑得到上限就慢慢升，跑不到才降
+		var v := PixelView.new()
+		v.fit(Vector2(2400, 1080))
+		Game.settings.cap = q[0]
+		for i in 200:
+			v.auto_tune(q[1], 1.0)
+		ck.call("自動畫質：上限 %d、實際 %d" % [q[0], q[1]], absf(v.auto_px - q[2]) < 70.0, "%d 行" % v.auto_px)
+		v.free()
+	Game.settings.cap = Game.DEFAULTS.cap
 	for k in Items.GEAR:
 		pf.bag[k] = 1
 	for k in Items.LOOT:
