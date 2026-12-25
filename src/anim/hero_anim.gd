@@ -214,14 +214,8 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				wr = Vector2(-2.6, 4.8) * U
 				clip = "iai"
 				blend = 0.16
-			elif p.iai_p == 1 and not p.iai_full():      # 拔刀斬：從左腰的刀鞘一路砍到右邊
-				var f := _swing(p, g, {"anim": "l2"}, lerpf(0.95, 2.35, 1.0 - pow(1.0 - clampf(t / 0.24, 0.0, 1.0), 2.2)), style)
-				wl = f[0]
-				wr = f[1]
-				clip = "iai_draw"
-				blend = 0.02
 			else:
-				_iai_noto(p, b, g, t, time, 1.0 if p.iai_full() else 0.45)
+				_iai_noto(p, b, g, t, time)
 				wl = Vector2(2.8, 4.6) * U
 				wr = Vector2(-2.8, -4.4) * U
 				clip = "iai_out" if t < 0.40 else "iai_in"
@@ -474,10 +468,10 @@ static func _iai_stance(p: PlayerActor, b: Body, g: Pose, c: float, time: float)
 	g.lp = Vector3(0.9, 0.3, -0.7)
 
 ## 斬完：單膝點地，刀先停在外側，再一寸一寸收進鞘裡
-static func _iai_noto(p: PlayerActor, b: Body, g: Pose, t: float, time: float, low: float = 1.0) -> void:
+static func _iai_noto(p: PlayerActor, b: Body, g: Pose, t: float, time: float) -> void:
 	var up := smoothstep(PlayerActor.IAI_CLICK + 0.28, PlayerActor.IAI_END, t)
 	var click := exp(-maxf(0.0, t - PlayerActor.IAI_SEAT) * 14.0) if t >= PlayerActor.IAI_SEAT else 0.0
-	g.hp = v(0, lerpf(-4.7 * low, 0.0, up) - 0.5 * click, -0.4 * (1.0 - up))
+	g.hp = v(0, lerpf(-4.7, 0.0, up) - 0.5 * click, -0.4 * (1.0 - up))
 	g.hr = IK.eul(5.0 * (1.0 - up), 8.0, 0)
 	g.rp = Vector3(-0.9, 0.2, -0.3)
 	g.lp = Vector3(0.9, 0.2, -0.6)

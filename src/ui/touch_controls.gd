@@ -467,7 +467,7 @@ func _refresh() -> void:
 	var p := player
 	var g: Growth = p.profile.growth
 	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
-	var ready: bool = p.ult >= p.core_need()
+	var ready: bool = p.ult >= p.core_cost()
 	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
 		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("bandage"), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:

@@ -112,9 +112,6 @@ func _buff(k: String) -> float:
 func gain_ult(v: float) -> void:
 	super(v * (1.0 + perk("core") / 100.0))
 
-func core_need() -> float:
-	return core_cost() * (0.25 if world.rift.staged and core_id() == "rift" else 1.0)
-
 func core_cost() -> float:
 	return 85.0 if Arts.tier(profile.growth.level(core_id())) >= 2 and not def_of(core_id()).has("t2") else 100.0
 
@@ -189,7 +186,7 @@ func blocked(id: String) -> String:
 		return no
 	if a.get("need", "") == "arrow" and ammo() <= 0:
 		return "沒有箭"
-	if is_core(id) and ult < core_need():
+	if is_core(id) and ult < core_cost():
 		return "核心還沒集滿"
 	if mp < a.get("mp", 0) * _thrift(a):
 		return "魔力不足"
@@ -553,8 +550,8 @@ func step(dt: float) -> void:
 		press_off()
 	if world.nearest_enemy(pos, 14.0) != null:      # 附近有對手就不要自動收刀
 		_peace = 0.0
-	if world.sandbox.core:      # 分段的次元斬要看得出用掉多少，慢慢補回來
-		ult = 100.0 if not world.rift.staged else minf(100.0, ult + (0.0 if state == "iai" else 40.0 * dt))
+	if world.sandbox.core:
+		ult = 100.0
 	_basics(dt)
 	if art != "":
 		_tick_art(dt)
@@ -689,7 +686,7 @@ func _step_iai() -> void:
 	buffs.erase("hide")
 
 func iai_info(e) -> Dictionary:
-	return _reckon(e, {"dmg": iai_power(), "heavy": true, "back": 1.0, "stun": 2.2 if iai_full() else 1.2}, (e.pos - pos).normalized(), ctx)
+	return _reckon(e, {"dmg": lerpf(95.0, 180.0, iai_c), "heavy": true, "back": 1.0, "stun": 2.2}, (e.pos - pos).normalized(), ctx)
 
 func use_core() -> void:
 	var c := core_id()
