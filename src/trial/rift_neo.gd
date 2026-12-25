@@ -5,6 +5,7 @@ extends Rift
 
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
+const ENDS := [["neo_cut", "刀聲收尾"], ["neo_glass", "碎裂收尾"], ["neo_void", "空間震盪收尾"]]      ## 收尾的聲音，試玩版可以切換
 const R_TAP := 2.5               ## 點一下的範圍
 const SCARS := 16                ## 除了刀痕落地的地方，再散布在範圍裡的地面軌跡
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
@@ -53,8 +54,8 @@ func _init(w) -> void:
 		_at.append(0.10 + 0.86 * pow((2.0 + 5.0 * i) / LINES, 0.75))
 	lines.resize(7)
 	spans.resize(7)
-	boom = "neo_break"
-	hush = -8.0
+	boom = ENDS[0][0]
+	hush = -6.0
 	_scar_m.shader = preload("res://src/trial/scar.gdshader")
 	_scar_m.set_shader_parameter("grain", BrushMesh.grain())
 	_scar_m.render_priority = 18
@@ -289,6 +290,8 @@ func step(dt: float) -> void:
 			world.add_shake(0.9)
 			for e in IaiCombo.within(world, p, _r + 2.0).slice(0, 6):
 				world.fx.flare.ring(e.at() + Vector3(0, 0.05, 0), 2.6, Flare.SILVER)
+	if _pane_t >= 0.0 and _brk < 0.0 and ph != 2:      # 招式結束或被打斷：玻璃一定要收掉，不然會整片重新出現
+		_drop()
 	if _pane_t >= 0.0:
 		_pane_t += dt
 		_pane.visible = Engine.get_frames_drawn() > _drawn and _brk * 0.7 < 1.35      # 照片要下一格才拍好

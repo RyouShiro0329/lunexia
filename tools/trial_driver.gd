@@ -1509,7 +1509,14 @@ func _case_rift() -> void:
 			if p.iai_p == 0:
 				tick()
 		reach.append(p.iai_range())
-		tick(110)
+		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
+		for k in 200:
+			tick()
+			if w.neo:
+				w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
+				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
+					late += 1
+		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
 	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[2] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
 	randomize()
