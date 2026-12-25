@@ -41,6 +41,7 @@ func _ready() -> void:
 		"charge": await _charge()
 		"layout": await _layout_edit()
 		"tour": await _tour()
+		"look": await _look()
 		"cave": await _cave()
 		"climb": await _climb()
 		"anim": await _anim()
@@ -140,6 +141,108 @@ func _tour() -> void:
 		_look_from(a, s[2])
 		main.world.forest.sun.reset_physics_interpolation()
 		await _save(s[0])
+
+## 畫風對照：同一批鏡頭，環境變數 LOOK 換畫風、SPOTS 只拍其中幾張（逗號分隔）
+func _look() -> void:
+	main.set_process(false)
+	for n in main._warm:      # 標題畫面用來預先編譯著色器的小方塊，拉近看會入鏡
+		n.queue_free()
+	main._warm.clear()
+	main.world.remove_buddies()
+	var F: Forest = main.world.forest
+	_run(10)
+	for n in main.world.find_children("*", "MeshInstance3D", true, false):      # 還沒有寫實版的村民先藏起來，各畫風都一樣
+		if n is RigMesh and not n.pre in ["h_", "w_"]:
+			for q in [n, n.line, n.shade]:
+				q.layers = 0
+	var only := OS.get_environment("SPOTS")
+	var spots := [
+		["village", Forest.ground(F.start.x, F.start.y - 5.5) + Vector3(0.6, 2.0, 0), Forest.ground(F.start.x, F.start.y + 4.0) + Vector3(0, 1.2, 0)],
+		["square", Forest.ground(5.5, -40.0) + Vector3(0, 3.4, 0), Forest.ground(-4.0, -29.0) + Vector3(0, 1.2, 0)],
+		["bridge", Vector3(0.5, 3.4, -4.0), Vector3(9.0, 0.0, 8.0)],
+		["fall", Vector3(-31.0, 2.2, Forest.river_z(-31.0) + 0.5), Vector3(-45.0, 4.5, Forest.river_z(-45.0))],
+		["wall", Forest.ground(2.0, 32.0) + Vector3(0, 1.8, 0), Vector3(Forest.PX, 5.0, 44.0)],
+		["wide", Vector3(20, 30, -60), Vector3(0, 0, 10)],
+	]
+	for s in spots:
+		if only != "" and not s[0] in only.split(","):
+			continue
+		main.player.pos = Vector2(s[2].x, s[2].z)
+		main.player.warp()
+		main.player.body.root.visible = false
+		_run(3)
+		_look_from(s[1], s[2])
+		main.world.forest.sun.reset_physics_interpolation()
+		await _save(s[0])
+	var p: PlayerActor = main.player
+	var fov0: float = main.view.cam.fov
+	p.body.root.visible = true
+	_solo()
+	for s in [["hero", -1.45, -0.42, 0.92, 5.6], ["back", -1.5, PI - 0.55, 0.95, 5.6], ["face", -1.55, -0.40, 1.40, 3.4]]:      # 主角近照（順光）：鏡頭方位、身體相對鏡頭的角度、看的高度、距離
+		if only != "" and not s[0] in only.split(","):
+			continue
+		p.pos = Vector2(Forest.path_x(-6.0), -6.0)
+		p.yaw = s[1] + s[2]
+		p.dir = Vector2(sin(p.yaw), cos(p.yaw))
+		p.warp()
+		_run(20)
+		var c := p.ground() + Vector3(0, s[3], 0)
+		_look_from(c + Vector3(sin(s[1]), 0.12, cos(s[1])) * s[4], c)
+		main.view.cam.fov = 17.0 if s[0] == "face" else 24.0
+		await _save(s[0])
+	main.view.cam.fov = fov0
+	if only == "" or "wolf" in only.split(","):
+		p.pos = Vector2(Forest.path_x(14.0) + 1.0, 14.0)
+		p.warp()
+		p.body.root.visible = false
+		var e = main.world.make_enemy("wolf", p.pos + Vector2(2.0, 2.0), 0)
+		main.world.add_enemy(e)
+		e.yaw = -0.9
+		e.target = p
+		_run(8)
+		var c: Vector3 = e.at() + Vector3(0, 0.55, 0)
+		main.view.cam.fov = 24.0
+		_look_from(c + Vector3(-3.6, 0.9, 2.6), c)
+		await _save("wolf")
+		main.view.cam.fov = fov0
+		p.body.root.visible = true
+		_solo()
+	for s in ["fight"]:
+		if only != "" and not s in only.split(","):
+			continue
+		p.pos = Vector2(Forest.path_x(14.0) + 1.0, 14.0)
+		p.yaw = 0.9
+		p.warp()
+		for q in [["wolf", Vector2(2.6, 2.0), -2.2], ["wolf", Vector2(0.6, 4.2), 3.0]]:
+			var e = main.world.make_enemy(q[0], p.pos + q[1], 0)
+			main.world.add_enemy(e)
+			e.yaw = q[2]
+			e.target = p
+		_run(8)
+		_look_from(p.ground() + Vector3(-1.7, 1.75, -2.5), p.ground() + Vector3(1.1, 0.75, 2.0))
+		await _save(s)
+		_solo()
+	if only == "" or "slash" in only.split(","):      # 揮刀：同一招同一格
+		var inp: PlayerInput = main.input
+		p.pos = Vector2(Forest.path_x(12.0) + 0.6, 12.0)
+		p.yaw = 0.0
+		p.dir = Vector2(0, 1)
+		p.warp()
+		p.arm(true, true)
+		var e = main.world.make_enemy("wolf", p.pos + Vector2(0.5, 2.1), 0)
+		main.world.add_enemy(e)
+		e.yaw = PI - 0.3
+		e.target = p
+		p.inv = 9.0
+		_run(6)
+		p.combo_i = 2
+		p.combo_t = 1.0
+		for i in 9:
+			inp.attack = i == 0
+			_run(1)
+			if i in [5, 6, 7, 8]:
+				_look_from(p.ground() + Vector3(2.7, 1.25, -0.6), p.ground() + Vector3(0.0, 0.85, 0.9))
+				await _save("slash%d" % i)
 
 func BRX(s: float) -> float:
 	return Forest.BR.x + Forest.BR_D.x * s + 1.2

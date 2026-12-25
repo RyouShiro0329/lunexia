@@ -63,6 +63,12 @@ func set_zone(cave: bool) -> void:
 	env.fog_light_color = Color(0.020, 0.052, 0.075) if cave else Color(0.50, 0.67, 0.82)
 	env.fog_density = 0.015 if cave else 0.0100
 	cam.far = 90.0 if cave else 420.0
+	if Look.level > 0:
+		env.background_color = Color(0.004, 0.006, 0.010) if cave else Color(0.31, 0.35, 0.40)
+		env.ambient_light_energy = 0.0
+		env.fog_light_color = Color(0.006, 0.012, 0.018) if cave else Color(0.27, 0.32, 0.37)
+		env.fog_density = 0.015 if cave else 0.0062
+		env.fog_sun_scatter = 0.0 if cave else 0.12
 
 func fade(to: float) -> void:
 	_dark_to = to

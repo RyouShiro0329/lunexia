@@ -12,6 +12,7 @@ var line := MeshInstance3D.new()
 var shade := MeshInstance3D.new()
 var tier := 0
 var _b := PackedVector4Array()
+var _rest: Array = []            ## 寫實網格的頂點存在根空間，要先減掉關節位置
 
 static func part_names(prefix: String) -> Array:
 	return ModelLib.rig_parts(prefix)
@@ -27,13 +28,20 @@ func _init(prefix: String, p_nodes: Array, near_fade: float, size: float) -> voi
 		m.set_shader_parameter("near_fade", near_fade)
 	_b.resize(66)
 	mesh = ModelLib.mesh("rig_" + pre)
+	if not Look.rig(pre).is_empty():
+		mat = Look.skin({"h_": "hero", "w_": "wolf"}[pre], true)
+		mat.set_shader_parameter("near_fade", near_fade)
+		mesh = Look.mesh("rig_" + pre)
+		for n in part_names(pre):
+			_rest.append(ModelLib.pivot(n))
+		line.visible = false
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	line.mesh = mesh
 	line.material_override = line_mat
 	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(line)
-	shade.mesh = ModelLib.mesh("rig_" + pre + "lo")
+	shade.mesh = ModelLib.mesh("rig_" + pre + "lo") if _rest.is_empty() else Look.mesh("rig_" + pre + "lo")
 	shade.material_override = mat
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(shade)
@@ -47,6 +55,10 @@ func set_tier(k: int) -> void:
 		return
 	tier = k
 	visible = k < 3
+	if not _rest.is_empty():
+		mesh = Look.mesh("rig_" + pre + ("" if k == 0 else "lo"))
+		shade.visible = k < 2
+		return
 	var m: Mesh = ModelLib.mesh("rig_" + pre + ("" if k == 0 else "lo"))
 	mesh = m
 	line.mesh = m
@@ -63,6 +75,8 @@ func sync(inv: Transform3D) -> void:
 			var x: Transform3D = inv * n.global_transform
 			var b := x.basis
 			var o := x.origin
+			if not _rest.is_empty():
+				o -= b * _rest[i / 3]
 			_b[i] = Vector4(b.x.x, b.y.x, b.z.x, o.x)
 			_b[i + 1] = Vector4(b.x.y, b.y.y, b.z.y, o.y)
 			_b[i + 2] = Vector4(b.x.z, b.y.z, b.z.z, o.z)
@@ -78,7 +92,7 @@ func sync(inv: Transform3D) -> void:
 ## 目前姿勢的複本（殘影用）
 func snapshot(m: ShaderMaterial) -> MeshInstance3D:
 	var c := MeshInstance3D.new()
-	c.mesh = ModelLib.mesh("rig_" + pre + "lo")
+	c.mesh = ModelLib.mesh("rig_" + pre + "lo") if _rest.is_empty() else Look.mesh("rig_" + pre + "lo")
 	c.material_override = m
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.custom_aabb = custom_aabb

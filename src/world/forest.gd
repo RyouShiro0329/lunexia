@@ -111,11 +111,14 @@ func _init() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.93, 0.80)
 	sun.light_energy = 1.45
+	if Look.level > 0:
+		sun.light_color = Color(1.0, 0.86, 0.66)
+		sun.light_energy = 2.5
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.0
+	sun.shadow_normal_bias = 1.0 if Look.level == 0 else 1.8
 	sun.shadow_opacity = 0.88
 	add_child(sun)
 	sun.look_at_from_position(Vector3(-0.62, 0.74, -0.30) * 50.0, Vector3.ZERO)
@@ -215,6 +218,8 @@ func _ground_mat() -> ShaderMaterial:
 	gm.shader = preload("res://shaders/ground.gdshader")
 	for k in ["grass", "dirt", "rock"]:
 		gm.set_shader_parameter(k + "_tex", ModelLib.tex(k))
+		if Look.level > 0:
+			gm.set_shader_parameter(k + "_n", Look.tex(k + "_n"))
 	gm.set_shader_parameter("noise_n", ModelLib.tex("noise"))
 	gm.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	gm.render_priority = 5      # 最後畫地形與天空，被擋住的像素就不用算
@@ -408,6 +413,8 @@ func _build_far() -> void:
 	sky.mesh = sm
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/sky.gdshader")
+	if Look.level > 0:
+		mat.set_shader_parameter("sky", Look.tex("sky"))
 	mat.render_priority = 10
 	sky.material_override = mat
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

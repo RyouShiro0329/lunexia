@@ -48,6 +48,10 @@ var _ov := Pose.new()            ## 切換動作那一瞬間與新姿勢的差�
 var _blink := 2.0
 var _time := 0.0
 var _nf := -1.0
+var _k := 1.0                    ## 寫實骨架的整體放大倍率（姿勢數值是照方塊人寫的）
+var _hx := 1.0                   ## 寫實骨架的肩膀比較窄，手的左右位置跟著收
+var _hs := 1.0
+var _ns := 1.0
 
 func _init(prefix: String) -> void:
 	pre = prefix
@@ -55,6 +59,13 @@ func _init(prefix: String) -> void:
 	mats = ModelLib.make_mats(0.0, near)
 	var parts := {}
 	_reg = parts
+	var real := Look.rig(prefix)
+	if not real.is_empty():
+		_k = real.k * (Look.FIVE.k if Look.level == 2 else 1.0)
+		_hs = Look.FIVE.head if Look.level == 2 else 1.0
+		_ns = Look.FIVE.hand if Look.level == 2 else 1.0
+		_hx = 0.62
+		root.scale = Vector3.ONE * _k
 	hips = _node(root, "hips")
 	torso = _node(hips, "torso")
 	head = _node(torso, "head")
@@ -86,7 +97,7 @@ func _init(prefix: String) -> void:
 		g.b = pv.call("legL" + s).y - pv.call("foot" + s).y
 		g.h = pv.call("foot" + s).y
 		g.off = 0.5 if i == 0 else 0.0
-		g.base = Vector2(g.s.x, 0.0)
+		g.base = Vector2(g.s.x * _k, 0.0)
 		legs.append(g)
 	_ua = pv.call("armUR").y - pv.call("armLR").y
 	_la = pv.call("armLR").y - pv.call("handR").y
@@ -119,6 +130,12 @@ func add_strand(name: String, parent: Node3D, pname: String, cfg: Dictionary) ->
 	parent.add_child(s.node)
 	s.length = ModelLib.bend_len(pre + name)
 	s.mats = ModelLib.make_bend_mats(s.length, near)
+	if _k != 1.0:
+		for i in s.mats.size():
+			s.mats[i] = Look.skin("hero", false)
+			s.mats[i].set_shader_parameter("bend", s.length)
+			s.mats[i].set_shader_parameter("near_fade", near)
+		s.length *= _k
 	ModelLib.add_part(s.node, pre + name, s.mats)
 	for k in cfg:
 		s.set(k, cfg[k])
@@ -213,13 +230,14 @@ func apply(dt: float, clip: String, blend: float) -> void:
 	hips.transform = H
 	torso.transform = Transform3D(Basis(gp.tr * Quaternion.IDENTITY.slerp(shake, 0.75)), _to)
 	T = H * torso.transform
-	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)), _he)
+	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)).scaled(Vector3.ONE * _hs), _he)
+	var hx := Vector3(_hx, 1.0, 1.0)
 	for i in 2:
-		IK.solve(sh[i], gp.r if i == 0 else gp.l, _ua, _la + _ha, gp.rp if i == 0 else gp.lp, -1.0)
+		IK.solve(sh[i], (gp.r if i == 0 else gp.l) * hx, _ua, _la + _ha, gp.rp if i == 0 else gp.lp, -1.0)
 		au[i].transform = Transform3D(IK.up, sh[i])
 		al[i].transform = Transform3D(IK.lo, IK.mid)
-		hand[i].transform = Transform3D(IK.lo, IK.mid + IK.lo * Vector3(0, -_la, 0))
-		grip[i].transform = Transform3D(Basis(gp.rq if i == 0 else gp.lq), IK.tip)
+		hand[i].transform = Transform3D(IK.lo.scaled(Vector3.ONE * _ns), IK.mid + IK.lo * Vector3(0, -_la, 0))
+		grip[i].transform = Transform3D(Basis(gp.rq if i == 0 else gp.lq).scaled(Vector3.ONE / _k), IK.tip)
 	var ry := root.rotation.y
 	var inv := root.transform.affine_inverse()
 	for g in legs:

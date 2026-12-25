@@ -1,6 +1,7 @@
 #!/bin/bash
 # 匯出手機瀏覽器版到 export/web/。用法：tools/build_web.sh
 # 招式試玩版（試作）到 export/trial/：tools/build_web.sh trial
+# 畫風試玩版（示範）到 export/look/：tools/build_web.sh look
 # 測試頁，紀錄和平常玩的分開：SLOT=lunexia-v11 tools/build_web.sh
 set -e
 cd "$(dirname "$0")/.."
@@ -13,6 +14,11 @@ if [ "$1" = trial ]; then
   PRESET="Web Trial"
   # 存檔和正式版分開，頁面標明是試玩版
   PAGE=(-e "s/'lunexia-hd'/'lunexia-trial'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 招式試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的招式試玩版（試作）。方塊像素畫風的手機動作遊戲，九種武器、每個職業兩條路線，在技能樹裡挑四招加一顆核心技能，對稻草野豬、狼群、蝙蝠和巨熊試打。">#' -e 's#<small>L U N E X I A</small>#<small>招式試玩版（試作）</small>#')
+fi
+if [ "$1" = look ]; then
+  OUT=export/look
+  PRESET="Web Look"
+  PAGE=(-e "s/'lunexia-hd'/'lunexia-look'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 畫風試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的畫風試玩版（示範）。同一個林間場地，用下方四顆按鈕即時切換現在的方塊畫風、只換場景、五頭身與七頭身四種寫實程度，左下角顯示影格率。">#' -e 's#<small>L U N E X I A</small>#<small>畫風試玩版（示範）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"

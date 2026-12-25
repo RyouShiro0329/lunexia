@@ -13,8 +13,12 @@ static var _rig: Dictionary = {}
 static var _env: Dictionary = {}
 static var _white: Array = []
 
+static func forget() -> void:
+	_env.clear()
+
 static func tex(name: String) -> Texture2D:
-	return load("res://assets/tex/%s.res" % name)
+	var r := Look.tex(name)
+	return r if r != null else load("res://assets/tex/%s.res" % name)
 
 static func _load_piv() -> void:
 	if _piv.is_empty():
@@ -25,6 +29,10 @@ static func _load_piv() -> void:
 
 static func pivot(name: String) -> Vector3:
 	_load_piv()
+	var r := Look.rig(name.left(2))
+	if not r.is_empty() and r.piv.has(name.substr(2)):
+		var q: Array = r.piv[name.substr(2)]
+		return Vector3(q[0], q[1], q[2]) / r.k
 	var p: Array = _piv.get(name, [0, 0, 0])
 	return Vector3(p[0], p[1], p[2])
 
@@ -67,11 +75,18 @@ static func make_bend_mats(length: float, near_fade: float = 0.0) -> Array:
 
 ## 在 parent 底下放一個方塊零件：本體加外框（同一個網格，外框著色器把它往外推）
 static func add_part(parent: Node3D, name: String, mats: Array, outline: bool = true) -> void:
-	var m: Mesh = load("res://assets/models/%s.res" % name)
+	var m: Mesh = Look.mesh(name)
 	var c := MeshInstance3D.new()
+	if m != null:
+		outline = false
+		c.material_override = mats[0] if mats[0].shader.resource_path.contains("real") else Look.skin("katana" if name == "dao" else "hero", false)
+	else:
+		m = load("res://assets/models/%s.res" % name)
+		c.material_override = mats[0]
 	c.mesh = m
-	c.material_override = mats[0]
 	parent.add_child(c)
+	if not outline and Look.level > 1:
+		parent.add_child(Node3D.new())      # 別處會以第 1 個子節點當外框來開關
 	if outline:
 		var o := MeshInstance3D.new()
 		o.mesh = m
@@ -97,7 +112,8 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 	if t == "rockmoss":
 		m.set_shader_parameter("moss", true)
 		m.set_shader_parameter("tex", tex("rock"))
-		m.set_shader_parameter("grass_tex", tex("grass"))
+		m.set_shader_parameter("grass_tex", tex("grass") if Look.level == 0 else Look.tex("moss"))
+		m.set_shader_parameter("nor", Look.tex("rock_n"))
 	elif t == "glow":
 		m.set_shader_parameter("glow", true)
 	elif t == "flame":
@@ -114,6 +130,10 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 		if t == "tree":
 			m.set_shader_parameter("two", true)
 			m.set_shader_parameter("tex2", tex("bark"))
+			m.set_shader_parameter("nor2", Look.tex("bark_n"))
+		if Look.tex(x + "_n") != null:
+			m.set_shader_parameter("nor", Look.tex(x + "_n"))
+			m.set_shader_parameter("has_nor", true)
 	m.set_shader_parameter("baked", baked)
 	m.set_shader_parameter("vbaked", vbaked)
 	m.set_shader_parameter("lod", lod)
