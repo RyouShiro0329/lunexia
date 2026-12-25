@@ -7,9 +7,7 @@ var head: VBoxContainer          ## 上面固定的部分
 var body: VBoxContainer          ## 中間可以捲動的部分
 var foot: HFlowContainer         ## 最下面的按鈕，一列放不下會自己換行
 var tight := false               ## 直向拿手機：一列擠不下，文字疊成兩行
-var _sc: ScrollContainer
 var _at := {}                    ## 每個分頁捲到哪裡，買賣之後重畫不會跳回最上面
-var _key := ""
 var _fs := 12
 
 func _init() -> void:
@@ -26,9 +24,7 @@ func _build() -> void:
 
 ## 清掉舊內容，鋪滿整個畫面。key 是哪一個分頁
 func _frame(key: String) -> void:
-	if _sc != null and is_instance_valid(_sc):
-		_at[_key] = _sc.scroll_vertical
-	_key = key
+	HoldScroll.note(self, _at)
 	UiTheme.empty(self)
 	var u := _fs / 12.0
 	tight = size.x - 2 * UiTheme.SIDE * u < _fs * 40
@@ -41,16 +37,10 @@ func _frame(key: String) -> void:
 	v.add_child(head)
 	body = UiTheme.column(v)
 	body.add_theme_constant_override("separation", int(5 * u))
-	_sc = body.get_parent()
+	body.get_parent().back(key, _at)
 	foot = HFlowContainer.new()
 	foot.alignment = FlowContainer.ALIGNMENT_END
 	v.add_child(foot)
-	_restore(_sc, _at.get(key, 0))
-
-func _restore(sc: ScrollContainer, at: int) -> void:
-	await get_tree().process_frame
-	if is_instance_valid(sc):
-		sc.scroll_vertical = at
 
 func _tabs(l: Array, now: String, pick: Callable) -> void:
 	var row := HBoxContainer.new()

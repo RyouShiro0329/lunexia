@@ -2077,12 +2077,23 @@ func _flow(ck: Callable) -> void:
 			push.call("重置進度")
 		await get_tree().process_frame
 		var at: int = main.menu._body.get_child(-1).scroll_vertical
-		pf.changed.emit()
-		for i in 3:
-			await get_tree().process_frame
+		var fly: Array = await FitCheck.steady(main.menu, pf.changed.emit)
+		ck.call("%s頁重畫時一格都沒有閃到最上面" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], fly.is_empty(), "%s" % [fly])
 		var now: int = main.menu._body.get_child(-1).scroll_vertical
 		ck.call("%s頁重畫之後停在原來的地方" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], at == now and (t == "attr" or at > 0) and (t != "set" or push.call("不要")), "%d → %d" % [at, now])
 	main.menu.close()
+	# 補給處買賣之後重畫，也要停在原來的地方
+	main.pack_page.open(pf, main._fs)
+	for t in ["pack", "gear", "sell"]:
+		main.pack_page.tab = t
+		main.pack_page._build()
+		for i in 3:
+			await get_tree().process_frame
+		main.pack_page.body.get_parent().scroll_vertical = 50
+		await get_tree().process_frame
+		var fly: Array = await FitCheck.steady(main.pack_page, func(): main.pack_page._build(); main.pack_page._build())
+		ck.call("補給處 %s 重畫時停在原來的地方" % t, fly.is_empty(), "%s" % [fly])
+	main.pack_page.visible = false
 	# 帶著魔眼、剛受重擊就回標題
 	p.eye_on = true
 	p.rig_flash = 1.0

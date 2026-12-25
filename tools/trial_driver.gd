@@ -12,7 +12,9 @@ extends Node
 ##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
 ##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
-##   --trial=pages         每一頁在各種手機尺寸都放得下
+##   --trial=pages         每一頁在各種手機尺寸都放得下（含下一行）
+##   --trial=taps[:寬x高]  點了之後頁面不能自己捲走：四種大小，真的送點擊進去
+##   --trial=gear          技能頁最下面那排格子裝招的規則
 ##   --trial=ui            介面截圖
 
 ## 本來就不直接造成傷害的招：增益、位移、只撞暈
@@ -55,6 +57,8 @@ func _ready() -> void:
 		"dagger": _case_dagger()
 		"pair": _case_pair()
 		"sets": _case_sets()
+		"gear": _case_gear()
+		"taps": await _taps(rest)
 		"bow": _case_bow()
 		"fist": _case_fist()
 		"edge": _edge(ws, true)
@@ -62,7 +66,9 @@ func _ready() -> void:
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
 		"film": await _film(rest, int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
-		"pages": await _pages()
+		"pages":
+			await _pages()
+			await _taps()
 		"ui": await _ui()
 		"backs": await _backs()
 	print("［試玩版］問題 %d 件" % bad)
@@ -719,6 +725,7 @@ func _cases() -> void:
 	_case_dagger()
 	_case_pair()
 	_case_sets()
+	_case_gear()
 	_case_bow()
 	_case_fist()
 	_case_half()
@@ -11813,6 +11820,198 @@ func _case_sets() -> void:
 	page.home = false
 	page.refresh()
 	ok(find.call("一　")[0].disabled and not find.call("二　")[0].disabled, "不在村裡還能換一組")
+	page.queue_free()
+
+## 點了之後頁面不能自己捲走。真的送點擊進去，之後每一格畫出來的位置都要和點之前一樣；
+## 說明欄裡的按鈕、裝招的格子、武器頁也一樣
+func _taps(only: String = "") -> void:
+	Game.settings.landscape = false
+	main.set_process(true)
+	var g := grow()
+	var sk: SkillPage = main.menu.skill
+	var rest := func(n: int = 4) -> void:
+		for i in n:
+			await get_tree().process_frame
+	var part := func(k: String) -> HoldScroll:      # 名字開頭是 k 的那一塊
+		for c in main.menu.find_children("*", "ScrollContainer", true, false):
+			if c is HoldScroll and c.key.begins_with(k) and c.is_visible_in_tree():
+				return c
+		return null
+	var click := func(at: Vector2) -> void:
+		for down in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = down
+			ev.position = at
+			ev.global_position = at
+			get_viewport().push_input(ev)
+	var buttons := func(c: Control) -> Array:      # 整顆都看得到、按得下去的
+		return c.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and c.get_global_rect().encloses(b.get_global_rect()))
+	var n := 0
+	for s in [[540, 1170], [390, 844], [844, 390], [1170, 540]]:
+		if only != "" and only != "%dx%d" % s:      # 四種大小可以分開同時跑
+			continue
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		var where := "%d×%d" % s
+		main.menu.visible = false
+		sk._at.clear()      # 上一種大小捲到哪裡不算
+		main._begin(150)
+		g.pick("sword")
+		g.choose(1)
+		g.plan(0)
+		g.pair("dao")
+		main._open_tab("skill")
+		for t in ["job", "common"]:
+			sk.tab = t
+			sk.refresh()
+			await rest.call()
+			if t == "job":      # 頭一次打開停在最上面，兩條路線的名稱才看得到
+				ok(part.call("tree:").scroll_vertical == 0, "%s 頭一次打開技能頁就捲掉了上面 %d" % [where, part.call("tree:").scroll_vertical])
+			# 樹上每一格：捲到看得到，點下去
+			for id in Arts.page("sword", 1 if t == "job" else -1):
+				var sc: HoldScroll = part.call("tree:")
+				var tree: SkillTree = sc.get_child(0)
+				sc.scroll_vertical = int(tree.height_of(id) - sc.size.y * 0.5)
+				await rest.call(2)
+				var p: Vector2 = tree.get_global_transform() * Vector2(tree._at[id])
+				var no: Array = await FitCheck.steady(main.menu, click.bind(p), "tree:")
+				ok(no.is_empty(), "%s 點「%s」，頁面捲走了：%s" % [where, Arts.name_of("sword", id), no])
+				ok(sk._sel[sk._page_key()] == id, "%s 點不到「%s」" % [where, Arts.name_of("sword", id)])
+				n += 1
+				# 說明欄捲到底，裡面的每顆按鈕
+				if not id in ["s-bash", "s-hold", "s-stam", "s-bashx"]:
+					continue
+				for i in 12:
+					var info: HoldScroll = part.call("info:")
+					info.scroll_vertical = 9999
+					await rest.call(2)
+					var l: Array = buttons.call(info)
+					if i >= l.size():
+						break
+					var what: String = l[i].text
+					no = await FitCheck.steady(main.menu, click.bind(l[i].get_global_rect().get_center()))
+					ok(no.is_empty(), "%s「%s」的說明欄按「%s」，頁面捲走了：%s" % [where, Arts.name_of("sword", id), what, no])
+					n += 1
+		# 連續重畫兩次也不能忘記原本捲到哪裡（畫面大小一直變的時候）
+		sk.tab = "job"
+		sk.refresh()
+		await rest.call()
+		part.call("tree:").scroll_vertical = 200
+		await rest.call(1)
+		var twice: Array = await FitCheck.steady(main.menu, func(): sk.refresh(); sk.refresh(); main.menu._refresh(); main._layout(); main._layout())
+		ok(twice.is_empty(), "%s 連續重畫，頁面捲走了：%s" % [where, twice])
+		# 遊戲跑到一半才重畫（連線時隊友升級），排版已經來不及在這一格的開頭做，一樣不能閃
+		var late: Array = await FitCheck.steady(main.menu, func(): create_tween().tween_callback(sk.refresh))
+		ok(late.is_empty(), "%s 晚一點才重畫，頁面捲走了：%s" % [where, late])
+		# 看被動的時候點下面那排：那一招已經看得到就不要捲，看不到才捲到看得到
+		for far in [false, true]:
+			sk.show_node(Arts.page("sword", 1).filter(func(k): return g.node(k).kind == "p")[0])
+			await rest.call()
+			var sc: HoldScroll = part.call("tree:")
+			var tree: SkillTree = sc.get_child(0)
+			var y: float = tree.height_of(g.slots()[0])
+			sc.scroll_vertical = 9999 if far else maxi(0, int(y - sc.size.y * 0.5))
+			await rest.call(2)
+			var at0 := sc.scroll_vertical
+			var cell: Button = main.menu.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with("1\n"))[0]
+			click.call(cell.get_global_rect().get_center())
+			await rest.call()
+			sc = part.call("tree:")
+			ok(sk._sel[sk._page_key()] == g.slots()[0], "%s 點第 1 格沒有跳去看那一招" % where)
+			ok(y > sc.scroll_vertical and y < sc.scroll_vertical + sc.size.y, "%s 點第 1 格，那一招不在畫面裡" % where)
+			ok(far or sc.scroll_vertical == at0, "%s 點第 1 格，那一招本來就看得到，頁面卻從 %d 捲到 %d" % [where, at0, sc.scroll_vertical])
+		# 武器頁、職業卡、試招場：能捲的都捲下去一點再按
+		for t in ["weapon", "cards", "field", "set"]:
+			main._open_tab("skill" if t == "cards" else t)
+			if t == "cards":
+				g.pick("staff")
+				sk.tab = "job"
+				sk.cards = true
+				sk.refresh()
+			await rest.call()
+			for i in 40:
+				var all: Array = main.menu.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.is_visible_in_tree())
+				var l: Array = []
+				for c in all:
+					c.scroll_vertical = 40
+				await rest.call(2)
+				for c in all:
+					l.append_array(buttons.call(c).filter(func(b): return not b.text in ["看招式", "選這個", "目前的職業", "技能與職業", "全螢幕", "調整觸控按鍵", "更改鍵盤按鍵"] and not b.text.begins_with("方向") and not "不會動" in b.text and not "\n會" in b.text and not "\n在" in b.text and not "\n野" in b.text and not "\n頭目" in b.text))
+				if i >= l.size():
+					break
+				var what: String = l[i].text.get_slice("\n", 0)
+				var at: Vector2 = l[i].get_global_rect().get_center()
+				var no: Array = await FitCheck.steady(main.menu, func(): click.call(at); main._layout())
+				ok(no.is_empty(), "%s %s 按「%s」，頁面捲走了：%s" % [where, t, what, no])
+				n += 1
+				if not main.menu.visible:
+					main._open_tab(t)
+			sk.cards = false
+	print("點了 %d 下" % n)
+	main.menu.visible = false
+
+## 裝招只有最下面那一排：能裝的招點開之後，裝得下的格子亮起來，點哪格裝哪格
+func _case_gear() -> void:
+	var pf := PlayerProfile.hero()
+	var g := pf.growth
+	g.free = false
+	g.pick("sword")
+	g.of().lv = 150
+	g.choose(1)
+	g.set_off("shield")
+	g.plan(0)
+	var page := SkillPage.new()
+	main.add_child(page)
+	page.setup(pf, 12, 700.0)
+	var cells := func() -> Array:      # 1～4 格與核心
+		return page.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and (b.text.get_slice("\n", 0) in ["1", "2", "3", "4", "核心"]) and "\n" in b.text)
+	var open := func() -> Array:
+		return cells.call().map(func(b): return not b.disabled)
+	var says := func(t: String) -> bool:
+		return page.find_children("*", "Control", true, false).any(func(c): return c.is_visible_in_tree() and "text" in c and t in c.text)
+	var arts: Array = g.slots().duplicate()
+	page.show_node(arts[0])
+	ok(cells.call().size() == 5 and open.call() == [true, true, true, true, false], "看普通招式時，該亮的是 1～4 格：%s" % [open.call()])
+	ok(says.call("普通招式") and says.call("裝在第 1 格"), "沒有寫這是普通招式、裝在哪一格")
+	ok(not says.call("放進"), "說明欄裡還有另一排裝招的按鈕")
+	cells.call()[2].pressed.emit()
+	ok(g.slots() == [arts[2], arts[1], arts[0], arts[3]] and says.call("裝在第 3 格"), "點第 3 格沒有換過去：%s" % [g.slots()])
+	page.show_node(g.core())
+	ok(open.call() == [false, false, false, false, true] and says.call("核心技能：裝進核心格"), "看核心技能時，只有核心格能點：%s" % [open.call()])
+	var other: String = Arts.page("sword", 1).filter(func(id): return g.node(id).kind == "c" and id != g.core())[0]
+	g.of().got[other] = 1
+	g.touch()
+	page.show_node(other)
+	cells.call()[4].pressed.emit()
+	ok(g.core() == other and says.call("就是現在的核心技能"), "點核心格沒有換核心：%s" % g.core())
+	# 被動、變化不能裝：點格子是看那一招的說明
+	var idle: String = Arts.page("sword", 1).filter(func(id): return g.node(id).kind == "p")[0]
+	page.show_node(idle)
+	ok(says.call("被動：學會就一直有效") and open.call() == [true, true, true, true, true], "看被動時，格子應該是拿來看說明的：%s" % [open.call()])
+	var kept: Array = g.slots().duplicate()
+	cells.call()[1].pressed.emit()
+	ok(page._sel[page._page_key()] == kept[1] and g.slots() == kept, "看被動時點第 2 格，沒有跳去看那一招，或把招換掉了")
+	# 還沒學會、副手合不來：不亮，而且說得出原因
+	g.wipe_page(false)
+	var new: String = Arts.moves("sword", -1).filter(func(id): return g.level(id) == 0)[0]
+	page.show_node(new)
+	ok(says.call("學會之後裝在 1～4 格") and open.call()[4] == (g.core() != ""), "還沒學會的招，沒有說學會之後裝在哪裡")
+	g.set_off("")
+	var bash: String = Arts.moves("sword", 1).filter(func(id): return page._needs_shield(id) and g.level(id) > 0)[0]
+	page.show_node(bash)
+	ok(says.call("現在不能用：要在副手拿盾"), "副手沒拿盾，沒有說為什麼不能裝")
+	var was: Array = g.slots().duplicate()
+	for b in cells.call():
+		if not b.disabled:
+			b.pressed.emit()
+			break
+	ok(g.slots() == was, "副手合不來還裝得上去")
+	# 每一種格子都有標籤與一句話
+	for w in TREES:
+		for id in Arts.W[w].order:
+			var k: String = Arts.node(w, id).kind
+			ok(Arts.BADGE.has(k) and Arts.USE.has(k), "%s 的「%s」沒有種類標籤" % [w, Arts.name_of(w, id)])
 	page.queue_free()
 
 func wait(s: float) -> void:

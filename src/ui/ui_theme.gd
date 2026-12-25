@@ -271,6 +271,17 @@ static func slim(b: Button, fs: int) -> Button:
 		b.add_theme_stylebox_override(e[0], s)
 	return b
 
+## 可以裝東西進去的格子：亮金框。now 是東西已經在這一格
+static func target(b: Button, fs: int, now: bool) -> void:
+	var u: int = maxi(1, fs / 12)
+	for k in ["normal", "hover", "pressed"]:
+		var s := box(SEL if now else Color(BOX, 0.86), LIT if now else GOLD, u * 2, 5 * u)
+		s.content_margin_left = u
+		s.content_margin_right = u
+		b.add_theme_stylebox_override(k, s)
+	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(k, LIT if now else INK)
+
 ## 按鈕左邊放圖示
 static func with_icon(b: Button, id: String) -> Button:
 	b.icon = tex(id)
@@ -290,12 +301,10 @@ static func picture(id: String, size: float, col: Color) -> TextureRect:
 
 ## 裡面可以上下捲動的一欄。w 是 0 就吃掉剩下的寬度
 static func column(parent: Control, w: float = 0.0) -> VBoxContainer:
-	var sc := ScrollContainer.new()
+	var sc := HoldScroll.new()
 	sc.custom_minimum_size.x = w
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if w <= 0.0:
 		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(sc)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL

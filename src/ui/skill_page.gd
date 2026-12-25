@@ -16,10 +16,10 @@ var peek := -1                   ## 還沒選、先看看哪個職業的招式
 var plans := false               ## 給一鍵配點的按鈕（試玩版用）
 var ask := ""                    ## 等玩家確認的事：job:編號、wipe
 var _sel := {}                   ## 每一頁選到哪個節點
-var _scroll := {}
-var _key := ""
+var _at := {}                    ## 樹、說明、職業卡各捲到哪裡（HoldScroll.key -> 位置）
+var _seek := ""                  ## 重畫之後要看得到的那一格
 var _shown: Array = []           ## 目前畫出來的是哪些數字
-var _sc: ScrollContainer
+var _sc: HoldScroll              ## 技能樹的捲動框
 var _fs := 12
 var _w := 0.0
 
@@ -44,19 +44,24 @@ func show_node(id: String) -> void:
 	tab = "common" if n.job < 0 else "job"
 	cards = false
 	peek = -1
-	_sel[_page_key()] = id
-	_scroll[_page_key()] = -1
-	_key = ""      # 不然重畫時會記成現在捲到的地方，就跳不過去了
+	_pick(id)
+	_seek = id
 	refresh()
+
+## 選這一格來看。說明從頭看起
+func _pick(id: String) -> void:
+	if _sel.get(_page_key(), "") != id:
+		HoldScroll.note(self, _at)
+		_at.erase("info:" + id)
+	_sel[_page_key()] = id
 
 ## 下次打開時停在這個職業的這一招（空的就是第一格）
 func aim_at(w: String, j: int, id: String) -> void:
 	tab = "job"
 	cards = false
 	peek = -1
-	_key = ""
-	_sel["%s:%d" % [w, j]] = id if id != "" else Arts.page(w, j)[0]
-	_scroll.erase("%s:%d" % [w, j])
+	_seek = id if id != "" else Arts.page(w, j)[0]
+	_sel["%s:%d" % [w, j]] = _seek
 
 func _job() -> int:
 	return peek if peek >= 0 else growth.job()
@@ -74,9 +79,9 @@ func catch_up() -> void:
 
 func refresh() -> void:
 	_shown = _facts()
-	if _sc != null and is_instance_valid(_sc) and _key != "":
-		_scroll[_key] = _sc.scroll_vertical
-	_sc = null
+	HoldScroll.note(self, _at)
+	var key := "tree:" + _page_key()
+	var tall: float = _sc.size.y if is_instance_valid(_sc) and _sc.key == key and _sc.is_visible_in_tree() else 220.0 * _fs / 12.0      # 這一頁現在看得到多高；還沒畫過就先當作放得下第一排
 	UiTheme.empty(self)
 	var picking: bool = tab == "job" and (_job() < 0 or cards)
 	var left := VBoxContainer.new()
@@ -87,40 +92,36 @@ func refresh() -> void:
 	add_child(left)
 	_head(left, picking)
 	if picking:
-		_key = ""
 		_cards(left)
 		return
-	_key = _page_key()
 	var j := -1 if tab == "common" else _job()
-	if not _sel.has(_key):
-		_sel[_key] = Arts.moves(growth.main, j)[0]
+	if not _sel.has(_page_key()):
+		_sel[_page_key()] = Arts.moves(growth.main, j)[0]
+	var sel: String = _sel[_page_key()]
 	var tree: SkillTree = SkillGrid.new() if Arts.is_grid(growth.main, j) else SkillTree.new()
-	_sc = ScrollContainer.new()
-	_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sc = HoldScroll.new()
 	left.add_child(_sc)
 	tree.setup(growth, growth.main, j, wide - _fs, _fs)
-	tree.sel = _sel[_key]
-	tree.picked.connect(func(id): _sel[_key] = id; refresh())
+	tree.sel = sel
+	tree.picked.connect(func(id): _pick(id); refresh())
 	_sc.add_child(tree)
-	_restore(_sc, tree)
+	if _seek != "":      # 已經看得到就不要動，看不到才捲過去
+		var y := tree.height_of(_seek)
+		var edge := 60 * _fs / 12.0
+		if y < _at.get(key, 0) + edge or y > _at.get(key, 0) + tall - edge:
+			_at[key] = int(maxf(0.0, y - edge * 1.5))
+		_seek = ""
+	_sc.back(key, _at)
 	_jumps(left.get_child(0), tree)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if vertical:
 		right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(right)
-	_info(UiTheme.column(right), _sel[_key])
-	loadout(right)
-
-## 重畫之後捲回原來的位置
-func _restore(sc: ScrollContainer, tree: SkillTree) -> void:
-	var at: int = _scroll.get(_key, 0)
-	if at < 0:
-		at = int(tree.height_of(_sel[_key]) - 90 * _fs / 12.0)
-	await get_tree().process_frame
-	if is_instance_valid(sc):
-		sc.scroll_vertical = at
+	var v := UiTheme.column(right)
+	v.get_parent().back("info:" + sel, _at)
+	_info(v, sel)
+	loadout(right, sel)
 
 func _head(to: Control, picking: bool) -> void:
 	var row := HFlowContainer.new()      # 一列放不下就自己換行
@@ -188,11 +189,10 @@ func _cards(to: Control) -> void:
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", _fs * 2 / 3)
 	if vertical:      # 上下排時三張卡一起捲，橫排時各捲各的
-		var sc := ScrollContainer.new()
-		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var sc := HoldScroll.new()
 		to.add_child(sc)
 		sc.add_child(row)
+		sc.back("cards:" + w, _at)
 	else:
 		to.add_child(row)
 	var span: int = Arts.W[w].get("span", 1)      # 法杖：一張卡是一種主屬性，卡片裡再挑第二屬性
@@ -211,6 +211,8 @@ func _cards(to: Control) -> void:
 		if vertical:
 			v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			box.add_child(v)
+		else:
+			v.get_parent().back("card:%s:%d" % [w, i], _at)
 		var h := HBoxContainer.new()
 		v.add_child(h)
 		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
@@ -272,9 +274,10 @@ func _info(v: VBoxContainer, id: String) -> void:
 	var grid: bool = n.has("grid")
 	if grid:
 		var side: String = Arts.W[w].jobs[n.job].paths[n.side][0] if n.side >= 0 else "通用"
-		h.add_child(UiTheme.label("%s　%s　%s" % [side, Arts.KIND[n.kind], "%d／%d 級" % [lv, top] if top > 1 else ("已學會" if lv > 0 else "還沒學")], Arts.SIDE[n.side] if n.side >= 0 else UiTheme.GOLD, false))
+		h.add_child(UiTheme.label("%s　%s" % [side, "%d／%d 級" % [lv, top] if top > 1 else ("已學會" if lv > 0 else "還沒學")], Arts.SIDE[n.side] if n.side >= 0 else UiTheme.GOLD, false))
 	else:
-		h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.stage_name(w, n.stage), Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
+		h.add_child(UiTheme.label("%s　%d／%d 級" % [Arts.stage_name(w, n.stage), lv, top], Arts.COL[n.stage].lightened(0.2), false))
+	v.add_child(UiTheme.label(Arts.USE[n.kind] % Arts.name_of(w, n.of) if n.kind in ["s", "e", "x"] else Arts.USE[n.kind], UiTheme.LIT if n.kind in ["a", "c"] else UiTheme.GOLD))
 	v.add_child(UiTheme.label(Arts.say_at(n, maxi(1, lv)), UiTheme.BODY))
 	match n.kind:
 		"p":
@@ -283,14 +286,13 @@ func _info(v: VBoxContainer, id: String) -> void:
 			if grid:
 				v.add_child(UiTheme.label("點滿 %d 級再加：%s" % [top, n.full.say], UiTheme.LIT if lv >= top else UiTheme.DIM))
 		"b":
-			v.add_child(UiTheme.label("學會就能用，不佔招式格。", UiTheme.DIM))
+			pass
 		"s":
 			_alts(v, id, lv)
 		"e":
-			v.add_child(UiTheme.label("直接改掉核心「%s」，不用另外裝。" % Arts.name_of(w, n.of), UiTheme.DIM))
 			v.add_child(UiTheme.label("要在「%s」投滿 %d 點，現在 %s。兩條路線加起來要 %d 點，滿級只有 %d 點，所以只有一個核心能覺醒。" % [Arts.W[w].jobs[n.job].paths[n.side][0], Arts.ESSENCE, "是全部學會，兩個都開著" if growth.free and peek < 0 else "%d 點" % (growth.paid(n.side) if peek < 0 else 0), Arts.ESSENCE * 2, Arts.MAX_LV - 1], UiTheme.DIM))
 		"x":
-			v.add_child(UiTheme.label("直接改掉「%s」，不用另外裝。每級再讓它的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
+			v.add_child(UiTheme.label("每級再讓「%s」的傷害 +5%%。" % Arts.name_of(w, n.of), UiTheme.DIM))
 		_:
 			_art_info(v, id, lv)
 	if peek >= 0:
@@ -299,8 +301,6 @@ func _info(v: VBoxContainer, id: String) -> void:
 		_free_level(v, id, lv, top)
 	else:
 		_learn(v, id, lv, top)
-	if n.kind in ["a", "c"] and lv > 0:
-		_put(v, id, n.kind)
 
 ## 二選一：兩種打法都寫出來，點哪個就用哪個，隨時可以換，也可以切回原本的打法
 func _alts(v: VBoxContainer, id: String, lv: int) -> void:
@@ -363,6 +363,15 @@ func _learn(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 	if why != "":
 		r.add_child(UiTheme.label(why, UiTheme.DIM if lv >= top else UiTheme.RED))
 
+## 點了下面第 i 格。put 是要裝上去的招；空的就是去看那一格現在的招 now
+func _tap_slot(i: int, put: String, now: String) -> void:
+	if put == "":
+		show_node(now)
+	elif i == 4:
+		_go(func(): growth.set_core(put))
+	else:
+		_go(func(): growth.put(i, put))
+
 ## 試玩：直接選強化到第幾級
 func _free_level(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 	var r := HBoxContainer.new()
@@ -373,23 +382,25 @@ func _free_level(v: VBoxContainer, id: String, lv: int, top: int) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(b)
 
-func _put(v: VBoxContainer, id: String, kind: String) -> void:
-	var no := growth.misfit(id)
-	if no != "":
-		v.add_child(UiTheme.label("現在不能用：%s。" % no, UiTheme.RED))
-	elif kind == "c":
-		v.add_child(UiTheme.button("已經是核心技能" if growth.core() == id else "設成核心技能", _fs, func(): _go(func(): growth.set_core(id)), growth.core() != id))
-	else:
-		var r := HBoxContainer.new()
-		v.add_child(r)
-		r.add_child(UiTheme.label("放進", UiTheme.GOLD, false))
-		for i in 4:
-			var b := UiTheme.choice(str(i + 1), _fs, growth.slots()[i] == id, func(): _go(func(): growth.put(i, id)), 2.4)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			r.add_child(b)
-
-## 目前帶的四招與核心，點一下跳到那一招
-func loadout(to: Control) -> void:
+## 目前帶的四招與核心。裝招只有這一個地方：正在看能裝的招時，裝得下的格子會亮起來，點哪格就裝哪格；
+## 看別的東西時，點一格是看那一招的說明
+func loadout(to: Control, sel: String = "") -> void:
+	var n: Dictionary = Arts.node(growth.main, sel, _job()) if sel != "" and peek < 0 else {}
+	var kind: String = n.get("kind", "")
+	var gear: bool = kind in ["a", "c"]
+	var no := growth.misfit(sel) if gear else ""
+	var ready: bool = gear and no == ""
+	var here: int = growth.slots().find(sel) if kind == "a" else (4 if growth.core() == sel else -1)
+	var say := "帶著的招式，點一格看說明"
+	if gear and growth.level(sel) <= 0:
+		say = "學會之後裝在%s" % ("核心格" if kind == "c" else " 1～4 格")
+	elif gear and no != "":
+		say = "「%s」現在不能用：%s" % [n.name, no]
+	elif ready and here >= 0:
+		say = "「%s」就是現在的核心技能" % n.name if kind == "c" else "「%s」裝在第 %d 格，點別格可以換位置" % [n.name, here + 1]
+	elif ready:
+		say = "點一個金框的格子，裝上「%s」" % n.name
+	to.add_child(UiTheme.label(say, UiTheme.RED if gear and no != "" and growth.level(sel) > 0 else (UiTheme.LIT if ready else UiTheme.DIM)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", _fs / 4)
 	to.add_child(row)
@@ -399,14 +410,17 @@ func loadout(to: Control) -> void:
 		var name := Arts.name_of(growth.main, id) if id != "" else "空"
 		if name.length() > room:
 			name = name.insert(ceili(name.length() / 2.0), "\n")
-		var b := UiTheme.slim(UiTheme.button("%s\n%s" % ["核心" if i == 4 else str(i + 1), name], _fs, func(): show_node(id), id != ""), _fs)
+		var open: bool = ready and (i == 4) == (kind == "c")      # 這一格裝得下正在看的這一招
+		var b := UiTheme.slim(UiTheme.button("%s\n%s" % ["核心" if i == 4 else str(i + 1), name], _fs, func(): _tap_slot(i, sel if open else "", id), open or not ready and id != ""), _fs)
+		if open:
+			UiTheme.target(b, _fs, i == here)
 		b.custom_minimum_size = Vector2(0, _fs * 3.2)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = 1.0
 		b.clip_text = true
 		if id != "" and not growth.fits(id):      # 副手合不來，留在格子裡但放不出來
 			b.add_theme_color_override("font_color", UiTheme.RED)
-		elif i == 4:
+		elif i == 4 and not ready:
 			b.add_theme_color_override("font_color", UiTheme.LIT)
 		row.add_child(b)
 	if not growth.free:

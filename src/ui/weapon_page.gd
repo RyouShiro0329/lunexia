@@ -9,6 +9,7 @@ var profile: PlayerProfile
 var home := true                 ## 人在村裡才能換武器
 var _shown: Array = []           ## 目前畫出來的是哪些數字
 var _pair := false               ## 正在挑收在身上的那一把
+var at := {}                     ## 左右兩欄各捲到哪裡，重畫之後停在原來的地方（選單給的，整頁重建也記得）
 var _fs := 12
 var _w := 0.0
 
@@ -31,20 +32,15 @@ func catch_up() -> void:
 		refresh()
 
 func refresh() -> void:
-	var at := get_children().filter(func(c): return c is ScrollContainer and c.visible).map(func(c): return c.scroll_vertical)
+	HoldScroll.note(self, at)
 	_shown = _facts()
 	_fill()
-	if at.any(func(k): return k > 0):      # 重畫之後捲回原來的位置
-		var now := get_children().filter(func(c): return c is ScrollContainer and c.visible)
-		await get_tree().process_frame
-		for i in mini(at.size(), now.size()):
-			if is_instance_valid(now[i]):
-				now[i].scroll_vertical = at[i]
 
 func _fill() -> void:
 	UiTheme.empty(self)
 	var g := profile.growth
 	var left := UiTheme.column(self, _w if vertical else _w * 0.46)
+	left.get_parent().back("list", at)
 	_two(left, g)
 	var grid := GridContainer.new()
 	grid.columns = 2 if left.get_parent().custom_minimum_size.x > _fs * 20 else 1
@@ -68,6 +64,7 @@ func _fill() -> void:
 	elif not g.free:
 		left.add_child(UiTheme.label("其他武器在村裡的補給處買。熟練度跟著武器走，用那把武器打倒敵人才會漲。", UiTheme.DIM))
 	var right := UiTheme.column(self)
+	right.get_parent().back("info", at)
 	var d: Dictionary = Arts.W[g.main]
 	right.add_child(UiTheme.head(g.title(), _fs))
 	right.add_child(UiTheme.label(d.say, UiTheme.BODY))

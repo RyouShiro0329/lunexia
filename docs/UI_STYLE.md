@@ -44,6 +44,7 @@
 ## 五、寫法
 - 顏色、框線、字級一律從 `UiTheme` 拿，不在各頁另外寫顏色或字型。缺元件就加進 `UiTheme`，讓別頁也能用。
 - 元件：整頁的底 `full_page`、標題列 `title_bar`（關閉或返回一律在最右邊）、段落標題 `section`、清單的一列 `card`、最主要的按鈕 `primary`（一頁最多一顆）。
+- 能捲動的地方一律用 `UiTheme.column` 或 `HoldScroll`，並給 `key`（`back()`）。頁面點一下就整頁重畫，直接用 `ScrollContainer` 會先閃到最上面再跳回來（主人 2026-12-25 回報「點擊的時候頁面常常往上飛」）。測試用 `FitCheck.steady`。
 - 村裡辦事的面板用 `StallPage`，選單分頁加在 `Menu`。
 - 新的字要補進字型（`docs/RULES.md` 第三節）。
 

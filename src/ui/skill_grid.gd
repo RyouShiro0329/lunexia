@@ -1,6 +1,7 @@
 class_name SkillGrid
 extends SkillTree
 ## 新版技能樹（主人同意過草圖）：四欄，左兩欄一條路線、右兩欄另一條，照熟練度一排一排往下開，同一欄由上往下接。
+## 每一格的左上角貼著種類（Arts.BADGE）：實心的標籤要裝進格子才能用，空心的學會就有效。外框也分種類：
 ## 招式是方框、核心是雙框、被動是圓、動作是六角、二選一是菱形、覺醒是八角。裡面的尺寸都以 12 級字為準，畫的時候再乘 u。
 
 const ROW := 80.0                ## 一排多高
@@ -8,7 +9,7 @@ const BAND := 27.0               ## 轉職橫牌連同間隔多高
 const WARM := Color("7d735a")    ## 還沒學的線條
 const NODE := Color(0.196, 0.173, 0.118, 0.92)
 const EMPTY := Color(0.078, 0.075, 0.063, 0.88)
-const LEGEND := [["a", "招式"], ["p", "被動"], ["b", "動作"], ["c", "核心"], ["s", "二選一"], ["e", "覺醒"]]
+const LEGEND := "實心標籤要裝進格子，空心的學會就有效。"
 const OPENS := ["", "兩條路線的招式", "核心技能", "第四招", "核心覺醒"]      ## 橫牌上寫這一轉開放什麼。職業只有一個名字，不換名稱
 
 var u := 1.0
@@ -46,7 +47,7 @@ func setup(g: Growth, w: String, j: int, wide: float, p_fs: int) -> void:
 			y += ROW
 		_at[id] = Vector2(_x[n.x], _rows[n.row][0] + 22.0) * u
 	_foot = y
-	custom_minimum_size = Vector2(wide, (y + (42.0 if _legend_wide() > _right - x0 else 24.0)) * u)
+	custom_minimum_size = Vector2(wide, (y + 24.0) * u)
 	queue_redraw()
 
 func _near(id: String, p: Vector2) -> bool:
@@ -140,7 +141,7 @@ func _draw() -> void:
 		_word("熟練度 %d%s" % [Arts.GATE[s], "" if open else " 開放"], _right - 8.0, y + 15.0, UiTheme.DIM, 1)
 	for id in _at:
 		_node(id, mine)
-	_legend()
+	_word(LEGEND, _left, _foot + 12.0, UiTheme.DIM)
 
 ## 兩條路線：名稱、一句話、投了幾點、離核心覺醒還有多遠
 func _heads() -> void:
@@ -196,6 +197,7 @@ func _node(id: String, mine: bool) -> void:
 		for k in range(5, n.top, 5):
 			_box(c.x - 22 + 44.0 * k / n.top - 0.8, c.y + 24.5, 1.6, 4, Color(0.04, 0.04, 0.035))
 		_word(str(lv), c.x + (30.0 if n.kind == "c" else 27.0), c.y + 20.0, UiTheme.BODY if on else WARM)
+	_badge(n.kind, c, on or can)
 	# 名稱；二選一把選到的那個點亮
 	if n.kind == "s":
 		var s := [n.alts[0][0], "／", n.alts[1][0]]
@@ -213,24 +215,16 @@ func _node(id: String, mine: bool) -> void:
 		var t := str(k + 1) if k >= 0 else "核"
 		draw_string(UiTheme.font, (p + Vector2(-_wide(t) / 2.0, 4.2)) * u, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1a1712"))
 
-func _legend_items() -> Array:
-	var here := Arts.page(weapon, job).map(func(id): return Arts.node(weapon, id, job).kind)
-	return LEGEND.filter(func(e): return e[0] in here)
-
-func _legend_wide() -> float:
-	return _legend_items().reduce(func(a, e): return a + 31.0 + e[1].length() * 12.0, 0.0)
-
-func _legend() -> void:
-	var x0 := _left - 25.0
-	var x := x0
-	var y := _foot + 8.0
-	for e in _legend_items():
-		var w: float = 21.0 + e[1].length() * 12.0
-		if x + w > _right:
-			x = x0
-			y += 18.0
-		_frame(e[0], Vector2(x + 8.0, y), 0.33 if e[0] != "p" else 0.38, Color(0, 0, 0, 0.2), UiTheme.GOLD, 1.0)
-		if e[0] == "s":
-			_box(x + 7.5, y - 7.0, 1.0, 14.0, UiTheme.GOLD)
-		_word(e[1], x + 19.0, y + 4.5, UiTheme.DIM)
-		x += w + 10.0
+## 這一格是什麼：招式金底、核心亮金底，其他只有框
+func _badge(kind: String, c: Vector2, on: bool) -> void:
+	var t: String = Arts.BADGE[kind]
+	var w := _wide(t) + 5.0
+	var x := c.x - 36.0
+	var y := c.y - 28.0
+	var full: bool = kind in ["a", "c"]
+	var tint: Color = (UiTheme.LIT if kind == "c" else UiTheme.GOLD) if full else UiTheme.BODY
+	if not on:
+		tint = tint.darkened(0.35)
+	_box(x, y, w, 14.0, tint if full else Color(UiTheme.BG, 0.94))
+	_box(x, y, w, 14.0, tint if not full else Color(UiTheme.BG, 0.9), 1.0)
+	draw_string(UiTheme.font, Vector2(x + 2.5, y + 11.2) * u, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1a1712") if full else tint)
