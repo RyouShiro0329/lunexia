@@ -169,7 +169,7 @@ func _holster(id: String, mirror: bool = false) -> Node3D:
 	var hs: Array = HOLSTER[id]
 	var x := -1.0 if mirror else 1.0
 	var hn := Node3D.new()
-	hn.position = Vector3(hs[1][0] * x, hs[1][1], hs[1][2]) * Body.U * (Vector3(0.62, 1, 0.62) if body._k != 1.0 else Vector3.ONE)
+	hn.position = Vector3(hs[1][0] * x * body._hx, hs[1][1], hs[1][2] * body._hx) * Body.U
 	hn.scale = Vector3.ONE / body._k
 	hn.quaternion = IK.aim(Vector3(hs[2][0] * x, hs[2][1], hs[2][2]), Vector3(hs[3][0] * x, hs[3][1], hs[3][2]))
 	(body.hips if hs[0] == "hips" else body.torso).add_child(hn)

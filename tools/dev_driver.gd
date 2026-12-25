@@ -151,10 +151,6 @@ func _look() -> void:
 	main.world.remove_buddies()
 	var F: Forest = main.world.forest
 	_run(10)
-	for n in main.world.find_children("*", "MeshInstance3D", true, false):      # 還沒有寫實版的村民先藏起來，各畫風都一樣
-		if n is RigMesh and not n.pre in ["h_", "w_"]:
-			for q in [n, n.line, n.shade]:
-				q.layers = 0
 	var only := OS.get_environment("SPOTS")
 	var spots := [
 		["village", Forest.ground(F.start.x, F.start.y - 5.5) + Vector3(0.6, 2.0, 0), Forest.ground(F.start.x, F.start.y + 4.0) + Vector3(0, 1.2, 0)],

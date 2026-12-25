@@ -18,7 +18,7 @@ fi
 if [ "$1" = look ]; then
   OUT=export/look
   PRESET="Web Look"
-  PAGE=(-e "s/'lunexia-hd'/'lunexia-look'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 畫風試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的畫風試玩版（示範）。同一個林間場地，用下方四顆按鈕即時切換現在的方塊畫風、只換場景、五頭身與七頭身四種寫實程度，左下角顯示影格率。">#' -e 's#<small>L U N E X I A</small>#<small>畫風試玩版（示範）</small>#')
+  PAGE=(-e "s/'lunexia-hd'/'lunexia-look'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 畫風試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的畫風試玩版（示範）。同一個林間場地，用下方按鈕即時切換現在的畫風與新的像素寫實畫風（紫藍遠霧、秋色樹林、三頭身角色），左下角顯示影格率。">#' -e 's#<small>L U N E X I A</small>#<small>畫風試玩版（示範）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"

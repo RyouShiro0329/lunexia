@@ -1,8 +1,8 @@
 extends "res://src/trial/trial_main.gd"
-## 畫風試玩版的進入點：同一個試招場，上方四顆按鈕即時切換寫實程度，用來在手機上比較畫面和影格率。
+## 畫風試玩版的進入點：同一個試招場，下方按鈕即時切換現在的畫風與新畫風，也能直接走進村莊看，用來在手機上比較畫面和影格率。
 ## 換畫風要重做整個場景，所以重新載入這個場景，站的位置和鏡頭留著。
 
-const LOOKS := ["現在", "只換場景", "五頭身", "七頭身"]
+const LOOKS := ["現在", "新畫風"]
 var bar := HBoxContainer.new()
 
 func _ready() -> void:
@@ -17,6 +17,7 @@ func _ready() -> void:
 		var b := _btn(LOOKS[i], _swap.bind(i))
 		b.modulate = Color(1.0, 0.86, 0.55) if i == Look.pick else Color(1, 1, 1, 0.72)
 		bar.add_child(b)
+	bar.add_child(_btn("看村莊", _village))
 	_layout()
 	player.profile.equip("dao")
 	world.field = Look.keep.get("field", "wolf")
@@ -39,10 +40,16 @@ func _swap(k: int) -> void:
 	await get_tree().process_frame
 	get_tree().reload_current_scene()
 
+## 站到村莊入口。敵人換成不會動的稻草野豬，才不會被追著打
+func _village() -> void:
+	_go("dummy")
+	player.respawn(world.forest.start, 0.0)
+	player.arm(false, true)
+	cam.step(0.0, player, view.cam, 0.0, true)
+
 func _layout() -> void:
 	super()
-	var u := _fs / 12.0
 	for b in bar.get_children():
 		b.custom_minimum_size = Vector2(_fs * 5.0, _fs * 2.5)
 	bar.reset_size()
-	bar.position = Vector2(_area.x / 2 - bar.get_combined_minimum_size().x / 2, _area.y - _fs * 2.5 - 8 * u)      # 上面中間是試招場的說明
+	bar.position = Vector2(_area.x / 2 - bar.get_combined_minimum_size().x / 2, _fs * 2.1)      # 放在試招場說明的下面；最下面會跳出村民說的話

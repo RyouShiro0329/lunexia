@@ -76,9 +76,6 @@ func _init(prefix: String, foot_h: float, toe: float) -> void:
 		tail.length = ModelLib.bend_len(pre + "tail")
 		tail.mats = ModelLib.make_bend_mats(tail.length, 2.2)
 		tail.mats[0] = tail.mats[0]
-		if not Look.rig(pre).is_empty():
-			tail.mats = [Look.skin("wolf", false), Look.skin("wolf", false)]
-			tail.mats[0].set_shader_parameter("bend", tail.length)
 		ModelLib.add_part(tail.node, pre + "tail", tail.mats)
 		tail.rest = Vector3(0, -0.8, -0.7)
 		tail.stiff = 8.0

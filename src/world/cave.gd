@@ -263,9 +263,6 @@ static func water_mat(cave: float) -> ShaderMaterial:
 	w.shader = preload("res://shaders/water.gdshader")
 	w.set_shader_parameter("tex", ModelLib.tex("water"))
 	w.set_shader_parameter("cave", cave)
-	if Look.level > 0:
-		w.set_shader_parameter("ripple", ModelLib.tex("noise"))
-		w.set_shader_parameter("sky", Look.tex("sky"))
 	return w
 
 func _build_rays() -> void:
