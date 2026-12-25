@@ -24,7 +24,7 @@ const COLS := 12
 const SIDE := 19                 ## 整頁左右的留白
 const CELL := 64
 const Pic := preload("res://src/ui/pic_ids.gd")
-const PICS := preload("res://assets/ui/pics.png")
+const PICS := preload("res://assets/ui/bc_pics.webp")
 static var font: Font = preload("res://assets/fonts/serif.woff2")
 
 ## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字或新字級，整張貼圖都要重傳一次，手機會卡
