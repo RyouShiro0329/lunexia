@@ -73,7 +73,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 			to = [1.9, 0.24 - pitch, 3.2, 10.0, 0.0, 0.0]
 			rate = 9.0
 		else:
-			yaw = lerp_angle(yaw, face + PI, 1.0 - exp(-8.0 * dt))      # 主角已經背對敵人，鏡頭在他面前，敵人在他身後
+			yaw = lerp_angle(yaw, face + (PI if p.iai_full() else 0.0), 1.0 - exp(-8.0 * dt))      # 主角已經背對敵人，鏡頭在他面前，敵人在他身後
 			if p._clicked:
 				to = [1.5, 0.24 - pitch, 2.0, 6.0, 0.4, 0.25]
 				rate = 5.0

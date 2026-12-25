@@ -8,8 +8,8 @@ const ARCS := 13
 const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空中的刀之間
 const FILL := 40                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
 const FLOOR := 23                ## 細刀痕裡有幾條砍在地面上，其餘在空中
+const BOW := 48                  ## 拔刀斬的彎月切成幾段
 const SWIPE := 0.09              ## 一刀劃完要多久
-const R_TAP := 2.5               ## 點一下的範圍
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
 var spans := PackedVector2Array()      ## 每條切線在畫面上的兩端
@@ -30,7 +30,10 @@ var _pane_t := -1.0                    ## 拍照之後過了幾秒；-1 是沒�
 var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃也不會露邊
 var _last := false
 var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, 時間]，照先後排
-var _one := false                      ## 沒蓄滿：只斜斬一刀
+var _one := false                      ## 沒蓄滿：只有一刀拔刀斬
+var _draw := MeshInstance3D.new()      ## 拔刀斬的彎月
+var _draw_m := ShaderMaterial.new()
+var _sweep_at: Array = []              ## 拔刀斬的 [中心, 右邊, 前面]
 var _floor: Array = []               ## 地面上的細刀痕 [起點, 終點]
 var _swept := 0                        ## 貼地的刀已經出到第幾刀
 var _low := MultiMesh.new()            ## 地面上的刀痕，和空中的用同一種畫法
@@ -72,10 +75,17 @@ func _init(w) -> void:
 	_low_n.custom_aabb = AABB(Vector3(-400, -50, -400), Vector3(800, 100, 800))
 	_low_n.visible = false
 	add_child(_low_n)
+	_draw_m.shader = preload("res://src/trial/draw.gdshader")
+	_draw_m.set_shader_parameter("grain", BrushMesh.grain())
+	_draw_m.render_priority = 20
+	_draw.material_override = _draw_m
+	_draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_draw.visible = false
+	add_child(_draw)
 
-## 範圍只看按住多久：點一下只有身邊一圈，按滿才是全範圍
-func reach(p) -> float:
-	return lerpf(R_TAP, PlayerActor.IAI_R1, clampf(p.iai_h / PlayerActor.IAI_CHARGE, 0.0, 1.0))
+## 範圍固定，蓄力只影響威力
+func reach(_p) -> float:
+	return PlayerActor.IAI_R1
 
 func begin(p) -> void:
 	super(p)
@@ -89,6 +99,8 @@ func clear() -> void:
 	super()
 	drain = 0.0
 	_low_n.visible = false
+	_one = false
+	_draw.visible = false
 	_drop()
 
 func _drop() -> void:
@@ -110,7 +122,6 @@ func slash(p, r: float) -> void:
 		mid = Vector3.ZERO
 		for e in l:
 			mid += e.at() / l.size()
-	var z := lerpf(0.28, 1.0, clampf((r - R_TAP) / (PlayerActor.IAI_R1 - R_TAP), 0.0, 1.0))      # 範圍小，刀痕也短
 	_hits.clear()
 	_laid.clear()
 	_floor.clear()
@@ -121,9 +132,9 @@ func slash(p, r: float) -> void:
 		_low.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
 	_line.set_shader_parameter("now", 0.0)      # 不先歸零的話，出手那一格會用蓄力的時間，全部的刀一起閃出來
 	_one = not p.iai_full()
-	world.message.emit("蓄力 %d%%・%s・用掉劍勢 %d" % [roundi(100.0 * minf(1.0, p.iai_h / PlayerActor.IAI_CHARGE)), "斜斬一刀" if _one else "完整次元斬", roundi(p.iai_cost())], 2.8 if _one else 4.4)
+	world.message.emit("蓄力 %d%%・%s・用掉劍勢 %d" % [roundi(100.0 * minf(1.0, p.iai_h / PlayerActor.IAI_CHARGE)), "拔刀斬" if _one else "完整次元斬", roundi(p.iai_cost())], 2.8 if _one else 4.4)
 	if _one:
-		_single(mid, s, r)
+		_single(p, s, f, r)
 		return
 	_low_n.visible = true
 	var gaps := range(1, CUTS - 1)      # 貼地的刀隨機插在哪幾刀後面
@@ -139,8 +150,8 @@ func slash(p, r: float) -> void:
 		if i == 0 and absf(g) < 0.5:      # 起手那一刀單獨在畫面上，橫的會像一條地平線，一定要斜
 			g = 0.5 if g >= 0.0 else -0.5
 			turn = g
-		var c: Vector3 = mid + _apart(been, s * 3.6 * z, f * 3.0 * z) + Vector3(0, randf_range(0.95, 2.65), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(3.6, 7.0) * z
+		var c: Vector3 = mid + _apart(been, s * 3.6, f * 3.0) + Vector3(0, randf_range(0.95, 2.65), 0)
+		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(3.6, 7.0)
 		var wide := randf_range(0.30, 0.48)      # 裂口只比刀痕粗一點，太寬會擋住敵人
 		if i == CUTS - 1:      # 最後一刀斜斜劈下
 			c = mid + Vector3(0, 1.6, 0)
@@ -166,36 +177,48 @@ func slash(p, r: float) -> void:
 		_mm.set_instance_custom_data(bow, Color(_at[i], randf(), randf_range(1.3, 2.2) * (1.0 if randf() < 0.5 else -1.0), -randf_range(0.75, 1.25)))
 		for k in 2:      # 細線是同一刀帶出來的，緊跟在旁邊
 			if thin < LINES:
-				var o := Vector3(randf_range(-0.8, 0.8), randf_range(0.1, 0.9), randf_range(-0.8, 0.8)) * z
+				var o := Vector3(randf_range(-0.8, 0.8), randf_range(0.1, 0.9), randf_range(-0.8, 0.8))
 				_mm.set_instance_transform(thin, _along(a.lerp(b, randf_range(-0.1, 0.2)) + o, a.lerp(b, randf_range(0.6, 0.95)) + o * randf_range(0.2, 1.6)))
 				_mm.set_instance_custom_data(thin, Color(_at[i] + randf_range(0.01, 0.05), randf(), randf_range(0.03, 0.09), 0.0))
 				thin += 1
 		if gaps.has(i):
-			tip = _sweep(been, tip, p.ground().lerp(mid, 0.6), s, f, z, r, lerpf(_at[i], _at[i + 1], 0.5))
+			tip = _sweep(been, tip, p.ground().lerp(mid, 0.6), s, f, r, lerpf(_at[i], _at[i + 1], 0.5))
 
-	_fill(p.ground().lerp(mid, 0.6), s, f, z, r)
+	_fill(p.ground().lerp(mid, 0.6), s, f, r)
 
-## 沒蓄滿的那一刀：從斜上方一路劈到地面，範圍越大刀痕越長
-func _single(mid: Vector3, s: Vector3, r: float) -> void:
+## 沒蓄滿的拔刀斬：一片順著地形的彎月，從主角左邊掃到右邊，外緣就是攻擊範圍
+func _single(p, s: Vector3, f: Vector3, r: float) -> void:
 	neg = 0.0
-	flash = 0.12
-	var g := randf_range(0.48, 0.72) * (1.0 if randf() < 0.5 else -1.0)
-	var c := mid + Vector3(0, 1.1, 0)
-	var d := (s * cos(g) + Vector3.UP * sin(g)) * clampf(r * 0.52, 1.9, 5.2)
-	var down := d if d.y < 0.0 else -d
-	var fall := _meet(c, down, 1.8)
-	var a := c - down
-	var b := c + down * (fall if fall > 0.0 else 1.0)
-	if fall > 0.0:
-		_hits[0] = b
-	_mm.set_instance_transform(0, _along(a, b))
-	_mm.set_instance_custom_data(0, Color(0.0, randf(), 0.70, 3.0 if fall > 0.0 else 2.0))
-	_mm.set_instance_transform(1, _along(a.lerp(b, 0.03), a.lerp(b, 0.97)))
-	_mm.set_instance_custom_data(1, Color(0.0, randf(), 2.0 if g < 0.0 else -2.0, -0.8))
-	_axis.append([(a + b) * 0.5, (b - a) * 0.5])
+	flash = 0.10
+	_kick = 0.05
+	world.add_shake(0.4)
+	Game.buzz(30)
+	var o: Vector3 = p.ground()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(i: int, j: int) -> void:
+		var u := i / float(BOW)
+		var v := j / 6.0
+		st.set_uv(Vector2(u, v))
+		st.add_vertex(_bow(o, s, f, u, r * lerpf(0.26, 1.0, v)))
+	for i in BOW:
+		for j in 6:
+			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				at.call(i + q[0], j + q[1])
+	_draw.mesh = st.commit()
+	_sweep_at = [o, s, f]
+	_draw_m.set_shader_parameter("age", 0.0)
+	_draw.visible = true
+
+## 彎月上的一點：u 由左到右，愈右邊、愈外圈愈高（鏡頭在背後，平的會只剩一條線），碰到地形就順著抬高
+static func _bow(o: Vector3, s: Vector3, f: Vector3, u: float, k: float) -> Vector3:
+	var a := lerpf(-1.75, 1.75, u)
+	var q := o + (f * cos(a) + s * sin(a)) * k
+	q.y = maxf(o.y + 0.45 + 0.03 * k + 0.04 * k * sin(a), Forest.height(q.x, q.z) + 0.30)
+	return q
 
 ## 補滿整個範圍的細刀痕：和主要的刀同一種畫法，照順序一條接一條，愈後面愈快
-func _fill(o: Vector3, s: Vector3, f: Vector3, z: float, r: float) -> void:
+func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
 	var been: Array = []
 	var turn := randf() * PI
 	var low := range(FILL)      # 哪幾條砍在地面上，每次隨機
@@ -208,7 +231,7 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, z: float, r: float) -> void:
 			var e: Array = []
 			for n in 6:
 				var w := s * cos(turn) + f * sin(turn)
-				e = _lay(o - f * r * 0.25 + _apart(been, s * r * 0.7, f * r * 0.6), w * randf_range(1.5, 3.4) * z)
+				e = _lay(o - f * r * 0.25 + _apart(been, s * r * 0.7, f * r * 0.6), w * randf_range(1.5, 3.4))
 				if e.size() == 3:
 					break
 			if e.size() == 3:
@@ -217,8 +240,8 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, z: float, r: float) -> void:
 				_low.set_instance_custom_data(LOW + i, Color(at, randf(), randf_range(0.20, 0.34), 4.0))
 				continue
 		var g := clampf(wrapf(turn, -PI / 2, PI / 2), -1.25, 1.25)
-		var c := o + _apart(been, s * r * 0.72, f * r * 0.55) + Vector3(0, randf_range(0.4, 0.8 + 3.6 * z), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.0, 7.5) * z
+		var c := o + _apart(been, s * r * 0.72, f * r * 0.55) + Vector3(0, randf_range(0.4, 4.4), 0)
+		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.0, 7.5)
 		var down := d if d.y < 0.0 else -d
 		var fall := _meet(c, down, 1.5 if -down.y > down.length() * 0.25 else 1.0)
 		var up := _meet(c, -down, 1.0)
@@ -243,10 +266,10 @@ static func _apart(been: Array, s: Vector3, f: Vector3) -> Vector3:
 	return best
 
 ## 貼著地面掃過去的一刀：從上一刀停下的那一側出手，刀尖一路劃過地面。回傳停在哪裡
-func _sweep(been: Array, tip: Vector3, o: Vector3, s: Vector3, f: Vector3, z: float, r: float, at: float) -> Vector3:
+func _sweep(been: Array, tip: Vector3, o: Vector3, s: Vector3, f: Vector3, r: float, at: float) -> Vector3:
 	for n in 4:
 		var a := randf_range(-1.2, 1.2)
-		var e := _lay(o + _apart(been, s * r * 0.5, f * r * 0.42), (s * cos(a) + f * sin(a)) * randf_range(1.8, 3.6) * z)
+		var e := _lay(o + _apart(been, s * r * 0.5, f * r * 0.42), (s * cos(a) + f * sin(a)) * randf_range(1.8, 3.6))
 		if e.size() < 3:
 			continue
 		if e[0].distance_to(tip) > e[1].distance_to(tip):
@@ -297,13 +320,15 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 
 func shatter(p) -> void:
 	_brk = 0.0
-	if _one:      # 刀痕亮一下、迸出碎光就淡掉，不碎開空間
-		flash = 0.16
+	if _one:      # 沿著刀光迸出碎光，不碎開空間
+		flash = 0.10
 		cut = 0.0
 		seams = 0.0
-		for i in 16:
-			var q: Vector3 = _axis[0][0] + _axis[0][1] * randf_range(-0.9, 0.9)
-			world.fx.flare.spark(q, Vector3(randf_range(-3.0, 3.0), randf_range(0.5, 4.5), randf_range(-3.0, 3.0)), randf_range(0.3, 0.6), 0.045, Flare.SILVER, -9.0)
+		for i in 20:
+			var u := randf_range(0.1, 0.9)
+			var q := _bow(_sweep_at[0], _sweep_at[1], _sweep_at[2], u, _r * randf_range(0.5, 0.95))
+			var w := (_bow(_sweep_at[0], _sweep_at[1], _sweep_at[2], u + 0.05, _r) - _bow(_sweep_at[0], _sweep_at[1], _sweep_at[2], u, _r)).normalized() * randf_range(3.0, 7.0)
+			world.fx.flare.spark(q, w + Vector3(0, randf_range(0.5, 3.0), 0), randf_range(0.3, 0.6), 0.045, Flare.SILVER, -9.0)
 		return
 	_low_n.visible = false
 	cut = 0.0
@@ -323,9 +348,15 @@ func step(dt: float) -> void:
 	_dust = 1.0      # 原本往上飄的方塊離鏡頭太近，會擋住主角，改用細小的光點
 	super(dt)
 	_dome.visible = false
+	if _on and p != null and p.state == "iai" and p.iai_p == 0:      # 外圈是範圍，裡面這圈是蓄力程度，碰到外圈就是蓄滿
+		_ring.progress(p.iai_c)
 	if _one:
 		title = 0.0
 		bars = minf(bars, 0.55)
+		gloom = minf(gloom, 0.30 * (1.0 - smoothstep(0.1, 0.7, _brk)))
+	_draw.visible = _one and _now < 0.8
+	if _draw.visible:
+		_draw_m.set_shader_parameter("age", _now)
 	if p == null:
 		return
 	var act: bool = _on and p.state == "iai"
@@ -343,7 +374,7 @@ func step(dt: float) -> void:
 				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(0.7, 3.2)
 				world.fx.flare.spark(o + Vector3(0, 0.05, 0), Vector3(0, randf_range(1.0, 2.4), 0), randf_range(0.4, 0.8), 0.025, Flare.SILVER, 0.5)
 		1:
-			drain = move_toward(drain, 0.62, dt * 8.0)
+			drain = move_toward(drain, 0.30 if _one else 0.62, dt * 8.0)
 			for q in _laid:      # 刀尖劃過地面，一路濺起碎光
 				if _now >= q[2] and _now < q[2] + SWIPE + dt:
 					var way: Vector3 = (q[1] - q[0]).normalized() * 3.0
@@ -398,10 +429,7 @@ func step(dt: float) -> void:
 		if not _pane.visible and _brk > 0.5:
 			_drop()
 	var ping := exp(-_pane_t * 16.0) if _pane_t > 0.0 and _brk < 0.0 and _pane.visible else 0.0
-	if _one and _brk >= 0.0:
-		ping = exp(-_brk * 0.7 * 12.0)
 	_line.set_shader_parameter("hush", ping)
-	_line.set_shader_parameter("fade", 1.0 - smoothstep(0.10, 0.45, _brk * 0.7) if _one and _brk >= 0.0 else 1.0)
 	_project(p)
 
 ## 揮刀的殘影：站在裂口靠鏡頭的這一側，亮到暗幕蓋不住
@@ -588,13 +616,13 @@ func lens(p, pitch: float, dist: float) -> Array:
 	match p.iai_p:
 		0:
 			var c: float = p.iai_c
-			return [[1.25, 0.34 - pitch, 5.0 + 2.2 * c - dist, 6.0 * c, 0.55, 0.0, 0.0], 5.0]      # 在背後往前看，隨範圍拉遠，看得到圈內有誰
+			return [[1.25, 0.34 - pitch, 6.2 + 1.0 * c - dist, 6.0 * c, 0.55, 0.0, 0.0], 5.0]      # 在背後往前看，隨範圍拉遠，看得到圈內有誰
 		1 when _one:
-			return [[1.25, 0.30 - pitch, 4.6 + 2.4 * p.iai_c - dist, 6.0, 0.5, 0.0, _kick * 60.0], 9.0]
+			return [[1.25, 0.34 - pitch, 6.6 - dist, 8.0, 0.4, 0.0, _kick * 60.0], 9.0]
 		1:
 			return [[1.35, 0.24 - pitch, 3.2 + 1.5 * _now - dist, 8.0, 0.0, -0.30 + 0.60 * _now, _kick * 90.0], 10.0]
 	if _one:
-		return [[1.25, 0.28 - pitch, 4.2 + 1.6 * p.iai_c - dist, 3.0, 0.5, 0.0, 0.0], 6.0]
+		return [[1.25, 0.28 - pitch, 5.8 - dist, 3.0, 0.4, 0.0, 0.0], 6.0]
 	if p._clicked:
 		return [[1.5, 0.20 - pitch, 1.8, 6.0, 0.4, 0.25, 0.0], 3.2]
 	return [[0.85, 0.17 - pitch, 4.1 - dist, 2.0, 0.75, 0.50, -1.5], 11.0]

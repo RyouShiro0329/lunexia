@@ -18,6 +18,8 @@ const IAI_CUT := 1.20            ## 斬擊演出
 const IAI_CLICK := 1.18          ## 收刀到結算（斬光碎裂）
 const IAI_SEAT := 1.05           ## 刀入鞘的「喀」；之後空一拍，IAI_CLICK 才全部爆開
 const IAI_END := 1.95
+const DRAW_HIT := 0.10            ## 沒蓄滿的拔刀斬：砍到的時間
+const DRAW_END := 0.46            ## 拔刀斬出刀到開始收刀
 const IAI_R0 := 7.0              ## 範圍：最短蓄力、蓄滿
 const IAI_R1 := 12.0
 
@@ -429,17 +431,26 @@ func _step_iai() -> void:
 				t = 0.0
 				ult = maxf(0.0, ult - iai_cost())
 				iai_d = 0.0
-				if not iai_full():      # 只有一刀，不用等滿場的斬光
-					t = IAI_CUT - 0.30
 				world.rift.slash(self, iai_range())
 				world.add_shake(0.5)
 				world.player_event.emit(self, "iai")
-				body.root.visible = false
+				if iai_full():
+					body.root.visible = false
+				else:      # 拔刀斬：人留在原地，看得到出刀
+					arm(true, true)
 				Sfx.duck(0.0)
 				Sfx.stop("iai_charge", 0.06)
 				Sfx.play("iai_go")
 				if iai_full():
 					Sfx.play("iai_cuts")
+		1 when not iai_full():      # 拔刀斬：由左往右一刀，砍到就結算，面向敵人收刀
+			inv = 0.3
+			if t >= DRAW_HIT and not _clicked:
+				_clicked = true
+				_iai_hit()
+			if t >= DRAW_END:
+				iai_p = 2
+				t = 0.41
 		1:
 			inv = 0.3
 			if t >= IAI_CUT:
@@ -450,10 +461,7 @@ func _step_iai() -> void:
 				body.root.visible = true
 				body.reset_pose(ground(), yaw)
 				arm(true, true)
-				if iai_full():
-					Sfx.play("iai_slide")
-				else:
-					t = 0.62      # 收刀也快
+				Sfx.play("iai_slide")
 		2:
 			inv = 0.3
 			if t > 0.40 and armed:
@@ -465,11 +473,11 @@ func _step_iai() -> void:
 			if t >= IAI_CLICK and not _clicked:
 				_clicked = true
 				_iai_hit()
-			if t >= (IAI_END if iai_full() else 1.62):
+			if t >= (IAI_END if iai_full() else 1.32):
 				set_state("idle")
 	_wn["dao"].position = Vector3(0, 0, -iai_d if not armed else 0.0)
 
-## 次元斬有沒有蓄滿。分段的規則：沒蓄滿只斜斬一刀，蓄滿才是完整的 12 下
+## 次元斬有沒有蓄滿。分段的規則：沒蓄滿只有一刀拔刀斬，蓄滿才是完整的 12 下
 func iai_full() -> bool:
 	return not world.rift.staged or iai_h >= IAI_CHARGE
 
@@ -1353,9 +1361,10 @@ func _local(d: Vector2) -> Vector2:
 func _step_trail(dt: float) -> void:
 	var id := weapon_id()
 	trail.plain = Flare.SILVER if id == "dao" else Reap.GLOW      # 刀是銀白，其他武器是月色的藍（主人 2026-12-24 定的）
-	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
+	var draw := state == "iai" and iai_p == 1 and not iai_full() and t < 0.2
+	if draw or state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
 		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
 		var l: float = BLADE_LEN[id]
-		var big := 1.22 if atk.get("heavy", false) else 1.08
+		var big := 1.22 if draw or atk.get("heavy", false) else 1.08
 		trail.add(x * Vector3(0, 0, l * (0.68 if id == "spear" else 0.30)), x * Vector3(0, 0, l * big))
 	trail.step(dt)

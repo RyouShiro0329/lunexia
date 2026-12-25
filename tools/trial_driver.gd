@@ -1497,7 +1497,7 @@ func _case_rift() -> void:
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
-	var reach: Array = []      # 範圍由按住多久決定，點一下只有身邊一圈
+	var reach: Array = []      # 重做版只分蓄滿和沒蓄滿：蓄力影響威力，範圍都一樣
 	var seen: Array = []
 	var used: Array = []
 	var hurt: Array = []
@@ -1509,15 +1509,19 @@ func _case_rift() -> void:
 		main.input.ult = true
 		tick(hold)
 		main.input.ult = false
+		var face := Vector2.ZERO
 		for k in 20:
 			if p.iai_p == 0:
+				face = p.dir
 				tick()
 		reach.append(p.iai_range())
 		used.append(p.iai_cost())
 		hurt.append(p.iai_power())
 		ok(p.iai_full() == full, "次元斬按 %d 格，蓄滿判斷不對" % hold)
-		if w.neo and not full:      # 沒蓄滿：只有一刀，而且是斜的
-			ok(w.rift._axis.size() == 1 and w.rift._laid.is_empty() and absf(w.rift._axis[0][1].normalized().y) > 0.4, "次元斬沒蓄滿時不是斜斬一刀")
+		if w.neo and not full:      # 沒蓄滿：一刀拔刀斬，由左往右，人看得到
+			ok(w.rift._draw.visible and w.rift._axis.is_empty() and w.rift._laid.is_empty() and p.body.root.visible, "次元斬沒蓄滿時不是一刀拔刀斬")
+			var way: Vector3 = RiftNeo._bow(p.ground(), w.rift._sweep_at[1], w.rift._sweep_at[2], 0.9, 5.0) - RiftNeo._bow(p.ground(), w.rift._sweep_at[1], w.rift._sweep_at[2], 0.1, 5.0)
+			ok(Vector2(way.x, way.z).dot(Vector2(-face.y, face.x)) > 5.0, "拔刀斬不是由左往右")
 		if w.neo and full:      # 刀砍到地面的落點要真的貼著地
 			for q in w.rift._hits.values():
 				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
@@ -1540,6 +1544,9 @@ func _case_rift() -> void:
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()
+			if w.neo and p.state == "iai" and p.iai_p == 2:
+				ok((p.dir.dot(face) > 0.9) != full, "次元斬收刀時面向不對")
+				ok(full or absf(angle_difference(main.cam.yaw, atan2(face.x, face.y))) < 1.6, "拔刀斬收刀時鏡頭轉到背後")
 			if w.neo:
 				w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
 				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
@@ -1567,7 +1574,7 @@ func _case_rift() -> void:
 	for k in 3:
 		ok(not w.neo or hurt[k + 1] > hurt[k] and used[k + 1] > used[k], "次元斬的威力或消耗沒有跟著蓄力")
 	ok(used[3] >= p.core_cost() and hurt[3] >= 180.0, "次元斬蓄滿不是完整威力")
-	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[3] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
+	ok(not w.neo or reach.min() == PlayerActor.IAI_R1, "次元斬的範圍不該跟著按住的時間變")
 	randomize()
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來
