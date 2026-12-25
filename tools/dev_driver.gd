@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、heavy、charge、layout
+## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、heavy、charge、layout
 
 var main
 var arg := ""
@@ -143,7 +143,7 @@ func _tour() -> void:
 		main.world.forest.sun.reset_physics_interpolation()
 		await _save(s[0])
 
-## 畫風對照：同一批鏡頭，環境變數 LOOK 換畫風、SPOTS 只拍其中幾張（逗號分隔）
+## 固定鏡頭的對照圖：場景、主角近照、每個角色與魔物、揮刀。改美術前後各拍一次來比，環境變數 SPOTS 只拍其中幾張（逗號分隔）
 func _look() -> void:
 	main.set_process(false)
 	for n in main._warm:      # 標題畫面用來預先編譯著色器的小方塊，拉近看會入鏡
@@ -1895,7 +1895,7 @@ func _pages() -> void:
 	var ck := func(name: String, ok: bool, extra = "") -> void:
 		n[0 if ok else 1] += 1
 		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
-	for q in [[60, 60.0, PixelView.AUTO_MAX], [30, 30.0, PixelView.AUTO_MAX], [60, 30.0, PixelView.AUTO_MIN], [30, 15.0, PixelView.AUTO_MIN], [30, 25.0, 600.0]]:      # 自動畫質：跑得到上限就慢慢升，跑不到才降
+	for q in [[60, 60.0, PixelView.AUTO_MAX], [30, 30.0, PixelView.AUTO_MAX], [60, 30.0, PixelView.AUTO_MIN], [30, 15.0, PixelView.AUTO_MIN], [30, 25.0, 600.0], [120, 120.0, PixelView.AUTO_MAX], [120, 50.0, 600.0]]:      # 自動畫質：跑得到上限就慢慢升，跑不到才降
 		var v := PixelView.new()
 		v.fit(Vector2(2400, 1080))
 		Game.settings.cap = q[0]

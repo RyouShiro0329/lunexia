@@ -31,46 +31,83 @@ def cyl(g,tex,prof,N=8,per=3,vs=1.,cx=0,cz=0):
             p=[(cx+math.cos(a)*r0,y0,cz+math.sin(a)*r0),(cx+math.cos(a)*r1,y1,cz+math.sin(a)*r1),(cx+math.cos(b)*r1,y1,cz+math.sin(b)*r1),(cx+math.cos(b)*r0,y0,cz+math.sin(b)*r0)]
             n=[(math.cos(a),.1,math.sin(a)),(math.cos(a),.1,math.sin(a)),(math.cos(b),.1,math.sin(b)),(math.cos(b),.1,math.sin(b))]
             u0,u1=per*j/N,per*(j+1)/N; g.tri(tex,p,n,[(u0,-y0/vs),(u0,-y1/vs),(u1,-y1/vs),(u1,-y0/vs)],[(1,1,1,1)]*4,[0,1,2,0,2,3])
-def spruce(name,h,R,levels,nb,seed,y0=.2,tr=.2):
-    g=G(); r=np.random.default_rng(seed); cyl(g,'tree',[(-.4,tr*1.7),(.35,tr*1.15),(h*.45,tr*.75),(h*.97,.03)],7,2,1.3)
-    g.s['tree']['u']=[u+16 if i%2==0 else u for i,u in enumerate(g.s['tree']['u'])]
-    for l in range(levels):
-        t=l/(levels-1); y=h*(y0+(.97-y0)*t**.93); L=R*(1-t)**.8+.28; k=max(4,int(round(nb*(1-t*.4)))); a0=r.uniform(0,6.28)
-        for b in range(k):
-            a=a0+2*math.pi*b/k+r.uniform(-.2,.2); LL=L*r.uniform(.84,1.12); d=np.array([math.cos(a),0,math.sin(a)]); sd=np.array([-math.sin(a),0,math.cos(a)]); w=LL*.30+.12
-            up=.10+.35*t; dr=.42*(1-t*.6)
-            for tilt in(.45,-.45):
-                sv=sd*math.cos(tilt)+np.array([0,math.sin(tilt),0]); pts=[]
-                for u in(0,.5,1): pts.append(d*(LL*u)+np.array([0,y+LL*(up*u-dr*u*u),0]))
-                vs=[];ns=[];us=[];cs=[]
-                for u,p in zip((0,.5,1),pts):
-                    for q in(-1,1):
-                        vs.append(p+sv*w*q); ns.append(d*(.35+.5*u)+np.array([0,.75,0])+sv*q*.2); us.append((u,.5+q*.5)); e=.42+.62*u; e*=.72+.36*t; cs.append((e,e,e,u*.8+.2*t))
-                g.tri('tree',vs,ns,us,cs,[0,1,3,0,3,2,2,3,5,2,5,4])
-    M[name]=g.s
+UP=np.array([0,1.,0])
+def trunk(g,h,r0,bend,n=8,seg=7,top=.97):                      # 樹幹：根部張開、往上漸細，帶一點彎
+    ys=[-.4,.0,.35,1.2]+list(np.linspace(h*.25,h*top,seg-3)); prev=None
+    for y in ys:
+        t=max(0,y)/h; r=r0*(1.75 if y<0 else 1.35 if y<.1 else 1.08 if y<.5 else (1-t)**.75+.06); c=np.array([math.sin(t*2.2)*bend,y,math.cos(t*1.7)*bend*.6-bend*.6])
+        ringp=[(c+[math.cos(2*math.pi*j/n)*r,0,math.sin(2*math.pi*j/n)*r],(math.cos(2*math.pi*j/n),.08,math.sin(2*math.pi*j/n))) for j in range(n+1)]
+        if prev:
+            for j in range(n):
+                p=[prev[1][j],ringp[j],ringp[j+1],prev[1][j+1]]; u0,u1=16+2*j/n,16+2*(j+1)/n; e0=.62+.38*min(1,max(0,prev[0])/1.5); k0,k1=[(1-.40*max(0,(q/h-.45)/.55)) for q in(max(0,prev[0]),max(0,y))]
+                g.tri('tree',[q[0] for q in p],[q[1] for q in p],[(u0,-prev[0]/1.9),(u0,-y/1.9),(u1,-y/1.9),(u1,-prev[0]/1.9)],[(e0*k0,)*3+(0,),(k1,)*3+(0,),(k1,)*3+(0,),(e0*k0,)*3+(0,)],[0,1,2,0,2,3])
+        prev=(y,ringp)
+    return lambda y:np.array([math.sin(y/h*2.2)*bend,y,math.cos(y/h*1.7)*bend*.6-bend*.6])
+def bough(g,o,d,L,w,rise,drop,row,e0,e1,sway,tilt=0,nseg=2):   # 一根枝：沿 d 伸出，先抬後垂；row 0＝雲杉、1＝松
+    sd=np.array([-d[2],0,d[0]]); sv=sd*math.cos(tilt)+UP*math.sin(tilt); vs=[];ns=[];us=[];cs=[]
+    for k in range(nseg+1):
+        u=k/nseg; p=o+d*(L*u)+UP*L*(rise*u-drop*u*u)
+        for q in(-1,1): vs.append(p+sv*w*q); ns.append(d*(.25+.45*u)+UP*.8+sv*q*.25); us.append((u*.98+.01,(.25 if row==0 else .757)+q*.238)); e=e0+(e1-e0)*u; cs.append((e,e,e,sway*u))
+    ix=sum([[2*k,2*k+1,2*k+3,2*k,2*k+3,2*k+2] for k in range(nseg)],[]); g.tri('tree',vs,ns,us,cs,ix)
+def shadow(name,h,blobs,tr):                                    # 只用來投影的簡化樹
     s=G(); cyl(s,'tree',[(-.4,tr*1.2),(h*.95,.05)],4,2,1.3); s.s['tree']['u']=[u+16 if i%2==0 else u for i,u in enumerate(s.s['tree']['u'])]
-    for l in range(0,levels,2):
-        q=l/(levels-1); y=h*(y0+(.97-y0)*q**.93); L=(R*(1-q)**.8+.28)*1.02
-        for b in range(5):
-            a=2*math.pi*b/5+l; d=np.array([math.cos(a),0,math.sin(a)]); sd=np.array([-math.sin(a),0,math.cos(a)]); w=L*.55; p0=np.array([0,y,0]); p1=d*L+[0,y-.25*L,0]
-            s.tri('tree',[p0-sd*w,p1-sd*w,p1+sd*w,p0+sd*w],[(0,1,0)]*4,[(0,0),(1,0),(1,1),(0,1)],[(1,1,1,0)]*4,[0,1,2,0,2,3])
+    for y,L,row,a in blobs:
+        d=np.array([math.cos(a),0,math.sin(a)]); sd=np.array([-d[2],0,d[0]]); w=L*.55; c=.25 if row==0 else .757
+        s.tri('tree',[UP*y-sd*w,UP*(y-.12*L)+d*L-sd*w,UP*(y-.12*L)+d*L+sd*w,UP*y+sd*w],[UP]*4,[(0,c-.238),(1,c-.238),(1,c+.238),(0,c+.238)],[(1,1,1,0)]*4,[0,1,2,0,2,3])
     M[name+'_sh']=s.s
-    g=G(); w=R*1.12; hh=h*1.03                            # 遠景用的交叉面片
+def far(name,h,w,col):                                          # 遠景面片：三種樹畫在同一張圖的三欄
+    g=G(); u0,u1=col/3+.002,(col+1)/3-.002
     for a in(0,math.pi/2):
-        d=np.array([math.cos(a),0,math.sin(a)]); g.tri('fartree',[-d*w,d*w,d*w+[0,hh,0],-d*w+[0,hh,0]],[(0,1,.4)]*4,[(0,1),(1,1),(1,0),(0,0)],[(.5,.55,.62,0)]*2+[(.72,.76,.8,.3)]*2,[0,1,2,0,2,3])
+        d=np.array([math.cos(a),0,math.sin(a)]); g.tri('fartree',[-d*w-UP*.3,d*w-UP*.3,d*w+UP*h,-d*w+UP*h],[(0,1,.4)]*4,[(u0,1),(u1,1),(u1,0),(u0,0)],[(1,1,1,0)]*2+[(1,1,1,.3)]*2,[0,1,2,0,2,3])
     M[name+'_far']=g.s
-spruce('spruceA',10.5,2.7,13,7,1,.2,.24); spruce('spruceB',7,2.1,10,7,2,.14,.17); spruce('spruceC',14,3.1,16,7,3,.24,.3)
-def cards(name,tex,n,w,h,seed,lean=.15,spread=0,shade=(.55,1.05)):
+FAR=dict(spruceA=(16.5,3.6,0),spruceB=(9.0,2.4,1),spruceC=(15.0,4.2,2))
+# 高瘦的雲杉：下半截露出樹幹，枝層之間留空，看得到天
+def tall(name,h,R,seed,tr):
+    g=G(); r=np.random.default_rng(seed); at=trunk(g,h,tr,.16); bl=[]; y=h*.24; lv=0
+    while y<h*.965:
+        t=(y/h-.24)/.725; L=(R*(1-t)**.72*(.55+.45*min(1,t/.22))+.32); k=5 if t<.75 else 4; a0=r.uniform(0,6.28)
+        for b in range(k):
+            if r.random()<.12 and t<.6: continue
+            a=a0+2*math.pi*b/k+r.uniform(-.35,.35); LL=L*r.uniform(.68,1.18); d=np.array([math.cos(a),0,math.sin(a)]); o=at(y+r.uniform(-.25,.25)); e=.52+.34*t
+            bough(g,o,d,LL,LL*.30+.14,.10+.30*t,.40*(1-t*.55),0,e,e+.52,.7,r.uniform(.25,.55)); bough(g,o,d,LL*.94,LL*.27+.12,.10+.30*t,.46*(1-t*.55),0,e*.86,e+.34,.7,-r.uniform(.45,.85))
+        if lv%2==0: bl+=[(y,L*1.05,0,a0+q*2.1) for q in range(3)]
+        y+=(.92-.42*t)*h/16; lv+=1
+    for _ in range(5):                                          # 下半截的枯枝
+        a=r.uniform(0,6.28); yy=h*r.uniform(.10,.24); bough(g,at(yy),np.array([math.cos(a),0,math.sin(a)]),r.uniform(.5,1.0),.16,.0,.35,0,.35,.5,.3,.4,1)
+    M[name]=g.s; shadow(name,h,bl,tr); far(name,*FAR[name])
+# 濃密的小雲杉：填中景的暗色三角形
+def dense(name,h,R,seed,tr):
+    g=G(); r=np.random.default_rng(seed); at=trunk(g,h,tr,.05,6,6); bl=[]; n=15
+    for l in range(n):
+        t=l/(n-1); y=h*(.10+.86*t**.95); L=R*(1-t)**.80+.34; k=6 if t<.5 else 5 if t<.8 else 4; a0=l*1.1
+        for b in range(k):
+            a=a0+2*math.pi*b/k+r.uniform(-.2,.2); LL=L*r.uniform(.82,1.14); d=np.array([math.cos(a),0,math.sin(a)]); e=.44+.34*t
+            bough(g,at(y),d,LL,LL*.36+.12,.06+.4*t,.46*(1-t*.6),0,e,e+.50,.6,.42); bough(g,at(y),d,LL*.95,LL*.32+.1,.06+.4*t,.50*(1-t*.6),0,e*.85,e+.32,.6,-.5)
+        if l%2==0: bl+=[(y,L*1.05,0,a0+q*1.57) for q in range(4)]
+    M[name]=g.s; shadow(name,h,bl,tr); far(name,*FAR[name])
+# 松樹：樹幹光禿到一半，樹冠是幾層往上翹的針葉團；秋天會轉黃、轉紅
+def pine(name,h,R,seed,tr):
+    g=G(); r=np.random.default_rng(seed); at=trunk(g,h,tr,.42); bl=[]; n=8
+    for l in range(n):
+        t=l/(n-1); y=h*(.44+.50*t); L=R*(.62+.55*math.sin(math.pi*min(1,t*.9+.12)))*(1-.55*t*t); k=4 if t<.85 else 5; a0=l*1.35+r.uniform(-.3,.3)
+        for b in range(k):
+            a=a0+2*math.pi*b/k+r.uniform(-.35,.35); LL=L*r.uniform(.66,1.15); d=np.array([math.cos(a),0,math.sin(a)]); o=at(y+r.uniform(-.35,.35)); e=.56+.26*t; up=.18+.55*t
+            bough(g,o,d,LL,LL*.32+.18,up,.10,1,e,e+.44,.8,r.uniform(.15,.4)); bough(g,o,d,LL,LL*.30+.16,up,.06,1,e*.9,e+.40,.8,r.uniform(1.0,1.35))
+        if l%2==0: bl+=[(y,L*1.1,1,a0+q*1.57) for q in range(4)]
+    M[name]=g.s; shadow(name,h,bl,tr); far(name,*FAR[name])
+tall('spruceA',16,2.35,1,.27); dense('spruceB',8.7,2.1,2,.16); pine('spruceC',14.4,3.3,3,.25)
+# 草叢與花：幾片交叉的寬面片，左右交錯翻面
+def grass(name,n,w,h,seed,lean,spread,lo,hi):
     g=G(); r=np.random.default_rng(seed)
     for i in range(n):
-        a=math.pi*i/n+r.uniform(-.2,.2); d=np.array([math.cos(a),0,math.sin(a)]); q=np.array([-d[2],0,d[0]]); o=q*r.uniform(-spread,spread); l=q*r.uniform(-lean,lean)*h
-        g.tri(tex,[o-d*w/2,o+d*w/2,o+d*w/2+l+[0,h,0],o-d*w/2+l+[0,h,0]],[(0,1,0)]*4,[(0,1),(1,1),(1,0),(0,0)],[(shade[0],)*3+(0,)]*2+[(shade[1],)*3+(1,)]*2,[0,1,2,0,2,3])
+        a=math.pi*i/n+r.uniform(-.25,.25); d=np.array([math.cos(a),0,math.sin(a)]); q=np.array([-d[2],0,d[0]]); o=q*r.uniform(-spread,spread); l=q*r.uniform(-lean,lean)*h; f=i%2; u=(0,1) if f else (1,0)
+        g.tri(name,[o-d*w/2,o+d*w/2,o+d*w/2+l+UP*h,o-d*w/2+l+UP*h],[UP]*4,[(u[0],1),(u[1],1),(u[1],0),(u[0],0)],[(lo,)*3+(0,)]*2+[(hi,)*3+(1,)]*2,[0,1,2,0,2,3])
     M[name]=g.s
-cards('tuft','tuft',3,.95,.55,1,.2,.18); cards('tuft2','tuft2',3,.95,.68,2,.2,.18); cards('flower','flower',3,.9,.6,3,.2,.16); cards('fern','fern',3,1.25,.85,4,.3,.1)
+grass('tuft',3,1.45,.42,1,.25,.34,.72,1.06); grass('tuft2',3,1.45,.62,2,.25,.32,.70,1.08); grass('flower',3,1.2,.62,3,.2,.26,.8,1.05); grass('fern',3,1.3,.74,4,.3,.1,.62,1.0)
 g=G(); r=np.random.default_rng(4)
-for i in range(9):
-    v=r.normal(size=3); v[1]=abs(v[1])*.6+.1; v/=np.linalg.norm(v); a=np.cross(v,[0,1,.1]); a/=np.linalg.norm(a); b=np.cross(a,v); o=v*.28+[0,.34,0]; s=.5
-    g.tri('bush',[o-a*s-b*s,o+a*s-b*s,o+a*s+b*s,o-a*s+b*s],[v+[0,.4,0]]*4,[(0,1),(1,1),(1,0),(0,0)],[(.55,.55,.55,.1)]*2+[(1.05,1.05,1.05,.4)]*2,[0,1,2,0,2,3])
+for i in range(11):
+    v=r.normal(size=3); v[1]=abs(v[1])*.55+.05; v/=np.linalg.norm(v); a=np.cross(v,[0,1,.1]); a/=np.linalg.norm(a); b=np.cross(a,v); o=v*np.array([.42,.26,.42])+[0,.30,0]; s=.44
+    e=.62+.30*v[1]; g.tri('bush',[o-a*s-b*s,o+a*s-b*s,o+a*s+b*s,o-a*s+b*s],[v+[0,.5,0]]*4,[(0,1),(1,1),(1,0),(0,0)],[(e*.7,)*3+(.1,)]*2+[(e+.18,)*3+(.4,)]*2,[0,1,2,0,2,3])
 M['bush']=g.s
 def ico(sub):
     p=(1+5**.5)/2; v=[(-1,p,0),(1,p,0),(-1,-p,0),(1,-p,0),(0,-1,p),(0,1,p),(0,-1,-p),(0,1,-p),(p,0,-1),(p,0,1),(-p,0,-1),(-p,0,1)]; v=[np.array(q)/np.linalg.norm(q) for q in v]
@@ -99,7 +136,25 @@ def rock(name,r0,sc,seed,sub=2):
     for a,b,c in f:
         p=[q[a],q[b],q[c]]; n=np.cross(p[1]-p[0],p[2]-p[0]); s=(v[a]+v[b]+v[c])*.35; n=n/np.linalg.norm(n)+s*.5; g.tri('rockmoss',p,[n]*3,[(0,0)]*3,[(1,1,1,1)]*3,[0,1,2])
     M[name]=g.s
-rock('rock1',.95,(1.25,.85,1),3); rock('rock2',1.7,(1,1.1,1.3),5); rock('rock3',.42,(1.3,.75,1),8,1)
+# 岩石：大塊削面、邊角磨圓，底部較寬
+def boulder(name,r0,sc,seed,sub=2,flat=.45):
+    v,f=ico(sub); r=np.random.default_rng(seed); ax=r.normal(size=(9,3)); ax[:,1]=abs(ax[:,1])*.8; ax/=np.linalg.norm(ax,axis=1)[:,None]; cut=r.uniform(.58,.86,9); q=[]
+    for p in v:
+        k=1.
+        for a,c_ in zip(ax,cut):
+            d=p@a
+            if d>c_: k=min(k,.25+.75*c_/d)
+        q.append(p*k*(1+.05*math.sin(p[0]*7+seed)*math.cos(p[2]*6))*r0*np.array(sc)*(1+.16*max(0,-p[1]))+UP*r0*sc[1]*.40)
+    nn=[np.zeros(3) for _ in v]; g=G()
+    for a,b,c_ in f:
+        n=np.cross(q[b]-q[a],q[c_]-q[a]); 
+        for e in(a,b,c_): nn[e]+=n
+    nn=[n/np.linalg.norm(n) for n in nn]
+    for a,b,c_ in f:
+        p=[q[a],q[b],q[c_]]; n=np.cross(p[1]-p[0],p[2]-p[0]); n/=np.linalg.norm(n); lo=min(e[1] for e in q); hi=max(e[1] for e in q)
+        g.tri('rockmoss',p,[n*flat+nn[e]*(1-flat) for e in(a,b,c_)],[(0,0)]*3,[(.66+.40*(q[e][1]-lo)/(hi-lo),)*3+(1,) for e in(a,b,c_)],[0,1,2])
+    M[name]=g.s
+boulder('rock1',.95,(1.35,.80,1.05),3); boulder('rock2',1.7,(1.1,1.0,1.35),5); boulder('rock3',.42,(1.35,.72,1.05),8,1)
 g=G(); cyl(g,'bark',[(-.3,.5),(.15,.36),(.62,.31)],9,2,1.2); g.tri('plank',[(math.cos(2*math.pi*j/9)*.31,.62,math.sin(2*math.pi*j/9)*.31) for j in range(9)],[(0,1,0)]*9,[(math.cos(2*math.pi*j/9)*.2,math.sin(2*math.pi*j/9)*.2) for j in range(9)],[(1.3,1.25,1.1,1)]*9,sum([[0,j+1,j] for j in range(1,8)],[])); M['stump']=g.s
 g=G(); cyl(g,'bark',[(-.4,.36),(.3,.25),(2.4,.19),(4,.05)],8,2,1.3); M['snag']=g.s
 t=G(); cyl(t,'bark',[(-1.75,.25),(1.7,.21)],9,2,1.2); g=G(); s=t.s['bark']; v=np.array(s['v']).reshape(-1,3)@rotm('x',math.pi/2).T+[0,.22,0]; n=np.array(s['n']).reshape(-1,3)@rotm('x',math.pi/2).T
@@ -200,6 +255,12 @@ def hangcard(name,tex,w,h,n=2,c0=.55):
         a_=math.pi*i/n if n>1 else 0; d=np.array([math.cos(a_),0,math.sin(a_)]); g.tri(tex,[-d*w/2+[0,-h,0],d*w/2+[0,-h,0],d*w/2,-d*w/2],[(0,-.4,.6)]*4,[(0,1),(1,1),(1,0),(0,0)],[(1,1,1,.6)]*2+[(c0,)*3+(0,)]*2,[0,1,2,0,2,3])
     M[name]=g.s
 hangcard('roots','roots',1.7,2.0); hangcard('hangvine','hangvine',2.6,4.2,1,.7)
+def cards(name,tex,n,w,h,seed,lean=.15,spread=0,shade=(.55,1.05)):
+    g=G(); r=np.random.default_rng(seed)
+    for i in range(n):
+        a=math.pi*i/n+r.uniform(-.2,.2); d=np.array([math.cos(a),0,math.sin(a)]); q=np.array([-d[2],0,d[0]]); o=q*r.uniform(-spread,spread); l=q*r.uniform(-lean,lean)*h
+        g.tri(tex,[o-d*w/2,o+d*w/2,o+d*w/2+l+[0,h,0],o-d*w/2+l+[0,h,0]],[(0,1,0)]*4,[(0,1),(1,1),(1,0),(0,0)],[(shade[0],)*3+(0,)]*2+[(shade[1],)*3+(1,)]*2,[0,1,2,0,2,3])
+    M[name]=g.s
 cards('shroom','shroom',2,.75,.62,6,.05,.05,(.9,1.1)); cards('rootgrass','rootgrass',3,.8,.5,7,.2,.15)
 g=G()                                                         # 寶箱：箱身與箱蓋分開（箱蓋的轉軸在後緣）
 g.box('plank',(-.5,0,-.33),(.5,.42,.33),1.0,rot=True); 

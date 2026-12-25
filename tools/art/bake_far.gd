@@ -1,5 +1,6 @@
 extends SceneTree
-# 把三種樹從側面拍成遠景用的面片貼圖：紅＝明暗、綠＝樹幹。要有畫面（xvfb-run）才拍得到
+# 把三種樹從側面拍成遠景用的面片貼圖（assets/tex/fartree.res）：紅＝明暗、綠＝樹幹。改了樹或枝葉、樹皮的貼圖，匯入之後再跑一次。
+# 要有畫面才拍得到。用法：xvfb-run godot --rendering-method gl_compatibility -s tools/art/bake_far.gd
 const T := [["spruceA", 16.5, 3.6], ["spruceB", 9.0, 2.4], ["spruceC", 15.0, 4.2]]
 const CODE := "shader_type spatial; render_mode unshaded, cull_disabled; uniform sampler2D a : filter_nearest; uniform sampler2D b : filter_nearest, repeat_enable;
 void fragment() { bool t = UV.x > 8.0; vec4 c = t ? vec4(texture(b, UV).rgb, 1.0) : texture(a, UV); if (c.a < 0.5) discard;
@@ -21,11 +22,11 @@ func _go() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		root.add_child(vp)
 		var m := MeshInstance3D.new()
-		m.mesh = load("res://assets/pix/models/env_%s.res" % T[i][0])
+		m.mesh = load("res://assets/models/env_%s.res" % T[i][0])
 		var mat := ShaderMaterial.new()
 		mat.shader = sh
-		mat.set_shader_parameter("a", load("res://assets/pix/tex/branch.webp"))
-		mat.set_shader_parameter("b", load("res://assets/pix/tex/bark.webp"))
+		mat.set_shader_parameter("a", load("res://assets/tex/branch.res"))
+		mat.set_shader_parameter("b", load("res://assets/tex/bark.res"))
 		m.material_override = mat
 		vp.add_child(m)
 		var c := Camera3D.new()
@@ -55,6 +56,7 @@ func _go() -> void:
 		for x in W * 3:
 			var q := out.get_pixel(x, y)
 			out.set_pixel(x, y, Color(q.r, q.g, q.b, 1) if q.a > 0.5 else Color(s.x, 0.0, 0.0, 0))
-	out.save_webp("res://assets/pix/tex/fartree.webp", false)
+	out.generate_mipmaps()
+	ResourceSaver.save(ImageTexture.create_from_image(out), "res://assets/tex/fartree.res")
 	print("遠景樹 ", n)
 	quit()

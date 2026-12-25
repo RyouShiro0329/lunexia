@@ -13,12 +13,8 @@ static var _rig: Dictionary = {}
 static var _env: Dictionary = {}
 static var _white: Array = []
 
-static func forget() -> void:
-	_env.clear()
-
 static func tex(name: String) -> Texture2D:
-	var r := Look.tex(name)
-	return r if r != null else load("res://assets/tex/%s.res" % name)
+	return load("res://assets/tex/%s.res" % name)
 
 static func _load_piv() -> void:
 	if _piv.is_empty():
@@ -29,7 +25,7 @@ static func _load_piv() -> void:
 
 static func pivot(name: String) -> Vector3:
 	_load_piv()
-	var p: Array = Look.rig(name.left(2)).get("piv", _piv).get(name, [0, 0, 0])
+	var p: Array = _piv.get(name, [0, 0, 0])
 	return Vector3(p[0], p[1], p[2])
 
 static func has_part(name: String) -> bool:
@@ -37,8 +33,7 @@ static func has_part(name: String) -> bool:
 	return _piv.has(name)
 
 static func mesh(name: String) -> Mesh:
-	var m := Look.mesh(name)
-	return m if m != null else load("res://assets/models/%s.res" % name)
+	return load("res://assets/models/%s.res" % name)
 
 ## 併成一隻的零件順序
 static func rig_parts(pre: String) -> Array:
@@ -48,7 +43,7 @@ static func rig_parts(pre: String) -> Array:
 ## 彎曲零件（披風、頭髮、尾巴）的長度
 static func bend_len(name: String) -> float:
 	_load_piv()
-	return Look.rig(name.left(2)).get("bend", _bend).get(name, 0.5)
+	return _bend.get(name, 0.5)
 
 ## 角色用：[本體材質, 外框材質]。flag=1 是敵人的紅框
 static func make_mats(flag: float = 0.0, near_fade: float = 0.0) -> Array:
@@ -119,7 +114,7 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 		if t == "tree":
 			m.set_shader_parameter("two", true)
 			m.set_shader_parameter("tex2", tex("bark"))
-	if Look.level > 0 and not baked and not vbaked:      # 植物的貼圖只有明暗，顏色由著色器決定
+	if not baked and not vbaked:      # 花草樹木的貼圖只有明暗，顏色由著色器決定
 		m.set_shader_parameter("plant", {"tuft": 1, "tuft2": 1, "fern": 1, "bush": 1, "tree": 2, "fartree": 3, "ivy": 4, "vine": 4, "hangvine": 4, "cloth": 5}.get(t, 0))
 		m.set_shader_parameter("noise_l", tex("noise"))
 	m.set_shader_parameter("baked", baked)

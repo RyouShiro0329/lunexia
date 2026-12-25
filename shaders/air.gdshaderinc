@@ -1,7 +1,7 @@
 #include "res://shaders/common.gdshaderinc"
-// 像素寫實畫風共用：空氣遠近、植物與地面的上色
+// 共用：空氣遠近、植物與地面的上色
 const vec3 SUN_DIR = vec3(-0.614, 0.733, -0.297);
-// 空氣：遠處變成藍紫色，往太陽的方向偏粉。回傳 rgb 顏色、a 濃度。礦坑（x 大於 100）用原本的冷色薄霧
+// 空氣：遠處變成藍紫色，往太陽的方向偏粉。回傳 rgb 顏色、a 濃度。礦坑（x 大於 100）是冷色薄霧
 vec4 air(vec3 w, vec3 cam) {
 	vec3 v = w - cam;
 	float d = length(v);

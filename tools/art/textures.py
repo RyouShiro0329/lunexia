@@ -1,8 +1,7 @@
-# 產生像素材質（PNG）。用法：python3 textures.py
+# 產生像素材質（PNG）：水、鐵件、結晶、藤蔓、打擊星芒等；地面、岩石、植物、房屋在 textures_land.py。用法：python3 textures.py
 import numpy as np, os
 from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex'); os.makedirs(OUT,exist_ok=True)
-R=np.random.default_rng(5)
 def hx(h): return np.array([(h>>16)&255,(h>>8)&255,h&255],float)
 def pal(v,cols):
     c=np.array([hx(x) for x in cols]); i=np.clip((v*len(cols)).astype(int),0,len(cols)-1); return c[i]
@@ -25,119 +24,11 @@ def vor(n,k,seed,sx=1.,sy=1.):   # 可無縫重複的裂塊；回傳 最近距�
     D=np.array(D); o=np.argsort(D,0); g=np.ogrid[0:n,0:n]
     return D[o[0],g[0],g[1]],D[o[1],g[0],g[1]],o[0],np.array(DX)[o[0],g[0],g[1]],np.array(DY)[o[0],g[0],g[1]]
 
-n=128
-# 草地：底色分塊加短草筆觸
-v=norm(fbm(n,4,1))*.55+norm(fbm(n,16,9,3))*.3+R.random((n,n))*.1
-g=pal(norm(v),[0x23512c,0x2b5f30,0x357036,0x42803a,0x4f8f3f])
-for _ in range(900):
-    x,y=R.integers(0,n,2); c=hx([0x5fa045,0x74ad4a,0x2a5b30,0x1f4a2c,0x8bbd58][R.choice(5,p=[.34,.2,.22,.18,.06])])
-    for k in range(R.integers(2,5)): g[(y-k)%n,(x+(k//2)*(1 if x%2 else -1))%n]=c
-save('grass',g)
-# 泥土與碎石
-v=norm(fbm(n,6,21))*.6+norm(fbm(n,24,33,2))*.3+R.random((n,n))*.12
-d=pal(norm(v),[0x5e432d,0x6e5036,0x7e5e3f,0x8d6c49,0x9b7a55])
-for _ in range(120):
-    x,y=R.integers(0,n,2);w,h=R.integers(2,5),R.integers(2,4);c=hx([0x8f8b84,0x7a756f,0xa39f95][R.integers(3)])
-    for j in range(h):
-        for i in range(w):
-            if (i in(0,w-1)) and (j in(0,h-1)) and w>2 and h>2: continue
-            d[(y+j)%n,(x+i)%n]=c*(1.12 if j==0 else .72 if j==h-1 else 1)
-save('dirt',d)
-# 岩壁：層層裂塊，上緣受光、下緣陰影
-f1,f2,idx,dx,dy=vor(n,46,3,.8,1.25); e=f2-f1; r=np.random.default_rng(8); tone=r.random(46)[idx]
-sh=.5+.22*(tone-.5)-dy*.022-dx*.008+.22*(norm(fbm(n,12,51,3))-.5)
-f1b,f2b,_,_,dyb=vor(n,190,6); sh+=-dyb*.018-(f2b-f1b<1.0)*.09
-sh=np.where(e<1.6,.06,np.where(e<3.0,sh-.12,sh))
-save('rock',pal(np.clip(sh,0,.999),[0x333d4c,0x444f5f,0x566272,0x6a7685,0x7f8a96,0x959fa8,0xadb5ba]))
-# 樹皮：直向厚片
-f1,f2,idx,dx,dy=vor(64,30,12,1.7,.55); e=f2-f1; tone=np.random.default_rng(2).random(30)[idx]
-sh=.55+.35*(tone-.5)-dx*.05+.2*(norm(fbm(64,8,61,3))-.5); sh=np.where(e<1.5,.05,sh)
-save('bark',pal(np.clip(sh,0,.999),[0x241b1a,0x382a26,0x4b3931,0x5e493d,0x72594a,0x876c59]))
-# 石磚
-N=64; im=np.zeros((N,N,3)); 
-for row in range(8):
-    y0=row*8; x=0 if row%2 else -5; rr=np.random.default_rng(row)
-    while x<N-(0 if row%2 else 5):
-        w=int(rr.choice([8,10,12,14])); 
-        if (N-(0 if row%2 else 5))-(x+w)<6: w=(N-(0 if row%2 else 5))-x
-        t=rr.random()
-        for j in range(8):
-            for i in range(w):
-                s=.5+.3*(t-.5)+(.2 if j==1 else -.18 if j==6 else 0)+(.08 if i==1 else -.08 if i==w-2 else 0)+.12*(rr.random()-.5)
-                if j in(0,) or i==0: s=.02
-                im[y0+j,(x+i)%N]=pal(np.array([np.clip(s,0,.99)]),[0x3a3f49,0x555b66,0x6b717b,0x828890,0x989da2,0xb0b3b4])[0]
-        x+=w
-save('brick',im)
-# 木板（直向）
-im=np.zeros((N,N,3)); gr=norm(fbm(N,4,71,2))
-for b in range(8):
-    rr=np.random.default_rng(100+b); t=rr.random(); ph=rr.random()*9; cut=int(rr.integers(10,54))
-    for y in range(N):
-        for i in range(8):
-            x=b*8+i; s=.5+.35*(t-.5)+.13*np.sin(i*1.9+np.sin(y*.13+ph)*1.6+ph)+.14*(rr.random()-.5)
-            if i==0: s=.03
-            elif i==1: s+=.15
-            elif i==7: s-=.12
-            if y==cut: s=.05
-            if abs(y-cut) in(3,) and i in(2,5): s=.02
-            im[y,x]=pal(np.array([np.clip(s,0,.99)]),[0x2e1f18,0x4a3222,0x5f412b,0x755236,0x8a6442,0xa07850])[0]
-save('plank',im)
-# 屋瓦（木片瓦）
-im=np.zeros((N,N,3))
-for row in range(6,-1,-1):
-    y0=row*10-3; rr=np.random.default_rng(300+row)
-    for b in range(8):
-        t=rr.random(); L=12+int(rr.integers(-1,2)); x0=b*8+(4 if row%2 else 0)
-        for j in range(L):
-            for i in range(8):
-                y=y0+j
-                if not 0<=y<N: continue
-                s=.5+.4*(t-.5)-.03*(10-j)+.12*(rr.random()-.5)+(-.4 if i==0 else 0)+(.2 if j==L-2 else 0)+(-.45 if j==L-1 else 0)
-                im[y,(x0+i)%N]=pal(np.array([np.clip(s,0,.99)]),[0x1f2530,0x2e3644,0x3e4857,0x505b69,0x65707b,0x7c868d])[0]
-save('shingle',im)
-
 # ---- 透空貼圖 ----
 G5=[0x143a2f,0x1c4d38,0x276241,0x357848,0x4a8f50,0x68a85c]
 def leafpx(im,al,x,y,s):
     h,w=al.shape
     if 0<=x<w and 0<=y<h: im[y,x]=hx(G5[int(np.clip(s,0,.99)*6)]); al[y,x]=1
-# 雲杉枝：由左(樹幹)往右伸，小枝左右分岔再下垂，每根小枝長滿短針
-def branch(seed,w=96,h=56):
-    im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(seed); cy=h/2
-    twigs=[]
-    for x in range(8,w-4,4):
-        L=(1-((x/w-.32)/.72)**2)*h*.50 if x>w*.3 else h*.50*(.45+.55*x/(w*.3))
-        for s in(-1,1): twigs.append((x+rr.uniform(-1.5,1.5),s,L*rr.uniform(.72,1.05)))
-    twigs+= [(w-15,0,13)]
-    rr.shuffle(twigs)
-    for x0,s,L in twigs:
-        ax,ay=(.62,s*.80) if s else (1,0); lum=rr.uniform(-.08,.1)
-        for t in np.arange(0,max(L,3),.8):
-            px=x0+ax*t+.004*t*t; py=cy+ay*t; u=t/max(L,1)
-            wd=2.7*(1-u*.65)
-            for k in np.arange(-wd,wd+.1,.7):
-                j=rr.uniform(-.8,.8)
-                leafpx(im,al,int(px-ay*k+j+abs(k)*.7),int(py+ax*k),.30+.42*u+lum-.05*abs(k)+rr.uniform(-.13,.13)+(.0 if k<0 else -.08))
-    for x in range(0,w-16):
-        for k in range(2 if x<w*.5 else 1):
-            if rr.random()<.72: im[int(cy)+k,x]=hx(0x4a382d if k==0 else 0x2e2320); al[int(cy)+k,x]=1
-    return im,al
-save('branch',*branch(4))
-# 遠景整棵樹
-def treeSprite(w=64,h=128):
-    im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(6)
-    for y in range(int(h*.8),h):
-        for x in range(w//2-2,w//2+2): im[y,x]=hx(0x3a2c28 if x<w//2 else 0x2a2020); al[y,x]=1
-    tiers=13
-    for i in range(tiers-1,-1,-1):
-        u=i/(tiers-1); y0=int(3+u*h*.72); W=2+u**.85*w*.45
-        for x in range(int(-W),int(W)+1):
-            q=abs(x)/W; top=y0+q*W*.36; th=(8*(1-q*.75)+3)*(.6+.4*u)
-            j=rr.integers(-1,3)
-            for y in range(int(top),int(top+th)+j):
-                leafpx(im,al,w//2+x,y,.30+.34*(1-(y-top)/(th+2))+(.08 if x<0 else -.06)+rr.uniform(-.14,.14))
-    return im,al
-save('fartree',*treeSprite())
 # 草叢
 def tuft(seed,w=48,h=32,cols=(0x24542d,0x357038,0x4b8a3e,0x6aa34a,0x93c062),nb=34,flower=None):
     im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(seed)
@@ -150,21 +41,6 @@ def tuft(seed,w=48,h=32,cols=(0x24542d,0x357038,0x4b8a3e,0x6aa34a,0x93c062),nb=3
         if flower and b%5==0 and 1<=x<w-2 and 2<=y:
             for a_,b_,c in((0,0,flower[1]),(1,0,flower[0]),(-1,0,flower[0]),(0,1,flower[0]),(0,-1,flower[0])): im[y+b_-0,x+a_]=hx(c); al[y+b_,x+a_]=1
     return im,al
-save('tuft',*tuft(1)); save('tuft2',*tuft(2,nb=26,cols=(0x2c5a30,0x46793a,0x71994a,0xa3b866,0xd0d08a)))
-save('flower',*tuft(3,nb=22,flower=(0xe8e4f2,0xe6c34a)))
-# 蕨
-def fern(w=64,h=48):
-    im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(3)
-    for a in np.linspace(-1.25,1.25,9):
-        L=rr.uniform(34,44); 
-        for t in np.arange(0,L,.5):
-            u=t/L; x=w/2+np.sin(a)*t*(1); y=h-2-np.cos(a)*t+u*u*L*.42*abs(np.sin(a))+u*u*5
-            ww=5*(np.sin(np.pi*min(1,u*1.05+.1)))
-            if int(t*2)%4<3:
-                for k in np.arange(-ww,ww+.1,1): leafpx(im,al,int(x+k*np.cos(a)+abs(k)*.3*np.sign(np.sin(a))),int(y+k*np.sin(a)*.8-abs(k)*.4),.3+.45*u+rr.uniform(-.1,.1)-(0.05*abs(k)))
-            leafpx(im,al,int(x),int(y),.12)
-    return im,al
-save('fern',*fern())
 # 闊葉叢與藤蔓
 def leaves(seed,w=64,h=64,nl=150,shape='disc'):
     im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(seed); L=[]
@@ -181,7 +57,7 @@ def leaves(seed,w=64,h=64,nl=150,shape='disc'):
                     s=.12+.55*t+(.14 if j+k<-1 else -.1 if j+k>1 else 0)+rr.uniform(-.05,.05)-(.12 if j==0 else 0)
                     leafpx(im,al,int(x+k),int(y+j),s)
     return im,al
-save('bush',*leaves(5)); save('vine',*leaves(9,nl=230,shape='vine'))
+save('vine',*leaves(9,nl=230,shape='vine'))
 # 鐵件：深灰鋼板加鉚釘與鏽
 N=32; im=np.zeros((N,N,3)); rr=np.random.default_rng(31); nz=norm(fbm(N,4,81,3))
 for y in range(N):

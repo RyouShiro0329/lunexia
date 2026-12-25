@@ -57,16 +57,12 @@ func _init() -> void:
 
 ## 森林是明亮的藍天，礦坑是近乎全黑的冷色
 func set_zone(cave: bool) -> void:
-	env.background_color = Color(0.012, 0.020, 0.032) if cave else Color(0.55, 0.71, 0.85)
-	env.ambient_light_color = Color(0.60, 0.69, 0.86)
-	env.ambient_light_energy = 0.0 if cave else 0.95
+	env.background_color = Color(0.012, 0.020, 0.032) if cave else Color(0.60, 0.68, 0.83)
+	env.ambient_light_color = Color(0.61, 0.66, 0.88)
+	env.ambient_light_energy = 0.0 if cave else 0.92
 	env.fog_light_color = Color(0.020, 0.052, 0.075) if cave else Color(0.50, 0.67, 0.82)
 	env.fog_density = 0.015 if cave else 0.0100
 	cam.far = 90.0 if cave else 420.0
-	if Look.level > 0 and not cave:
-		env.background_color = Color(0.60, 0.68, 0.83)
-		env.ambient_light_color = Color(0.61, 0.66, 0.88)
-		env.ambient_light_energy = 0.92
 
 func fade(to: float) -> void:
 	_dark_to = to
@@ -116,7 +112,7 @@ func auto_tune(fps: float, dt: float) -> void:
 	if short_px > 0:
 		return
 	_hold -= dt
-	if Game.settings.cap > 0:      # 門檻以每秒 60 次為準，上限設得更低時照比例算
+	if Game.settings.cap > 0:      # 標準是每秒 60 次，上限設得更低時照比例算
 		fps *= maxf(1.0, 60.0 / Game.settings.cap)
 	if fps < 44.0 and _hold <= 0.0 and auto_px > AUTO_MIN:
 		_cap = auto_px * 0.94

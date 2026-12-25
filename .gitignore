@@ -7,7 +7,6 @@ __pycache__/
 # 產生美術時的中間檔（tools/art/*.py 的輸出；匯入後的成品在 assets/，那些要進倉庫）
 tools/art/tex/
 tools/art/*.json
-tools/art/pix/*.json
 tools/art/*.bin
 tools/art/*.so
 # 彩色圖示的照片（tools/art/pics.sh 的中間檔）

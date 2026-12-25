@@ -1,7 +1,8 @@
-# 像素寫實畫風的貼圖。植物與地面只畫明暗（紅色分量），顏色由著色器依地點上色。用法：python3 textures_pix.py
+# 地面、岩石、植物、房屋的貼圖（PNG）；水、鐵件、結晶、藤蔓等其他貼圖在 textures.py。
+# 草地、草叢、枝葉只畫明暗（紅色分量），顏色由著色器依地點上色。用法：python3 textures_land.py
 import numpy as np, os
 from PIL import Image
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../assets/pix/tex'); os.makedirs(OUT,exist_ok=True)
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'tex'); os.makedirs(OUT,exist_ok=True)
 R=np.random.default_rng(11)
 def noise(n,f,seed,m=None):
     m=m or n; r=np.random.default_rng(seed); fy=max(1,round(f*m/n)); g=r.random((fy,f))
@@ -13,8 +14,8 @@ def hx(h): return np.array([(h>>16)&255,(h>>8)&255,h&255],float)
 def pal(v,cols): c=np.array([hx(x) for x in cols]); return c[np.clip((v*len(cols)).astype(int),0,len(cols)-1)]
 def save(name,im,al=None):
     im=np.clip(im,0,255).astype(np.uint8); im=np.dstack([im]*3) if im.ndim==2 else im
-    if al is not None: im=im.copy(); im[~al]=im[al].mean(0).astype(np.uint8); im=np.dstack([im,al.astype(np.uint8)*255])
-    Image.fromarray(im).save(f'{OUT}/{name}.webp',lossless=True); print(name,im.shape)
+    if al is not None: im=np.dstack([im*al[...,None],al.astype(np.uint8)*255])      # 透明處是黑的：遠處用縮圖時，枝葉和草會自然暗下去
+    Image.fromarray(im).save(f'{OUT}/{name}.png')
 # ---- 草地：色塊打底，疊短草筆觸和落葉點
 n=128; v=nm(fbm(n,5,1))*.62+nm(fbm(n,20,9,2))*.30; v=np.round(nm(v)*6)/6*.62+.14
 for _ in range(1500):

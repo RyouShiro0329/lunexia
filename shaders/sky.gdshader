@@ -1,18 +1,20 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
-#include "common.gdshaderinc"
-// 天空：漸層加像素雲
+#include "res://shaders/air.gdshaderinc"
+// 天空：地平線是和遠霧同色的藍紫，往上變淡藍，雲是大塊柔和的像素雲
 varying vec3 d;
 void vertex() { d = VERTEX; }
 void fragment() {
 	vec3 v = normalize(d);
 	float h = clamp(v.y, 0.0, 1.0);
-	vec3 c = mix(vec3(0.60, 0.75, 0.87), vec3(0.36, 0.59, 0.82), pow(h, 0.7));
-	vec2 p = v.xz / (v.y + 0.18) * 2.2 + vec2(TIME * 0.006, 0.0);
-	p = floor(p * 26.0) / 26.0;
-	float n = ns(vec3(p, 1.0)) * 0.5 + ns(vec3(p * 2.1, 4.0)) * 0.3 + ns(vec3(p * 4.7, 9.0)) * 0.2;
-	float s = ns(vec3(p + vec2(0.10, 0.14), 1.0)) * 0.5 + ns(vec3((p + vec2(0.10, 0.14)) * 2.1, 4.0)) * 0.3 + 0.1;
-	vec3 cl = mix(vec3(0.95, 0.96, 0.97), vec3(0.72, 0.81, 0.90), step(0.47, s));
-	c = mix(c, cl, step(0.53, n) * smoothstep(0.0, 0.14, v.y) * 0.85);
-	ALBEDO = to_lin(c);
+	float s = max(dot(normalize(v.xz + 1e-4), normalize(SUN_DIR.xz)), 0.0);
+	vec3 low = mix(vec3(0.62, 0.69, 0.86), vec3(0.82, 0.72, 0.83), s * s * 0.50);
+	vec3 c = mix(low, vec3(0.45, 0.66, 0.84), pow(h, 0.55));
+	vec2 p = v.xz / (v.y + 0.30) * 1.7 + vec2(TIME * 0.004, 0.0);
+	p = floor(p * 22.0) / 22.0;
+	float n = ns(vec3(p, 1.0)) * 0.56 + ns(vec3(p * 2.3, 4.0)) * 0.28 + ns(vec3(p * 5.1, 9.0)) * 0.16;
+	float u = ns(vec3(p + vec2(0.12, 0.16), 1.0)) * 0.56 + ns(vec3((p + vec2(0.12, 0.16)) * 2.3, 4.0)) * 0.28 + 0.08;
+	vec3 cl = mix(vec3(0.80, 0.82, 0.90), vec3(0.62, 0.70, 0.84), step(0.50, u));
+	c = mix(c, cl, (step(0.52, n) * 0.6 + step(0.57, n) * 0.4) * smoothstep(0.04, 0.20, v.y) * 0.62);
+	ALBEDO = c;
 }

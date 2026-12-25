@@ -3,13 +3,13 @@
 // 遊戲用 LunPace.cap(每秒幾次) 設定，0 是不限。
 (() => {
   'use strict';
-  const raf = window.requestAnimationFrame.bind(window), NEAR = 3;      // 差 3 毫秒以內當成同一次更新
+  const raf = window.requestAnimationFrame.bind(window), near = (g) => Math.min(3, g * 0.15);      // 差這麼多毫秒以內當成同一次更新
   let gap = 1000 / 60, due = 0, last = -1;
   window.LunPace = { cap(n) { gap = n > 0 ? 1000 / n : 0; due = 0; } };
   window.requestAnimationFrame = (cb) => raf(function tick(t) {
     if (t !== last) {      // 同一次更新裡的其他人照樣放行
-      if (gap && t < due - NEAR) return void raf(tick);
-      due = Math.abs(t - due) <= NEAR || t - due > gap ? t + gap : due + gap;
+      if (gap && t < due - near(gap)) return void raf(tick);
+      due = Math.abs(t - due) <= near(gap) || t - due > gap ? t + gap : due + gap;
       last = t;
     }
     cb(t);

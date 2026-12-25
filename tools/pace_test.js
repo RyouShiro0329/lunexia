@@ -1,7 +1,7 @@
 // 檢查 tools/web/pace.js：各種更新率的螢幕上，畫的次數不超過上限太多、間隔固定，同一次更新裡的其他人也都輪得到。用法：node tools/pace_test.js
 const src = require('fs').readFileSync(__dirname + '/web/pace.js', 'utf8');
 let bad = 0;
-for (const hz of [59.94, 60, 60.05, 90, 119.88, 120, 144, 165]) for (const cap of [60, 30, 0]) {
+for (const hz of [59.94, 60, 60.05, 90, 119.88, 120, 144, 165]) for (const cap of [30, 60, 120, 0]) {
   let queue = [], other = 0;
   const w = { requestAnimationFrame(cb) { queue.push(cb); } }, at = [];
   new Function('window', src)(w);

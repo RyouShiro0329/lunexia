@@ -37,7 +37,6 @@ var _warm_n := 0
 var _mood_t := 0.0
 
 func _ready() -> void:
-	Look.boot()
 	screen_c = SubViewportContainer.new()
 	screen_c.stretch = true
 	add_child(screen_c)
