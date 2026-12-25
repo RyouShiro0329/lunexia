@@ -822,6 +822,12 @@ func _notification(what: int) -> void:
 	if touch != null and (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
 		touch.release_all()
 
+## 操作提示與要亮起來的按鍵。試玩版換成自己的
+func _hints(dt: float) -> void:
+	coach.step(dt, player)
+	hud.hint = coach.text
+	touch.marks = coach.marks
+
 # ---------- 每格 ----------
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
@@ -858,9 +864,7 @@ func _process(delta: float) -> void:
 		if home != _home and player.pos.x < Cave.X0:
 			_home = home
 			hud.zone("獵場村" if home else "針葉林獵場")
-		coach.step(dt, player)
-		hud.hint = coach.text
-		touch.marks = coach.marks
+		_hints(dt)
 		hud.step(dt)
 		_step_mood(dt)
 	elif not playing:

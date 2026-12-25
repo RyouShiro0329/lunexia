@@ -139,13 +139,14 @@ func _on_finished(_win: bool) -> void:
 	pass
 
 func _process(delta: float) -> void:
-	coach.reset()
 	super(delta)
-	hud.hint = _teach()
-	touch.marks = ["item"] if hud.hint != "" else []
 	bag_btn.visible = false
 	quick.modulate.a = 1.0 - world.rift.bars
 	quick.visible = playing and not menu.visible and not touch.editing
+
+func _hints(_dt: float) -> void:
+	hud.hint = _teach()
+	touch.marks = ["item"] if hud.hint != "" else []
 
 ## 第一次受傷、第一次快沒命的時候教一次藥品鍵
 func _teach() -> String:
