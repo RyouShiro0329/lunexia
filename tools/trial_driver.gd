@@ -1496,12 +1496,13 @@ func _case_rift() -> void:
 	print("次元斬：沒被動 %d、被動點滿 %d、只加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
-	ok(flow > quick * 1.3 or w.neo and flow > quick * 0.9, "借勢沒有讓次元斬直接滿蓄")
+	ok(flow > quick * 1.3 and flow > bare * 0.9, "借勢沒有讓次元斬直接滿蓄")
 	if w.neo:
-		_rift_forced(p, w)
-	var reach: Array = []      # 重做版按多久都一樣，一定蓄滿才出手
+		ok(quick == 0.0, "次元斬沒蓄滿還是打出 %d 傷害" % quick)
+		_rift_strict(p, w)
+	var reach: Array = []      # 重做版蓄滿之後按多久都一樣
 	var seen: Array = []
-	for hold in [2, 18, 45]:
+	for hold in ([38, 45, 90] if w.neo else [2, 18, 45]):
 		use("dao", "rift", 10)
 		go()
 		tick(4)
@@ -1545,23 +1546,18 @@ func _case_rift() -> void:
 	ok(not w.neo or reach.min() == PlayerActor.IAI_R1, "次元斬的範圍不該跟著按住的時間變")
 	randomize()
 
-## 重做版次元斬：劍勢要滿，按一下就一路蓄滿自動出手，中途被打斷就是施放失敗
-func _rift_forced(p, w) -> void:
-	for hold in [2, 60]:      # 早放開或一直按著，都在蓄滿的那一刻出手
-		use("dao", "rift", 10)
-		go()
-		tick(4)
-		main.input.ult = true
-		var n := 0
-		while n < 60 and (p.state != "iai" or p.iai_p == 0):
-			if n == hold:
-				main.input.ult = false
-			tick()
-			n += 1
-		main.input.ult = false
-		ok(absf(n / 30.0 - PlayerActor.IAI_CHARGE) < 0.12, "次元斬按 %d 格，%.2f 秒才出手" % [hold, n / 30.0])
-		ok(p.iai_c >= 1.0, "次元斬出手時沒有蓄滿")
-		tick(140)
+## 重做版次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
+func _rift_strict(p, w) -> void:
+	use("dao", "rift", 10)      # 一直按著不會自己出手，放開才出
+	go()
+	tick(4)
+	main.input.ult = true
+	tick(80)
+	ok(p.state == "iai" and p.iai_p == 0 and p.iai_c >= 1.0, "次元斬還沒放開就出手")
+	main.input.ult = false
+	tick(2)
+	ok(p.state == "iai" and p.iai_p == 1, "次元斬蓄滿後放開沒有出手")
+	tick(140)
 	var core: bool = w.sandbox.core
 	w.sandbox.core = false
 	use("dao", "rift", 10)      # 劍勢沒滿：按了沒反應
@@ -1572,22 +1568,29 @@ func _rift_forced(p, w) -> void:
 	tick(3)
 	main.input.ult = false
 	ok(p.state != "iai", "劍勢沒滿也放得出次元斬")
-	use("dao", "rift", 10)      # 蓄力中挨打：不出手，劍勢還在
-	go()
-	tick(4)
-	main.input.ult = true
-	tick(3)
-	main.input.ult = false
-	tick(12)
-	ok(p.state == "iai" and p.iai_p == 0, "次元斬沒有自己繼續蓄力")
-	var had: float = p.ult
-	p.inv = 0.0
-	p.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": w.enemies[0]})
-	var fired := false
-	for k in 60:
-		tick()
-		fired = fired or p.state == "iai"
-	ok(not fired and p.ult >= had, "次元斬被打斷還是放出來了，或是劍勢被扣掉")
+	for how in ["鬆手", "差一點", "挨打", "翻滾"]:      # 蓄力中斷：不出手，劍勢扣一半
+		use("dao", "rift", 10)
+		go()
+		tick(4)
+		main.input.ult = true
+		tick(32 if how == "差一點" else 12)
+		ok(p.state == "iai" and p.iai_p == 0, "次元斬沒有開始蓄力")
+		var had: float = p.ult
+		if how == "翻滾":
+			main.input.roll = 0.2
+		elif how == "挨打":
+			p.inv = 0.0
+			p.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": w.enemies[0]})
+		else:
+			main.input.ult = false
+		tick(1)
+		ok(absf(p.ult - had * 0.5) < 1.0, "次元斬%s，劍勢從 %.0f 變成 %.0f" % [how, had, p.ult])
+		main.input.ult = false
+		var fired := false
+		for k in 60:
+			tick()
+			fired = fired or p.state == "iai"
+		ok(not fired, "次元斬中斷了還是放出來")
 	w.sandbox.core = core
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來

@@ -550,8 +550,8 @@ func step(dt: float) -> void:
 		press_off()
 	if world.nearest_enemy(pos, 14.0) != null:      # 附近有對手就不要自動收刀
 		_peace = 0.0
-	if world.sandbox.core:
-		ult = 100.0
+	if world.sandbox.core:      # 重做版次元斬慢慢補，才看得出扣了多少
+		ult = 100.0 if not world.rift.strict else minf(100.0, ult + (0.0 if state == "iai" else 40.0 * dt))
 	_basics(dt)
 	if art != "":
 		_tick_art(dt)

@@ -62,7 +62,7 @@ func _layout() -> void:
 	swap.position = Vector2(_area.x - swap.size.x - 10 * u, 12 * u + _fs * 2.5)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：劍勢集滿後按一下核心鍵，蓄滿力就會自動出手。\n蓄力途中被打到就是施放失敗。\n右上角可以隨時切換重做版和原本的。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：劍勢集滿後按住核心鍵，蓄滿再放開就會出手。\n沒蓄滿就放開或被打斷，會扣一半劍勢。\n右上角可以隨時切換重做版和原本的。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1

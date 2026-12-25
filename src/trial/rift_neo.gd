@@ -38,7 +38,7 @@ var _drawn := 0                        ## 拍照時畫到第幾格，照片要�
 func _init(w) -> void:
 	super(w)
 	solo = true
-	forced = true
+	strict = true
 	_line.shader = preload("res://src/trial/tear.gdshader")
 	_line.set_shader_parameter("grain", BrushMesh.grain())
 	_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -71,7 +71,7 @@ func _init(w) -> void:
 	_low_n.visible = false
 	add_child(_low_n)
 
-## 一定蓄滿才出招，範圍固定
+## 蓄滿才放得出來，範圍固定
 func reach(_p) -> float:
 	return PlayerActor.IAI_R1
 

@@ -410,7 +410,7 @@ func _step_iai() -> void:
 	match iai_p:
 		0:
 			iai_c = clampf(t / IAI_CHARGE, 0.0, 1.0)
-			if input.ult or world.rift.forced:
+			if input.ult:
 				iai_h = t
 			iai_d = 0.03 * smoothstep(0.75, 1.0, iai_c)      # 蓄滿時拇指把刀推出一點
 			charge = iai_c
@@ -420,11 +420,14 @@ func _step_iai() -> void:
 					c += (e.pos - pos) / maxf(1.0, e.pos.distance_to(pos))
 			if c.length() > 0.2:
 				dir = c.normalized()
-			if input.roll > 0.0:      # 翻滾可以取消，劍勢不會消耗
+			if input.roll > 0.0:      # 翻滾可以取消，劍勢不會消耗（strict 時算施放失敗，見 set_state）
 				input.roll = 0.0
 				Sfx.duck(1.0)
 				set_state("idle")
-			elif t >= IAI_CHARGE if world.rift.forced else not input.ult and t >= IAI_MIN:
+			elif not input.ult and t < IAI_CHARGE and world.rift.strict:      # 沒蓄滿就鬆手：施放失敗
+				Sfx.duck(1.0)
+				set_state("idle")
+			elif not input.ult and t >= IAI_MIN:
 				iai_p = 1
 				t = 0.0
 				ult = maxf(0.0, ult - core_cost())
@@ -512,7 +515,8 @@ func set_state(s: String) -> void:
 		_wn["dao"].position = Vector3.ZERO
 		body.root.visible = true
 		world.rift.stop()
-		if iai_p == 0 and world.rift.forced and not bot:
+		if iai_p == 0 and world.rift.strict and not bot:      # 還沒出手就中斷：扣一半劍勢
+			ult *= 0.5
 			_say("施放失敗", "d")
 		if iai_p < 2:
 			Sfx.duck(1.0)
