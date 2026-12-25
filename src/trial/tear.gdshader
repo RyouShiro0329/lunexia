@@ -79,8 +79,8 @@ void fragment() {
 	} else {                                  // 細線：一閃就變淡，留一條若有似無的痕
 		if (u > age / 0.04) discard;
 		float t = 1.0 - pow(abs(u * 2.0 - 1.0), 3.0);
-		float hot = exp(-age * 10.0) + hush * 0.8;
-		a = max(0.0, 1.0 - y / max(t, 0.03)) * (0.16 + 1.5 * hot);
+		float hot = exp(-age * 10.0) + hush * 0.2;
+		a = max(0.0, 1.0 - y / max(t, 0.03)) * (0.24 + 1.5 * hot);
 		c = mix(silver, vec3(1.0), hot);
 	}
 	a *= smoothstep(0.8, 2.4, dist);

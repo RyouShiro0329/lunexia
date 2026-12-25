@@ -6,6 +6,7 @@ extends Rift
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
 const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空中的刀之間
+const FILL := 40                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
 const SWIPE := 0.09              ## 一刀劃完要多久
 const R_TAP := 2.5               ## 點一下的範圍
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
@@ -60,7 +61,7 @@ func _init(w) -> void:
 	_low.transform_format = MultiMesh.TRANSFORM_3D
 	_low.use_custom_data = true
 	_low.mesh = _mm.mesh
-	_low.instance_count = LOW
+	_low.instance_count = LOW + FILL
 	_low_n.multimesh = _low
 	_low_n.material_override = _line
 	_low_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -110,7 +111,7 @@ func slash(p, r: float) -> void:
 	_swept = 0
 	for i in LINES:
 		_mm.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
-	for i in LOW:
+	for i in LOW + FILL:
 		_low.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
 	_line.set_shader_parameter("now", 0.0)      # 不先歸零的話，出手那一格會用蓄力的時間，全部的刀一起閃出來
 	_low_n.visible = true
@@ -160,6 +161,26 @@ func slash(p, r: float) -> void:
 				thin += 1
 		if gaps.has(i):
 			tip = _sweep(been, tip, p.ground().lerp(mid, 0.6), s, f, z, r, lerpf(_at[i], _at[i + 1], 0.5))
+
+	_fill(p.ground().lerp(mid, 0.6), s, f, z, r)
+
+## 補滿整個範圍的細刀痕：和主要的刀同一種畫法，照順序一條接一條，愈後面愈快
+func _fill(o: Vector3, s: Vector3, f: Vector3, z: float, r: float) -> void:
+	var been: Array = []
+	var turn := randf() * PI
+	for i in FILL:
+		turn += randf_range(0.7, 2.4)
+		var g := clampf(wrapf(turn, -PI / 2, PI / 2), -1.25, 1.25)
+		var c := o + _apart(been, s * r * 0.72, f * r * 0.55) + Vector3(0, randf_range(0.4, 0.8 + 3.6 * z), 0)
+		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.0, 7.5) * z
+		var down := d if d.y < 0.0 else -d
+		var fall := _meet(c, down, 1.5 if -down.y > down.length() * 0.25 else 1.0)
+		var up := _meet(c, -down, 1.0)
+		var a := c - down * (up if up > 0.0 else 1.0)
+		var b := c + down * (fall if fall > 0.0 else 1.0)
+		var at := 0.12 + 0.86 * pow(float(i) / FILL, 0.75)
+		_low.set_instance_transform(LOW + i, _along(a, b) if fall > 0.0 or i % 2 == 0 else _along(b, a))
+		_low.set_instance_custom_data(LOW + i, Color(at, randf(), randf_range(0.18, 0.32), 3.0 if fall > 0.0 else 2.0))
 
 ## 隨機挑一個位置，離前面幾刀愈遠愈好，才不會全擠在一起
 static func _apart(been: Array, s: Vector3, f: Vector3) -> Vector3:
@@ -318,7 +339,6 @@ func step(dt: float) -> void:
 		_pane_t += dt
 		_pane.visible = Engine.get_frames_drawn() > _drawn and _brk * 0.7 < 1.35      # 照片要下一格才拍好
 		_pane_m.set_shader_parameter("now", _brk * 0.7 if _brk >= 0.0 else -1.0)
-		_pane_m.set_shader_parameter("crack", minf(1.0, _pane_t * 14.0))
 		if not _pane.visible and _brk > 0.5:
 			_drop()
 	var ping := exp(-_pane_t * 16.0) if _pane_t > 0.0 and _brk < 0.0 and _pane.visible else 0.0
@@ -409,6 +429,7 @@ func _photo(p) -> void:
 ## 一整面玻璃沿著裂口切開，太大的再補幾刀。座標：x -asp~asp、y -1~1
 func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
 	var vp := Vector2(get_viewport().size)
+	var segs: Array = []      # 真的砍過的地方，只有這些邊會亮
 	var all: Array = [PackedVector2Array([Vector2(-asp, -1), Vector2(asp, -1), Vector2(asp, 1), Vector2(-asp, 1)])]
 	var to := func(v: Vector3) -> Vector2:
 		var q := cam.unproject_position(v) / vp * 2.0 - Vector2.ONE
@@ -420,6 +441,8 @@ func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
 			var u: Vector2 = to.call(a)
 			var w: Vector2 = to.call(b)
 			if u.distance_to(w) > 0.05:
+				var far := (w - u) * 1.17      # 上面只取了刀痕中間六成的一半，補回全長
+				segs.append([u - far, w + far])
 				all = _split(all, u, (w - u).orthogonal().normalized(), 0.0)
 	for i in 3:
 		all = _split(all, Vector2(randf_range(-0.5, 0.5) * asp, randf_range(-0.5, 0.5)), Vector2.from_angle(randf() * TAU), 0.10)
@@ -429,6 +452,7 @@ func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
 	var W := PackedVector2Array()
 	var A := PackedFloat32Array()
 	var B := PackedFloat32Array()
+	var C := PackedColorArray()
 	for g in all:
 		var c := Vector2.ZERO
 		for v in g:
@@ -438,7 +462,14 @@ func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
 		var sp := randf_range(1.6, 5.5) * (1.0 if randf() < 0.5 else -1.0)
 		var wait := 0.13 * c.length() / asp + 0.05 * rnd
 		for i in g.size():
+			var half: Vector2 = (g[i] + g[(i + 1) % g.size()]) * 0.5
+			var lit := 0.0
+			for q in segs:
+				if half.distance_to(Geometry2D.get_closest_point_to_segment(half, q[0], q[1])) < 0.004:
+					lit = 1.0
+					break
 			for v in [c, g[i], g[(i + 1) % g.size()]]:
+				C.append(Color(lit, 0, 0))
 				V.append(Vector3(v.x, v.y, 0) * k)
 				U.append(Vector2(v.x / asp * 0.5 + 0.5, 0.5 - v.y * 0.5))
 				W.append(Vector2(1.0 if v == c else 0.0, rnd))
@@ -449,6 +480,7 @@ func _break(cam: Camera3D, asp: float, k: float) -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = V
 	arr[Mesh.ARRAY_TEX_UV] = U
 	arr[Mesh.ARRAY_TEX_UV2] = W
+	arr[Mesh.ARRAY_COLOR] = C
 	arr[Mesh.ARRAY_CUSTOM0] = A
 	arr[Mesh.ARRAY_CUSTOM1] = B
 	var m := ArrayMesh.new()
