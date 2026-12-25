@@ -4,7 +4,8 @@ class_name Growth
 
 signal changed
 
-var main := "dao"
+var main := "dao"                ## 手上這一把（武器，或特殊角色的技能樹）
+var second := ""                 ## 收在身上的另一把，空的是只帶一把
 var known: Array = []            ## 已經得到的特殊角色技能樹（Arts.CAST）
 var data := {}                   ## 武器 -> {lv, xp, job, got{id: 等級}, pick{二選一的 id: 選哪個}, slots[4], core, off, rev}
 var free := false                ## 試招場用：全部學會，等級隨便調（存在 stage）
@@ -273,8 +274,11 @@ func plan(side: int) -> void:
 	touch()
 
 ## 連線時別人的角色：只要知道拿什麼、是什麼職業，數值由他自己算
-func puppet(w: String, o: String, j: int) -> void:
+func puppet(w: String, o: String, j: int, other: String = "", other_off: String = "") -> void:
 	main = w
+	second = other
+	if other != "":
+		of(other).off = other_off
 	of().off = o
 	of().job = clampi(j, -1, Arts.W[w].jobs.size() - 1)
 	touch()
@@ -295,9 +299,28 @@ func teach(w: String) -> void:
 		known.append(w)
 		touch()
 
+## 換手上這一把。挑到收著的那把（或同一種武器）就是兩把對調，不會兩手拿同一把
 func pick(w: String) -> void:
+	if second != "" and w != main and Arts.base(w) == Arts.base(second):
+		second = main if Arts.base(main) != Arts.base(w) else ""
 	main = w
 	touch()
+
+## 換收著的那一把。空的是不帶；跟手上同一種的不行
+func pair(w: String) -> bool:
+	if w != "" and Arts.base(w) == Arts.base(main):
+		return false
+	second = w
+	touch()
+	return true
+
+## 兩把對調。各自的職業、點數、四招、核心、副手都是自己的
+func swap() -> void:
+	if second != "":
+		var w := main
+		main = second
+		second = w
+		touch()
 
 ## 雙手武器沒有副手
 func set_off(id: String) -> void:
@@ -391,7 +414,7 @@ func sums(key: String, tags: Array) -> float:
 
 # ---------- 存檔 ----------
 func to_dict() -> Dictionary:
-	var d := {"main": main, "data": data, "known": known}
+	var d := {"main": main, "second": second, "data": data, "known": known}
 	if free:      # 只有試招場會用到
 		d.stage = stage
 	return d
@@ -440,4 +463,6 @@ func from_dict(d: Dictionary) -> void:
 	var m := Saved.text(d, "main")
 	if Arts.W.has(m) and (not Arts.CAST.has(m) or known.has(m)):
 		main = m
+	var o2 := Saved.text(d, "second")
+	second = o2 if Arts.W.has(o2) and (not Arts.CAST.has(o2) or known.has(o2)) and Arts.base(o2) != Arts.base(main) else ""
 	touch()

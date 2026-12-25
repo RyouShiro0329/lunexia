@@ -8,6 +8,7 @@ const TIPS := {      # 名稱 -> [文字, 要圈起來的按鍵]
 	"eye": ["開魔眼，看得見敵人下一步會到哪裡", ["eye"]],
 	"art": ["招式點一下就放，打中之後可以直接接下一招", ["s1"]],
 	"ult": ["核心技能集滿了，按這裡放（次元斬要按住蓄力）", ["core"]],
+	"swap": ["收在身上的那一把，按這裡換到手上", ["swap"]],
 	"point": ["熟練度升級有技能點了，打開右上角選單的技能頁學新招", []],
 	"jump": ["跳躍能越過圍欄與倒木，空中按攻擊是下劈", ["jump"]],
 	"order": ["指揮同伴：跟緊、進攻、守住這裡", ["order"]],
@@ -70,6 +71,8 @@ func _pick(p: Hero) -> String:
 			return "guard" if warn else ""
 		if not _done("art"):
 			return "art"
+		if not _done("swap") and p.profile.growth.second != "" and p.no_swap() == "":
+			return "swap"
 		if not _done("ult") and p.core_id() != "" and p.blocked(p.core_id()) == "":
 			return "ult"
 		if not _done("eye") and p.can_eye() and p.mp > 40.0:
@@ -96,6 +99,7 @@ func _met(p: Hero) -> bool:
 				_n = 99
 			return _n >= 99
 		"ult": return p.ult < p.core_cost()
+		"swap": return p.swap_cd > 0.0 or p.profile.growth.second == ""
 		"point": return p.profile.growth.left() <= 0
 		"eye":
 			if p.eye_on:

@@ -1740,6 +1740,7 @@ func _pages() -> void:
 	g.of().lv = 40
 	g.choose(1)
 	pf.equip_off("shield")
+	g.pair("greatsword")      # 帶兩把，換武器鍵才會出現，一起檢查會不會擠到
 	Game.settings.landscape = false
 	var show := {
 		"標題": func(): main._show_title(),
@@ -1755,6 +1756,12 @@ func _pages() -> void:
 	}
 	for t in ["bag", "weapon", "attr", "set"]:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
+	show["選單 挑第二把"] = func():
+		main._open_menu()
+		main.menu._open_tab("weapon")
+		var wp: WeaponPage = main.menu._body.get_child(-1)
+		wp._pair = true
+		wp.refresh()
 	show["選單 鍵盤"] = func(): main._open_menu(); main.menu._open_tab("set"); main.menu._show_keys(true)
 	show["調整按鍵"] = func(): main._start(false); main.touch.start_edit()
 	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 0], ["確認換職業", "job", true, -2]]:

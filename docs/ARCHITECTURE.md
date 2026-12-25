@@ -33,6 +33,8 @@
 - 職業編號改過的武器，`INFO` 寫 `rev`（第幾版）與 `was`（舊編號對新編號，-1 是請玩家重選），`Growth` 讀舊紀錄時換一次。
 - 特殊角色的技能樹完全獨立（`Arts.CAST`，目前只有 `src/data/arts/ryohaku.gd`），檔案格式和武器一樣，但是 `INFO.base` 寫手上拿哪一把武器、`INFO.innate` 寫天生就會的招。`Growth.main` 可以是武器，也可以是這種樹：要手上那把武器就用 `profile.weapon()`，要查招式就用 `Hero.tree()`。得到過哪些記在 `Growth.known`（`teach()`），沒得到就換不過去。現在主角的身體是了白，所以 `main.gd` 的 `_meet()` 一開始就教會；拜師劇情也呼叫同一個函式。
 - `Growth`（`src/data/growth.gd`）管每把武器的熟練度、職業、點數、四格招式與核心，存在 `PlayerProfile` 裡。階段門檻在 `Arts.GATE`，熟練度跟著武器走，換職業只退回職業頁的點數。
+- 兩把武器：`Growth.main` 是手上那把，`Growth.second` 是收著的（空字串＝只帶一把），兩把各有自己的招式、核心與副手。只用 `pick()`、`pair()`、`swap()` 改，它們保證不會兩把都是同一種（`Arts.base` 相同就是同一種，例如刀與了白）。重量與背上的模型看 `PlayerProfile.gear()`、`spare_off()`。
+- 戰鬥中換武器在 `Hero._switch()`、`_switching()`：`swap_t` 換到一半、`swap_cd` 還要多久才能再換、`_late` 換到一半按的鍵。`Arts.BUFF` 裡寫 `held` 的增益附在武器上，手上的技能樹一變就散。冷卻表 `cds` 兩把共用一份，所以收著也在跑。
 - 角色等級另外算（`src/data/skills.gd`），每升一級給 2 點屬性點。五種屬性：體魄、耐力、力量、技巧、精神。
 - 玩家是 `Hero`（`src/actors/hero.gd`，繼承 `PlayerActor`）。`PlayerActor` 管走、跑、滾、擋、普攻、拉弓、次元斬；`Hero` 管招式：讀一筆招式資料，依序做每個動作，時間到就觸發事件。同伴仍用 `PlayerActor`，不會放招式。
 - 招式事件（`src/combat/art_events.gd`）：斬擊、劍氣、地刺、落下物、火牆、陷阱、分身等，每種一個函式。加招只要寫資料，不用動程式；需要新效果才加函式。

@@ -130,7 +130,7 @@ func recall(by) -> void:
 func _jav(o: Dictionary, dt: float) -> bool:
 	var by = o.by
 	var h: Dictionary = o.h
-	if not fx.world.players.has(by) or not by.alive() or by.weapon_id() != "spear":
+	if not fx.world.players.has(by) or not by.alive() or not "spear" in by.profile.carried():      # 換成另一把武器，槍照樣插在那裡
 		return false
 	if o.back >= 0.0:
 		o.back += dt

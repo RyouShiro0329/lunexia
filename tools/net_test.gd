@@ -34,7 +34,17 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 		g.set_off(q[1])
 		tick.call(12)
 		good = good and ra.weapon_id() == q[0] and ra.off_id() == q[1] and ra.profile.growth.job() == q[2] and ra.has_shield() == (q[1] == "shield")
-	return good
+	g.main = "sword"      # 帶兩把：對方看得到背上那把和它配的盾，換了也跟著換
+	g.set_off("shield")
+	g.pair("spear")
+	g.main = "sword"
+	g.swap()
+	tick.call(12)
+	good = good and ra.weapon_id() == "spear" and ra.profile.carried() == ["spear", "sword"] and ra._wn["sword"].visible and ra._shield_back.visible
+	g.pair("")
+	g.pick("dao")
+	tick.call(12)
+	return good and ra.profile.carried() == ["dao"]
 
 func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	check("主武器、副手與職業同步", _gear(a, b, tick))
@@ -374,6 +384,8 @@ func _ready() -> void:
 	var cut := func(l: Array) -> bool:
 		ea.hp = 900.0
 		ea.set_state("stalk")
+		for q in a.w.buddies:
+			q.follow_warp(ea.pos + Vector2(40, 0), 0.0)
 		tick.call(20)      # 前一輪的先送完
 		ea.set_state("stalk")
 		for lv in l:
@@ -383,6 +395,8 @@ func _ready() -> void:
 		var was := false
 		for i in 20:
 			ea.cd = 5.0
+			for q in a.w.buddies:      # 老獵人走遠一點，不然他剛好砍中這一頭也會打出破綻
+				q.follow_warp(ea.pos + Vector2(40, 0), 0.0)
 			tick.call(1)
 			was = was or ea.state == "flinch"
 			if ea.state == "flinch" and ea.t > 0.25:      # 播放晚 0.13 秒，這時候乙一定看到了
@@ -434,6 +448,8 @@ func _ready() -> void:
 		a.p.hp = 100.0
 		b.p.hp = 100.0
 		haz = maxi(haz, b.w.hazards._l.size())
+		if a.w.boss != null and i > 150 and haz == 0:      # 貼身時常常連揮好幾爪，不等牠自己想到要放地刺
+			a.w.boss.next = "spikes"
 		if b.w.boss != null and haz > 0 and i > 300:
 			break
 	check("乙的頭目戰有開始", b.w.boss != null)

@@ -108,7 +108,10 @@ var _pricks := 0
 var dart = null                  ## 插在外面的短劍（ArtFx 的飛行物），再按一次就衝過去拔
 var _saw := false                ## 次元斬蓄勢時眼睛會閉上，但是出手之前已經看清楚了：張著眼睛的加成照算
 var omen := {}                   ## 預見：躲開之後要做什麼，left 還能躲幾次。還剩幾秒看 buffs.omen
-var _pose_w := ""                ## 架式是拿哪把武器擺的，換武器就散掉
+var _tree := ""                  ## 上一次整理裝備時用的是哪棵技能樹，換了就把附在武器上的增益收掉
+var swap_t := 0.0                ## 正在換武器，還剩幾秒
+var swap_cd := 0.0               ## 還要幾秒才能再換
+var _late := -1                  ## 換到一半按下的鍵，換好馬上做：0～3 是第幾格、4 是副手、5 是核心、6 是輕擊
 var gems := float(GEMS)          ## 魔石還有幾顆存量，正在充的那一顆算小數
 var gem_wait := 0.0              ## 再幾秒才開始回充
 var bank := 0.0                  ## 蓄盾：自己的盾擋掉的傷害存了多少，下一次核心技能用掉
@@ -141,7 +144,11 @@ func has_shield() -> bool:
 	return super() and not _out
 
 func can_guard() -> bool:
-	return not _out and not _bare
+	return not _out and not _empty() and swap_t <= 0.0
+
+## 槍擲出去了，手上沒有東西
+func _empty() -> bool:
+	return _bare and weapon_id() == "spear"
 
 ## 後盾：舉盾時替身後的隊友擋掉幾 %。連線時跟著狀態一起送，別人的角色用收到的
 func rear() -> int:
@@ -233,11 +240,17 @@ func refresh_equipment() -> void:
 	if art != "" and not Arts.has_art(tree(), art) and not art.begins_with("off:"):      # 換了武器，招式就停
 		set_state("idle")
 	for id in cds.keys():
-		if not id.begins_with("off:") and not Arts.has_art(tree(), id):
+		if not id.begins_with("off:") and not Arts.has_art(tree(), id) and not (profile.growth.second != "" and Arts.has_art(profile.growth.second, id)):
 			cds.erase(id)
-	if _pose_w != weapon_id():
-		for k in STANCES:
-			buffs.erase(k)
+	if _tree != tree():
+		_tree = tree()
+		for k in buffs.keys():
+			if Arts.BUFF[k].get("held", false):
+				buffs.erase(k)
+		edge = {}
+		moons.clear()
+		bank = 0.0
+		_paused = {}
 
 func respawn(p: Vector2, face: float = 0.0) -> void:
 	super(p, face)
@@ -260,6 +273,63 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	dart = null
 	omen = {}
 	shown = 9.0
+	swap_t = 0.0
+	swap_cd = 0.0
+	_late = -1
+
+# ---------- 換武器 ----------
+const SWAP := "swap"             ## 換武器在等著出的招式裡叫這個名字
+const SWAP_T := 0.5              ## 換一次要多久：手空著，不能打也不能擋
+const SWAP_CD := 5.0             ## 換好之後多久才能再換
+
+## 現在為什麼不能換武器，空的是可以換
+func no_swap() -> String:
+	if profile.growth.second == "":
+		return "只帶了一把武器"
+	if swap_t > 0.0:
+		return "正在換武器"
+	return "再等 %d 秒才能換" % ceili(swap_cd) if swap_cd > 0.0 else ""
+
+func _switch() -> bool:
+	var why := no_swap()
+	if why != "":
+		_say(why, "d")
+		Sfx.play("tick", 0.6)
+		return false
+	_clean()
+	set_state("idle" if on_ground else "air")
+	swap_t = SWAP_T
+	swap_cd = SWAP_T + SWAP_CD
+	sheath_t = 0.0
+	_late = -1
+	snd("sheath", 1.0, -6.0)
+	return true
+
+## 換到一半：前半收起來，後半拿出來。這段時間按的鍵先記著
+func _switching(dt: float) -> void:
+	var was := swap_t
+	swap_t -= dt
+	if was > SWAP_T * 0.5 and swap_t <= SWAP_T * 0.5:
+		armed = armed or world.nearest_enemy(pos, 14.0) != null
+		profile.growth.swap()
+		snd("draw", 1.0, -6.0)
+		_say(Arts.W[tree()].name, "y")
+	if swap_t > 0.001:
+		return
+	swap_t = 0.0
+	var k := _late
+	_late = -1
+	match k:
+		0, 1, 2, 3: press_slot(k)
+		4: press_off()
+		5: _ult_buf = 0.3
+		6:
+			if not input.attack:      # 還按著就是要蓄力
+				_buf_light = maxf(_buf_light, 0.2)
+
+## 手伸向刀柄的程度：0 是還沒，1 是換完了
+func reach_k() -> float:
+	return swap_t / SWAP_T if swap_t > 0.0 else super()
 
 # ---------- 出招 ----------
 func press(id: String) -> void:
@@ -268,17 +338,24 @@ func press(id: String) -> void:
 		want_t = 0.35
 
 func press_slot(i: int) -> void:
+	if swap_t > 0.0:
+		_late = i
+		return
 	var id: String = profile.growth.slots()[i]
 	if id == "":
 		_say("這格還沒放招式", "d")
 	press(id)
 
 func press_off() -> void:
+	if swap_t > 0.0:
+		_late = 4
+		return
 	press("off:" + off_id())
 
 func def_of(id: String) -> Dictionary:
 	if not id.begins_with("off:"):
-		return Arts.art(tree(), id)
+		var a := Arts.art(tree(), id)
+		return a if not a.is_empty() or profile.growth.second == "" else Arts.art(profile.growth.second, id)      # 收著的那把，冷卻照樣在跑
 	var o := id.substr(4)
 	return OFF[o] if o != "" and not (o == "dagger" and weapon_id() == "dagger") else {"seq": [BUTT.get(weapon_id(), BUTT.dao)]}
 
@@ -324,7 +401,7 @@ func blocked(id: String) -> String:
 			return "刀還沒飛回來"
 		if buffs.has("restock"):
 			return "短劍還沒補好"
-	if _bare and not again:
+	if _empty() and not again:
 		return "槍還沒回來"
 	if is_core(id) and ult < core_cost() and not again:
 		return "核心還沒集滿"
@@ -393,6 +470,8 @@ func _windy(a: Dictionary) -> bool:
 
 func start(id: String) -> bool:
 	want = ""
+	if id == SWAP:
+		return _switch()
 	var a := spec(id)
 	if a.is_empty():
 		return false
@@ -1015,6 +1094,11 @@ func step(dt: float) -> void:
 	if input.pose > 0.0:
 		input.pose = 0.0
 		next_pose()
+	if input.change > 0.0:
+		input.change = 0.0
+		press(SWAP)
+	if swap_t > 0.0:
+		_switching(dt)
 	if world.nearest_enemy(pos, 14.0) != null:      # 附近有對手就不要自動收刀
 		_peace = 0.0
 	shown += dt
@@ -1033,7 +1117,7 @@ func step(dt: float) -> void:
 		world.fxs.spray(ground() + Vector3(0, 0.1, 0), 10, 2.0, ArtFx.EL.dark, 1.0)
 	if art != "":
 		_tick_art(dt)
-	elif want != "" and (state in ["idle", "run", "block", "ready", "draw", "shot"] and on_ground or state == "air" and spec(want).get("air", false) and renew(spec(want))):
+	elif want != "" and (state in ["idle", "run", "block", "ready", "draw", "shot"] and on_ground or state == "air" and want == SWAP or state == "air" and spec(want).get("air", false) and renew(spec(want))):
 		start(want)
 	elif state == "atk" and t > atk.a1 + 0.02 and on_ground:      # 普攻打到之後就能接招
 		if want != "":
@@ -1041,7 +1125,15 @@ func step(dt: float) -> void:
 		elif _ult_buf > 0.0:
 			_ult_buf = 0.0
 			use_core()
+	var held := [input.attack, input.block]
+	if swap_t > 0.0:      # 手空著：攻擊與格擋先當作沒按，換好還按著就接下去
+		if input.attack:
+			_late = 6
+		input.attack = false
+		input.block = false
 	super(dt)
+	input.attack = held[0]
+	input.block = held[1]
 	if state == "atk" and art == "":
 		if _wave_at >= 0.0 and t >= _wave_at:
 			_wave_at = -1.0
@@ -1065,6 +1157,7 @@ func _count_down(dt: float) -> void:
 		cds[k][0] -= dt
 		if cds[k][0] <= 0.0 or world.sandbox.nocd:
 			cds.erase(k)
+	swap_cd = maxf(0.0, swap_cd - dt) if not world.sandbox.nocd else 0.0
 	_moon_t -= dt
 	_surge_t -= dt
 	for i in range(moons.size() - 1, -1, -1):
@@ -1160,7 +1253,6 @@ func next_pose() -> void:
 		buffs.erase(q)
 	st -= POSE_ST
 	st_t = 0.5
-	_pose_w = weapon_id()
 	buffs[k] = perk("grit") if k == "grit" else 120.0
 	_say(Arts.BUFF[k].name, "y")
 	snd("eye", {"grit": 0.6, "ward": 0.8, "fury": 1.1}[k], -4.0)
@@ -1256,10 +1348,10 @@ func _aura(dt: float) -> void:
 		_shield.visible = off_id() == "shield" and armed and not _out
 	if _out:
 		buffs.empty = 0.2
-	if _bare != (weapon_id() == "spear" and world.fxs.spears.away(self)):
+	if _bare != world.fxs.spears.away(self):
 		_bare = not _bare
 		_place_weapons()
-	if _bare:
+	if _empty():
 		buffs.unspear = 0.2
 	if weapon_id() == "dagger" and world.fxs.knives.out(self):
 		buffs.flying = 0.2
@@ -1326,6 +1418,9 @@ func _iai_left() -> void:
 		world.fxs.fates.put(self, ctx, o, p, Vector2.from_angle(randf() * TAU))
 
 func use_core() -> void:
+	if swap_t > 0.0:
+		_late = 5
+		return
 	var c := core_id()
 	if c == "":
 		_say("選了職業才有核心技能" if profile.growth.job() < 0 else "還沒學會核心技能", "d")
@@ -1362,7 +1457,9 @@ func _basic(a: Dictionary) -> void:
 	buffs.erase("hide")
 
 func _melee(a: Dictionary, charged: bool = false) -> bool:
-	if _bare:      # 槍還插在外面，手上沒有東西
+	if swap_t > 0.0:      # 正在換武器，手上沒有東西
+		return false
+	if _empty():      # 槍還插在外面
 		_buf_light = 0.0
 		_buf_heavy = 0.0
 		_say("槍還沒回來", "d")

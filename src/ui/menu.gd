@@ -172,9 +172,7 @@ func _page(v: VBoxContainer) -> void:
 func _bag(v: VBoxContainer) -> void:
 	var p := profile
 	v.add_child(_label("負重 %d／%d%s　　錢 %s" % [p.weight(), Items.CAP, "（太重，跑不快）" if p.over() > 0.0 else "", Contracts.coin(p.coin)], UiTheme.RED if p.over() > 0.0 else UiTheme.LIT))
-	var gear := [p.weapon()]
-	if p.off() != "" and p.off() != p.weapon():
-		gear.append(p.off())
+	var gear := p.gear()
 	v.add_child(_label("帶在身上：" + "、".join(gear.map(func(k): return "%s（重 %d）" % [Items.name_of(k), Items.GEAR[k].w])), UiTheme.GOLD))
 	var rest := Items.GEAR.keys().filter(func(k): return p.owns(k) and not k in gear)
 	v.add_child(_label("放在村裡：" + ("、".join(rest.map(func(k): return Items.name_of(k))) if not rest.is_empty() else "沒有"), UiTheme.DIM))
@@ -269,6 +267,7 @@ func _settings(v: VBoxContainer) -> void:
 	for l in ["移動與鏡頭：左下搖桿移動，拖曳畫面轉鏡頭，戰鬥時鏡頭會慢慢轉向敵人。跳起來可以越過圍欄與倒木；推著藤蔓牆往前走就會開始攀爬，爬牆會消耗耐力。",
 		"戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。",
 		"招式：1 到 4 號鍵和核心鍵點一下就出招。招式打到之後可以直接接下一招、翻滾或跳躍，不用等動作做完。副手鍵做一個動作就回到主武器，不佔招式格。",
+		"兩把武器：在武器頁挑一把收在身上，出門就多一顆換武器鍵。換一次要半秒，這半秒不能打也不能擋，之後五秒不能再換。兩把各有自己的招式與核心技能，收著的那把冷卻照樣在跑，核心的集氣共用；架式、忍痛、附在武器上的效果換了就散。兩把都算重量。",
 		"核心技能：靠命中、完美格擋、看破與討伐集氣，滿了才能放。次元斬要按住蓄力，放開才斬出去，蓄越久範圍越大，蓄力時翻滾可以取消。",
 		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。"] + _more_help() + [
 		"版本 v%s" % Game.VERSION]:

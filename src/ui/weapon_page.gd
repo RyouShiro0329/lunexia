@@ -1,6 +1,6 @@
 class_name WeaponPage
 extends BoxContainer
-## 武器頁：左邊八種武器，右邊是主武器的說明、副手與目前帶的招。直向拿手機時上下排（vertical 由選單設定）。
+## 武器頁：左邊是帶哪兩把與全部武器，右邊是手上那把的說明與副手。直向拿手機時上下排（vertical 由選單設定）。
 ## 正式版選單與招式試玩版共用。
 
 signal to_skills                 ## 按了「技能與職業」
@@ -8,6 +8,7 @@ signal to_skills                 ## 按了「技能與職業」
 var profile: PlayerProfile
 var home := true                 ## 人在村裡才能換武器
 var _shown: Array = []           ## 目前畫出來的是哪些數字
+var _pair := false               ## 正在挑收在身上的那一把
 var _fs := 12
 var _w := 0.0
 
@@ -23,7 +24,7 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 ## 熟練度、經驗有沒有被別處改掉
 func _facts() -> Array:
 	var g := profile.growth
-	return [g.main, g.off(), g.lv(), g.of().xp, g.title()]
+	return [g.main, g.second, g.off(), g.lv(), g.of().xp, g.title()]
 
 func catch_up() -> void:
 	if _shown != _facts():
@@ -44,6 +45,7 @@ func _fill() -> void:
 	UiTheme.empty(self)
 	var g := profile.growth
 	var left := UiTheme.column(self, _w if vertical else _w * 0.46)
+	_two(left, g)
 	var grid := GridContainer.new()
 	grid.columns = 2 if left.get_parent().custom_minimum_size.x > _fs * 20 else 1
 	left.add_child(grid)
@@ -54,11 +56,12 @@ func _fill() -> void:
 			line = g.title(w) if g.job(w) >= 0 else "%s種職業" % ["", "一", "兩", "三", "四"][Arts.job_count(w)]
 		if Arts.CAST.has(w):      # 特殊角色：沒有職業，寫手上拿什麼
 			line = "%s拿%s" % ["" if g.free else "熟練 %d　" % g.of(w).lv, Arts.W[Arts.base(w)].name]
-		var b := UiTheme.choice("%s\n%s" % [Arts.W[w].name, line], _fs, g.main == w, func(): profile.equip(w); refresh())
+		var tuck: bool = g.second == w
+		var b := UiTheme.choice("%s%s\n%s" % [Arts.W[w].name, "（收著）" if tuck else "", line], _fs, tuck if _pair else g.main == w, func(): _choose(w))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(_fs * 8, _fs * 3.9)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = not own or not home and g.main != w
+		b.disabled = not own or not home and g.main != w or _pair and Arts.base(w) == Arts.base(g.main)
 		grid.add_child(UiTheme.with_icon(b, Arts.W[w].icon))
 	if not home:
 		left.add_child(UiTheme.label("要換武器或副手得回村裡。招式和技能點隨時可以改。", UiTheme.DIM))
@@ -79,6 +82,29 @@ func _fill() -> void:
 		_offs(right, g)
 	var b := UiTheme.button("技能" if Arts.CAST.has(g.main) else "技能與職業", _fs, func(): to_skills.emit(), true, 9.0)
 	right.add_child(b)
+
+func _choose(w: String) -> void:
+	if _pair:
+		profile.equip_second(w)
+		_pair = false
+	else:
+		profile.equip(w)
+	refresh()
+
+## 最上面：手上哪一把、收著哪一把
+func _two(to: Control, g: Growth) -> void:
+	to.add_child(UiTheme.label("點一把收在身上，戰鬥中用換武器鍵對調。兩把都算重量。" if _pair else "手上：%s　　收著：%s" % [Arts.W[g.main].name, Arts.W[g.second].name if g.second != "" else "沒有"], UiTheme.LIT if _pair else UiTheme.GOLD))
+	if not home:
+		return
+	var row := HFlowContainer.new()
+	to.add_child(row)
+	if _pair:
+		row.add_child(UiTheme.button("取消", _fs, func(): _pair = false; refresh(), true, 5.0))
+		return
+	row.add_child(UiTheme.button("換一把收著" if g.second != "" else "多帶一把", _fs, func(): _pair = true; refresh(), true, 6.6))
+	if g.second != "":
+		row.add_child(UiTheme.button("對調", _fs, func(): g.swap(); refresh(), true, 4.4))
+		row.add_child(UiTheme.button("只帶一把", _fs, func(): profile.equip_second(""); refresh(), true, 5.6))
 
 func _offs(to: Control, g: Growth) -> void:
 	to.add_child(UiTheme.label("副手（按副手鍵做一個動作就回到主武器）", UiTheme.GOLD))

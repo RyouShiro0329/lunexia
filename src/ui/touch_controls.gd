@@ -15,7 +15,7 @@ const HOLD := 0.35                ## 副手鍵按住幾秒算換架式
 const BASE := {
 	"attack": [74, 74, 46, "atk", ""], "block": [172, 48, 31, "block", ""], "roll": [160, 128, 32, "roll", ""], "jump": [82, 172, 31, "jump", ""],
 	"s1": [248, 54, 31, "", ""], "s2": [238, 132, 31, "", ""], "s3": [208, 213, 31, "", ""], "s4": [134, 246, 31, "", ""],
-	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
+	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "swap": [54, 322, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
@@ -115,7 +115,7 @@ func _place() -> void:
 
 # ---------- 調整按鍵 ----------
 const NAMES := {"stick": "搖桿", "attack": "攻擊", "block": "格擋", "roll": "翻滾", "jump": "跳躍", "s1": "招式一", "s2": "招式二", "s3": "招式三", "s4": "招式四",
-	"core": "核心技能", "off": "副手", "use": "剝取", "order": "指令", "item": "繃帶", "eye": "魔眼"}
+	"core": "核心技能", "off": "副手", "swap": "換武器", "use": "剝取", "order": "指令", "item": "繃帶", "eye": "魔眼"}
 const SMALL := 0.6               ## 按鍵大小可以調的倍率
 const LARGE := 1.8
 
@@ -354,7 +354,7 @@ func _crew() -> bool:
 
 ## 現在看得到、按得到的鍵
 func _shown(k: String) -> bool:
-	return editing or (k != "use" or _body) and (k != "order" or _crew()) and not _under_orders(k)
+	return editing or (k != "use" or _body) and (k != "order" or _crew()) and (k != "swap" or player != null and player.profile.growth.second != "") and not _under_orders(k)
 
 ## 指令選單打開時，被選項蓋到的鍵先收起來
 func _under_orders(k: String) -> bool:
@@ -387,6 +387,7 @@ func _press(k: String) -> void:
 		"eye": input.eye = 0.28
 		"item": input.item = 0.28
 		"use": input.use = 0.28
+		"swap": input.change = 0.28
 		"off":
 			if player != null and not player.poses().is_empty():      # 學了架式：放開才出副手，按久一點是換架式
 				_off_t = 0.0
@@ -484,7 +485,7 @@ func _refresh() -> void:
 	var g: Growth = p.profile.growth
 	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
 	var ready: bool = p.ult >= p.core_cost()
-	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
+	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, g.second, ceili(p.swap_cd * 10.0), p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
 		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("bandage"), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
@@ -580,6 +581,10 @@ func _button(k: String, wave: float) -> void:
 			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.weapon_id()]
 			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.weapon_id()][0]
 			weak = p.blocked(id) != ""
+		"swap":      # 收著的那一把
+			pic = "" if p.profile.growth.second == "" else Arts.W[p.profile.growth.second].icon
+			name = "換武器" if p.profile.growth.second == "" else Arts.W[p.profile.growth.second].name
+			weak = p.no_swap() != ""
 		"core":
 			pic = id
 			name = "" if id == "" else Arts.name_of(p.profile.growth.main, id)
@@ -609,8 +614,8 @@ func _button(k: String, wave: float) -> void:
 		pen.ring(c, r + 3.5 * a, 2.5 * a, UiTheme.LIT)
 	if editing and k == _sel:
 		pen.ring(c, r + 4 * a, 2 * a, UiTheme.LIT)
-	if p.cds.has(id) and not hot:
-		var cd: Array = p.cds[id]
+	var cd: Array = p.cds.get(id, []) if k != "swap" else ([p.swap_cd, Hero.SWAP_T + Hero.SWAP_CD] if p.swap_cd > 0.0 else [])
+	if not cd.is_empty() and not hot:
 		_top.disc(c, r - 1.5 * a, Color(0.02, 0.02, 0.02, 0.62))
 		_top.ring(c, r - 2.2 * a, 2.5 * a, UiTheme.GOLD, 1.0 - cd[0] / cd[1])
 		_top.text(c + Vector2(0, _fs * 0.5), "%.1f" % cd[0] if cd[0] < 3.0 else str(ceili(cd[0])), _fs * 3 / 2, UiTheme.INK, true)
