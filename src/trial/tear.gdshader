@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // 新版次元斬的裂口、弧光、細線與聚氣線。每一條都是朝向鏡頭的面片，INSTANCE_CUSTOM：x 出現時間、y 亂數、z 寬度、w 種類（0 細線、1 聚氣、2 裂口、3 劈到地面的裂口、4 平躺在地面上的；負數是弧光，數值是彎度）
 uniform float now = 0.0;
 uniform float gather = 0.0;
+uniform float fade = 1.0;           // 單獨一刀砍完後慢慢淡掉
 uniform float hush = 0.0;           // 收刀那一聲：全部裂口同時亮起
 uniform sampler2D grain : filter_linear, repeat_enable;
 varying flat vec4 cu;
@@ -85,5 +86,5 @@ void fragment() {
 	}
 	a *= smoothstep(0.8, 2.4, dist);
 	ALBEDO = c;
-	ALPHA = clamp(a, 0.0, 1.0);
+	ALPHA = clamp(a, 0.0, 1.0) * fade;
 }

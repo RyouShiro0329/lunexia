@@ -409,9 +409,9 @@ func begin_iai() -> void:
 func _step_iai() -> void:
 	match iai_p:
 		0:
-			iai_c = clampf(t / IAI_CHARGE, 0.0, 1.0)
+			iai_c = clampf(minf(t, _iai_most()) / IAI_CHARGE, 0.0, 1.0)
 			if input.ult:
-				iai_h = t
+				iai_h = minf(t, _iai_most())
 			iai_d = 0.03 * smoothstep(0.75, 1.0, iai_c)      # 蓄滿時拇指把刀推出一點
 			charge = iai_c
 			var c := Vector2.ZERO
@@ -424,11 +424,13 @@ func _step_iai() -> void:
 				input.roll = 0.0
 				Sfx.duck(1.0)
 				set_state("idle")
-			elif not input.ult and t >= IAI_MIN:
+			elif not input.ult and t >= (0.22 if world.rift.staged else IAI_MIN):
 				iai_p = 1
 				t = 0.0
-				ult = maxf(0.0, ult - core_cost())
+				ult = maxf(0.0, ult - iai_cost())
 				iai_d = 0.0
+				if not iai_full():      # 只有一刀，不用等滿場的斬光
+					t = IAI_CUT - 0.30
 				world.rift.slash(self, iai_range())
 				world.add_shake(0.5)
 				world.player_event.emit(self, "iai")
@@ -436,7 +438,8 @@ func _step_iai() -> void:
 				Sfx.duck(0.0)
 				Sfx.stop("iai_charge", 0.06)
 				Sfx.play("iai_go")
-				Sfx.play("iai_cuts")
+				if iai_full():
+					Sfx.play("iai_cuts")
 		1:
 			inv = 0.3
 			if t >= IAI_CUT:
@@ -447,7 +450,10 @@ func _step_iai() -> void:
 				body.root.visible = true
 				body.reset_pose(ground(), yaw)
 				arm(true, true)
-				Sfx.play("iai_slide")
+				if iai_full():
+					Sfx.play("iai_slide")
+				else:
+					t = 0.62      # 收刀也快
 		2:
 			inv = 0.3
 			if t > 0.40 and armed:
@@ -459,9 +465,33 @@ func _step_iai() -> void:
 			if t >= IAI_CLICK and not _clicked:
 				_clicked = true
 				_iai_hit()
-			if t >= IAI_END:
+			if t >= (IAI_END if iai_full() else 1.62):
 				set_state("idle")
 	_wn["dao"].position = Vector3(0, 0, -iai_d if not armed else 0.0)
+
+## 次元斬有沒有蓄滿。分段的規則：沒蓄滿只斜斬一刀，蓄滿才是完整的 12 下
+func iai_full() -> bool:
+	return not world.rift.staged or iai_h >= IAI_CHARGE
+
+## 這次次元斬的威力（還沒乘倍率）
+func iai_power() -> float:
+	if not world.rift.staged:
+		return lerpf(95.0, 180.0, iai_c)
+	return 180.0 if iai_full() else lerpf(40.0, 110.0, iai_h / IAI_CHARGE)
+
+## 這次次元斬用掉多少劍勢
+func iai_cost() -> float:
+	return core_cost() * (1.0 if iai_full() else lerpf(0.25, 0.70, iai_h / IAI_CHARGE))
+
+## 劍勢夠蓄到幾秒：分段的規則下，劍勢沒滿也能用，只是蓄不到完整的次元斬
+func _iai_most() -> float:
+	if not world.rift.staged or ult >= core_cost():
+		return INF
+	return IAI_CHARGE * clampf((ult / core_cost() - 0.25) / 0.45, 0.0, 0.99)
+
+## 至少要有多少劍勢才能放核心技能
+func core_need() -> float:
+	return core_cost()
 
 func core_cost() -> float:
 	return 100.0
@@ -479,15 +509,22 @@ func iai_range() -> float:
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
-	return {"dmg": lerpf(95.0, 180.0, iai_c) * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true}
+	return {"dmg": iai_power() * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2 if iai_full() else 1.2, "rift": true}
 
 ## 收刀那一聲：範圍內同時結算
 func _iai_hit() -> void:
 	world.rift.shatter(self)
-	world.add_shake(1.1)
-	Sfx.play("iai_break")
 	Sfx.duck(1.0)
 	var r := iai_range()
+	if not iai_full():      # 一刀，一次算完
+		world.add_shake(0.6)
+		Sfx.play("cut2", 0.85, 3.0)
+		for e in IaiCombo.within(world, self, r):
+			e.take_hit(iai_info(e))
+		world.slow(0.45, 0.14)
+		return
+	world.add_shake(1.1)
+	Sfx.play("iai_break")
 	if world.net == null:
 		world.combo.release(self, r)      # 連打 12 下
 	else:      # 連線時傷害一次送出

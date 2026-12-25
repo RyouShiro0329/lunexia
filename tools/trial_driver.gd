@@ -1499,7 +1499,10 @@ func _case_rift() -> void:
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
 	var reach: Array = []      # 範圍由按住多久決定，點一下只有身邊一圈
 	var seen: Array = []
-	for hold in [2, 18, 45]:
+	var used: Array = []
+	var hurt: Array = []
+	for hold in [2, 18, 28, 45, 45]:
+		var full: bool = hold >= 45 or not w.neo
 		use("dao", "rift", 10)
 		go()
 		tick(4)
@@ -1510,13 +1513,19 @@ func _case_rift() -> void:
 			if p.iai_p == 0:
 				tick()
 		reach.append(p.iai_range())
-		if w.neo:      # 刀砍到地面的落點要真的貼著地
+		used.append(p.iai_cost())
+		hurt.append(p.iai_power())
+		ok(p.iai_full() == full, "次元斬按 %d 格，蓄滿判斷不對" % hold)
+		if w.neo and not full:      # 沒蓄滿：只有一刀，而且是斜的
+			ok(w.rift._axis.size() == 1 and w.rift._laid.is_empty() and absf(w.rift._axis[0][1].normalized().y) > 0.4, "次元斬沒蓄滿時不是斜斬一刀")
+		if w.neo and full:      # 刀砍到地面的落點要真的貼著地
 			for q in w.rift._hits.values():
 				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
 			ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
 			var a0: Vector3 = w.rift._axis[0][1].normalized()      # 起手那一刀不能又是一條橫跨畫面的水平線
 			ok(absf(a0.y) > 0.3 and w.rift._axis[0][1].length() < 13.0, "次元斬起手又是一條橫線")
-			for e in w.rift._laid:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
+			ok(w.rift._floor.size() >= 12, "次元斬地面的細刀痕只有 %d 條" % w.rift._floor.size())
+			for e in w.rift._laid + w.rift._floor:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
 				for k in 13:
 					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
 					var gap: float = q.y - Forest.height(q.x, q.z)
@@ -1527,6 +1536,7 @@ func _case_rift() -> void:
 			ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
 			seen.append(w.rift._laid[0])
 		var rang := [Sfx.log.get("iai_break", 0), Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0)]
+		w.combo.count = 0
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()
@@ -1536,10 +1546,28 @@ func _case_rift() -> void:
 					late += 1
 		if w.neo:      # 收尾只能響一次
 			rang = [Sfx.log.get("iai_break", 0) - rang[0], Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) - rang[1]]
-			ok(rang == [1, 0], "次元斬收尾響了 %s 次" % [rang])
+			ok(rang == ([1, 0] if full else [0, 1]), "次元斬收尾響了 %s 次" % [rang])
+			ok(w.combo.count == (IaiCombo.HITS if full else 0), "次元斬連打了 %d 下" % w.combo.count)
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
-	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
-	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[2] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
+	if w.neo:      # 劍勢只剩一半：放得出來，但按再久也只有一刀，而且不會透支
+		use("dao", "rift", 10)
+		go()
+		tick(4)
+		p.ult = 50.0
+		main.input.ult = true
+		tick(2)
+		var left: float = p.ult
+		tick(90)
+		main.input.ult = false
+		tick(3)
+		ok(left > 40.0 and p.iai_p == 1 and not p.iai_full(), "次元斬劍勢一半時不該放出完整版")
+		ok(p.iai_cost() <= left + 0.1 and p.ult < 2.0, "次元斬劍勢一半時消耗不對：%.0f，剩 %.0f" % [p.iai_cost(), p.ult])
+		tick(200)
+	print("次元斬：按 2、18、28、45 格，範圍 %s、威力 %s、劍勢 %s" % [reach, hurt, used])
+	for k in 3:
+		ok(not w.neo or hurt[k + 1] > hurt[k] and used[k + 1] > used[k], "次元斬的威力或消耗沒有跟著蓄力")
+	ok(used[3] >= p.core_cost() and hurt[3] >= 180.0, "次元斬蓄滿不是完整威力")
+	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[3] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
 	randomize()
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來
