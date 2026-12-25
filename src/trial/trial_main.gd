@@ -8,6 +8,7 @@ const TrialMenu := preload("res://src/trial/menu.gd")
 
 var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
 var swap: Button                     ## 切換次元斬的新舊版
+var echo: Button                     ## 切換重做版收尾的尾音長短
 
 func _ready() -> void:
 	var p := Game.local_profile()
@@ -25,6 +26,9 @@ func _ready() -> void:
 	swap = _btn("次元斬：新", _swap)      # 只在拿刀、核心是次元斬時出現
 	ui.add_child(swap)
 	ui.move_child(swap, menu.get_index())
+	echo = _btn("尾音：1.8 秒", _next_tail)
+	ui.add_child(echo)
+	ui.move_child(echo, menu.get_index())
 	for e in [["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
@@ -55,11 +59,14 @@ func _layout() -> void:
 		b.custom_minimum_size = Vector2(_fs * 4.0, _fs * 2.5)
 	quick.reset_size()
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
-	if swap == null:
+	if echo == null:
 		return
-	swap.custom_minimum_size = Vector2(_fs * 7.0, _fs * 2.5)
-	swap.reset_size()
-	swap.position = Vector2(_area.x - swap.size.x - 10 * u, 12 * u + _fs * 2.5)
+	var y := 12 * u + _fs * 2.5
+	for b in [swap, echo]:
+		b.custom_minimum_size = Vector2(_fs * 7.0, _fs * 2.5)
+		b.reset_size()
+		b.position = Vector2(_area.x - b.size.x - 10 * u, y)
+		y += _fs * 2.5 + 4 * u
 
 func _title_lines() -> Array:
 	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：劍勢集滿後按住核心鍵，蓄滿再放開就會出手。\n沒蓄滿就放開或被打斷，會扣一半劍勢。\n右上角可以隨時切換重做版和原本的。", _fs, UiTheme.BODY, 2]]
@@ -95,6 +102,9 @@ func _swap() -> void:
 	if player.state != "iai":
 		world.neo = not world.neo
 		world.message.emit("次元斬換成%s" % ("重做版" if world.neo else "原本的"), 1.4)
+
+func _next_tail() -> void:
+	RiftNeo.tail = (RiftNeo.tail + 1) % RiftNeo.TAILS.size()
 
 func _show_title() -> void:
 	quick.visible = false
@@ -155,6 +165,9 @@ func _process(delta: float) -> void:
 	quick.visible = playing and not menu.visible and not touch.editing
 	swap.modulate.a = quick.modulate.a
 	swap.visible = quick.visible and player.weapon_id() == "dao" and player.core_id() == "rift"
+	echo.modulate.a = quick.modulate.a
+	echo.visible = swap.visible and world.neo
+	echo.text = "尾音：%.1f 秒" % RiftNeo.TAILS[RiftNeo.tail][0]
 	swap.text = "次元斬：%s" % ("新" if world.neo else "舊")
 
 ## 重做版次元斬的著色器也先各畫一次，第一次放才不會卡

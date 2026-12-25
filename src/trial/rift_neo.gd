@@ -9,6 +9,7 @@ const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空�
 const FILL := 56                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
 const FLOOR := 32                ## 細刀痕裡有幾條砍在地面上，其餘在空中
 const SWIPE := 0.09              ## 一刀劃完要多久
+const TAILS := [[1.4, 1.65], [1.8, 2.2], [2.3, 2.8]]      ## 碎開聲的尾音 [大約幾秒聽不見, 衰減的快慢]：從碎開那一刻就平滑變小，沒有突然收掉的轉折
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
 var spans := PackedVector2Array()      ## 每條切線在畫面上的兩端
@@ -28,6 +29,8 @@ var _pane_m := ShaderMaterial.new()
 var _pane_t := -1.0                    ## 拍照之後過了幾秒；-1 是沒拍
 var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃也不會露邊
 var _last := false
+static var tail := 1                   ## 用 TAILS 的哪一種，試玩版可以切換
+var _rang := false                     ## 碎開聲剛響，下一格開始衰減
 var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, 時間]，照先後排
 var _floor: Array = []               ## 地面上的細刀痕 [起點, 終點]
 var _field := RiftField.new()          ## 蓄力時地上往外擴散的範圍
@@ -277,6 +280,7 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 func shatter(p) -> void:
 	_brk = 0.0
 	quiet = 2.5
+	_rang = true
 	_low_n.visible = false
 	cut = 0.0
 	seams = 0.0
@@ -294,6 +298,9 @@ func step(dt: float) -> void:
 	_dust = 1.0      # 原本往上飄的方塊離鏡頭太近，會擋住主角，改用細小的光點
 	super(dt)
 	quiet = maxf(0.0, quiet - dt)
+	if _rang:
+		_rang = false
+		Sfx.stop("iai_break", TAILS[tail][1])
 	_dome.visible = false
 	if _on and p != null and p.state == "iai" and p.iai_p == 0:      # 掃到最外圈就是蓄滿
 		_field.charge(p.iai_c)
