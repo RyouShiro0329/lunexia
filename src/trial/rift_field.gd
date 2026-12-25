@@ -7,6 +7,7 @@ var r := 15.0
 var _o := Vector3.ZERO
 var _v := PackedVector3Array()
 var _uv := PackedVector2Array()
+var edge := PackedFloat32Array()      ## 每個方向最遠鋪到幾公尺
 var _mode := 0                   ## 0 蓄力、1 淡出
 var _t := 0.0
 var _lit := 0.0
@@ -60,15 +61,43 @@ func step(dt: float) -> void:
 func _at(q: Vector2, up: float) -> Vector3:
 	return Vector3(q.x, clampf(Forest.height(_o.x + q.x, _o.z + q.y) - _o.y, -3.0, 3.0) + up, q.y)
 
+## 地形本身的高度（不算木橋，橋邊的落差不是牆）
+func _soil(q: Vector2) -> float:
+	return Forest.height(_o.x + q.x, _o.z + q.y) if _o.x > Cave.X0 else Forest.terrain(_o.x + q.x, _o.z + q.y)
+
+## 往 way 這個方向最遠能鋪到幾公尺：碰到岩壁或懸崖就停在牆腳，不爬上去也不垂下去
+func _foot(way: Vector2) -> float:
+	var h := _soil(Vector2.ZERO)
+	for i in range(1, 16):
+		var d := r * i / 15.0
+		var n := _soil(way * d)
+		var tall := absf(n - h) > r / 15.0 * 1.5 or (n - h > r / 15.0 * 0.6 and _soil(way * (d + 1.5)) - h > 2.0)      # 河岸只有一公尺多，不算牆
+		if tall or (_o.x > Cave.X0 and Cave.wall(_o.x + way.x * d, _o.z + way.y * d) <= 0.0):
+			var a := maxf(0.0, d - r / 7.5)      # 從前一段開始細找牆腳
+			var g := _soil(way * a)
+			while a < d:
+				var m := _soil(way * (a + 0.12))
+				if absf(m - g) > 0.09 or (_o.x > Cave.X0 and Cave.wall(_o.x + way.x * a, _o.z + way.y * a) <= 0.1):
+					break
+				a += 0.12
+				g = m
+			return maxf(0.3, a - 0.1)
+		h = n
+	return r
+
 func _build() -> void:
 	_v.clear()
 	_uv.clear()
 	var ix := PackedInt32Array()
+	edge.clear()
+	for i in 56:
+		edge.append(_foot(Vector2.from_angle(TAU * i / 56.0)))
 	for j in 15:
 		var k := pow(j / 14.0, 1.3)
 		for i in 57:
-			_v.append(_at(Vector2.from_angle(TAU * i / 56.0) * r * k, 0.06))
-			_uv.append(Vector2(i / 56.0, k))
+			var d := minf(r * k, edge[i % 56])
+			_v.append(_at(Vector2.from_angle(TAU * i / 56.0) * d, 0.06))
+			_uv.append(Vector2(i / 56.0, d / r))
 			if j < 14 and i < 56:
 				var n := j * 57 + i
 				ix.append_array([n, n + 57, n + 58, n, n + 58, n + 1])

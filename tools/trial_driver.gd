@@ -509,6 +509,7 @@ func _cases() -> void:
 	_case_grab()
 	_case_tired()
 	_case_rift()
+	_case_field()
 	_case_saves()
 	_case_swap()
 	_case_words()
@@ -1550,6 +1551,33 @@ func _case_rift() -> void:
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
 	ok(not w.neo or reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")
 	randomize()
+
+## 蓄力的地面範圍：空地鋪滿 15 公尺，碰到岩壁停在牆腳，不能爬上去
+func _case_field() -> void:
+	var f := RiftField.new()
+	main.world.add_child(f)
+	var spots := [Vector2(2, 25.5), Vector2(2, 40), Vector2(2, 33), Vector2(-12, 38), Vector2(30, 28), Vector2(-34, 20), Vector2(2, 44), Cave.ARENA, Cave.ARENA + Vector2(0, -12), Vector2(-20, 10), Vector2(38, 14)]
+	for q in spots:
+		var t0 := Time.get_ticks_usec()
+		f.open(Forest.ground(q.x, q.y), 15.0)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		var near := 15.0
+		var steep := 0.0
+		for i in 56:
+			near = minf(near, f.edge[i])
+			for j in 14:
+				var a: Vector3 = f._v[j * 57 + i]
+				var b: Vector3 = f._v[(j + 1) * 57 + i]
+				var d := Vector2(b.x - a.x, b.z - a.z).length()
+				if d > 0.3:
+					steep = maxf(steep, absf(b.y - a.y) / d)
+		print("範圍 %s：最近 %.1f 公尺、最陡 %.2f、%.1f 毫秒" % [q, near, steep, ms])
+		ok(steep < 1.45, "次元斬的地面範圍在 %s 爬上牆（坡度 %.1f）" % [q, steep])
+	f.open(Forest.ground(2, 25.5), 15.0)
+	ok(Array(f.edge).min() > 14.9, "空地上的範圍沒有鋪滿 15 公尺")
+	f.open(Forest.ground(2, 40), 15.0)
+	ok(f.edge[14] < 1.8 and f.edge[14] > 0.8, "正對岩壁 1.6 公尺，範圍卻鋪到 %.1f 公尺" % f.edge[14])
+	f.free()
 
 ## 重做版次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
 func _rift_strict(p, w) -> void:
