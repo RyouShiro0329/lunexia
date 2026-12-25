@@ -1530,7 +1530,8 @@ func _case_rift() -> void:
 				ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
 			ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
 			seen.append(w.rift._laid[0])
-		var rang := [Sfx.log.get("iai_break", 0), Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0)]
+		Sfx.ear(p.ground(), Vector3.RIGHT)      # 耳朵在主角身上，遠近才算得對；沒設的話會當成太遠而不響
+		var rang := Sfx.log.duplicate()
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()
@@ -1539,8 +1540,12 @@ func _case_rift() -> void:
 				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
 					late += 1
 		if w.neo:      # 收尾只能響一次
-			rang = [Sfx.log.get("iai_break", 0) - rang[0], Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) - rang[1]]
-			ok(rang == [1, 0], "次元斬收尾響了 %s 次" % [rang])
+			var extra := []
+			for n in Sfx.log:
+				if Sfx.log[n] > rang.get(n, 0) and not n.begins_with("step") and not n.begins_with("mood"):
+					extra.append("%s×%d" % [n, Sfx.log[n] - rang.get(n, 0)])
+			extra.sort()
+			ok(extra == ["iai_break×1", "iai_click×1", "iai_slide×1"], "次元斬收尾還有別的聲音：%s" % [extra])
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
 	ok(not w.neo or reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")

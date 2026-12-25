@@ -372,7 +372,8 @@ func arm(on: bool, instant: bool = false) -> void:
 	elif sheath_t <= 0.0:
 		sheath_t = SHEATH_T
 		_toggle = false
-		Sfx.play("draw" if on else "sheath", 1.0, -6.0)
+		if world.rift.quiet <= 0.0:
+			Sfx.play("draw" if on else "sheath", 1.0, -6.0)
 
 ## 核心技能的集氣：靠命中、格擋、看破、討伐累積
 func gain_ult(v: float) -> void:
