@@ -5,7 +5,7 @@ class_name Arts
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
 ##   被動的「其他」是效果清單 [[鍵, 標籤, 每級數值], ...]，說明裡的 {0}、{1} 會換成目前等級的數值
 ##   進階的「其他」是要改的那一招的 id，改了什麼寫在那一招的 xx 裡
-## 舊版（弓、拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
+## 舊版（拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
 ## 新版（主人 2026-12-24 同意的骨架，一把一把換過去）：一排四格，空格寫 null，一直欄由上往下接。
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
@@ -89,6 +89,13 @@ class_name Arts
 ##   mist 的 murky 是灰煙、blind 裡面的敵人看不見、dim 自己在裡面也看不遠。clone 的 lead 是先撲自己盯著的那隻。dash 的 to "home" 是回到出招的地方。
 ##   動作欄位：steep 每重複一次多痛幾成、hasten [每次剩下幾成時間, 最快到幾成]。命中欄位：aback 一定算打在背後、rearonly 不是背後時傷害剩下幾成而且沒有附帶效果、
 ##   gush 流血多痛幾倍、cull 生命低於幾成必定會心、maim 不能撲、不能衝、不能震地（秒，頭目減半）
+## 弓（留在場上的東西與打中那一刻的加成見 src/combat/bows.gd）：招式的拉弓（動作的 draw，pose 是 bow、belly 的）照拉弓速度縮短。
+##   fire 的 amble 是人在動的時候射出去剩幾成威力。gaze 凝神（k 給哪個增益、r 離開幾公尺就散，0 是不會散）、castnet 往四周撒網、pegline 打一根樁（len 線最長幾公尺）、
+##   string 從樁拉線到腳下（uses 能用幾次、range 線旁幾公尺內的夾子一起炸、blaze 整條線炸開的命中欄位、noose 拖到線中間再定住幾秒）、rearm 用掉的夾子重新裝好（big、k 是變大與變重幾倍）、
+##   sear 飛過的路線每隔 gap 秒燙一次、scatter 從半空往四面八方射一箭、stumble 踩空了。trap 的 cap 是同時最多放幾個；boom 的 rigged 是引爆的夾子多痛幾倍。
+##   動作欄位：sight 看得到多遠、nearby 這麼近的敵人不必在鏡頭前面也瞄得到、swift 這一招的拉弓再快幾倍、ran 連續跑幾秒算滿（換成 stock，後面用 most）、keepran 射完不歸零、waver 每挨一下這一招輕幾成（最多三下）、lain 本來就趴著。
+##   命中欄位：swell 每穿過一隻多痛幾成、brow 正對著臉到什麼程度（餘弦）才多中 eyeshot 的欄位、nigh 愈近愈痛 {k 幾倍, from 這麼近算滿, to 到這麼遠就沒有, knock, stun 貼著才有, rebuke 對方正在出手就會心, gain 回復耐力}、
+##   wedge 每插著一支箭多痛 more 倍 {most 最多幾支, keep 不用掉, burst 波及幾公尺, bleed}、vital 打中弱點必定會心、brisk 打中弱點時冷卻少幾秒、net 罩住幾公尺內的敵人、reelin 拖過來 d 公尺再定住 root 秒
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
@@ -98,7 +105,6 @@ class_name Arts
 ##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時抵抗升到二級（有就算）、
 ##   stun 暈眩時間、skull 打頭骨的折減減少、bleed 與 burn 命中時附加的機率、buff_t 增益時間、combo 輕擊多一下而且那一下傷害、
 ##   kill 擊殺回復耐力（點）、hp 擊殺回復生命（點）、thorn 擋下時反傷（點）、
-##   affinity 普通的箭輪流帶上火、風、冰而且傷害增加、
 ##   critd 會心傷害再加、farat 與 nearat 把「八公尺外」「貼身」放寬幾公尺、chill 命中時變慢的機率、rise 被打倒後爬起來加快、last 生命低於三成時受傷減少、
 ##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大（原地的大範圍斬擊是範圍變大）、wide 原地的大範圍斬擊範圍變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
 ##   halo 擋得漂亮時回復魔力（點）、halocut 之後三秒受傷減少、haloburst 同時爆出一圈月光（有就算）、
@@ -124,7 +130,9 @@ class_name Arts
 ##   impale 敵人衝得愈快撞上槍尖愈痛，最快時多多少（impalew 槍陣也算，有就算）、turf 自己佈置的範圍裡敵人受傷多多少（turfslow 踩進來還會變慢，有就算）、stay 佈置的東西多撐多少時間、
 ##   短劍：backst 從背後打中一下回復耐力（點）、unseen 從背後打倒敵人潛影幾秒、shadecore 影子打中時核心多集多少、fifth 連續丟中同一隻，每第五支多丟一支（傷害是那一支的幾 %；fifthn 再多幾支）、
 ##   snare 敵人踩中自己佈置的東西累積幾 % 核心（snarecrack 踩中就破甲，有就算）、
-##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
+##   弓：yard 每離五公尺多痛多少（最多六次；yardst 打中十五公尺外回復耐力，點，每次出手算一次）、weakdraw 打中弱點後下一箭的拉弓時間少多少（weakst 同時回復耐力，點）、
+##   trapsure 被夾住、網住的敵人挨到的第一箭必定會心的機率（trapcrit 那一箭的會心傷害）、amble 走動中射出的箭變輕的部分補回幾成（amblex 反而更痛）、snapdraw 翻滾完馬上拉到七成滿（有就算）、
+##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（弓是起身射）（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
 	"dao": preload("res://src/data/arts/dao.gd"),
@@ -189,8 +197,16 @@ const BUFF := {
 	"rock": {"name": "岩鎧", "cut": 45, "tough": 2, "el": "earth"},
 	"hide": {"name": "潛影"},
 	"cry": {"name": "戰吼", "dmg": 25, "tough": 3, "numb": true, "el": "fire"},
-	"hunt": {"name": "狩獵時刻", "dmg": 30, "spd": 25, "draw": 60, "el": "gold"},
-	"focus": {"name": "凝神", "dmg": 40, "draw": 30, "el": "gold"},
+	"hunt": {"name": "狩獵時刻", "spd": 25, "draw": 60, "el": "gold", "held": true},
+	"focus": {"name": "凝神", "dmg": 30, "draw": 30, "el": "gold", "held": true},
+	"focus2": {"name": "凝神", "dmg": 30, "draw": 60, "el": "gold", "held": true},
+	"stroll": {"name": "行氣", "dmg": 15, "draw": 15, "el": "gold", "held": true},
+	"stroll2": {"name": "行氣", "dmg": 15, "draw": 30, "el": "gold", "held": true},
+	"onebreath": {"name": "一息：下一招射箭必定會心", "el": "gold", "held": true},
+	"quick": {"name": "趁隙：下一箭拉得快", "held": true},
+	"lying": {"name": "趴著：再按一次接著射", "held": true},
+	"strung": {"name": "樁打好了：再按一次拉線"},
+	"hoof": {"name": "落地了：再按一次接著踩"},
 	"shade": {"name": "影舞：影子跟著出手", "el": "dark"},
 	"wrap": {"name": "風鎧", "cut": 25, "spd": 15, "el": "wind"},
 	"iron": {"name": "鐵身", "cut": 35, "tough": 2, "el": "gold"},
@@ -249,8 +265,9 @@ const BUFF := {
 const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "surge": "p-surge", "tread": "p-tread", "impale": "p-impale", "turf": "p-turf", "stay": "i-time", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising",
+	"snapdraw": "b-snap", "yard": "b-yard", "weakdraw": "b-nerve", "trapsure": "b-caught", "amble": "b-gallop",
 	"unseen": "k-unseen", "shadecore": "i-core", "fifth": "k-five", "snare": "k-snare", "thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye"}
 const TAG_ICON := {"plant": "t-plant", "grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "t-shade", "veil": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}

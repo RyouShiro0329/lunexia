@@ -38,6 +38,7 @@ const SURGE := 5                 ## 氣勢最多疊幾次
 const SURGE_T := 4.0             ## 幾秒沒突進就歸零
 const FAST := 12.0               ## 借力：敵人衝到每秒幾公尺算最快（野豬的衝撞）
 const RUSH_BY := {"spear": {"name": "順勢刺", "anim": "stab", "dur": 0.70, "a0": 0.13, "a1": 0.30, "dmg": 62, "reach": 3.6, "arc": 0.5, "lunge": 13.0, "st": 14, "heavy": true, "knock": 5.0}}
+const PULL := 3.0                ## 招式的拉弓最多快幾倍
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
@@ -125,6 +126,10 @@ var dim := 0.0                   ## 站在自己的煙裡看不遠，還剩幾�
 var _flick = null                ## 連中：正在連續丟哪一隻、丟中幾支
 var _flicks := 0
 var _rear_hit := false           ## 剛才那一下是不是從背後打中的
+var _ran := 0.0                  ## 回馬箭：一直跑了幾秒，停下來就歸零
+var _rested := 0.0               ## 停下來幾秒了
+var _rolled := 0.0               ## 搭箭：剛翻滾完，還剩幾秒來得及
+var _shove := false              ## 起身射：這一箭會把人推開
 
 # ---------- 查詢 ----------
 func perk(key: String, tag: String = "") -> float:
@@ -175,7 +180,24 @@ func airy() -> bool:
 	return buffs.keys().any(func(b): return Arts.BUFF[b].has("airy"))
 
 func draw_rate() -> float:
-	return super() * (1.0 + _buff("draw") / 100.0)
+	return super() * (1.0 + _buff("draw") / 100.0) / (1.0 - minf(0.8, perk("weakdraw") / 100.0) if buffs.has("quick") else 1.0)
+
+## 招式拉著弓、箭還沒放出去的時候，手上也看得到箭
+func nocked() -> bool:
+	return super() or weapon_id() == "bow" and art != "" and cur.get("draw", 0.0) > 0.0 and since_fire > 1.0
+
+## 弓瞄準誰。動作的 sight 是看得到多遠，nearby 是這麼近的不必在鏡頭前面也算（誰近就射誰）
+func _aim_target():
+	var e = super()
+	if art == "" or weapon_id() != "bow":
+		return e
+	if e == null and cur.has("sight"):
+		e = world.nearest_enemy(pos, cur.sight, Vector2(sin(input.cam_yaw), cos(input.cam_yaw)), 0.72)
+	if cur.has("nearby"):
+		var q = foe(cur.nearby)
+		if q != null and (e == null or q.pos.distance_to(pos) < e.pos.distance_to(pos)):
+			e = q
+	return e
 
 ## 目前增益的某一項加總
 func _buff(k: String) -> float:
@@ -271,6 +293,8 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	bog = 0.0
 	curse = {}
 	dart = null
+	_ran = 0.0
+	_rolled = 0.0
 	omen = {}
 	shown = 9.0
 	swap_t = 0.0
@@ -517,6 +541,11 @@ func start(id: String) -> bool:
 		plus += perk("read")
 		sure = perk("readcrit")
 		buffs.erase("read")
+	if buffs.has("onebreath") and tags.has("shot") and not again:      # 一息：只管這一招
+		buffs.erase("onebreath")
+		pw *= 1.7
+		sure += 100.0
+		_say("一息", "g")
 	if free:
 		plus += perk("third")
 		_say("三疊", "g")
@@ -685,6 +714,12 @@ func _enter() -> void:
 			ctx.dull *= 1.0 + cur.steep * _rep
 		if cur.has("dmg"):
 			cur.dmg *= ctx.dull
+	if cur.has("ran"):      # 回馬箭：連續跑了多久
+		ctx.stock = clampf(_ran / cur.ran, 0.0, 1.0)
+		if not cur.get("keepran", false):
+			_ran = 0.0
+	if weapon_id() == "bow" and cur.get("draw", 0.0) > 0.1 and cur.get("pose", "") in ["bow", "belly"]:
+		_draw_in()
 	if cur.has("hasten") and _rep > 0:      # 愈做愈快：每一次剩下幾成時間，最快到幾成
 		var q: float = maxf(cur.hasten[1], pow(cur.hasten[0], _rep))
 		cur.dur *= q
@@ -712,6 +747,20 @@ func _enter() -> void:
 			arm(not cur.get("sheathed", false), true)
 		set_state("art")
 	_tint(cur.get("glow", _blade()))
+
+## 招式的拉弓照拉弓速度縮短：只縮拉弓那一段，放箭之後的收勢不變。動作的 swift 是這一招自己快幾倍
+func _draw_in() -> void:
+	var r: float = minf(PULL, draw_rate() * cur.get("swift", 1.0))
+	buffs.erase("quick")
+	if r <= 1.0:
+		return
+	var d: float = cur.draw
+	var less := d - d / r
+	cur.ev = cur.ev.map(func(e): return [e[0] / r if e[0] <= d else e[0] - less] + e.slice(1))
+	cur.draw = d / r
+	cur.dur -= less
+	if cur.has("cancel"):
+		cur.cancel -= less
 
 ## 唸咒快幾 %。法杖的主屬性另外再快一成
 func cast_speed(tags: Array) -> float:
@@ -1191,6 +1240,12 @@ func _fade_buffs(dt: float) -> void:
 ## 通用頁的「動作」：連翻、受身、起身斬。衝刺斬在 _melee
 func _basics(dt: float) -> void:
 	_run = minf(0.6, _run + dt) if state == "run" and vnow.length() > 3.4 else maxf(0.0, _run - 1.5 * dt)      # 停下來 0.2 秒內還算在跑
+	_rested = 0.0 if vnow.length() > 2.5 else _rested + dt
+	_ran = 0.0 if _rested > 0.25 else _ran + (dt if _rested <= 0.0 else 0.0)
+	_rolled = 1.0 if state == "roll" else maxf(0.0, _rolled - dt)
+	if state == "draw" and draw_t < 0.7 and _rolled > 0.0 and perk("snapdraw") > 0.0:      # 搭箭：翻滾的時候箭就搭上去了
+		_rolled = 0.0
+		draw_t = 0.7
 	if state in ["down", "hurt"]:
 		t += dt * perk("rise") / 100.0
 	if st <= 0.0:
@@ -1206,6 +1261,13 @@ func _basics(dt: float) -> void:
 		_roll(way if way != Vector2.ZERO else vel.normalized())
 		inv = maxf(inv, safe)      # 倒地本來就有的無敵時間留著
 		vel = Vector2.ZERO
+	elif state == "down" and t > 0.30 and weapon_id() == "bow":
+		if input.attack and ammo() > 0 and perk("rising") > 0.0:
+			_say("起身射", "y")
+			_shove = true
+			_fire(wdef(), 1.0)
+			_shove = false
+			inv = maxf(inv, 0.6)
 	elif state == "down" and t > 0.30 and (_buf_light > 0.0 or _buf_heavy > 0.0) and perk("rising") > 0.0:
 		_say("起身斬", "y")
 		_melee(RISING)
@@ -1491,12 +1553,10 @@ func _auto(a: Dictionary, enemy) -> void:
 func _loose(w: Dictionary, from: Vector3, v: Vector3, _dmg: float, grav: float, power: float) -> void:
 	_basic({"heavy": power >= 1.0})
 	var h := {"dmg": lerpf(w.dmg[0], w.dmg[1], power), "skull": w.skull, "heavy": power >= 1.0 and buffs.has("hunt"), "pierce": 2 if buffs.has("hunt") else 0}
-	if perk("affinity") > 0.0:      # 附魔弓手：每一箭換一種屬性
-		var e: String = ["fire", "wind", "ice"][combo_n % 3]
-		combo_n += 1
-		h.merge({"el": e, "home": 2.5 if e == "wind" else 0.0, "burn": 2.0 if e == "fire" else 0.0, "slow": 1.5 if e == "ice" else 0.0})
-		h.dmg *= 1.0 + perk("affinity") / 100.0
-	world.fxs.shot(self, ctx, "arrow", from, v, h, grav)
+	if _shove:
+		h.merge({"heavy": true, "knock": 10.0}, true)
+	buffs.erase("quick")
+	world.fxs.shot(self, ctx, "arrow", from, v, world.fxs.bows.aimed(self, h), grav)
 
 # ---------- 位移 ----------
 func _move(dt: float) -> void:
@@ -1722,6 +1782,8 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("far")
 	elif far < 1.8 + perk("nearat"):
 		add += perk("near")
+	if perk("yard") > 0.0:
+		add += perk("yard") * clampf(floorf(far / 5.0), 0.0, 6.0)
 	if _calm > 0.4:
 		add += perk("still")
 	if _sharp > 0.0:
@@ -1953,6 +2015,10 @@ func take_hit(info: Dictionary) -> String:
 		world.fxs.relics.retort(self, info.src)
 	if r == "hit" and airy() and Arts.tier(profile.growth.level("r-light")) < 4:      # 身體變輕，挨打就飛得遠
 		vel *= 2.2
+	if r == "hit" and art != "" and cur.has("waver") and ctx.get("wavers", 0) < 3:      # 貫日：手一晃，這一箭就輕一點
+		ctx.wavers = ctx.get("wavers", 0) + 1
+		ctx.pw *= 1.0 - cur.waver
+		_say("手晃了", "d")
 	if hp < was and heart > 0:      # 受傷掉一層
 		heart -= 1
 	if r in ["parry", "block"]:

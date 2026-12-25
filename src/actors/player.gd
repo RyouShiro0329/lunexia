@@ -276,12 +276,16 @@ func _bend_string(nock: Vector3) -> void:
 		var d := nock - tip
 		_str[i].transform = Transform3D(Basis(IK.aim(d, Vector3.RIGHT)) * Basis.from_scale(Vector3(1, 1, d.length())), tip)
 
+## 箭搭在弦上、正拉著弓嗎
+func nocked() -> bool:
+	return weapon_id() == "bow" and state == "draw"
+
 func _step_string() -> void:
 	if _str.is_empty():      # 沒帶過弓
 		return
 	var k := 0.0
 	if armed and weapon_id() == "bow":
-		k = 1.0 if state == "draw" else (2.0 + t if state == "shot" and t < 0.5 else 0.0)
+		k = 1.0 if nocked() else (2.0 + t if state == "shot" and t < 0.5 else 0.0)
 	if k == 0.0 and _str_k == 0.0:
 		return
 	_str_k = k
@@ -891,7 +895,7 @@ func present(dt: float) -> void:
 		mt.set_shader_parameter("hit", rig_flash)
 	mats_glow(mts)
 	world.light_actor(mts, pos)
-	_arrow.visible = armed and weapon_id() == "bow" and state == "draw"
+	_arrow.visible = armed and nocked()
 	_step_string()
 	if armed and _rig != null and weapon_id() == "relic":
 		_rig.step(dt)

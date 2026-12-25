@@ -6,7 +6,7 @@ extends Node
 ##   --trial=rules         熟練度、轉職、點數、副手、異常狀態的規則
 ##   --trial=grit          只測硬直三級
 ##   --trial=cases         以前出過的毛病，確認沒有再犯（含下一行五棵樹的逐招測試）
-##   --trial=dao、ryohaku、staff、relic、sword   只測那一棵樹：說明寫的段數、範圍、變化、被動，逐招對過
+##   --trial=dao、ryohaku、staff、relic、sword、bow   只測那一棵樹：說明寫的段數、範圍、變化、被動，逐招對過
 ##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
 ##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次
@@ -16,7 +16,7 @@ extends Node
 ##   --trial=ui            介面截圖
 
 ## 本來就不直接造成傷害的招：增益、位移、只撞暈
-const SOFT := ["m-edge", "hard", "step", "s-wall", "s-taunt", "k-hide", "k-smoke", "k-bury", "b-gaze", "p-flag", "w-blink", "w-veil", "w-crust", "w-prime", "d-haze", "y-omen", "r-light", "r-hex", "r-charm", "r-dome"]
+const SOFT := ["m-edge", "hard", "step", "s-wall", "s-taunt", "k-hide", "k-smoke", "k-bury", "b-gaze", "b-cord", "p-flag", "w-blink", "w-veil", "w-crust", "w-prime", "d-haze", "y-omen", "r-light", "r-hex", "r-charm", "r-dome"]
 
 ## 只有某一種變化不造成傷害的：[招式, 選了哪個]。厚鎧說好不割人；怒擊只撞暈；收印要先有印才收得到；火圈是把目標關在中間、槍陣插到牠背後，只有一隻站著不動就碰不到
 const CALM := [["d-wrap", 1], ["r-pass", 1], ["s-bash", 1]]
@@ -55,6 +55,7 @@ func _ready() -> void:
 		"dagger": _case_dagger()
 		"pair": _case_pair()
 		"sets": _case_sets()
+		"bow": _case_bow()
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -713,6 +714,7 @@ func _cases() -> void:
 	_case_dagger()
 	_case_pair()
 	_case_sets()
+	_case_bow()
 	_case_half()
 	_case_claw()
 	_case_wheel()
@@ -6541,6 +6543,1180 @@ func _case_dagger() -> void:
 		ok(g.lv("dagger") == 60 and o.job == q[1] and not o.got.has("k-wind") and o.core != "k-myriad" and not o.slots.has("k-ring"), "舊短劍存檔（職業 %d）：%s" % [q[0], o])
 	w.sandbox.even = false
 
+## 弓的每一句說明，見 src/combat/bows.gd
+func _case_bow() -> void:
+	var p = main.player
+	var w = main.world
+	var f: ArtFx = w.fxs
+	var b: Bows = f.bows
+	var a: Array = []
+	w.sandbox.god = true
+	w.sandbox.even = true
+	var set_up := func(id: String, lv: int, alt: int = -1, on: Dictionary = {}, lane: bool = false) -> void:      # lane：換到前面四十幾公尺都沒有東西擋住的地方
+		use("bow", id, lv, alt)
+		for k in on:
+			grow().stage[k] = on[k]
+			if Arts.node("bow", k).job >= 0:
+				grow().of("bow").job = Arts.node("bow", k).job
+		grow().touch()
+		go()
+		f.clear()
+		if lane:
+			p.pos = Vector2(-22.0, 28.5)
+			p.yaw = PI / 2.0
+			p.warp()
+		p.dir = p.facing()
+		p.input.move = Vector2.ZERO
+		p.input.attack = false
+		tick(4)
+		p.input.cam_yaw = p.yaw
+		p.buffs.clear()
+		p.cds.clear()
+		p.hp = p.profile.max_hp()
+		p.st = p.profile.max_st()
+		p._ran = 0.0
+		p._rested = 9.0
+		p._calm = 0.0
+	# 靶子：[種類, 前方幾公尺, 右邊幾公尺, 背對著我嗎]
+	var put := func(l: Array) -> Array:
+		var r := [foe(l[0][0], l[0][1])]
+		for q in l:
+			var at: Vector2 = p.pos + p.facing() * q[1] + Vector2(-p.facing().y, p.facing().x) * (q[2] if q.size() > 2 else 0.0)
+			if is_same(q, l[0]):
+				r[0].pos = at
+			else:
+				r.append(w.add_enemy(w.make_enemy(q[0], at, 0)))
+		for i in r.size():
+			var e = r[i]
+			e.max_hp = 99999.0
+			e.hp = 99999.0
+			e.yaw = p.yaw + (0.0 if l[i].size() > 3 and l[i][3] else PI)
+			e.y = Forest.height(e.pos.x, e.pos.y)
+		p.ult = 100.0
+		return r
+	var lost := func(e) -> float: return 99999.0 - e.hp
+	var near := func(x: float, y: float, k: float = 0.06) -> bool: return absf(x - y) <= (0.12 if k == 0.0 else maxf(1.5, absf(y) * k))      # k 是 0：要一模一樣
+	var has := func(e, k: String) -> bool: return w.ails.has(e, k)
+	var ail := func(e, k: String) -> float: return w.ails.of.get(e, {}).get(k, 0.0)
+	# 等 n 格（n<0 是等到招式結束），靶子照樣發呆；回傳每一隻一下一下各痛多少。free 是不要管位置
+	var opt := {"calm": true}      # calm：連破綻都不留，好比每一下多痛
+	var wait := func(l: Array, n: int, free: bool = false) -> Array:
+		var at := l.map(func(e): return e.pos)
+		var yaw := l.map(func(e): return e.yaw)
+		var was := l.map(func(e): return e.hp)
+		var out := l.map(func(_e): return [])
+		for k in (n if n > 0 else 300):
+			if n < 0 and p.art == "":
+				break
+			tick()
+			for i in l.size():
+				if l[i].hp < was[i]:
+					out[i].append(roundi(was[i] - l[i].hp))
+				was[i] = l[i].hp
+				if not free:
+					l[i].pos = at[i]
+					l[i].yaw = yaw[i]
+				l[i].set("poise", 0.0)
+				if not l[i].state in ["stun", "stagger", "flinch", "dead"] or opt.calm and l[i].state != "dead":
+					l[i].state = "idle"
+					l[i].t = 0.1
+		return out
+	var shoot := func(id: String, l: Array, n: int = 50, free: bool = false) -> Array:
+		send(id)
+		return wait.call(l, n, free)
+	var lying := func(e) -> float:      # 從現在開始躺（暈）幾秒
+		for k in 300:
+			if not e.stun_state():
+				return k / 30.0
+			tick()
+			e.set("poise", 0.0)
+		return 10.0
+	var sum := func(l: Array) -> float: return l.reduce(func(x, y): return x + y, 0.0)
+	# 射 d 公尺外的一隻：牠每一下痛多少（流血、燃燒一跳一跳的不算）
+	var one := func(id: String, lv: int, alt: int = -1, d: float = 6.0, on: Dictionary = {}, n: int = 50) -> Array:
+		set_up.call(id, lv, alt, on)
+		a.assign(put.call([["wolf", d]]))
+		return shoot.call(id, a, n)[0].filter(func(v): return v > 14)
+	# n 格裡一共射出幾支箭，用掉幾格才射完最後一支
+	var volley := func(n: int, l: Array = []) -> Array:
+		var many := 0
+		var last := 0
+		for k in n:
+			if l.is_empty():
+				tick()
+			else:
+				wait.call(l, 1)
+			for o in f._l.shot:
+				if not o.has("seen"):
+					o.seen = true
+					many += 1
+					last = k
+		return [many, last]
+	# 同一招不同等級、不同變化，倍率差多少（百分比），威力的成長先除掉
+	var ratio := func(x: float, y: float, lx: int, ly: int) -> float: return 100.0 * x / y / (Arts.power(lx) / Arts.power(ly))
+	var bash := func(src) -> float:
+		p.inv = 0.0
+		var h0: float = p.hp
+		w.sandbox.god = false
+		p.take_hit({"dmg": 20.0, "dir": (p.pos - src.pos).normalized(), "src": src, "lv": 1})
+		w.sandbox.god = true
+		return h0 - p.hp
+	var r: Array
+	var by := {}
+
+	# ---- 通用 ----
+	for q in [[1, 2], [5, 8]]:      # 蓄力箭：貫穿
+		set_up.call("b-charge", q[0], -1, {}, true)
+		a.assign(put.call(range(10).map(func(i): return ["wolf", 2.5 + 1.2 * i])))
+		r = shoot.call("b-charge", a)
+		ok(r.filter(func(l): return l.size() == 1).size() == q[1], "蓄力箭 %d 級穿過 %s" % [q[0], r])
+	by.c5 = one.call("b-charge", 5)[0]
+	by.c10 = one.call("b-charge", 10)[0]
+	ok(near.call(ratio.call(by.c10, by.c5, 10, 5), 100.0 * 96 / 76, 0.02), "蓄力箭十級的倍率：%s" % [by])
+	for q in [["b-charge", 1.0], ["b-twin", 0.92]]:      # 頭骨：蓄力箭完全不管，雙矢還是會被擋掉一點（一次兩支，折 0.8）
+		var two := []
+		for kind in ["wolf", "boar"]:
+			set_up.call(q[0], 1)
+			a.assign(put.call([[kind, 6.0]]))
+			two.append(sum.call(shoot.call(q[0], a)[0]))
+		ok((two[1] >= two[0] * 0.99) == (q[1] == 1.0), "%s 打頭骨：%s" % [q[0], two])
+	set_up.call("b-charge", 10)      # 拉弓時不能走
+	a.assign(put.call([["wolf", 8.0]]))
+	var home0: Vector2 = p.pos
+	p.input.move = Vector2(1, 0)
+	send("b-charge")
+	wait.call(a, 14)
+	ok(p.pos.distance_to(home0) < 0.4, "蓄力箭：拉弓的時候走了 %.1f 公尺" % p.pos.distance_to(home0))
+	var went := {}
+	for q in [[1, 3], [5, 3], [10, 5]]:      # 三連箭
+		set_up.call("b-three", q[0])
+		a.assign(put.call([["wolf", 7.0]]))
+		var still: Array = shoot.call("b-three", a)[0]
+		set_up.call("b-three", q[0])
+		a.assign(put.call([["wolf", 7.0]]))
+		home0 = p.pos
+		p.input.move = Vector2(1, 0)
+		tick(8)
+		home0 = p.pos
+		send("b-three")
+		var walk: Array = []
+		for k in 60:
+			p.input.move = Vector2(1, 0) if p.art != "" else Vector2.ZERO
+			walk.append_array(wait.call(a, 1)[0])
+			if p.art != "":
+				went[q[0]] = p.pos.distance_to(home0)
+		ok(still.size() == q[1] and walk.size() == q[1] and near.call(100.0 * sum.call(walk) / sum.call(still), 80.0, 0.03), "三連箭 %d 級：站著 %s、走著 %s" % [q[0], still, walk])
+	ok(went[5] > went[1] * 1.4, "三連箭五級沒有走得更快：%s" % went)
+	for q in [[1, 5.0, 1], [5, 7.0, 1], [10, 7.0, 3]]:      # 後躍射
+		set_up.call("b-back", q[0])
+		a.assign(put.call([["wolf", 2.5]]))
+		home0 = p.pos
+		send("b-back")
+		var n: Array = volley.call(24, a)
+		ok(n[0] == q[2] and absf(p.pos.distance_to(home0) - q[1]) < 0.8 and (p.pos - home0).dot(p.facing()) < 0.0 and lost.call(a[0]) > 0.0, "後躍射 %d 級：跳了 %.1f 公尺、%s 支" % [q[0], p.pos.distance_to(home0), n])
+	for q in [[1, 5], [5, 5], [10, 9]]:      # 散射
+		set_up.call("b-fan", q[0])
+		a.assign(put.call([["wolf", 11.0]]))
+		send("b-fan")
+		var n: Array = volley.call(20)
+		ok(n[0] == q[1], "散射 %d 級射了 %s" % [q[0], n])
+		set_up.call("b-fan", q[0])
+		a.assign(put.call([["wolf", 1.8]]))
+		shoot.call("b-fan", a, 24, true)
+		by["fan%d" % q[0]] = a[0].pos.distance_to(p.pos)
+		var hits := []
+		for d in [1.8, 11.0]:
+			set_up.call("b-fan", q[0])
+			a.assign(put.call([["wolf", d]]))
+			shoot.call("b-fan", a)
+			hits.append(lost.call(a[0]))
+		ok(hits[0] > hits[1] * 1.8 and hits[1] > 0.0, "散射 %d 級：近 %.0f、遠 %.0f" % [q[0], hits[0], hits[1]])
+	ok(by.fan5 > by.fan1 + 0.5, "散射五級沒有把敵人推開：%s" % by)
+	for lv in [0, 1]:      # 搭箭：翻滾完一秒內按住攻擊
+		for late in [2, 36]:
+			set_up.call("b-charge", 1, -1, {"b-snap": lv})
+			a.assign(put.call([["wolf", 9.0]]))
+			p.input.roll = 0.2
+			for k in 40:
+				wait.call(a, 1)
+				if k > 3 and p.state != "roll":
+					break
+			wait.call(a, late)
+			p.input.attack = true
+			wait.call(a, 8)
+			ok(p.state == "draw" and (p.draw_t >= 0.7) == (lv == 1 and late == 2), "搭箭 %d 級、滾完 %d 格：%s、拉到 %.2f" % [lv, late, p.state, p.draw_t])
+			p.input.attack = false
+			tick(2)
+	for lv in [0, 1]:      # 起身射
+		set_up.call("b-charge", 1, -1, {"b-rising": lv})
+		a.assign(put.call([["wolf", 3.0]]))
+		p.set_state("down")
+		p.input.attack = true
+		for k in 24:
+			tick()
+			if p.state != "down":
+				break
+		p.input.attack = false
+		tick(12)
+		ok((lost.call(a[0]) > 40.0 and a[0].pos.distance_to(p.pos) > 3.8) == (lv == 1), "起身射 %d 級：少了 %.0f、離 %.1f 公尺" % [lv, lost.call(a[0]), a[0].pos.distance_to(p.pos)])
+
+	# ---- 貫通箭 ----
+	for q in [[1, -1], [5, -1], [10, -1], [15, -1], [15, 0], [15, 1]]:
+		set_up.call("b-pierce", q[0], q[1], {}, true)
+		a.assign(put.call([["wolf", 3.0], ["wolf", 5.0], ["wolf", 7.0], ["wolf", 9.0], ["wolf", 6.0, 1.15]]))
+		send("b-pierce")
+		var n: Array = [0, 0]
+		r = a.map(func(_e): return [])
+		for k in 45:
+			var s: Array = wait.call(a, 1)
+			for i in a.size():
+				r[i].append_array(s[i])
+			n[0] = maxi(n[0], f._l.shot.size())
+		by[q] = r[0]
+		var broken: bool = has.call(a[0], "crack")
+		ok(broken == (q[0] >= 10) and range(4).all(func(i): return r[i].size() >= 1) and n[0] == (3 if q[1] == 1 else 1), "貫通箭 %s：%s、破甲 %s、%s 支" % [q, r, broken, n])
+		if q[1] != 1:
+			ok((r[4].size() > 0) == (q[0] >= 5), "貫通箭 %s：擦過的那隻 %s" % [q, r[4]])
+		if q[1] == -1:      # 每穿過一隻多痛一成五
+			ok(near.call(100.0 * r[1][0] / r[0][0], 115.0 if q[0] == 15 else 100.0, 0.02), "貫通箭 %s：第二隻 %s" % [q, r])
+	ok(near.call(100.0 * by[[15, 0]][0] / by[[15, -1]][0], 80.0, 0.03), "貫通箭的變化：%s" % by)
+	for d in [2.0, 10.0]:      # 三聯：很近才會三支都中同一隻，遠的只中中間那支
+		by[d] = [one.call("b-pierce", 15, -1, d), one.call("b-pierce", 15, 1, d)]
+	ok(near.call(100.0 * by[10.0][1][0] / by[10.0][0][0], 55.0, 0.03) and by[2.0][1][0] > by[2.0][0][0] * 1.6, "三聯：%s、%s" % [by[2.0], by[10.0]])
+	for alt in [-1, 0]:      # 衝矢：一整排都往後推
+		set_up.call("b-pierce", 10, alt)
+		a.assign(put.call([["wolf", 3.0], ["wolf", 5.0]]))
+		shoot.call("b-pierce", a, 50, true)
+		by[alt] = a.map(func(e): return e.pos.distance_to(p.pos))
+	ok(by[0][0] > by[-1][0] + 0.8 and by[0][1] > by[-1][1] + 0.8, "衝矢：%s，沒選 %s" % [by[0], by[-1]])
+
+	# ---- 凝神 ----
+	for q in [[1, "focus", 8.0, 1.5], [5, "focus", 12.0, 1.5], [10, "focus2", 12.0, 1.5], [15, "focus2", 12.0, 3.0]]:
+		set_up.call("b-gaze", q[0])
+		a.assign(put.call([["wolf", 9.0]]))
+		send("b-gaze")
+		wait.call(a, 12)
+		ok(p.buffs.has(q[1]) and absf(p.buffs[q[1]] - q[2]) < 0.3 and b.camps.size() == 1, "凝神 %d 級：%s" % [q[0], p.buffs])
+		wait.call(a, -1)
+		home0 = p.pos
+		p.pos = home0 + Vector2(q[3] - 0.2, 0)
+		wait.call(a, 2)
+		ok(p.buffs.has(q[1]), "凝神 %d 級：還在圈子裡就散了" % q[0])
+		p.pos = home0 + Vector2(q[3] + 0.2, 0)
+		wait.call(a, 2)
+		ok(not p.buffs.has(q[1]) and b.camps.is_empty(), "凝神 %d 級：走出圈子還沒散" % q[0])
+	for q in [["", 100.0, 1.0], ["focus", 130.0, 1.3], ["focus2", 130.0, 1.6], ["stroll", 115.0, 1.15], ["stroll2", 115.0, 1.3], ["hunt", 100.0, 1.6]]:      # 加成多少、拉弓快多少（招式的拉弓也跟著快）
+		set_up.call("b-charge", 1)
+		a.assign(put.call([["wolf", 6.0]]))
+		if q[0] != "":
+			p.buffs[q[0]] = 9.0
+			if q[0] == "stroll":
+				tick(1)
+		var rate: float = p.draw_rate()
+		send("b-charge")
+		var n := 0
+		while f._l.shot.is_empty() and n < 60:
+			wait.call(a, 1)
+			n += 1
+		wait.call(a, 20)
+		by["buff" + q[0]] = [lost.call(a[0]), rate, n]
+		ok(near.call(100.0 * by["buff" + q[0]][0] / by.buff[0], q[1], 0.02) and near.call(100.0 * rate / by.buff[1], 100.0 * q[2], 0.01), "%s：%s" % [q, by["buff" + q[0]]])
+		ok(q[0] == "" or n < by.buff[2] and n >= floori(by.buff[2] / q[2]) - 1, "%s：第 %d 格離弦，平常是第 %d 格" % [q[0], n, by.buff[2]])
+	set_up.call("b-gaze", 15, 0)      # 行氣：走到哪裡都在，加成一半
+	a.assign(put.call([["wolf", 9.0]]))
+	send("b-gaze")
+	wait.call(a, -1)
+	p.pos += Vector2(7, 0)
+	wait.call(a, 3)
+	ok(p.buffs.has("stroll2") and Arts.BUFF.stroll2.dmg * 2 == Arts.BUFF.focus2.dmg and Arts.BUFF.stroll2.draw * 2 == Arts.BUFF.focus2.draw, "行氣：%s" % p.buffs)
+	set_up.call("b-gaze", 15, 1)      # 一息：只管下一招射箭
+	a.assign(put.call([["wolf", 9.0]]))
+	send("b-gaze")
+	wait.call(a, -1)
+	ok(p.buffs.has("onebreath") and not p.buffs.has("focus2"), "一息：%s" % p.buffs)
+	grow().stage["b-charge"] = 1
+	grow().touch()
+	var charge := func() -> float:
+		p.cds.clear()
+		p.st = 100.0
+		var h0: float = lost.call(a[0])
+		send("b-charge")
+		wait.call(a, 45)
+		return lost.call(a[0]) - h0
+	var gasp: float = charge.call()
+	ok(not p.buffs.has("onebreath"), "一息：放出去還在")
+	ok(near.call(100.0 * gasp / charge.call(), 170.0 * 1.5 / (1.0 + p.ctx.crit / 200.0), 0.03), "一息：%.0f 對 %.0f" % [gasp, charge.call()])
+
+	# ---- 曲射 ----
+	for q in [[1, -1], [5, -1], [10, -1], [15, -1], [15, 0], [15, 1]]:
+		seed(11)
+		set_up.call("b-lob", q[0], q[1])
+		a.assign(put.call([["wolf", 8.0], ["wolf", 8.0, 1.9], ["wolf", 8.0, -4.1]]))
+		send("b-lob")
+		var first := -1
+		var end := 0
+		r = a.map(func(_e): return [])
+		var falls := 0
+		for k in 250:
+			var s: Array = wait.call(a, 1)
+			for i in a.size():
+				r[i].append_array(s[i])
+			if not s[0].is_empty():
+				first = k if first < 0 else first
+				end = k
+			for o in f._l.fall:
+				if not o.show and not o.has("seen"):
+					o.seen = true
+					falls += 1
+		by[q] = r[0]
+		ok(falls == (3 if q[1] == 0 else 45 if q[1] == 1 else 9 if q[0] == 1 else 18), "曲射 %s：落下 %d 支" % [q, falls])
+		ok(first > 40 and first < 70 and r[0].size() >= 1 and r[0].size() <= (3 if q[1] == 0 else 12 if q[1] == 1 else 5) and f._l.shot.is_empty(), "曲射 %s：第 %d 格落下、%s" % [q, first, r])
+		ok(has.call(a[0], "slow") == (q[0] >= 10) or end < 200, "曲射 %s：慢 %s" % [q, ail.call(a[0], "slow")])
+		ok((end - first > 50) == (q[1] == 1), "曲射 %s：從第 %d 格落到第 %d 格" % [q, first, end])
+		if q[1] == 0:
+			ok(r[1].is_empty() and r[2].is_empty() and r[0].size() == 3, "標靶：%s" % [r])
+	ok(near.call(ratio.call(by[[15, 1]][0], by[[15, -1]][0], 1, 1), 50.0, 0.05), "箭幕沒有輕一半：%s" % by)
+	for q in [[10, 0.0], [10, 1.0], [1, 1.0]]:      # 十級慢四秒
+		set_up.call("b-lob", q[0])
+		a.assign(put.call([["wolf", 8.0]]))
+		send("b-lob")
+		var slow := 0.0
+		for k in 90:
+			wait.call(a, 1)
+			slow = maxf(slow, ail.call(a[0], "slow"))
+		ok(absf(slow - (4.0 if q[0] == 10 else 0.0)) < 0.1, "曲射 %d 級：慢 %.1f 秒" % [q[0], slow])
+	set_up.call("b-lob", 1)      # 照敵人走的方向抓提前量
+	a.assign(put.call([["wolf", 8.0]]))
+	p.ctx = {}
+	a[0].vel = Vector2(3, 0)
+	var to: Vector2 = ArtEvents.spot(p, "ahead", 8.0)
+	ok(to.distance_to(a[0].pos + Vector2(3.9, 0)) < 0.1, "曲射：落點離敵人 %s" % [to - a[0].pos])
+	a[0].pos += Vector2(9, 0)
+	ok(ArtEvents.spot(p, "ahead", 8.0) == to, "曲射：射出去之後落點還跟著敵人跑")
+
+	# ---- 伏射 ----
+	for q in [[1, -1], [5, -1], [10, -1], [15, -1], [15, 0], [15, 1]]:
+		set_up.call("b-prone", q[0], q[1], {}, true)
+		a.assign(put.call([["wolf", 36.0], ["wolf", 37.5], ["wolf", 39.0], ["wolf", 40.5], ["wolf", 42.0], ["wolf", 43.5]]))
+		home0 = p.pos
+		p.input.move = Vector2(1, 0)
+		send("b-prone")
+		var when := 0
+		var moved := 0.0
+		var secs := 0
+		r = a.map(func(_e): return [])
+		for k in 90:
+			var s: Array = wait.call(a, 1)
+			for i in a.size():
+				r[i].append_array(s[i])
+			if when == 0 and not f._l.shot.is_empty():
+				when = k
+				moved = p.pos.distance_to(home0)
+			if p.art != "":
+				secs = k
+		by[q] = [r[0], when, moved, secs, p.pos.distance_to(home0)]
+		ok(r.filter(func(l): return l.size() > 0).size() == (5 if q[0] == 15 else 1) and moved < 0.3, "伏射 %s：%s、拉弓時動了 %.1f" % [q, r, moved])
+	ok(by[[5, -1]][1] < by[[1, -1]][1] - 4 and absf(by[[1, -1]][3] / 30.0 - 1.6) < 0.2, "伏射：第幾格射出 %s" % [by[[1, -1]]])
+	ok(near.call(100.0 * by[[15, 0]][0][0] / by[[15, -1]][0][0], 70.0, 0.03) and near.call(100.0 * by[[15, 1]][0][0] / by[[15, -1]][0][0], 85.0, 0.03), "伏射的變化：%s" % by)
+
+	# ---- 貫日 ----
+	for q in [[1, -1], [5, -1], [10, -1], [15, -1], [15, 2]]:
+		set_up.call("b-sun", q[0], q[1], {}, true)
+		a.assign(put.call([["wolf", 5.0], ["wolf", 16.0], ["wolf", 29.0], ["wolf", 10.0, 2.0], ["wolf", 37.0]]))
+		home0 = p.pos
+		p.input.move = Vector2(1, 0)
+		send("b-sun")
+		var charged := 0
+		r = a.map(func(_e): return [])
+		for k in 150:
+			var s: Array = wait.call(a, 1)
+			if lost.call(a[0]) == 0.0:
+				charged = k
+			for i in a.size():
+				r[i].append_array(s[i])
+			if k == 40:
+				ok(p.inv <= 0.0 and p.pos.distance_to(home0) < 0.3, "貫日 %s：拉弓時無敵 %.2f、走了 %.1f 公尺" % [q, p.inv, p.pos.distance_to(home0)])
+		p.input.move = Vector2.ZERO
+		var big: Array = r[0].filter(func(v): return v > 60)
+		by[q] = big[0]
+		ok(absf(charged / 30.0 - 2.05) < 0.15 and range(3).all(func(i): return r[i].size() > 0) and r[4].is_empty() and (r[3].size() > 0) == (q[0] >= 5), "貫日 %s：第 %.2f 秒射出、%s" % [q, charged / 30.0, r])
+		if q[1] == 2:      # 兩秒內每 0.4 秒燙一次，一共五次
+			ok(r[1].filter(func(v): return v > 40 and v < 120).size() == 5, "貫日覺醒：路線燙了幾次 %s" % [r[1]])
+		ok((r[0].size() >= 5 and r[1].size() >= 5) == (q[1] == 2) and (q[1] == 2 or r[0].size() == (2 if q[0] >= 10 else 1)), "貫日 %s：%s" % [q, r])
+	opt.calm = false
+	for q in [[10, 2.8], [15, 4.5]]:      # 十五級暈得更久
+		set_up.call("b-sun", q[0])
+		a.assign(put.call([["wolf", 12.0]]))
+		send("b-sun")
+		while lost.call(a[0]) == 0.0 and p.art != "":
+			tick()
+		by.lie = lying.call(a[0])
+		ok(absf(by.lie - q[1]) < 0.7, "貫日 %d 級：暈了 %.1f 秒" % [q[0], by.lie])
+	opt.calm = true
+	for n in [0, 1, 3, 5]:      # 每挨一下輕一成五，最多三下；抵抗三級，不會斷
+		set_up.call("b-sun", 1)
+		a.assign(put.call([["wolf", 9.0]]))
+		send("b-sun")
+		wait.call(a, 8)
+		for k in n:
+			ok(bash.call(a[0]) > 0.0 and p.art == "b-sun", "貫日：挨打就斷了")
+			wait.call(a, 6)
+		wait.call(a, 80)
+		by["sun%d" % n] = lost.call(a[0])
+	ok(near.call(100.0 * by.sun1 / by.sun0, 85.0, 0.02) and near.call(100.0 * by.sun3 / by.sun0, 61.4, 0.03) and near.call(by.sun5, by.sun3, 0.02), "貫日挨打：%s" % [[by.sun0, by.sun1, by.sun3, by.sun5]])
+
+	# ---- 雙矢 ----
+	for q in [[1, -1, 2], [5, -1, 2], [10, -1, 3], [15, 0, 1], [15, 1, 3]]:
+		set_up.call("b-twin", q[0], q[1])
+		a.assign(put.call([["wolf", 11.0]]))
+		send("b-twin")
+		var speed := 0.0
+		var many := 0
+		for k in 24:
+			wait.call(a, 1)
+			for o in f._l.shot:
+				speed = maxf(speed, o.v.length())
+				if not o.has("seen"):
+					o.seen = true
+					many += 1
+		ok(many == q[2] and (speed > 60.0) == (q[0] >= 5), "雙矢 %s：%d 支、每秒 %.0f 公尺" % [q, many, speed])
+		by[["twin", q[0], q[1]]] = lost.call(a[0])
+	var pair: Array = []
+	for q in [[0, 2], [-1, 1]]:      # 合矢：貫穿一隻，傷害集中在一下
+		set_up.call("b-twin", 15, q[0], {}, true)
+		a.assign(put.call([["wolf", 4.0], ["wolf", 6.0], ["wolf", 8.0]]))
+		r = shoot.call("b-twin", a)
+		ok(r.filter(func(l): return l.size() > 0).size() == q[1], "雙矢 %s：穿過 %s" % [q, r])
+		pair.append(r[0])
+	ok(pair[0].size() == 1 and near.call(pair[0][0], 77.0 * Arts.power(15) * p._attr(Arts.art("bow", "b-twin").tag) * (1.0 + p.ctx.crit / 200.0), 0.03), "合矢：%s" % [pair])
+	for alt in [-1, 1]:      # 連弦：可以邊走邊射
+		set_up.call("b-twin", 10, alt)
+		a.assign(put.call([["wolf", 11.0]]))
+		send("b-twin")
+		home0 = p.pos
+		p.input.move = Vector2(1, 0)
+		wait.call(a, 14)
+		ok((p.pos.distance_to(home0) > 0.9) == (alt == 1), "雙矢 %d：走了 %.1f 公尺" % [alt, p.pos.distance_to(home0)])
+	for q in [[15, true, 3.0], [15, false, 5.0], [10, true, 5.0]]:      # 十五級：打中弱點冷卻少兩秒，一次出手只算一次
+		set_up.call("b-twin", q[0])
+		a.assign(put.call([["wolf", 6.0, 0.0, q[1]]]))
+		send("b-twin")
+		var cd: float = p.cds["b-twin"][0]
+		wait.call(a, 24)
+		var rest: float = p.cds.get("b-twin", [0.0])[0]
+		ok(near.call(cd - rest, 24.0 / 30.0 + 5.0 - q[2], 0.0), "雙矢 %s：冷卻少了 %.1f 秒" % [q, cd - rest])
+
+	# ---- 補箭 ----
+	# 插 n 支箭在 e 身上
+	var stick := func(e, n: int) -> void:
+		for i in n:
+			b.lodge(p, e, e.at() + Vector3(0, 0.5, 0), Vector3(0, 0, 1), {})
+	for q in [[1, 12.0], [5, 20.0]]:      # 插著的箭留多久
+		set_up.call("b-refit", q[0])
+		a.assign(put.call([["wolf", 6.0]]))
+		shoot.call("b-refit", a, 30)
+		var pin: Dictionary = b.quills[0] if b.stuck(p, a[0]) == 1 else {"T": 0.0}
+		ok(near.call(pin.T, q[1], 0.0), "補箭 %d 級：插著 %d 支、留 %.0f 秒" % [q[0], b.stuck(p, a[0]), pin.T])
+		pin.t = q[1] - 0.2
+		wait.call(a, 3)
+		ok(b.stuck(p, a[0]) == 1, "插著的箭太早掉")
+		wait.call(a, 6)
+		ok(b.stuck(p, a[0]) == 0, "插著的箭沒有掉")
+	set_up.call("b-refit", 1)
+	a.assign(put.call([["wolf", 6.0]]))
+	stick.call(a[0], 20)
+	ok(b.stuck(p, a[0]) == Bows.MOST, "一隻身上插了 %d 支" % b.stuck(p, a[0]))
+	for q in [[1, -1, 0, 0.4], [1, -1, 3, 0.4], [1, -1, 12, 0.4], [10, -1, 12, 0.4], [15, -1, 5, 0.4], [15, 0, 5, 0.18], [15, 0, 12, 0.18], [15, 1, 5, 0.4]]:
+		set_up.call("b-refit", q[0], q[1])
+		a.assign(put.call([["wolf", 6.0], ["wolf", 7.2, 2.2], ["wolf", 6.0, 5.0]]))
+		stick.call(a[0], q[2])
+		r = shoot.call("b-refit", a, 30)
+		var n: int = mini(q[2], 8 if q[0] == 1 else 12)
+		by[["refit"] + q] = r[0][0]
+		var base: float = 36.0 * Arts.power(q[0]) * p._attr(Arts.art("bow", "b-refit").tag) * (1.0 + p.ctx.crit / 200.0) * (25.0 / 36.0 if q[1] == 1 else 1.0)
+		ok(near.call(100.0 * r[0][0] / base, 100.0 + 100.0 * q[3] * n, 0.03), "補箭 %s：%s，本來是 %.0f" % [q, r, base])
+		ok(b.stuck(p, a[0]) == (mini(12, q[2] + 1) if q[1] == 0 else 1), "補箭 %s：射完還插著 %d 支" % [q, b.stuck(p, a[0])])
+		ok(has.call(a[0], "bleed") == (q[0] == 15 and n > 0) and (r[1].size() > 0) == (q[1] == 1) and r[2].is_empty(), "補箭 %s：流血 %.1f、旁邊 %s" % [q, ail.call(a[0], "bleed"), r])
+
+	# ---- 破眼箭 ----
+	for q in [[1, -1, 0.0], [1, -1, 1.0], [5, -1, 1.0], [5, -1, 2.0], [10, -1, 0.0], [15, -1, 0.0], [15, 0, PI], [15, 0, 0.0], [10, 1, 0.0], [15, 1, 0.0], [15, 1, PI]]:      # 牠的臉偏開幾弧度
+		opt.calm = false
+		set_up.call("b-break", q[0], q[1])
+		a.assign(put.call([["wolf", 8.0]]))
+		a[0].yaw += q[2]
+		send("b-break")
+		while lost.call(a[0]) == 0.0 and p.t < 2.0:
+			wait.call(a, 1)
+		var got := [ail.call(a[0], "crack"), ail.call(a[0], "blind")]
+		got.append(lying.call(a[0]))
+		var eye: bool = q[2] < (1.3 if q[0] >= 5 else 0.72)
+		var want := [0.0, 0.0, 0.0]
+		if q[1] == 0:
+			want = [10.0, 2.0, 0.0]
+		elif eye:
+			want = [10.0 if q[0] >= 10 else 6.0, 2.0 if q[0] == 15 else 0.0, 2.0] if q[1] == -1 else [0.0, 7.0 if q[0] == 15 else 5.0, 1.0]
+		ok(range(3).all(func(i): return absf(got[i] - want[i]) < (0.5 if i == 2 else 0.2)), "破眼箭 %s：破甲、看不見、暈 %s，應該是 %s" % [q, got, want])
+		opt.calm = true
+
+	# ---- 近射 ----
+	var close := {}
+	for q in [[1, -1, 1.4], [1, -1, 2.75], [1, -1, 4.6], [5, -1, 1.4], [5, -1, 2.75], [10, 0, 1.4], [10, 0, 4.6], [10, 1, 0.7], [10, 1, 1.7], [10, -1, 1.4], [10, -1, 4.6]]:
+		set_up.call("b-close", q[0], q[1])
+		a.assign(put.call([["wolf", q[2] + 0.45]]))
+		home0 = p.pos
+		send("b-close")
+		while lost.call(a[0]) == 0.0 and p.art != "":
+			wait.call(a, 1)
+		close[q] = [lost.call(a[0]), ail.call(a[0], "stun")]
+		opt.calm = false
+		set_up.call("b-close", q[0], q[1])
+		a.assign(put.call([["wolf", q[2] + 0.45]]))
+		home0 = p.pos
+		send("b-close")
+		while lost.call(a[0]) == 0.0 and p.art != "":
+			wait.call(a, 1)
+		close[q].append(lying.call(a[0]))
+		opt.calm = true
+		wait.call(a, -1)
+		close[q].append(p.pos.distance_to(home0))
+	var far1: float = close[[1, -1, 4.6]][0]
+	var far10: float = close[[10, -1, 4.6]][0]
+	ok(near.call(100.0 * close[[1, -1, 1.4]][0] / far1, 200.0, 0.02) and near.call(100.0 * close[[1, -1, 2.75]][0] / far1, 150.0, 0.03) and near.call(100.0 * close[[10, 1, 0.7]][0] / far10, 300.0, 0.02) and near.call(close[[10, 1, 1.7]][0], far10, 0.02), "近射的倍率：%s" % close)
+	ok(near.call(100.0 * close[[10, 0, 1.4]][0] / far10, 150.0, 0.02) and near.call(close[[10, 0, 4.6]][0], far10, 0.02) and close[[10, 0, 1.4]][3] > 4.0 and close[[10, -1, 1.4]][3] < 0.3, "後跳射：%s" % close)
+	ok(close.keys().all(func(q): return (close[q][2] > 0.7) == (q[0] >= 5 and q[2] < 1.5)), "近射暈了幾秒：%s" % close)
+	for alt in [-1, 1]:      # 打退；頂弓不會推開
+		set_up.call("b-close", 1 if alt < 0 else 10, alt)
+		a.assign(put.call([["wolf", 1.1]]))
+		shoot.call("b-close", a, 30, true)
+		ok((a[0].pos.distance_to(p.pos) > 2.3) == (alt == -1), "近射 %d：打到離 %.1f 公尺" % [alt, a[0].pos.distance_to(p.pos)])
+	for q in [[5, true], [10, true], [10, false]]:      # 十級：正在出手的必定會心
+		set_up.call("b-close", q[0])
+		a.assign(put.call([["wolf", 1.6]]))
+		send("b-close")
+		while lost.call(a[0]) == 0.0 and p.art != "":
+			a[0].state = "crouch" if q[1] else "idle"
+			a[0].t = 0.1
+			var at0: Vector2 = a[0].pos
+			tick()
+			a[0].pos = at0
+		by[["mad"] + q] = lost.call(a[0])
+	ok(near.call(100.0 * by[["mad", 10, true]] / by[["mad", 10, false]], 150.0 / (1.0 + p.ctx.crit / 200.0), 0.03) and near.call(ratio.call(by[["mad", 5, true]], by[["mad", 10, false]], 5, 10), 100.0, 0.03), "近射會心：%s" % by)
+	for q in [[10, 1.4, 0.0], [15, 1.4, 14.0], [15, 4.6, 0.0]]:
+		set_up.call("b-close", q[0])
+		a.assign(put.call([["wolf", q[1] + 0.45]]))
+		send("b-close")
+		p.st = 40.0
+		p.st_t = 9.0
+		wait.call(a, 16)
+		ok(near.call(p.st, 40.0 + q[2], 0.0), "近射 %s：耐力 40 → %.1f" % [q, p.st])
+
+	# ---- 弱點狙擊 ----
+	opt.calm = false
+	for q in [[1, 2.4], [5, 3.6]]:
+		set_up.call("b-snipe", q[0])
+		a.assign(put.call([["wolf", 9.0]]))
+		send("b-snipe")
+		while lost.call(a[0]) == 0.0 and p.art != "":
+			tick()
+		by.lie = lying.call(a[0])
+		ok(absf(by.lie - q[1]) < 0.7, "弱點狙擊 %d 級：暈了 %.1f 秒" % [q[0], by.lie])
+	opt.calm = true
+	for q in [[5, false], [5, true], [10, false], [10, true]]:      # 十級：打中弱點（這裡是背後）必定會心
+		by[["vital"] + q] = 0.0
+		set_up.call("b-snipe", q[0])
+		a.assign(put.call([["wolf", 9.0, 0.0, q[1]]]))
+		send("b-snipe")
+		wait.call(a, 24)
+		ok(p.inv <= 0.0, "弱點狙擊瞄準時有無敵")
+		wait.call(a, 40)
+		by[["vital"] + q] = lost.call(a[0])
+		ok(not has.call(a[0], "crack"), "弱點狙擊 %d 級就破甲了" % q[0])
+	ok(near.call(100.0 * by[["vital", 10, true]] / by[["vital", 10, false]], 100.0 * by[["vital", 5, true]] / by[["vital", 5, false]] * 1.5 / (1.0 + p.ctx.crit / 200.0), 0.03), "弱點狙擊的會心：%s" % by)
+	set_up.call("b-snipe", 15)
+	a.assign(put.call([["wolf", 9.0]]))
+	send("b-snipe")
+	for k in 40:
+		wait.call(a, 1)
+		if not f._l.shot.is_empty():
+			by.whole = f._l.shot[0].h.dmg
+	ok(ail.call(a[0], "crack") > 7.0, "弱點狙擊十五級：破甲 %.1f 秒" % ail.call(a[0], "crack"))
+	set_up.call("b-snipe", 15, 2)      # 覺醒：三支箭，一支暈、一支流血、一支跑不快
+	a.assign(put.call([["wolf", 9.0]]))
+	send("b-snipe")
+	var flown := 0
+	for k in 44:
+		wait.call(a, 1)
+		if f._l.shot.size() > flown:
+			flown = f._l.shot.size()
+			by.thirds = f._l.shot.map(func(o): return 1.0 * o.h.dmg / by.whole)
+	ok(flown == 3 and ail.call(a[0], "crack") > 6.5 and ail.call(a[0], "bleed") > 6.0 and ail.call(a[0], "slow") > 4.0, "弱點狙擊覺醒：%d 支、%s" % [flown, w.ails.of.get(a[0], {})])
+	ok(by.thirds.all(func(x): return near.call(x, 0.4, 0.0)), "弱點狙擊覺醒每一支是原本的 %s" % [by.thirds])
+
+	# ---- 測距、趁隙 ----
+	for lv in [0, 5]:
+		for d in [4.0, 11.0, 17.0]:
+			set_up.call("b-charge", 1, -1, {"b-yard": lv}, true)
+			a.assign(put.call([["wolf", d + 0.45]]))
+			send("b-charge")
+			p.st = 40.0
+			p.st_t = 9.0
+			wait.call(a, 40)
+			by[["yard", lv, d]] = lost.call(a[0])
+			ok(near.call(p.st, 40.0 + (4.0 if lv == 5 and d > 15.0 else 0.0), 0.0), "測距 %d 級、%.0f 公尺：耐力 40 → %.1f" % [lv, d, p.st])
+		if lv == 5:
+			ok(range(3).all(func(i): return near.call(100.0 * by[["yard", 5, [4.0, 11.0, 17.0][i]]] / by[["yard", 0, [4.0, 11.0, 17.0][i]]], [100.0, 120.0, 130.0][i], 0.01)), "測距：%s" % by)
+	for lv in [0, 5]:
+		for back in [false, true]:
+			set_up.call("b-charge", 1, -1, {"b-nerve": lv})
+			a.assign(put.call([["wolf", 6.0, 0.0, back]]))
+			var plain: float = p.draw_rate()
+			send("b-charge")
+			p.st = 40.0
+			p.st_t = 9.0
+			wait.call(a, 30)
+			var on: bool = lv == 5 and back
+			ok(near.call(p.st, 43.0 if on else 40.0, 0.0) and near.call(p.draw_rate() / plain, 2.0 if on else 1.0, 0.0), "趁隙 %d 級、背後 %s：耐力 %.1f、拉弓快 %.2f 倍" % [lv, back, p.st, p.draw_rate() / plain])
+			p.cds.clear()
+			a[0].yaw = p.yaw + PI      # 轉過來，下一箭就不是弱點了
+			send("b-charge")
+			ok(not p.buffs.has("quick"), "趁隙：下一箭用掉了還在")
+
+	# ---- 捕獸夾 ----
+	for q in [[1, -1, 1, 5.0], [5, -1, 1, 7.0], [10, -1, 1, 7.0], [15, -1, 1, 7.0], [15, 0, 3, 4.0], [15, 1, 1, 7.0]]:
+		set_up.call("b-trap", q[0], q[1])
+		a.assign(put.call([["wolf", 12.0], ["wolf", 12.0, 3.0], ["bat", 12.0, -3.0]]))
+		send("b-trap")
+		var when := 0
+		for k in 50:
+			wait.call(a, 1)
+			if f._l.trap.is_empty():
+				when = k
+		ok(f._l.trap.size() == q[2] and (when > 24) == (q[1] == 1) and near.call(f._l.trap[0].h.r, 1.4 if q[1] == 1 else 0.7, 0.0), "捕獸夾 %s：%d 個、第 %d 格裝好" % [q, f._l.trap.size(), when])
+		var row: Array = f._l.trap.map(func(o): return snappedf(o.p.distance_to(p.pos), 0.1))
+		ok(q[1] != 0 or absf(row.max() - row.min() - 3.0) < 0.3, "連環：離 %s 公尺" % [row])
+		var at: Vector2 = f._l.trap[-1].p
+		a[2].pos = at
+		wait.call(a, 3)
+		ok(f._l.trap.size() == q[2], "捕獸夾 %s：會飛的也夾到了" % [q])
+		a[2].pos += Vector2(0, 9)
+		a[0].pos = at + Vector2(0.1, 0)
+		a[1].pos = at + Vector2(-0.3, 0)
+		r = wait.call(a, 2)
+		by[["trap", q[0], q[1]]] = r[0][0] if not r[0].is_empty() else 0
+		ok(f._l.trap.size() == q[2] - 1 and r[0].size() == 1 and r[1].is_empty() and absf(ail.call(a[0], "root") - q[3]) < 0.15 and absf(ail.call(a[0], "slow") - q[3]) < 0.15 and has.call(a[0], "bleed") == (q[0] >= 10), "捕獸夾 %s：%s、%s" % [q, r, w.ails.of.get(a[0], {})])
+	ok(near.call(100.0 * by[["trap", 15, 0]] / by[["trap", 15, -1]], 60.0, 0.03) and near.call(100.0 * by[["trap", 15, 1]] / by[["trap", 15, -1]], 170.0, 0.03), "捕獸夾的變化：%s" % by)
+	for q in [[10, 4], [15, 6]]:      # 最多放幾個
+		set_up.call("b-trap", q[0])
+		a.assign(put.call([["wolf", 13.0]]))
+		for k in 8:
+			p.cds.clear()
+			p.st = 100.0
+			send("b-trap")
+			wait.call(a, -1)
+			p.pos += Vector2(1.5, 0)
+		ok(f._l.trap.size() == q[1], "捕獸夾 %d 級：放得下 %d 個" % [q[0], f._l.trap.size()])
+	set_up.call("b-trap", 1)      # 頭目只會變慢
+	a.assign(put.call([["bear", 9.0]]))
+	send("b-trap")
+	wait.call(a, -1)
+	a[0].pos = f._l.trap[0].p
+	wait.call(a, 2)
+	ok(f._l.trap.is_empty() and not has.call(a[0], "root") and has.call(a[0], "slow"), "捕獸夾：頭目 %s" % w.ails.of.get(a[0], {}))
+	var topple := []      # 大夾：頭目更容易失衡
+	for alt in [-1, 1]:
+		set_up.call("b-trap", 10, alt)
+		a.assign(put.call([["bear", 9.0]]))
+		send("b-trap")
+		wait.call(a, -1)
+		a[0].pos = f._l.trap[0].p
+		a[0].poise = 0.0
+		tick(1)
+		topple.append(a[0].poise if a[0].state != "stagger" else 999.0)
+	ok(topple[1] > topple[0] * 1.8, "大夾：頭目的失衡 %s" % [topple])
+
+	# ---- 獵網 ----
+	for q in [[1, -1, 3.5, 4.0], [5, -1, 5.0, 4.0], [10, -1, 5.0, 5.5], [15, -1, 5.0, 5.5], [15, 0, 5.0, 2.8]]:
+		set_up.call("b-net", q[0], q[1])
+		a.assign(put.call([["wolf", 8.0], ["wolf", 8.0, q[2] + 0.2], ["wolf", 8.0, -q[2] - 0.8], ["boar", 9.5]]))
+		send("b-net")
+		while lost.call(a[0]) == 0.0 and p.t < 3.0 and p.art != "":
+			wait.call(a, 1)
+		var held: Array = a.map(func(e): return ail.call(e, "root"))
+		ok(absf(held[0] - q[3]) < 0.1 and absf(held[1] - q[3]) < 0.1 and held[2] == 0.0 and absf(held[3] - 1.5) < 0.1, "獵網 %s：定住 %s 秒" % [q, held])
+		ok(has.call(a[0], "bleed") == (q[0] == 15) and b.caught.size() == 3 and f._l.field.any(func(o): return o.h.has("oil")) == (q[1] == 0), "獵網 %s：%s、網住 %d 隻" % [q, w.ails.of.get(a[0], {}), b.caught.size()])
+		wait.call(a, 50)
+		ok(not has.call(a[3], "root") and has.call(a[0], "root") and not b.caught.any(func(o): return o.e == a[3]), "獵網 %s：大型的掙扎 1.6 秒之後還困著" % [q])
+		if q[1] == 0:      # 油網：碰到火就燒
+			var had: float = lost.call(a[0])
+			w.ails.afflict(a[0], {"burn": 2.0, "dot": 1.0}, Vector2.ZERO)
+			wait.call(a, 40)
+			ok(lost.call(a[0]) > had + 40.0, "油網：點著之後少了 %.0f" % (lost.call(a[0]) - had))
+	set_up.call("b-net", 1)      # 頭目只會變慢；落在地上也會張開
+	a.assign(put.call([["bear", 8.0]]))
+	shoot.call("b-net", a, 24)
+	ok(not has.call(a[0], "root") and has.call(a[0], "slow"), "獵網：頭目 %s" % w.ails.of.get(a[0], {}))
+	set_up.call("b-net", 1)
+	a.assign(put.call([["wolf", 8.0]]))
+	send("b-net")
+	while f._l.shot.is_empty() and p.art != "":
+		wait.call(a, 1)
+	f._l.shot[0].p = Vector3(a[0].pos.x + 2.5, a[0].y + 0.5, a[0].pos.y)
+	f._l.shot[0].v = Vector3(0, -20, 0)
+	wait.call(a, 4)
+	ok(has.call(a[0], "root"), "獵網：落在旁邊的地上沒有張開")
+	set_up.call("b-net", 10, 1)      # 撒網：不用箭，馬上罩住四周
+	a.assign(put.call([["wolf", 4.6], ["wolf", -4.6], ["wolf", 7.0]]))
+	ok(p.spec("b-net").need == "" and Arts.art("bow", "b-net").need == "arrow", "撒網：還是要箭")
+	r = shoot.call("b-net", a, 9)
+	ok(r[0].size() == 1 and r[1].size() == 1 and has.call(a[1], "root") and not has.call(a[2], "root") and f._l.shot.is_empty(), "撒網：%s" % [r])
+
+	# ---- 火藥箭 ----
+	for q in [[1, -1, 3.0], [5, -1, 4.0], [10, -1, 4.0], [15, 0, 4.0], [10, 1, 1.8], [15, 1, 1.8]]:
+		set_up.call("b-fire", q[0], q[1])
+		a.assign(put.call([["wolf", 8.0], ["wolf", 8.0, q[2] + 0.2], ["wolf", 8.0, -q[2] - 1.0]]))
+		send("b-fire")
+		var cd: float = p.cds["b-fire"][1]
+		var burst := 0
+		for k in 90:
+			wait.call(a, 1)
+			if lost.call(a[1]) == 0.0:
+				burst = k
+			elif burst > 0 and not by.has(["fire"] + q):
+				by[["fire"] + q] = lost.call(a[1])
+				ok(has.call(a[1], "burn"), "火藥箭 %s 沒有燒起來" % [q])
+		ok(lost.call(a[1]) > 0.0 and lost.call(a[2]) == 0.0 and (burst > 60) == (q[1] == 0) and near.call(cd, 5.6 if q[1] == 1 else 8.0, 0.0), "火藥箭 %s：%s、第 %d 格炸、冷卻 %.1f" % [q, a.map(func(e): return lost.call(e)), burst, cd])
+	for q in [[5, 0], [10, 1]]:      # 十級留一片火
+		set_up.call("b-fire", q[0])
+		a.assign(put.call([["wolf", 8.0]]))
+		shoot.call("b-fire", a, 20)
+		ok(f._l.field.size() == q[1] and (q[1] == 0 or near.call(f._l.field[0].h.T, 4.0, 0.0)), "火藥箭 %d 級：%d 片火" % [q[0], f._l.field.size()])
+	for q in [[1, -1, true], [15, 1, false]]:      # 會把敵人推開；輕藥不會
+		set_up.call("b-fire", q[0], q[1])
+		a.assign(put.call([["wolf", 6.0], ["wolf", 6.0, 1.4]]))
+		var gap: float = a[1].pos.distance_to(a[0].pos)
+		shoot.call("b-fire", a, 30, true)
+		ok((a[1].pos.distance_to(a[0].pos) > gap + 0.45) == q[2] or not q[2] and lost.call(a[1]) > 0.0, "火藥箭 %s：推開了 %.1f 公尺" % [q, a[1].pos.distance_to(a[0].pos) - gap])
+	# 引爆自己的夾子：一個引一個；十五級的威力多五成；輕藥範圍外的不炸
+	var jaw := func(at: Vector2) -> void:
+		var h: Dictionary = {"what": "jaw", "r": 0.7, "dmg": 74.0, "root": 5.0, "slow": 5.0, "heavy": true, "T": 40.0}
+		f.trap(p, p.ctx if p.ctx.has("tags") else p.moonlight(["trap"]), at, p.facing(), h)
+	for q in [[10, -1, 1.0], [15, -1, 1.5]]:
+		set_up.call("b-fire", q[0], q[1])
+		a.assign(put.call([["wolf", 6.0], ["wolf", 6.0, 6.8]]))
+		send("b-fire")
+		jaw.call(a[0].pos + Vector2(-p.facing().y, p.facing().x) * 3.0)
+		jaw.call(a[0].pos + Vector2(-p.facing().y, p.facing().x) * 4.9)
+		jaw.call(a[0].pos - Vector2(-p.facing().y, p.facing().x) * 9.0)
+		var k := 0
+		while lost.call(a[1]) == 0.0 and k < 60:
+			wait.call(a, 1)
+			k += 1
+		by[["rig", q[0]]] = lost.call(a[1])
+		wait.call(a, 10)
+		ok(f._l.trap.size() == 1 and lost.call(a[1]) > 0.0, "火藥箭 %s：剩 %d 個夾子、旁邊的少了 %.0f" % [q, f._l.trap.size(), lost.call(a[1])])
+	ok(near.call(ratio.call(by[["rig", 15]], by[["rig", 10]], 15, 10), 150.0, 0.04), "火藥箭引爆：%s" % [[by[["rig", 10]], by[["rig", 15]]]])
+
+	# ---- 引線 ----
+	for q in [[1, 12.0], [5, 18.0]]:      # 線最長幾公尺
+		set_up.call("b-cord", q[0], -1, {}, true)
+		a.assign(put.call([["wolf", 30.0]]))
+		send("b-cord")
+		wait.call(a, -1)
+		ok(p.buffs.has("strung") and b.pegs.size() == 1 and p.blocked("b-cord") == "", "引線：%s" % p.buffs)
+		p.pos += Vector2(22, 0)
+		send("b-cord")
+		wait.call(a, -1)
+		ok(b.cords.size() == 1 and b.pegs.is_empty() and not p.buffs.has("strung") and near.call(b.cords[0].a.distance_to(b.cords[0].b), q[1], 0.0) and p.cds.has("b-cord"), "引線 %d 級：%s" % [q[0], b.cords.map(func(o): return o.a.distance_to(o.b))])
+	# 拉一條 8 公尺的線，回傳中間點
+	var lay := func(lv: int, alt: int = -1) -> Vector2:
+		set_up.call("b-cord", lv, alt, {}, true)
+		a.assign(put.call([["wolf", 26.0], ["wolf", 28.0], ["wolf", 30.0], ["wolf", 32.0]]))
+		send("b-cord")
+		wait.call(a, -1)
+		p.pos += Vector2(8, 0)
+		send("b-cord")
+		wait.call(a, -1)
+		p.pos += Vector2(9, 0)
+		return b.cords[0].a.lerp(b.cords[0].b, 0.5)
+	for q in [[1, -1, 1, 1.2], [10, -1, 1, 1.5], [15, -1, 3, 1.5], [15, 0, 1, 0.0], [15, 1, 3, 0.0]]:
+		var mid: Vector2 = lay.call(q[0], q[1])
+		jaw.call(mid + Vector2(1.0, 4.5))
+		jaw.call(mid + Vector2(-1.0, -7.0))
+		var tripped := 0
+		for i in 4:
+			a[i].pos = mid + Vector2(2.0, 0.0)
+			opt.calm = i > 0 or q[1] != -1
+			wait.call([a[i]], 2, i == 0 and q[1] == 1)
+			tripped += int(lost.call(a[i]) > 0.0)
+			if not opt.calm:
+				by.lie = lying.call(a[0])
+				opt.calm = true
+				ok(absf(by.lie - q[3]) < 0.4, "引線 %s：倒了 %.1f 秒" % [q, by.lie])
+			if i == 0 and q[1] == 1:
+				wait.call([a[0]], 24, true)
+				ok(a[0].pos.distance_to(mid) < 0.6 and absf(ail.call(a[0], "root") - 3.0) < 0.5 and f._l.trap.size() == 2, "活結：離中間 %.1f 公尺、定住 %.1f 秒" % [a[0].pos.distance_to(mid), ail.call(a[0], "root")])
+			a[i].pos = mid + Vector2(14.0 + i, 0.0)
+		wait.call(a, 30)
+		ok(tripped == q[2] and f._l.trap.size() == (2 if q[1] == 1 else 1) and b.cords.is_empty(), "引線 %s：絆了 %d 隻、剩 %d 個夾子" % [q, tripped, f._l.trap.size()])
+	# 火索：沒有夾子也整條炸開；自己站在旁邊會燙到
+	for stand in [0.8, 4.0]:
+		var mid: Vector2 = lay.call(10, 0)
+		p.pos = mid + Vector2(-2.0, stand)
+		p.y = Forest.height(p.pos.x, p.pos.y)
+		a[0].pos = mid + Vector2(3.0, 0)
+		a[1].pos = mid + Vector2(-3.0, 1.6)
+		a[2].pos = mid + Vector2(0, -4.0)
+		p.hp = p.profile.max_hp()
+		w.sandbox.god = false
+		p.inv = 0.0
+		wait.call(a, 4)
+		w.sandbox.god = true
+		ok(lost.call(a[1]) > 60.0 and lost.call(a[2]) == 0.0 and (p.hp < p.profile.max_hp()) == (stand < 1.0), "火索：站在 %.1f 公尺外剩 %.0f 生命、%s" % [stand, p.hp, a.map(func(e): return lost.call(e))])
+	set_up.call("b-cord", 1, -1, {}, true)      # 最多兩條；十秒內沒拉好就要重打
+	a.assign(put.call([["wolf", 40.0]]))
+	for i in 6:
+		p.cds.clear()
+		p.st = 100.0
+		send("b-cord")
+		wait.call(a, -1)
+		p.pos += Vector2(3, 0)
+	ok(b.cords.size() == Bows.CORDS and Bows.CORDS == 2, "引線：同時 %d 條" % b.cords.size())
+	p.cds.clear()
+	send("b-cord")
+	wait.call(a, 312)
+	ok(not p.buffs.has("strung") and b.pegs.is_empty() and b.cords.size() == 2, "引線：過了十秒還能拉（%s）" % p.buffs)
+
+	# ---- 狩獵時刻 ----
+	for q in [[1, -1, 12.0, 24], [5, -1, 12.0, 36], [10, -1, 18.0, 36], [15, -1, 18.0, 36], [15, 2, 18.0, 36]]:
+		seed(7)
+		set_up.call("b-hour", q[0], q[1], {}, true)
+		a.assign(put.call([["wolf", 6.0], ["wolf", 20.0]]))
+		jaw.call(p.pos + p.facing() * 11.0)
+		jaw.call(p.pos + p.facing() * 13.0)
+		a[1].pos = p.pos + p.facing() * 11.0
+		wait.call(a, 2)
+		ok(f._l.trap.size() == 1 and b.spent.size() == 1, "狩獵時刻：夾子沒有被用掉（%d、%d）" % [f._l.trap.size(), b.spent.size()])
+		a[1].pos = p.pos + p.facing() * 20.0
+		w.ails.clear()
+		send("b-hour")
+		var falls := 0
+		for k in 110:
+			if k == 12:
+				by.traps = f._l.trap.map(func(o): return [o.h.r, o.h.dmg])
+				by.hunt = p.buffs.get("hunt", 0.0)
+				by.slow = ail.call(a[1], "slow")
+				by.gone = b.spent.size()
+			wait.call(a, 1)
+			for o in f._l.fall:
+				if not o.show and not o.has("seen"):
+					o.seen = true
+					falls += 1
+		var big: bool = q[1] == 2
+		ok(by.traps.size() == 2 and by.gone == 0 and by.traps.all(func(x): return near.call(x[0], 1.4 if big else 0.7, 0.0) and near.call(x[1], 111.0 if big else 74.0, 0.0)), "狩獵時刻 %s：夾子 %s" % [q, by.traps])
+		ok(absf(by.hunt - q[2]) < 0.3 and falls == q[3] and (by.slow > 3.0) == (q[0] == 15) and lost.call(a[0]) > 100.0, "狩獵時刻 %s：%.1f 秒、%d 支、慢 %.1f、少了 %.0f" % [q, by.hunt, falls, by.slow, lost.call(a[0])])
+	set_up.call("b-hour", 1)      # 嘯聲把附近的敵人都引過來
+	a.assign(put.call([["wolf", 14.0]]))
+	a[0].state = "roam"
+	a[0].target = null
+	send("b-hour")
+	tick(20)
+	ok(a[0].state != "roam", "狩獵時刻：附近的敵人沒有被引過來（%s）" % a[0].state)
+	for on in [false, true]:      # 普通的箭也會貫穿
+		set_up.call("b-hour", 1, -1, {}, true)
+		a.assign(put.call([["wolf", 5.0], ["wolf", 7.0], ["wolf", 9.0], ["wolf", 11.0]]))
+		if on:
+			p.buffs.hunt = 9.0
+		p.input.attack = true
+		wait.call(a, 34)
+		p.input.attack = false
+		r = wait.call(a, 20)
+		ok(r.filter(func(l): return l.size() > 0).size() == (3 if on else 1), "狩獵時刻 %s：普通的箭穿過 %s" % [on, r])
+
+	# ---- 滑射 ----
+	for q in [[1, -1, 3, 5.0], [5, -1, 3, 7.0], [10, -1, 4, 7.0], [15, -1, 4, 7.0], [15, 0, 3, 7.0], [15, 1, 4, 4.0]]:
+		set_up.call("b-slide", q[0], q[1])
+		a.assign(put.call([["wolf", 13.0]]))
+		p.input.move = Vector2(1, 0)
+		tick(1)
+		home0 = p.pos
+		send("b-slide")
+		p.input.move = Vector2(0, 1)      # 方向定了就不能改
+		var many := 0
+		var safe := 0
+		for k in 24:
+			wait.call(a, 1)
+			safe += int(p.inv > 0.0 and p.art != "")
+			for o in f._l.shot:
+				if not o.has("seen"):
+					o.seen = true
+					many += 1
+			if p.art == "":
+				p.input.move = Vector2.ZERO
+		p.input.move = Vector2.ZERO
+		ok(many == q[2] and absf(p.pos.distance_to(home0) - q[3]) < 0.9 and (safe > 14) == (q[0] == 15), "滑射 %s：%d 支、滑了 %.1f 公尺、無敵 %d 格" % [q, many, p.pos.distance_to(home0), safe])
+		if q[1] == 1:
+			ok((p.pos - home0).dot(p.facing()) < -3.0 and p.facing().dot((a[0].pos - p.pos).normalized()) > 0.9, "倒滑：往後 %.1f 公尺" % (p.pos - home0).dot(p.facing()))
+	for alt in [-1, 0]:      # 絆腳：滑過去鏟倒
+		opt.calm = false
+		set_up.call("b-slide", 10, alt)
+		a.assign(put.call([["wolf", 3.0]]))
+		p.input.move = Vector2(0, 1)
+		send("b-slide")
+		var fell := false
+		for k in 20:
+			wait.call(a, 1)
+			fell = fell or a[0].stun_state()
+		p.input.move = Vector2.ZERO
+		ok(fell == (alt == 0), "滑射 %d：鏟倒 %s" % [alt, fell])
+		opt.calm = true
+	# 走動中射的箭輕兩成（連珠箭輕三成）；馳射補回來，滿級反而更痛
+	for id in ["b-three", "b-rain"]:
+		for lv in [0, 3, 5]:
+			for go_ in [false, true]:
+				set_up.call(id, 1, -1, {"b-gallop": lv})
+				p.on_ground = true
+				p.vnow = Vector2(3, 0) if go_ else Vector2.ZERO
+				by[["amble", id, lv, go_]] = b.aimed(p, {"dmg": 100.0, "amble": 0.8 if id == "b-three" else 0.7}).dmg
+			var left := 0.8 if id == "b-three" else 0.7
+			var want: float = 100.0 * lerpf(left, 1.0, lv / 5.0) * (1.1 if lv == 5 else 1.0)
+			ok(near.call(by[["amble", id, lv, true]], want, 0.0) and near.call(by[["amble", id, lv, false]], 100.0, 0.0), "馳射 %s %d 級：走動中 %.1f，應該是 %.1f" % [id, lv, by[["amble", id, lv, true]], want])
+	for id in Arts.W.bow.arts:      # 說明寫了「比站著射輕兩成」的，每一支箭都有
+		var said: bool = "輕兩成" in Arts.node("bow", id).say and id in ["b-three", "b-slide", "b-hoof"] or id == "b-rain"
+		for d in Arts.art("bow", id).seq:
+			for v in d.get("ev", []) + ([[0.0, d.tick[1], d.tick[2]]] if d.has("tick") else []):
+				ok(v[1] != "fire" or (v[2].has("amble")) == said or v[2].get("heavy", false), "%s：走動中變輕的欄位不對" % id)
+
+	# ---- 踏射 ----
+	for q in [[1, -1, 3], [5, -1, 3], [10, -1, 5], [15, -1, 5], [15, 0, 4], [15, 1, 3]]:
+		set_up.call("b-hoof", q[0], q[1])
+		opt.calm = false
+		a.assign(put.call([["boar", 2.6]]))
+		home0 = p.pos
+		send("b-hoof")
+		var many := 0
+		var safe := 0
+		var dizzy := 0.0
+		var kicked := 0.0
+		for k in 40:
+			var was0: float = lost.call(a[0])
+			wait.call(a, 1)
+			if kicked == 0.0 and lost.call(a[0]) > was0:
+				kicked = lost.call(a[0]) - was0
+				dizzy = 1.0 if a[0].stun_state() else 0.0
+			many += int(lost.call(a[0]) > was0)      # 第一下是踩的，後面一箭一箭打中
+			safe += int(p.inv > 0.0 and p._i == 1)
+			if p.art == "":
+				break
+		var ahead: float = (p.pos - a[0].pos).dot((a[0].pos - home0).normalized())
+		by[["hoof"] + q] = [many - 1, ahead, safe, dizzy]
+		ok(kicked > 0.0 and many - 1 == q[2] and (dizzy > 0.0) == (q[0] >= 5) and (safe > 18) == (q[0] == 15), "踏射 %s：%s" % [q, by[["hoof"] + q]])
+		ok((ahead < -4.0 and ahead > -8.5) == (q[1] == 0) and (q[1] == 0 or ahead > 1.0), "踏射 %s：落在牠 %.1f 公尺外" % [q, ahead])
+		opt.calm = true
+	set_up.call("b-hoof", 1)      # 太遠就踩空
+	a.assign(put.call([["wolf", 6.0]]))
+	r = shoot.call("b-hoof", a, 30)
+	ok(r[0].is_empty() and f._l.shot.is_empty(), "踏射：六公尺外也踩得到（%s）" % [r])
+	set_up.call("b-hoof", 10, 1)      # 連踏：一共三次
+	a.assign(put.call([["boar", 2.6]]))
+	var steps := 0
+	for i in 4:
+		p.press("b-hoof")
+		tick(1)
+		if p.art != "":
+			steps += 1
+		for k in 60:
+			wait.call(a, 1)
+			if p.art == "":
+				break
+		a[0].pos = p.pos + p.facing() * 2.2
+		p.input.cam_yaw = p.yaw
+	ok(steps == 3 and p.cds.has("b-hoof"), "連踏：踩了 %d 次" % steps)
+
+	# ---- 束縛箭 ----
+	for q in [[1, -1], [5, -1], [10, -1], [15, -1], [15, 0], [15, 1]]:
+		set_up.call("b-bind", q[0], q[1])
+		a.assign(put.call([["wolf", 9.0], ["wolf", 9.0, 2.9], ["wolf", 9.0, -6.0]]))
+		send("b-bind")
+		var most: Array = [0.0, 0.0, 0.0]
+		for k in 40:
+			wait.call(a, 1, q[1] == 1)
+			for i in 3:
+				most[i] = maxf(most[i], ail.call(a[i], "root"))
+				if i == 0 and k == 20:
+					by.slow = ail.call(a[0], "slow")
+		if q[1] == 1:
+			ok(absf(a[0].pos.distance_to(p.pos) - 4.0) < 0.8 and absf(most[0] - 1.0) < 0.1 and not has.call(a[1], "root"), "拖索：拖到 %.1f 公尺外、釘住 %s" % [a[0].pos.distance_to(p.pos), most])
+			ok(ail.call(a[0], "slow") > 7.0, "拖索：沒有變慢（%.1f）" % ail.call(a[0], "slow"))
+		else:
+			ok(absf(most[0] - (2.0 if q[1] == 0 else 3.5)) < 0.1 and (most[1] > 1.5) == (q[0] >= 10) and most[2] == 0.0, "束縛箭 %s：定住 %s" % [q, most])
+			ok(absf(by.slow - ((8.0 if q[0] >= 5 else 5.0) - 0.3)) < 0.45 and has.call(a[0], "crack") == (q[0] == 15), "束縛箭 %s：慢 %.1f、%s" % [q, by.slow, w.ails.of.get(a[0], {})])
+	set_up.call("b-bind", 10, 1)      # 頭目釘不住、也拖不動
+	a.assign(put.call([["bear", 9.0]]))
+	shoot.call("b-bind", a, 40, true)
+	ok(a[0].pos.distance_to(p.pos) > 8.5 and not has.call(a[0], "root") and has.call(a[0], "slow"), "束縛箭：頭目被拖到 %.1f 公尺、%s" % [a[0].pos.distance_to(p.pos), w.ails.of.get(a[0], {})])
+
+	# ---- 回馬箭 ----
+	for q in [[1, -1, 0.0, 1.0], [1, -1, 1.5, 2.0], [1, -1, 3.0, 3.0], [5, -1, 2.0, 3.0], [15, 0, 2.0, 2.0], [15, 0, 0.0, 1.0]]:
+		set_up.call("b-parth", q[0], q[1])
+		a.assign(put.call([["wolf", 11.0]]))
+		p._ran = q[2]
+		p._rested = 0.0
+		send("b-parth")
+		wait.call(a, 24)
+		var pw: float = lost.call(a[0]) / (50.0 * Arts.power(q[0]) * p._attr(Arts.art("bow", "b-parth").tag) * (1.0 + p.ctx.crit / 200.0))
+		ok(absf(pw - q[3]) < 0.08, "回馬箭 %s：%.2f 倍" % [q, pw])
+	for alt in [-1, 0]:      # 連馳：射完不歸零
+		set_up.call("b-parth", 10, alt)
+		a.assign(put.call([["wolf", 11.0]]))
+		p._ran = 5.0
+		p._rested = 0.0
+		send("b-parth")
+		ok((p._ran > 4.0) == (alt == 0), "回馬箭 %d：射完剩 %.1f 秒" % [alt, p._ran])
+	set_up.call("b-parth", 1, -1, {}, true)      # 真的跑：跑三秒才滿，停下來就歸零
+	a.assign(put.call([["wolf", 40.0]]))
+	p.input.move = Vector2(0, 1)
+	wait.call(a, 80)
+	ok(p._ran > 2.2 and p._ran < 2.8, "跑了 2.7 秒，記成 %.1f 秒" % p._ran)
+	p.input.move = Vector2.ZERO
+	wait.call(a, 16)
+	ok(p._ran == 0.0, "停下來還留著 %.1f 秒" % p._ran)
+	for q in [[1, 1, 0.0], [10, 1, 1.5], [15, 3, 1.5]]:      # 十級跑得久就暈；十五級穿三隻
+		set_up.call("b-parth", q[0], -1, {}, true)
+		a.assign(put.call([["wolf", 5.0], ["wolf", 7.0], ["wolf", 9.0], ["wolf", 11.0]]))
+		p._ran = 5.0
+		p._rested = 0.0
+		opt.calm = false
+		send("b-parth")
+		var dizzy := 0.0
+		for k in 30:
+			wait.call(a, 1)
+			if dizzy == 0.0 and lost.call(a[0]) > 0.0:
+				dizzy = 1.0
+		r = a.map(func(e): return lost.call(e))
+		opt.calm = true
+		ok(r.filter(func(v): return v > 0.0).size() == q[1] and a[0].stun_state() == (q[2] > 0.0), "回馬箭 %s：穿過 %s、暈著 %s" % [q, r, a[0].stun_state()])
+	for q in [[0.0, 1], [2.0, 5]]:      # 散馳：跑得愈久射得愈多支
+		set_up.call("b-parth", 10, 1)
+		a.assign(put.call([["wolf", 13.0]]))
+		p._ran = q[0]
+		p._rested = 0.0
+		send("b-parth")
+		var n: Array = volley.call(20, a)
+		ok(n[0] == q[1], "散馳：跑 %.0f 秒射了 %d 支" % [q[0], n[0]])
+
+	# ---- 連珠箭 ----
+	for q in [[1, -1, 15, 2.0], [10, -1, 22, 3.0], [15, -1, 22, 3.0]]:
+		set_up.call("b-rain", q[0], q[1])
+		a.assign(put.call([["wolf", 13.0]]))
+		send("b-rain")
+		var n: Array = volley.call(110, a)
+		ok(absf(n[0] - q[2]) <= 1 and absf(n[1] / 30.0 - q[3]) < 0.25 and lost.call(a[0]) > 0.0, "連珠箭 %s：%s 支" % [q, n])
+	for lv in [1, 5]:      # 可以邊走邊射，五級走得更快
+		set_up.call("b-rain", lv)
+		a.assign(put.call([["wolf", 13.0]]))
+		send("b-rain")
+		home0 = p.pos
+		p.input.move = Vector2(1, 0)
+		wait.call(a, 40)
+		p.input.move = Vector2.ZERO
+		by[["walk", lv]] = p.pos.distance_to(home0)
+	ok(by[["walk", 1]] > 2.0 and by[["walk", 5]] > by[["walk", 1]] * 1.3, "連珠箭走了 %.1f、%.1f 公尺" % [by[["walk", 1]], by[["walk", 5]]])
+	for lv in [10, 15]:      # 十五級每一箭都慢一秒半
+		set_up.call("b-rain", lv)
+		a.assign(put.call([["wolf", 6.0]]))
+		send("b-rain")
+		wait.call(a, 30)
+		ok(has.call(a[0], "slow") == (lv == 15), "連珠箭 %d 級：慢 %s" % [lv, ail.call(a[0], "slow")])
+	seed(3)
+	set_up.call("b-rain", 15, 2)      # 覺醒：跳上半空，四面八方；落地補最重的一箭；不能走
+	a.assign(put.call([["wolf", 4.0], ["wolf", -4.0], ["wolf", 0.0, 4.5], ["wolf", 13.0]]))
+	send("b-rain")
+	home0 = p.pos
+	p.input.move = Vector2(1, 0)
+	var high := 0.0
+	r = a.map(func(_e): return [])
+	for k in 150:
+		var s: Array = wait.call(a, 1)
+		high = maxf(high, p.y - Forest.height(p.pos.x, p.pos.y))
+		if p.art == "":
+			p.input.move = Vector2.ZERO
+		for i in a.size():
+			r[i].append_array(s[i])
+	p.input.move = Vector2.ZERO
+	ok(high > 1.8 and range(3).all(func(i): return r[i].size() >= 3) and r[3].size() <= 1 and p.pos.distance_to(home0) < 1.5, "連珠箭覺醒：飛 %.1f 公尺高、走了 %.1f、%s" % [high, p.pos.distance_to(home0), r])
+	ok(r.map(func(l): return l.max() if not l.is_empty() else 0).max() > 250, "連珠箭覺醒：最後一箭 %s" % [r])
+
+	# ---- 困獸 ----
+	for lv in [0, 5]:
+		for how in ["trap", "net", ""]:
+			set_up.call("b-charge", 1, -1, {"b-caught": lv})
+			a.assign(put.call([["wolf", 6.0]]))
+			p.ctx = p.moonlight(["trap"])
+			if how == "trap":
+				jaw.call(a[0].pos)
+			elif how == "net":
+				b.unfurl(p, p.ctx, a[0].pos, {"dmg": 0.0, "net": 2.0, "root": 4.0})
+			wait.call(a, 6)
+			var hits := []
+			for i in 2:
+				p.cds.clear()
+				p.st = 100.0
+				var h0: float = lost.call(a[0])
+				send("b-charge")
+				wait.call(a, 40)
+				hits.append(lost.call(a[0]) - h0)
+			by[["caught", lv, how]] = hits
+			ok(near.call(100.0 * hits[0] / hits[1], (150.0 + 40.0) / (1.0 + p.ctx.crit / 200.0) if lv == 5 and how != "" else 100.0, 0.03), "困獸 %d 級、%s：第一箭 %s" % [lv, how, hits])
+
+	# ---- 別人（連線）放的，在自己這邊不算傷害 ----
+	for id in Arts.W.bow.arts:
+		for alt in [-1, 0, 1, 2]:
+			if alt in [0, 1] and not Arts.art("bow", id).has("split") or alt == 2 and not Arts.art("bow", id).has("wake"):
+				continue
+			set_up.call(id, 15 if Arts.node("bow", id).top == 15 else 10, alt)
+			a.assign(put.call([["wolf", 4.0]]))
+			stick.call(a[0], 3)
+			p.dir = p.facing()
+			p.ctx = p.moonlight(Arts.art("bow", id).tag).merged({"turn": 0, "id": id}, true)
+			p.remote = true
+			for d in Arts.art("bow", id).seq:
+				p.cur = p.res(d)
+				for v in d.get("ev", []) + ([[0.0, d.tick[1], d.tick[2]]] if d.has("tick") else []):
+					if not ArtEvents.SELF_ONLY.has(v[1]) and (v.size() < 4 or p._met(v[3])):
+						ArtEvents.run(p, v[1], v[2] if v.size() > 2 else {})
+			for k in 90:
+				a[0].pos = p.pos + p.facing() * (1.4 + 2.5 * int(k > 20))
+				f.step(1.0 / 30.0)
+			p.remote = false
+			ok(lost.call(a[0]) == 0.0 and w.ails.of.get(a[0], {}).keys().filter(func(k): return k in ["root", "crack", "blind", "slow", "bleed", "burn"]).is_empty() and p.hp == p.profile.max_hp(), "別人的 %s %d 在自己這邊也算（%.0f、%s）" % [id, alt, lost.call(a[0]), w.ails.of.get(a[0], {})])
+			p.set_state("idle")
+	# ---- 換場：地上、敵人身上的東西都要收乾淨 ----
+	set_up.call("b-trap", 1)
+	a.assign(put.call([["wolf", 4.0]]))
+	stick.call(a[0], 3)
+	b.settle(p, "focus", 2.0)
+	b.sear(p, p.ctx, Vector3.ZERO, Vector2.DOWN, {"d": 5.0, "gap": 0.4, "T": 2.0, "w": 1.0, "dmg": 0.0})
+	b.peg(p, {"T": 9.0, "len": 9.0})
+	b.string(p, p.ctx, {"T": 9.0, "uses": 1, "range": 0.0, "dmg": 0.0})
+	b.peg(p, {"T": 9.0, "len": 9.0})
+	b.unfurl(p, p.moonlight(["trap"]), a[0].pos, {"dmg": 0.0, "net": 2.0, "root": 4.0})
+	b.spent.append({"by": p})
+	b.later.append({"t": -9.0, "e": a[0]})
+	var all := [b.quills, b.caught, b.spent, b.pegs, b.cords, b.sears, b.camps, b.later]
+	ok(all.all(func(l): return not l.is_empty()), "換場之前該有的東西沒有放好：%s" % [all.map(func(l): return l.size())])
+	f.clear()
+	all = [b.quills, b.caught, b.spent, b.pegs, b.cords, b.sears, b.camps, b.later]
+	ok(all.all(func(l): return l.is_empty()), "換場之後還留著弓的東西：%s" % [all.map(func(l): return l.size())])
+
+	# ---- 舊存檔：獵人、巡林者留著，元素弓手（附魔弓手）請玩家重選 ----
+	for q in [[0, 0], [1, 1], [2, -1]]:
+		var pf := PlayerProfile.hero()
+		pf.from_dict(JSON.parse_string(JSON.stringify({"level": 40, "coin": 0, "bag": {"bow": 1}, "growth": {"main": "bow", "data": {"bow": {"lv": 60, "xp": 3, "job": q[0], "got": {"b-charge": 5, "b-tri": 5, "b-flame": 4}, "slots": ["b-charge", "b-tri", "b-flame", ""], "core": "b-tri", "off": ""}}}})))
+		var g := pf.growth
+		var o: Dictionary = g.data["bow"]
+		ok(g.lv("bow") == 60 and o.job == q[1] and not o.got.has("b-tri") and o.core != "b-tri" and not o.slots.has("b-flame"), "舊弓存檔（職業 %d）：%s" % [q[0], o])
+	w.sandbox.even = false
+
 func _case_half() -> void:
 	var p = main.player
 	var w = main.world
@@ -8505,17 +9681,18 @@ func _case_words() -> void:
 				continue
 			use(m, Growth.first(m), 1)
 			grow().of(m).job = maxi(0, n.job)
-			grow().stage[id] = n.top
-			grow().touch()
 			var e = foe("boar", 3.0)
 			w.ails.of[e] = {"slow": 9.0, "root": 9.0, "burn": 9.0, "bleed": 9.0}
 			e.set_state("stun")
-			var v: float = p._on(e, -e.facing())
-			var due: float = n.fx[0][2] * grow().level(id)
-			for f in n.full.fx if n.has("full") else []:      # 滿級另外加的那一種狀態
-				if f[0] == "vs":
-					due += f[2]
-			ok(is_equal_approx(v, due), "%s：說明是 +%s%%，全部狀態都中時加了 %s%%" % [n.name, Arts.num(due), Arts.num(v)])
+			for k in [n.top - 1, n.top]:      # 差一級只有每級加的；滿級另外送的那一種狀態分開算
+				grow().stage[id] = k
+				grow().touch()
+				var v: float = p._on(e, -e.facing())
+				var due: float = n.fx[0][2] * k
+				for f in n.full.fx if n.has("full") and k >= n.top else []:
+					if f[0] == "vs":
+						due += f[2]
+				ok(is_equal_approx(v, due), "%s 第 %d 級：說明是 +%s%%，全部狀態都中時加了 %s%%" % [n.name, k, Arts.num(due), Arts.num(v)])
 	# 看破反擊：下一招剛好是反擊斬也要加
 	var pw := func(k: int) -> float:
 		use("sword", "s-ripo", 1)
@@ -8752,6 +9929,24 @@ func _bear(ws: Array) -> void:
 					if p.buffs.has("oiled") and w.fxs._l.field.any(func(o): return o.by == p and o.h.has("oil") and o.p.distance_to(e.pos) < o.h.r + e.radius):
 						return "k-bomb"
 					return ""
+				# 弓：補箭等箭插夠、近射與踏射等牠靠近、回馬箭先跑夠、趴著就接著射、拉線要先走開
+				var hunts := func() -> String:
+					var d: float = e.pos.distance_to(p.pos) - e.radius
+					for k in g.slots():
+						if k == "" or p.blocked(k) != "":
+							continue
+						match k:
+							"b-refit": if w.fxs.bows.stuck(p, e) >= 5: return k
+							"b-close": if d < 2.5: return k
+							"b-hoof": if d < 2.2: return k
+							"b-parth": if p._ran >= 2.0: return k
+							"b-prone": if p.buffs.has("lying") or d > 4.0 and n % 24 == 5: return k
+							"b-gaze": if d > 4.0: return k
+							"b-cord":
+								if not p.buffs.has("strung"):
+									if w.fxs.bows.cords.is_empty() and d < 9.0: return k
+								elif w.fxs.bows.pegs.any(func(o): return o.by == p and o.p.distance_to(p.pos) > 5.0): return k
+					return ""
 				var able := func(k: String) -> bool:      # 太重的攻擊撥不開，就不要按
 					return p.blocked(k) == "" and (e.state == "swipe" or not Arts.art(m, k).seq[0].has("upto"))
 				while n < 2700 and e.alive() and p.alive():
@@ -8762,13 +9957,17 @@ func _bear(ws: Array) -> void:
 					if tired:      # 退開喘氣
 						p.input.move = Vector2(0.4, -1.0) if to.length() < 7.0 else Vector2.ZERO
 					p.input.attack = n % 24 in [10, 11] if m != "bow" else n % 36 < 28
+					var roam: bool = m == "bow" and not tired and (p.buffs.has("strung") or g.slots().has("b-parth") and p.cds.get("b-parth", [0.0])[0] < 2.0)      # 繞著牠跑
+					if roam:
+						p.input.move = Vector2(1.0, clampf((to.length() - 7.0) * 0.3, -0.8, 0.5))
+						p.input.attack = false
 					p.input.eye = 0.2 if p.can_eye() and not p.eye_on and p.mp > 70.0 else 0.0      # 有魔就張著眼
 					draw -= 1
 					p.input.ult = draw > 0
 					var brave: bool = e.warning() and p.ult >= p.core_cost() and g.core() != "" and Arts.art(m, g.core()).get("seq", [{}])[0].has("guard")      # 吃了再還的核心，要挨打才有威力
 					p.input.block = g.off() == "shield" and e.warning() and not brave and p.art == ""      # 拿盾的看到預警就舉盾，其他人偶爾翻滾
 					var hot: Array = g.slots().filter(func(k): return k != "" and Arts.art(m, k).has("read"))
-					var trick: String = knack.call() if m == "dagger" and p.art == "" else ""
+					var trick: String = (knack.call() if m == "dagger" else hunts.call() if m == "bow" and (p.ult < p.core_cost() or n % 24 != 12) else "") if p.art == "" else ""
 					if p.input.block:
 						p.input.attack = false
 					elif trick != "":
@@ -8791,7 +9990,9 @@ func _bear(ws: Array) -> void:
 					elif e.warning() and n % 45 >= 30 and p.art == "" and wait.any(able):
 						p.press(wait.filter(able)[0])
 					elif n % 24 == 5:
-						if not wait.has(g.slots()[n / 24 % 4]) and not (g.slots()[n / 24 % 4] in ["k-bury", "k-bomb"] and p.buffs.has({"k-bury": "buried", "k-bomb": "oiled"}[g.slots()[n / 24 % 4]])) and (g.slots()[n / 24 % 4] != "y-set" or not w.fxs.fates.mires.is_empty()):      # 有爛泥才凝固
+						if g.slots()[n / 24 % 4] in ["b-refit", "b-close", "b-hoof", "b-parth", "b-prone", "b-gaze", "b-cord"]:
+							pass      # 看時機的，上面按過了
+						elif not wait.has(g.slots()[n / 24 % 4]) and not (g.slots()[n / 24 % 4] in ["k-bury", "k-bomb"] and p.buffs.has({"k-bury": "buried", "k-bomb": "oiled"}[g.slots()[n / 24 % 4]])) and (g.slots()[n / 24 % 4] != "y-set" or not w.fxs.fates.mires.is_empty()):      # 有爛泥才凝固
 							p.press(g.slots()[n / 24 % 4])
 					elif n % 24 == 17:
 						p.press_off()
@@ -9138,7 +10339,7 @@ func _case_pair() -> void:
 	flip.call()
 	var gone := Arts.BUFF.keys().filter(func(k): return not p.buffs.has(k))
 	gone.sort()
-	ok(gone == ["edge", "flame", "fury", "grit", "gust", "primed", "sheath", "ward", "wield"], "換武器散掉的是 %s" % [gone])
+	ok(gone == ["edge", "flame", "focus", "focus2", "fury", "grit", "gust", "hunt", "lying", "onebreath", "primed", "quick", "sheath", "stroll", "stroll2", "ward", "wield"], "換武器散掉的是 %s" % [gone])
 	ok(p.edge.is_empty() and p.moons.is_empty() and p.bank == 0.0 and is_equal_approx(p.ult, 63.0), "附刃 %s、殘輪 %s、蓄盾 %.0f、核心 %.0f" % [p.edge, p.moons, p.bank, p.ult])
 	# ---- 魔石收著也在充 ----
 	set_up.call("relic", "dao")
@@ -9417,7 +10618,7 @@ func _ui() -> void:
 	main.player.gem_wait = 9.0
 	await wait(0.4)
 	await _shot("ui_relic_play")
-	profile_free("bow", 0)      # 還沒換新樹的職業
+	profile_free("fist", 0)      # 還沒換新樹的職業
 	main._open_tab("skill")
 	s.show_node(Arts.moves(g.main, 0)[-1])
 	await wait(0.3)

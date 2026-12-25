@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part", "encore", "clatter", "relight"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part", "encore", "clatter", "relight", "gaze", "stumble"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -172,7 +172,7 @@ static func run(p: Hero, what: String, a) -> void:
 						ate.append(e)
 						if o.has("rune"):      # 照到的咒印立刻發動
 							w.fxs.relics.flare(p, p.ctx, e, o.rune)
-						p.hurt(e, o, dd, {}, true)
+						p.hurt(e, w.fxs.bows.prick(p, p.ctx, o, e, dd) if p.weapon_id() == "bow" else o, dd, {}, true)
 		"wave":
 			var n: int = o.get("n", 1)
 			var up: float = clampf(p.y - Forest.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
@@ -513,6 +513,40 @@ static func run(p: Hero, what: String, a) -> void:
 			for e in near(p, o.range).slice(0, 12):
 				w.fxs.knives.haunt(p, p.ctx, e, o)
 			p.snd("iai_charge", 1.5, -2.0)
+		# 弓，見 src/combat/bows.gd
+		"gaze":      # 凝神：r 是離開幾公尺就散，0 是走到哪裡都在。同時只有一種
+			for k in Bows.GAZES:
+				p.buffs.erase(k)
+			p.buff(o.k, o.T)
+			w.fxs.bows.settle(p, o.k, o.r)
+			p.snd("eye", 1.3, -8.0)
+		"castnet":   # 不搭弓，直接往四周撒開
+			w.fxs.bows.unfurl(p, p.ctx, p.pos, o, null, true)
+		"pegline":   # 打一根樁，走到別處再拉線（再按一次的期限是固定的，不吃佈置時間）
+			w.fxs.bows.peg(p, o)
+			p.buffs.strung = o.T
+		"string":
+			p.buffs.erase("strung")
+			if w.fxs.bows.string(p, p.ctx, stay(p, o)):
+				p.snd("parry", 1.3, -6.0)
+		"rearm":     # 用掉的夾子重新裝好
+			if w.fxs.bows.rearm(p, o.get("big", 1.0), o.get("k", 1.0)) > 0:
+				p._say("夾子重新裝好", "g")
+		"sear":      # 箭飛過的路線一直燙
+			w.fxs.bows.sear(p, p.ctx, g + f3 * 0.8 + Vector3(0, 1.05, 0), d, o)
+		"stumble":
+			p._say("踩空", "d")
+		"scatter":   # 從半空往四面八方射：六成朝敵人，其他隨機落在 r 公尺內
+			var l := near(p, o.r)
+			var to: Vector2 = p.pos + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * o.r
+			var at := Forest.ground(to.x, to.y)
+			if not l.is_empty() and randf() < 0.6:
+				var e = l.pick_random()
+				at = e.at() + Vector3(0, e.height * 0.5, 0)
+			var from: Vector3 = g + Vector3(0, 1.2, 0)
+			w.fxs.shot(p, p.ctx, "arrow", from, (at - from).normalized() * o.speed, w.fxs.bows.aimed(p, o), 0.0)
+			p.since_fire = 0.0
+			p.snd("bow", 1.2, -5.0)
 		"encore":    # 還可以再按：most 是總共幾次
 			if p.ctx.turn + 1 < o.most:
 				p.buffs[o.k] = o.T
@@ -555,11 +589,16 @@ static func near(p: Hero, r: float) -> Array:
 	l.sort_custom(func(a, b): return a.pos.distance_to(p.pos) < b.pos.distance_to(p.pos))
 	return l
 
-## 法術落在哪裡：self 腳下、front 前方 f 公尺、foe 敵人身上（沒有敵人就是前方）、there 這一招第一次看準的地方（分好幾段的大招才不會跟著人跑）
+## 法術落在哪裡：self 腳下、front 前方 f 公尺、foe 敵人身上（沒有敵人就是前方）、there 這一招第一次看準的地方（分好幾段的大招才不會跟著人跑）、ahead 同上，但是照敵人走的方向抓提前量（箭要飛一秒多才落地）
 static func spot(p: Hero, at: String, f: float) -> Vector2:
 	if at == "there":
 		if not p.ctx.has("there"):
 			p.ctx.there = spot(p, "foe", f)
+		return p.ctx.there
+	if at == "ahead":
+		if not p.ctx.has("there"):
+			var e = p._aim_target()
+			p.ctx.there = e.pos + e.velocity() * 1.3 if e != null else p.pos + p.dir * f
 		return p.ctx.there
 	if at == "self":
 		return p.pos
@@ -737,6 +776,8 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 			p.dir = (e.pos - p.pos).normalized()
 		elif p.weapon_id() == "bow":
 			p.dir = p._aim_dir()
+	if proj == "arrow":
+		o = w.fxs.bows.aimed(p, o)
 	p.since_fire = 0.0
 	var d := p.dir
 	var from := p.ground() + Vector3(d.x * 0.7, o.get("y", 1.05), d.y * 0.7)

@@ -41,6 +41,7 @@ var spells := Spells.new(self)   ## 法杖：雷、冰、水牢、石林
 var relics := Relics.new(self)   ## 魔導具：留守、反轉、黑星、鎖印、結界、護符、隕石坑
 var spears := Spears.new(self)   ## 長槍：擲出去的槍、插旗、插滿地面的槍、槍影
 var knives := Knives.new(self)   ## 短劍：釘刀、黏瓶、油、埋在地上的刀、站在身後的影子
+var bows := Bows.new(self)       ## 弓：插在身上的箭、被困住的敵人、用掉的夾子、引線、白熱的路線
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -92,6 +93,7 @@ func clear() -> void:
 	relics.clear()
 	spears.clear()
 	knives.clear()
+	bows.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -161,7 +163,7 @@ func gale(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 
 func trap(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("trap", {"by": by, "c": c, "p": p, "d": d, "h": h})
-	_cap("trap", by, 4)
+	_cap("trap", by, int(h.get("cap", 4)))
 
 func mine(by, c: Dictionary, p: Vector2, fuse: float, h: Dictionary) -> void:
 	_add("mine", {"by": by, "c": c, "p": p, "fuse": fuse, "h": h})
@@ -542,6 +544,7 @@ func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 			h = h.merged({"dmg": h.dmg * deep}, true)
 	if h.get("el", "") == "fire":
 		knives.kindle(Vector2(p.x, p.z), h.r)
+		bows.blast(by, Vector2(p.x, p.z), h.r, h.get("rigged", 1.0))
 		world.fx.flare.explode(p, h.r)
 	else:
 		world.fx.shock(p, h.r, vec(col[0]))
@@ -626,6 +629,7 @@ func step(dt: float) -> void:
 	relics.step(dt)
 	spears.step(dt)
 	knives.step(dt)
+	bows.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -943,6 +947,10 @@ func _shots(dt: float) -> void:
 						o.by.flicked(e, h, o.c)
 						if h.has("peg"):
 							knives.peg(o.by, o.c, e, h.peg)
+					elif o.proj == "arrow":
+						var way := Vector2(o.v.x, o.v.z).normalized()
+						_hurt(o, e, way, bows.prick(o.by, o.c, h, e, way, o.hit.size() - 1))
+						bows.lodge(o.by, e, o.p, o.v, h)
 					else:
 						_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
 					if h.has("fuse"):      # 黏瓶
@@ -957,10 +965,7 @@ func _shots(dt: float) -> void:
 						_pin(o, e)
 						break
 					if h.has("net"):
-						for e2 in world.enemies:
-							if e2 != e and e2.alive() and e2.pos.distance_to(e.pos) < h.net + e2.radius:
-								world.ails.afflict(e2, {"root": h.get("root", 2.0)}, Vector2.ZERO)
-						field(o.by, o.c, e.pos, {"r": h.net, "T": 0.5, "el": "steel", "web": true})
+						bows.unfurl(o.by, o.c, e.pos, h, e)
 					if h.has("field"):
 						field(o.by, o.c, e.pos, h.field)
 					if h.has("boom"):
@@ -977,6 +982,8 @@ func _shots(dt: float) -> void:
 							done = true
 					elif o.left > 0:
 						o.left -= 1
+						if o.proj == "arrow":      # 穿過去之後貼平飛，不然瞄準矮的敵人，射過兩三隻就插進土裡
+							o.v.y = maxf(o.v.y, -0.5)
 					elif h.get("back", false):
 						o.back = true
 					else:
@@ -1001,7 +1008,10 @@ func _shots(dt: float) -> void:
 					break
 				if h.has("field"):
 					field(o.by, o.c, p2, h.field)
-				if h.has("boom"):
+				if h.has("net") and o.c.tags.has("trap"):      # 獵網落在地上也會張開
+					bows.unfurl(o.by, o.c, p2, h)
+					done = true
+				elif h.has("boom"):
 					boom(o.by, o.c, o.p, h.boom)
 					done = true
 				elif h.get("back", false):
@@ -1180,24 +1190,7 @@ func _traps() -> void:
 				o.used = o.get("used", 0) + 1
 				hit = false
 		else:      # 捕獸夾：張開的兩排鐵齒，踩到就合起來
-			for k in 8:
-				var an := k * TAU / 8.0 + 0.2
-				var d := Vector3(cos(an), 0, sin(an))
-				var q := g + d * 0.42 + Vector3(0, 0.05, 0)
-				gm.spindle(q, q + d * 0.10 + Vector3(0, 0.30, 0), 0.05, Color(0.72, 0.74, 0.76), 1.0)
-				var d2 := Vector3(cos(an + TAU / 8.0), 0, sin(an + TAU / 8.0))
-				gm.flat(q, g + d2 * 0.42 + Vector3(0, 0.05, 0), 0.035, Color(0.42, 0.40, 0.38), 1.0)
-			for e in world.enemies:
-				if e.alive() and not e.flying and absf(e.y - g.y) < 1.5 and e.pos.distance_to(o.p) < e.radius + h.r:
-					hit = true
-			if hit:
-				Sfx.at("parry", g, 0.8)
-				spray(g + Vector3(0, 0.3, 0), 8, 3.0, EL.steel)
-				for e in world.enemies:
-					if e.alive() and not e.flying and e.pos.distance_to(o.p) < e.radius + h.r + 0.3:
-						_hurt(o, e, (e.pos - o.p).normalized(), h, false)
-				if h.has("boom"):
-					boom(o.by, o.c, g, h.boom)
+			hit = bows.jaw(o, g)
 		if hit or o.t > h.get("T", 25.0):
 			world.fx.dust(o.p.x, o.p.y, 8, 0.5)
 			l.remove_at(i)
@@ -1318,7 +1311,12 @@ func _falls() -> void:
 				h = h.merged({"dmg": h.dmg * deep}, true)
 			for e in world.enemies:
 				if not o.show and e.alive() and e.pos.distance_to(o.p) < r + e.radius and absf(e.y - g.y) < 3.5 and not (h.has("most") and _shared(o, e, "fall")):
-					_hurt(o, e, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else (o.by.dir if what == "meteor" else Vector2(cos(o.a), sin(o.a))), h)
+					var way: Vector2 = (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else (o.by.dir if what == "meteor" else Vector2(cos(o.a), sin(o.a)))
+					if what == "arrow" and e.pos.distance_to(o.by.pos) > 0.1:      # 箭是從射的人那邊飛過來的
+						way = (e.pos - o.by.pos).normalized()
+					_hurt(o, e, way, bows.prick(o.by, o.c, h, e, way) if what == "arrow" else h)
+					if what == "arrow":
+						bows.lodge(o.by, e, g + Vector3(0, e.height, 0), g - top, h)
 			if h.has("field") and not o.show:
 				field(o.by, o.c, o.p, h.field)
 		var rest: float = {"blade": 0.55, "rock": 0.5 + 0.12 * s}.get(what, 0.2)      # 落地後還看得到多久

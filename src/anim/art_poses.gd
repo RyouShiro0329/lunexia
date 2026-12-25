@@ -373,6 +373,32 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.pl = -0.7 * w
 			o.pr = -0.4 * w
 			o.blend = 0.06
+		"belly":     # 趴在地上瞄準，弓打橫。lain 是本來就趴著，end 是射完要爬起來
+			var w := 1.0 if c.get("lain", false) else smoothstep(0.0, 0.22, t)
+			if c.get("end", false):
+				w *= 1.0 - smoothstep(c.dur - 0.34, c.dur - 0.02, t)
+			var dr: float = maxf(0.01, c.get("draw", 0.5))
+			var full: float = clampf(t / dr, 0.0, 1.0) if p.since_fire > 1.0 else 0.0
+			p.draw_t = full
+			g.hr = IK.eul(82.0 * w, 0, 0)
+			g.hp = Vector3(0, -0.36 * w, -0.10 * w)
+			g.tr = IK.eul(-20.0 * w, 0, 0)
+			g.ne = IK.eul(-56.0 * w, 0, 0)
+			b.frame(g)
+			var to := Vector3(0, sin(p.aim_pitch) + 0.06, cos(p.aim_pitch)).normalized()
+			var hand: Vector3 = b.T * b.sh[1] + to * 9.2 * U
+			var tb := b.T.basis.get_rotation_quaternion().inverse()
+			g.l = b.chest(hand)
+			g.lq = tb * IK.aim(Vector3(0.98, 0.16, 0), -to)
+			g.r = b.chest(hand - to * (2.2 + 8.4 * full) * U + Vector3(0, 0.4, 0) * U)
+			g.rq = tb * IK.aim(to, Vector3.UP)
+			g.lp = Vector3(0.8, 0.3, 0.2)
+			g.rp = Vector3(-0.9, 0.5, -0.3)
+			o.fl = v(3.6, 0.6, lerpf(1.0, -11.0, w))
+			o.fr = v(-3.2, 0.6, lerpf(-1.0, -11.6, w))
+			o.pl = 1.3 * w
+			o.pr = 1.3 * w
+			o.blend = 0.08
 		"noto":
 			var k: float = c.get("click", 0.3)
 			var tt := lerpf(0.42, PlayerActor.IAI_SEAT, t / k) if t < k else PlayerActor.IAI_SEAT + (t - k) * 1.9

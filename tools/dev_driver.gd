@@ -2333,13 +2333,15 @@ func _iai_rules() -> void:
 	main.input.ult = false
 	go.call(40)
 	_wear("bow", null, 0)
+	p.profile.growth.of().got["b-sun"] = 1
+	p.profile.growth.set_core("b-sun")
 	p.profile.set_supplies({"arrow": 40})
 	main.input.attack = true
 	go.call(8)
 	st0 = p.state
 	main.input.ult = true
 	go.call(2)
-	ok.call("拉弓中按核心會立刻放下弓弦出招（%s → %s）" % [st0, p.art], st0 == "draw" and p.art == Growth.gift("bow", 0) and p.ult < 100.0)
+	ok.call("拉弓中按核心會立刻放下弓弦出招（%s → %s）" % [st0, p.art], st0 == "draw" and p.art == "b-sun" and p.ult < 100.0)
 	main.input.attack = false
 	main.input.ult = false
 	go.call(150)
