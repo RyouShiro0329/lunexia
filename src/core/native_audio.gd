@@ -4,11 +4,13 @@ extends Node
 ## 聲音檔 assets/audio/bank.* 由 tools/sfx/render_bank.js 從同一套瀏覽器音效算出來，不手改。
 
 const VOICES := 22
+const FEET := 5                  ## 腳步最多同時響幾個（和 audio.js 一樣）：太多隻一起跑會占滿位置，招式和命中的聲音就播不出來
 const PANS := [-0.8, -0.4, 0.0, 0.4, 0.8]      ## 播放器沒有左右參數，改用五條固定左右位置的匯流排
 
 var _bank := {}                  ## 名稱 -> {level, parts: [AudioStream]}
 var _pool: Array = []
 var _live := {}                  ## 名稱 -> 最近播它的播放器，stop() 用
+var _fade := {}                  ## 播放器 -> 正在淡出的 Tween
 var _turn := {}                  ## 同一種聲音輪流用不同的錄音
 var _song: AudioStreamPlayer
 var _song_name := ""
@@ -87,22 +89,32 @@ func has(n: String) -> bool:
 
 func play(n: String, pitch: float, vol: float, pan: float, cave: float) -> void:
 	var b: Dictionary = _bank.get(n, _bank["step_dirt"])
-	if n.begins_with("step") and vol < 0.05:
-		return
+	var foot := n.begins_with("step")
 	var free: AudioStreamPlayer = null
+	var feet := 0
 	for p in _pool:
 		if not p.playing:
 			free = p
-			break
-	if free == null:
+		elif p.get_meta("foot", false):
+			feet += 1
+	if foot and (vol < 0.05 or feet >= FEET):
 		return
+	var v: float = clampf(vol, 0.0, 2.0) * b.level
+	if free == null:      # 位置滿了：換掉最小聲的，新的更小聲就不播
+		free = _pool.reduce(func(a, p): return p if p.volume_linear < a.volume_linear else a)
+		if free.volume_linear >= v:
+			return
+	if _fade.has(free):      # 上一個聲音可能播完了還在淡出，不停掉的話新的會跟著變小聲
+		_fade[free].kill()
+		_fade.erase(free)
+	free.set_meta("foot", foot)
 	var i: int = randi() % b.parts.size()
 	if b.parts.size() > 1 and i == _turn.get(n, -1):
 		i = (i + 1) % b.parts.size()
 	_turn[n] = i
 	free.stream = b.parts[i]
 	free.pitch_scale = clampf(pitch, 0.3, 3.0)
-	free.volume_linear = clampf(vol, 0.0, 2.0) * b.level
+	free.volume_linear = v
 	free.bus = "%s%d" % ["Room" if cave > 0.5 else "Dry", clampi(roundi((pan + 0.8) / 0.4), 0, PANS.size() - 1)]
 	free.play()
 	_live[n] = free
@@ -114,6 +126,7 @@ func stop(n: String, sec: float) -> void:
 		return
 	var s: AudioStream = p.stream
 	var t := create_tween()      # 音量每秒掉一樣多分貝，和網頁版 audio.js 的 stop 同一條曲線，收尾才不會突然斷掉
+	_fade[p] = t
 	t.tween_property(p, "volume_db", p.volume_db - 52.0, maxf(sec * 2.0, 0.01))
 	t.tween_callback(func():
 		if p.stream == s:

@@ -137,7 +137,7 @@
 - `src/combat/rift_field.gd`：蓄力時地面往外變暗的範圍，碰到岩壁停在牆腳。著色器是 `shaders/rift_field`。
 - `src/combat/iai_combo.gd`：收刀後的 12 下傷害，每 `GAP` 秒扣一次血。總傷害由 `Enemy.measure` 算一次，再照 `PART` 的百分比拆成 12 份；前 11 下不會讓敵人倒下。每隻敵人只有一個往上累加的數字，敵人身上不留傷痕。
 
-收尾只響「喀」和碎開各一聲：碎開後 `Rift.quiet` 秒內，命中、哀號、倒下與拔刀都不出聲；碎開聲由 `Sfx.stop` 平滑衰減，約 1.4 秒聽不見（`TAIL`）。`native_audio.gd` 和 `audio.js` 的 `stop` 要維持同一條曲線。
+收尾只響「喀」和碎開各一聲：碎開後 `Rift.quiet` 秒內，命中、哀號、倒下與拔刀都不出聲；碎開聲由 `Sfx.stop` 平滑衰減，約 1.4 秒聽不見（`Sfx.TAIL`）；其他招式用到碎開聲時也一樣收尾。`native_audio.gd` 和 `audio.js` 的 `stop` 要維持同一條曲線。
 
 核心鍵只認「按下去」那一刻，但只要還按著就一直算數：受擊、收招時按下，恢復後馬上蓄力。被打斷或翻滾取消後要放開重按。
 
@@ -148,6 +148,8 @@
 戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）與 `mix_world.py`（腳步、野獸、弓槍、碰撞）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
 
 量音效、找錄音的工具（Earshot、Openverse）與用法在 `tools/sfx/README.md`。
+
+同時響的聲音有三道限制：同一種聲音在 0.06 秒內最多 3 個（`Sfx.CROWD`，明顯更大聲的照響）；腳步最多 5 個；全部最多 22 個，滿了就換掉最小聲的。後兩道在 `audio.js` 和 `native_audio.gd` 各有一份，改一邊要改另一邊。`Sfx.log` 記的是有沒有觸發，不受這些限制影響。
 
 介面、魔法、環境音、配樂由 `tools/web/audio.js` 在瀏覽器裡即時合成。遊戲端只透過 `Sfx` 發號施令。
 
