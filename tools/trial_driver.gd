@@ -12124,7 +12124,7 @@ func _med_ui(only: String = "") -> void:
 	p.wounds.fresh = 20.0
 	p.hp = p.top() * 0.45
 	p.hot = 20.0
-	await wait(0.4)
+	await wait(1.6)      # 等生命條縮完再拍
 	await _shot("med_hurt")
 	for t in ["item", "craft", "wound"]:
 		main._open_menu(t)
