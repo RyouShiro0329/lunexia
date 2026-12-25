@@ -16,6 +16,7 @@ extends Node
 ##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
 ##   --trial=pages         每一頁在各種手機尺寸都放得下（含下一行）
 ##   --trial=taps[:寬x高]  點了之後頁面不能自己捲走：四種大小，真的送點擊進去
+##   --trial=drags         每一頁能捲的地方都用手指從各種位置拖一遍
 ##   --trial=gear          技能頁最下面那排格子裝招的規則
 ##   --trial=ui            介面截圖
 
@@ -63,6 +64,7 @@ func _ready() -> void:
 		"sets": _case_sets()
 		"gear": _case_gear()
 		"taps": await _taps(rest)
+		"drags": await _drags()
 		"bow": _case_bow()
 		"fist": _case_fist()
 		"med": MedCases.run(self)
@@ -11289,6 +11291,8 @@ func _case_things() -> void:
 		e.apply_hit(5, {"dir": Vector2(0, 1), "src": p, "heavy": true, "remote": true})
 		ok(w._hold == 0.0 and w.shake == 0.0, "別人打中%s，自己的畫面頓了 %.2f 秒、晃 %.2f" % [e.kind, w._hold, w.shake])
 
+const PAGES := ["item", "craft", "筆記", "wound", "weapon", "skill", "cards", "field", "set"]
+
 ## 每一頁在各種手機尺寸都要放得下
 func _pages() -> void:
 	Game.settings.landscape = false
@@ -11832,6 +11836,40 @@ func _case_sets() -> void:
 	ok(find.call("一　")[0].disabled and not find.call("二　")[0].disabled, "不在村裡還能換一組")
 	page.queue_free()
 
+## 能捲的地方要真的拖得動（主人說這個老問題一再發生）。直拿、橫拿，還有直拿手機但畫面自己轉成橫的
+func _drags() -> void:
+	main.set_process(true)
+	var g := grow()
+	var n := 0
+	for s in [[1080, 2340, false], [2340, 1080, false], [1080, 2340, true], [720, 1600, false], [915, 412, false]]:
+		Game.settings.landscape = s[2]
+		Input.emulate_touch_from_mouse = s[2]      # 畫面自己轉向只在有觸控的裝置上做
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		main._layout()
+		var no: Array = []
+		for t in PAGES:
+			main.menu.visible = false
+			main._start(false)
+			if t == "cards":
+				g.pick("staff")
+				main.menu.skill.tab = "job"
+				main.menu.skill.cards = true
+			main.menu.bench.notes = t == "筆記"
+			main._open_tab({"cards": "skill", "筆記": "craft"}.get(t, t))
+			for i in 4:
+				await get_tree().process_frame
+			for e in FitCheck.drags(main.menu):
+				no.append("%s：%s" % [t, e])
+			n += 1
+			main.menu.skill.cards = false
+		ok(no.is_empty(), "%d×%d%s：\n    %s" % [s[0], s[1], "（畫面轉橫）" if s[2] else "", "\n    ".join(no)])
+	Game.settings.landscape = false
+	Input.emulate_touch_from_mouse = false
+	main._layout()
+	main.menu.visible = false
+	print("拖了 %d 頁" % n)
+
 ## 點了之後頁面不能自己捲走。真的送點擊進去，之後每一格畫出來的位置都要和點之前一樣；
 ## 說明欄裡的按鈕、裝招的格子、武器頁也一樣
 func _taps(only: String = "") -> void:
@@ -11848,6 +11886,7 @@ func _taps(only: String = "") -> void:
 				return c
 		return null
 	var click := func(at: Vector2) -> void:
+		FitCheck.hover(main.menu)
 		for down in [true, false]:
 			var ev := InputEventMouseButton.new()
 			ev.button_index = MOUSE_BUTTON_LEFT
