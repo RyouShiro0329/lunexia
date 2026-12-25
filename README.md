@@ -66,7 +66,7 @@
 | `src/ui/` | 介面外觀、畫筆（`ui_paint.gd`）、圖示、觸控按鍵、戰鬥資訊、操作提示（`coach.gd`）、選單 |
 | `tools/art/` | 產生所有美術的腳本 |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
-| `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`） |
+| `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`）、影格率上限（`pace.js`） |
 | `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`） |
 
 ## 常見的修改

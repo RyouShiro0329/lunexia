@@ -18,6 +18,7 @@ func _ready() -> void:
 		b.modulate = Color(1.0, 0.86, 0.55) if i == Look.pick else Color(1, 1, 1, 0.72)
 		bar.add_child(b)
 	bar.add_child(_btn("看村莊", _village))
+	bar.add_child(_btn("上限 %d" % Game.settings.cap, _cap))
 	_layout()
 	if Look.keep.is_empty():      # 換畫風之後沿用手上那把
 		player.profile.equip("dao")
@@ -41,6 +42,11 @@ func _swap(k: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().reload_current_scene()
+
+## 影格率上限在 60 與 30 之間切換，用來比較手機的溫度
+func _cap() -> void:
+	Game.set_setting("cap", 30 if Game.settings.cap != 30 else 60)
+	bar.get_child(-1).text = "上限 %d" % Game.settings.cap
 
 ## 站到村莊入口。敵人換成不會動的稻草野豬，才不會被追著打
 func _village() -> void:

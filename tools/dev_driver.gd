@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、heavy、charge、layout
+## loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、heavy、charge、layout
 
 var main
 var arg := ""
@@ -62,6 +62,7 @@ func _ready() -> void:
 		"pages": await _pages()
 		"trap": await _trap()
 		"perf": await _perf()
+		"cost": await _cost()
 		"film": await _film()
 		"spam": await _spam()
 	get_tree().quit()
@@ -501,6 +502,36 @@ func _foes() -> void:
 		_solo()
 
 ## 各地點的繪製量：物件數、三角形數、繪製呼叫
+## 每個像素的算圖成本：同一個鏡頭用兩種解析度各畫一段，差值除以多出來的像素。用軟體繪圖量，只能拿來比較兩個版本
+func _cost() -> void:
+	main.set_process(false)
+	main.world.remove_buddies()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	for s in [["起點", Vector2(Forest.path_x(-36.0), -36.0), 0.0], ["河邊", Vector2(0, -3), 0.4], ["林間", Vector2(5, 20), 2.6], ["高台", Vector2(-1.2, 46), PI]]:
+		var p: PlayerActor = main.player
+		p.pos = s[1]
+		p.warp()
+		main.cam.yaw = s[2]
+		main.cam.pitch = 0.2
+		main.cam.step(0.0, p, main.view.cam, 0.0, true)
+		_run(2)
+		var ms := []
+		var px := []
+		for h in [400, 900]:
+			main.view.short_px = h
+			main.view._resize()
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var best := 1e9
+			for i in 10:
+				var t0 := Time.get_ticks_usec()
+				await RenderingServer.frame_post_draw
+				best = minf(best, (Time.get_ticks_usec() - t0) / 1000.0)
+			ms.append(best)
+			px.append(main.view.world_vp.size.x * main.view.world_vp.size.y / 1e6)
+		print("COST %s 400 行 %.1f ms、900 行 %.1f ms，每百萬像素 %.1f ms" % [s[0], ms[0], ms[1], (ms[1] - ms[0]) / (px[1] - px[0])])
+
 func _perf() -> void:
 	main.set_process(false)
 	main.world.remove_buddies()
@@ -1864,6 +1895,15 @@ func _pages() -> void:
 	var ck := func(name: String, ok: bool, extra = "") -> void:
 		n[0 if ok else 1] += 1
 		print("  %s %s  %s" % ["通過" if ok else "失敗", name, extra])
+	for q in [[60, 60.0, PixelView.AUTO_MAX], [30, 30.0, PixelView.AUTO_MAX], [60, 30.0, PixelView.AUTO_MIN], [30, 15.0, PixelView.AUTO_MIN], [30, 25.0, 600.0]]:      # 自動畫質：跑得到上限就慢慢升，跑不到才降
+		var v := PixelView.new()
+		v.fit(Vector2(2400, 1080))
+		Game.settings.cap = q[0]
+		for i in 200:
+			v.auto_tune(q[1], 1.0)
+		ck.call("自動畫質：上限 %d、實際 %d" % [q[0], q[1]], absf(v.auto_px - q[2]) < 70.0, "%d 行" % v.auto_px)
+		v.free()
+	Game.settings.cap = Game.DEFAULTS.cap
 	for k in Items.GEAR:
 		pf.bag[k] = 1
 	for k in Items.LOOT:

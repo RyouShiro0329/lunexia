@@ -4,7 +4,7 @@ extends Control
 
 const LAYER_COLOR := 1
 const AUTO_MIN := 330.0
-const AUTO_MAX := 860.0
+const AUTO_MAX := 720.0      ## 再高肉眼差不多，手機卻要多畫四成；想要更細可以在設定選「高」
 
 var world_vp: SubViewport
 var cam: Camera3D
@@ -116,6 +116,8 @@ func auto_tune(fps: float, dt: float) -> void:
 	if short_px > 0:
 		return
 	_hold -= dt
+	if Game.settings.cap > 0:      # 門檻以每秒 60 次為準，上限設得更低時照比例算
+		fps *= maxf(1.0, 60.0 / Game.settings.cap)
 	if fps < 44.0 and _hold <= 0.0 and auto_px > AUTO_MIN:
 		_cap = auto_px * 0.94
 		auto_px = maxf(AUTO_MIN, auto_px * (0.80 if fps < 32.0 else 0.90))
