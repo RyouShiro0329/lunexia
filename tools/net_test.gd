@@ -65,7 +65,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	var told := [0, 0]      # 乙畫面上跳出的傷害、甲那邊燃燒與流血跳的
 	var num := func(t: String, i: int) -> void:
 		var s := t.get_slice(" ", t.get_slice_count(" ") - 1)
-		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
+		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收") and not t.begins_with("氣勢"):      # 長槍的氣勢層數也會跳字，不是傷害
 			told[i] += int(s)
 	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
 	a.w.float_text.connect(func(q, t, _k):      # 只算靶子身上的：老獵人在別處打別隻，不能算進來
@@ -95,8 +95,8 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 				a.w.ails.clear()
 				b.w.ails.clear()
 				tick.call(6)
-				for i in 200:      # 擲盾嵌在敵人身上的時候放不出盾招式，等它回來
-					if not b.p._out:
+				for i in 200:      # 盾還嵌在敵人身上、槍還沒回到手上的時候放不出招式，等它回來
+					if not b.p._out and not b.p._bare:
 						break
 					tick.call(1)
 				b.p.press(id)

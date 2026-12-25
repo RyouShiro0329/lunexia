@@ -39,6 +39,7 @@ var gusts := Gusts.new(self)     ## 刀的風與霧：鐮鼬、隔空裂開、�
 var fates := Fates.new(self)     ## 了白：停在空中的刀痕、遲來的一刀、爛泥
 var spells := Spells.new(self)   ## 法杖：雷、冰、水牢、石林
 var relics := Relics.new(self)   ## 魔導具：留守、反轉、黑星、鎖印、結界、護符、隕石坑
+var spears := Spears.new(self)   ## 長槍：擲出去的槍、插旗、插滿地面的槍、槍影
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -50,6 +51,7 @@ var _moon := {}
 var _gust := {}                  ## 正在掃過草地的風壓：{p 原點, d 方向, t, k 力道, c 半張角的餘弦}
 var _rocks: Array = []           ## 岩石模型池：{n 節點, kind, mats, t}
 var _round: Array[Transform3D] = []      ## 這一格繞著人轉的石頭在哪裡
+var _more := {}                  ## 這一格還要多畫哪些有模型的東西：種類 -> 位置（見 put）
 var _packs := {}                 ## 有形體的飛行物：種類 -> {mm 一整批的位置, n 本體與外框, mats}
 var _ghost := Node3D.new()       ## 岩石被別的招式搶走時，原本的主人改拿這個看不見的空節點
 
@@ -87,6 +89,7 @@ func clear() -> void:
 	fates.clear()
 	spells.clear()
 	relics.clear()
+	spears.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -618,6 +621,7 @@ func step(dt: float) -> void:
 	fates.step(dt)
 	spells.step(dt)
 	relics.step(dt)
+	spears.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -1003,6 +1007,10 @@ func _lay(o: Dictionary) -> void:
 	o.x = Transform3D(Basis(Vector3.UP, randf() * TAU), o.p)
 	Sfx.at("tick", o.p, 0.6)
 
+## 這一格在 x 多畫一個有模型的東西（插在地上的槍）
+func put(kind: String, x: Transform3D) -> void:
+	_more.get_or_add(kind, []).append(x)
+
 ## 有形體的飛行物，同一種一次畫完：射一把和插了滿地，都只畫本體與外框兩次
 func _draw_packs() -> void:
 	var at := {}
@@ -1012,6 +1020,9 @@ func _draw_packs() -> void:
 	if not _round.is_empty():      # 繞著人轉的石頭也用同一批模型
 		at.get_or_add("rock", []).append_array(_round)
 		_round.clear()
+	for k in _more:
+		at.get_or_add(k, []).append_array(_more[k])
+	_more.clear()
 	for k in at:
 		if not _packs.has(k):
 			_packs[k] = _new_pack(k)
@@ -1030,7 +1041,7 @@ func _draw_packs() -> void:
 			q.mm.set_instance_transform(i, l[i])
 			box = box.expand(l[i].origin)
 		for n in q.n:
-			n.custom_aabb = box.grow(1.5)
+			n.custom_aabb = box.grow(3.0 if k == "spear" else 1.5)
 		world.light_actor([q.mats[0]], Vector2(l[-1].origin.x, l[-1].origin.z))
 
 func _new_pack(kind: String) -> Dictionary:
@@ -1529,8 +1540,8 @@ func _walls(dt: float) -> void:
 				var q: Vector2 = o.p + side * (k - (n * 2 - 1) / 2.0) * 0.5
 				var g := Forest.ground(q.x, q.y)
 				var tip := g + Vector3(o.d.x, 1.05 + 0.12 * (k % 3), o.d.y) * 1.25 * k1
-				gm.spindle(g - Vector3(o.d.x, 0.6, o.d.y) * 0.3, tip, 0.055, Color(0.42, 0.29, 0.18), k1)
-				gm.spindle(g.lerp(tip, 0.72), tip + (tip - g).normalized() * 0.18, 0.085, EL.steel[1], k1)
+				if k1 > 0.02:
+					spears._draw(tip, (tip - g).normalized())
 		if h.has("drift") and not o.has("stop"):      # 整面往前推，碰到陡坡就停
 			var on: Vector2 = o.p + o.d * h.drift * dt
 			if absf(Forest.height(on.x, on.y) - Forest.height(o.p.x, o.p.y)) > 0.6 or world.forest.blocked(on, Forest.height(on.x, on.y) + 0.5):
@@ -1557,7 +1568,7 @@ func _walls(dt: float) -> void:
 				continue
 			if not o.hit.has(e):
 				o.hit.append(e)
-				_hurt(o, e, o.d, h, false)
+				_hurt(o, e, o.d, h.merged({"dmg": h.dmg * o.by.rammed(e)}, true) if spear and o.by is Hero and o.by.perk("impalew") > 0.0 else h, false)
 				if e.state == "charge":      # 衝鋒撞牆
 					o.by.hurt(e, {"dmg": 40.0, "blunt": true, "stun": 2.6, "heavy": true}, -e.facing(), o.c)
 			if not e.boss and not e.ghost:

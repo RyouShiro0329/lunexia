@@ -5,7 +5,7 @@ class_name Ailments
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
 const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"], "deep": ["重印", "y"],
-	"bind": ["", ""], "taunt": ["叫陣", "r"], "rile": ["激怒", "r"]}
+	"bind": ["", ""], "press": ["", ""], "taunt": ["叫陣", "r"], "rile": ["激怒", "r"]}
 const STOP := ["root", "ice", "jail"]      ## 頭目不吃的
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
@@ -81,6 +81,8 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 			v *= 0.5
 		if k == "taunt":
 			s.lure = by
+		if k == "press" and not _pin(e, s):
+			continue
 		if s.get(k, 0.0) <= 0.0 and v > 0.9 and NAMES[k][0] != "":
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), NAMES[k][0], NAMES[k][1])
 		s[k] = maxf(s.get(k, 0.0), v)
@@ -111,6 +113,19 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 			s.toss = by
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
 
+## 壓槍：壓在地上起不來，躺著的時間先停住，放開才繼續算。站著的先壓倒；頭目站著時只壓得住武器，失衡倒下才壓得住人
+func _pin(e, s: Dictionary) -> bool:
+	if s.get("press", 0.0) > 0.0:
+		return true
+	if e.boss and not e.stun_state():
+		s.bind = maxf(s.get("bind", 0.0), 0.4)
+		return false
+	if not e.stun_state():
+		e.set_state("stun")
+		e.t = NAT.get(e.kind, 2.0) - 0.6
+	s.pinned = e.t
+	return true
+
 ## 怒擊：暈得最久，但是同一隻二十秒內只有一次。頭目不會暈，算一次失衡
 func _daze(e, s: Dictionary, secs: float) -> void:
 	if world.time - s.get("daze_t", -99.0) < DAZE:
@@ -127,6 +142,8 @@ func _daze(e, s: Dictionary, secs: float) -> void:
 ## 會不會倒地：fell 直接倒；leg 掃腿，八秒內中第二次才倒；trip 正在往前衝的一次就倒；pry 掀甲，只對破甲中的有用，頭目還要先被破甲 pryboss 次
 func _fell(e, s: Dictionary, h: Dictionary, was: String) -> void:
 	var secs: float = h.get("fell", 0.0)
+	if not e.boss:      # 鉤腿：小型的一鉤就倒，頭目要靠掃腿累積
+		secs = maxf(secs, h.get("floor", 0.0))
 	if h.get("leg", 0.0) > 0.0:
 		s.legs = 1 + (s.get("legs", 0) if world.time - s.get("leg_t", -99.0) < LEG else 0)
 		s.leg_t = world.time
@@ -153,9 +170,16 @@ func hold(e, by, f: float, up: float) -> void:
 	if e.state != "stun":
 		e.set_state("stun")
 
+## 從離地 h 公尺的地方飛出去，v 是往上的速度
+func loft(e, h: float, v: float) -> void:
+	var s := _get(e)
+	s.lift = maxf(h, 0.05)
+	s.lv = v
+
 func release(e) -> void:
 	if held(e):
 		of[e].erase("held")
+		of[e].erase("held_y")
 		e.hover = 0.0
 		if e.alive():
 			e.t = NAT.get(e.kind, 2.0) - 1.4
@@ -169,6 +193,8 @@ func pre() -> void:
 				e.hover = 0.0
 			continue
 		of[e].pos = e.pos
+		if of[e].get("press", 0.0) > 0.0 and of[e].has("pinned") and e.stun_state():      # 別人房間裡的敵人只記時間，沒有 pinned
+			e.t = of[e].pinned
 		if of[e].get("jail", 0.0) > 0.0:
 			if e.state != "stun":
 				e.set_state("stun")
@@ -196,7 +222,8 @@ func step(dt: float) -> void:
 			else:
 				e.pos = world.walk(e.pos, by.pos + by.dir * s.held.f, by.y, 0.2)[0]
 				e.y = by.y
-				e.hover = lerpf(e.hover, s.held.up, 1.0 - exp(-14.0 * dt))
+				s.held_y = lerpf(s.get("held_y", 0.0), s.held.up, 1.0 - exp(-14.0 * dt))      # 敵人自己每一格會把高度歸零，要另外記
+				e.hover = s.held_y
 				e.root().position = e.at()
 				continue
 		if s.lift > 0.0:
@@ -225,7 +252,7 @@ func step(dt: float) -> void:
 				e.hover = 0.0
 			if e.state == "stun":
 				e.t = NAT.get(e.kind, 2.0) - 0.6
-		if s.get("bind", 0.0) > 0.0:      # 武器被壓住，拖到哪裡就在哪裡
+		if s.get("bind", 0.0) > 0.0 or s.get("press", 0.0) > 0.0:      # 武器被壓住，拖到哪裡就在哪裡
 			e.pos = s.pos
 		if s.get("ice", 0.0) > 0.0:
 			s.ice -= dt
@@ -254,7 +281,7 @@ func step(dt: float) -> void:
 			e.t += dt * 0.25
 			e.cd -= dt * 0.25
 			_puff(e, dt * 7.0, Color(1.0, 0.35, 0.25), 1.2)
-		for k in ["crack", "mark", "blind", "wet", "shock", "deep", "bind", "taunt", "rile"]:
+		for k in ["crack", "mark", "blind", "wet", "shock", "deep", "bind", "press", "taunt", "rile"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
 		if s.get("blind", 0.0) > 0.0:

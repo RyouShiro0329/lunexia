@@ -3,7 +3,7 @@ extends RefCounted
 ## 借月：先把對方的力道扛下來，再連人帶劍還回去。飛出去的是敵人，不是劍氣。
 ## 被重劍轟飛的敵人順著劍的方向整隻飛出去，撞到岩壁就摔下來，落地再往前犁出一道溝。頭目太重飛不起來，被推得往後滑，停下來的時候一樣再痛一次。
 ## 由 Reap 的 hurl 放出來：{v 飛多快（公尺／秒）, ram 一路撞到別的敵人的命中欄位, drop 摔回地上那一下的命中欄位（有 r 就砸出一個坑，r 公尺內都打得到）}
-## slide 是貼著地面推出去，不會飛起來；wall 是推到岩壁上的命中欄位
+## slide 是貼著地面推出去，不會飛起來；wall 是推到岩壁上的命中欄位；lie 是摔下來之後躺幾秒
 ## 事件 pool：腳下的一輪月光，看得出四面八方都擋得下 {r, T 撐幾秒}。擋下的那一刻整輪被吸進劍裡，劍就一直亮到砍出去；沒等到人就散掉
 
 const FLY := 0.50                ## 沒辦法量離地多高的（會飛的、別人房間裡的）幾秒後算落地
@@ -125,6 +125,8 @@ func _land(o: Dictionary, wall: bool) -> void:
 		by.quake(0.5)
 		if not h.is_empty() and e.alive():
 			by.hurt(e, h.merged({"gash": Vector3(0, 1, 0)}), o.d, o.c, true)
+	if o.h.has("lie") and e.alive() and not e.boss and not e.ghost:
+		e.topple(o.h.lie)
 	if wall:      # 撞上岩壁：碎石噴回來
 		for i in 14:
 			fx.world.fx.add(e.at() + Vector3(o.d.x * e.radius, randf_range(0.3, 1.3), o.d.y * e.radius), Vector3(-o.d.x * randf_range(1, 5) + randf_range(-2, 2), randf_range(1, 5), -o.d.y * randf_range(1, 5) + randf_range(-2, 2)), randf_range(0.06, 0.16), randf_range(0.5, 1.0), Color("6b6259"), -14.0, 0.2, 0.0, false)

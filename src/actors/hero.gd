@@ -34,6 +34,10 @@ const RUSH := {"name": "衝刺斬", "anim": "dash", "dur": 0.74, "a0": 0.14, "a1
 const DRAW := {"name": "拔刀", "saya": true, "anim": "dash", "dur": 0.66, "a0": 0.09, "a1": 0.22, "dmg": 74, "reach": 3.7, "arc": 1.6, "lunge": 11.0, "st": 10, "heavy": true}
 const IAI_GROW := 0.21           ## 次元斬每練一級重多少
 const CALM := 5                  ## 不動心最多疊幾層
+const SURGE := 5                 ## 氣勢最多疊幾次
+const SURGE_T := 4.0             ## 幾秒沒突進就歸零
+const FAST := 12.0               ## 借力：敵人衝到每秒幾公尺算最快（野豬的衝撞）
+const RUSH_BY := {"spear": {"name": "順勢刺", "anim": "stab", "dur": 0.70, "a0": 0.13, "a1": 0.30, "dmg": 62, "reach": 3.6, "arc": 0.5, "lunge": 13.0, "st": 14, "heavy": true, "knock": 5.0}}
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
@@ -111,6 +115,9 @@ var bank := 0.0                  ## 蓄盾：自己的盾擋掉的傷害存了�
 var bog := 0.0                   ## 踩在自己放的重壓裡，還剩幾秒
 var curse := {}                  ## 逆咒：{h 命中欄位, c 倍率, left 還能炸幾次}
 var _hopped := false             ## 浮步：這次離地已經在空中多跳過了
+var _surge := 0                  ## 氣勢：連續突進了幾次，下一次突進照這個加成
+var _surge_t := 0.0
+var _bare := false               ## 槍擲出去了，還沒回到手上
 
 # ---------- 查詢 ----------
 func perk(key: String, tag: String = "") -> float:
@@ -130,7 +137,7 @@ func has_shield() -> bool:
 	return super() and not _out
 
 func can_guard() -> bool:
-	return not _out
+	return not _out and not _bare
 
 ## 後盾：舉盾時替身後的隊友擋掉幾 %。連線時跟著狀態一起送，別人的角色用收到的
 func rear() -> int:
@@ -212,6 +219,8 @@ func _place_weapons() -> void:
 		_wnode(weapon_id()).transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0, 0.62 if weapon_id() == "spear" else 0.0))
 	if _out:
 		_shield.visible = false
+	if _bare and _wn.has("spear"):
+		_wn["spear"].visible = false
 	if _half and off_id() in ["sword", "dagger"]:      # 兩手都握在劍上，副手先收著
 		_move_to(_lnode(off_id())[0], _lnode(off_id())[1])
 
@@ -238,6 +247,7 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	_easy = false
 	heart = 0
 	breath = 0
+	_surge = 0
 	gems = gem_max()
 	gem_wait = 0.0
 	bank = 0.0
@@ -303,7 +313,9 @@ func blocked(id: String) -> String:
 		return no
 	if a.get("need", "") == "arrow" and ammo() <= 0:
 		return "沒有箭"
-	if is_core(id) and ult < core_cost():
+	if _bare and not again:
+		return "槍還沒回來"
+	if is_core(id) and ult < core_cost() and not again:
 		return "核心還沒集滿"
 	if _no_saya and a.get("tag", []).has("iai") and a.seq[0].get("sheathed", false):
 		return "刀鞘不在身上"
@@ -388,8 +400,11 @@ func start(id: String) -> bool:
 	var again := renew(a)
 	_turn = _turn + 1 if again else 0
 	var free := _third(a) and not again
+	var tread: bool = buffs.has("tread") and tags.has("air") and not again      # 踏勢：踩中之後的下一跳
+	if tread:
+		buffs.erase("tread")
 	if not again and not back:
-		if not _easy:
+		if not _easy and not tread:
 			st = maxf(0.0, st - a.get("st", 0) * maxf(0.3, 1.0 - perks("st", tags) / 100.0))
 			st_t = 0.75
 		_easy = false
@@ -402,6 +417,9 @@ func start(id: String) -> bool:
 	var plus := perks("dmg", tags) + (0.0 if a.has("split") or a.has("wake") else 5.0 * adv) + gift + spite
 	gift = 0.0
 	spite = 0.0
+	if tread:
+		plus += perk("tread")
+		_say("踏勢", "g")
 	var pw := Arts.power(lv) * _attr(tags) * _grip()
 	var sure := 0.0
 	if buffs.has("read"):      # 反擊斬、盾擊自己的倍率之外，看破反擊照樣加
@@ -437,7 +455,7 @@ func start(id: String) -> bool:
 		mp = minf(100.0, mp + perk("coremp"))
 	else:
 		var o := off_id()
-		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 and not a.has("t2") else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0) * (1.0 - perk("thirdcd") / 100.0 if free else 1.0)
+		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 and not a.has("t2") else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0) * (1.0 - perk("thirdcd") / 100.0 if free else 1.0) * (1.0 - perk("treadcd") / 100.0 if tread else 1.0)
 		cds[id] = [cd, cd]
 	if a.get("need", "") == "arrow":
 		profile.add("arrow", -1)
@@ -541,6 +559,8 @@ func doing(n: int) -> bool:
 
 func _enter() -> void:
 	serial += 1
+	if seq[_i].has("sated"):      # 架槍反衝：吃下多少力道，就衝多遠
+		ctx.stock = clampf(ctx.soak / seq[_i].sated, 0.0, 1.0)
 	cur = res(seq[_i]).duplicate()
 	_done.clear()
 	_tk = [0.0, 0.0]
@@ -553,6 +573,10 @@ func _enter() -> void:
 		ctx.erase("braced")
 		cur.dmg *= cur.braced
 		_say("擋刺", "y")
+	if cur.has("clinch"):
+		cur.clinch = res(cur.clinch)
+	if cur.has("climb") and _turn > 0:      # 疊高：每多踩一次更痛
+		cur.dmg *= 1.0 + cur.climb * _turn
 	if not cur.has("dive"):      # 空中重劈接在起跳後面，往前的力道還在
 		_leap_t = 0.0
 	if perch != null and not cur.has("cling"):      # 從背上下來
@@ -566,8 +590,9 @@ func _enter() -> void:
 		_place_weapons()
 	if not remote:
 		_aim(cur.get("aim", ""))
-		if cur.has("stale") and _seen.size() > 1 and is_same(_seen[-1], _seen[-2]):      # 找不到別人，又刺回同一隻
-			cur.dmg *= cur.stale
+		ctx.dull = cur.stale if cur.has("stale") and _seen.size() > 1 and is_same(_seen[-1], _seen[-2]) else 1.0      # 找不到別人，又刺回同一隻
+		if cur.has("dmg"):
+			cur.dmg *= ctx.dull
 	if cur.has("chant"):
 		cur.dur = cur.dur / (1.0 + cast_speed(ctx.tags) / 100.0)
 		world.fxs.circle(self, cur.get("r", 1.1), cur.get("el", "moon"), cur.dur)
@@ -625,7 +650,10 @@ func _next(to: int = -1) -> void:
 			return
 		set_state("idle" if on_ground else "air")      # 撲完了，或附近沒有人了
 		return
-	if cur.has("rep") and _rep + 1 < _times(cur.rep):
+	if cur.has("reward") and ctx.get("kill", false) and ctx.get("won", 0) < cur.reward:      # 收割：打倒一個多一次
+		ctx.won = ctx.get("won", 0) + 1
+		ctx.erase("kill")
+	if cur.has("rep") and _rep + 1 < _times(cur.rep) + ctx.get("won", 0) and not (cur.get("fresh", false) and _spent()):
 		_rep += 1
 		_enter()
 		return
@@ -654,6 +682,11 @@ func _next(to: int = -1) -> void:
 		set_state("idle" if on_ground else "air")
 		return
 	_enter()
+
+## 附近的敵人都刺過了，沒有新的目標
+func _spent() -> bool:
+	var e = foe(14.0, _seen)
+	return e == null or _seen.has(e)
 
 func _clean() -> void:
 	art = ""
@@ -712,6 +745,8 @@ func _aim(how: String) -> void:
 	if e != null:
 		if how == "next":
 			_seen.append(e)
+			if cur.get("one", false):      # 只認一個對手的，換人就認新的這一個
+				ctx.prey = e
 		if e.pos.distance_to(pos) > 0.05:
 			dir = (e.pos - pos).normalized()
 			_dash.erase("face")      # 前一段閃避還差最後一格沒走完（畫面慢的時候），不要又把臉轉回去
@@ -764,6 +799,15 @@ func _tick_art(dt: float) -> void:
 		held = null
 	if cur.has("hold") and held != null:
 		world.ails.hold(held, self, cur.hold[0], cur.hold[1])
+	if cur.has("whirl"):      # 帶著人整圈轉
+		if not ctx.has("face"):
+			ctx.face = dir
+		dir = ctx.face.rotated(cur.whirl * TAU * smoothstep(0.0, 1.0, t / cur.dur))
+	if cur.has("gaff") and held != null:      # 挑在槍尖上，跟著槍一路甩過頭頂
+		var up := gaff_at()
+		world.ails.hold(held, self, cos(up) * cur.gaff[2], maxf(0.1, sin(up) * cur.gaff[2] + 0.4))
+	if cur.has("swoop") and not on_ground:
+		vy = minf(vy, -cur.swoop)
 	if cur.get("trail", false) and world.time - _ghost_t > 0.05 and vnow.length() > 5.0:
 		_ghost_t = world.time
 		world.fx.after_image(self, ArtFx.EL[cur.get("glow", "gold")][0])
@@ -836,6 +880,10 @@ func _tick_art(dt: float) -> void:
 	if now >= dur and not (cur.get("anim", "") == "plunge" and not on_ground):
 		_next()
 
+## 穿挑：槍現在抬到幾度（弧度）。gaff 是 [從幾度, 到幾度, 敵人離人多遠]
+func gaff_at() -> float:
+	return deg_to_rad(lerpf(cur.gaff[0], cur.gaff[1], smoothstep(0.0, 1.0, t / cur.dur))) if cur.has("gaff") else 0.3
+
 ## 空中的重劈：在最高點把劍甩到背後（a0 之前），再連人帶劍掉下來。劍揮到哪裡看離地多高，所以人落地的那一瞬間劍剛好砸進土裡
 func _dive(dt: float) -> void:
 	if on_ground:
@@ -888,9 +936,16 @@ func _clinch(now: float, dt: float) -> bool:
 		ctx.bound = e
 		ctx.clinched = 0.0
 		ctx.nicked = 0.0
-		e.stagger()
-		_say("纏住", "y")
-		Sfx.play("parry", 0.85)
+		if c.has("press"):      # 壓槍：槍桿從上往下砸在牠身上，順勢壓住
+			dir = (e.pos - pos).normalized() if e.pos.distance_to(pos) > 0.05 else dir
+			hurt(e, res(c.press), dir)
+			_say("壓住", "y")
+			Sfx.play("thud", 0.6, 3.0)
+			quake(0.3)
+		else:
+			e.stagger()
+			_say("纏住", "y")
+			Sfx.play("parry", 0.85)
 	var to: Vector2 = e.pos - pos
 	if not e.alive() or now > c.T * (0.5 if e.boss else 1.0) or to.length() > c.r + e.radius + 1.0:
 		_next()
@@ -900,14 +955,14 @@ func _clinch(now: float, dt: float) -> bool:
 	ctx.clinched -= dt
 	if ctx.clinched <= 0.0:
 		ctx.clinched = 0.2
-		hurt(e, {"dmg": 0.0, "bind": 0.4}, dir, ctx, false, true)
+		hurt(e, {"dmg": 0.0, "press" if c.has("press") else "bind": 0.4}, dir, ctx, false, true)
 	if c.has("cut"):
 		ctx.nicked -= dt
 		if ctx.nicked <= 0.0:
 			ctx.nicked = c.gap
 			hurt(e, res(c.cut), dir)
 			snd("cut", 1.2, -5.0)
-	if randf() < dt * 16.0:      # 兩把武器磨出火花
+	if randf() < dt * 16.0 and not c.has("press"):      # 兩把武器磨出火花
 		world.fx.sparks(ground() + Vector3(dir.x * 0.9, 1.15, dir.y * 0.9), 2)
 	if cur.has("walk") and not e.boss and not e.ghost:      # 拖著走
 		world.fxs._drag(e, pos + dir * (e.radius + 1.0))
@@ -990,6 +1045,7 @@ func _count_down(dt: float) -> void:
 		if cds[k][0] <= 0.0 or world.sandbox.nocd:
 			cds.erase(k)
 	_moon_t -= dt
+	_surge_t -= dt
 	for i in range(moons.size() - 1, -1, -1):
 		moons[i] -= dt
 		if moons[i] <= 0.0:
@@ -1175,6 +1231,11 @@ func _aura(dt: float) -> void:
 		_shield.visible = off_id() == "shield" and armed and not _out
 	if _out:
 		buffs.empty = 0.2
+	if _bare != (weapon_id() == "spear" and world.fxs.spears.away(self)):
+		_bare = not _bare
+		_place_weapons()
+	if _bare:
+		buffs.unspear = 0.2
 	if rear() > 0 and shielding():      # 後盾：罩住身後的隊友
 		for q in world.players:
 			var v: Vector2 = q.pos - pos
@@ -1274,10 +1335,17 @@ func _basic(a: Dictionary) -> void:
 	buffs.erase("hide")
 
 func _melee(a: Dictionary, charged: bool = false) -> bool:
+	if _bare:      # 槍還插在外面，手上沒有東西
+		_buf_light = 0.0
+		_buf_heavy = 0.0
+		_say("槍還沒回來", "d")
+		if state == "ready":
+			set_state("idle")
+		return false
 	if buffs.has("sheath") and not a.get("heavy", false) and on_ground:
 		a = DRAW
 	elif _run > 0.35 and not a.get("heavy", false) and on_ground and perk("rush") > 0.0:
-		a = RUSH
+		a = RUSH_BY.get(weapon_id(), RUSH)
 	if not super(a, charged):
 		return false
 	_run = 0.0
@@ -1334,6 +1402,8 @@ func _move(dt: float) -> void:
 		return
 	if _leap_t > 0.0 and not on_ground and state == "atk" and cur.get("fly", false):      # 揮砍中的步伐由招式決定，起跳往前的力道要自己帶著
 		vcur = _leap
+	elif state == "atk" and cur.has("walk") and input.move.length() > 0.15:      # 邊走邊掃
+		vcur = input.world_move().normalized() * cur.walk
 	if cur.get("hang", false) and not on_ground:      # 在空中慢慢落下
 		vy = maxf(vy, -1.4)
 	if cur.get("through", false) and state in ["art", "atk"]:      # 穿過敵人，沿路碰到的都算
@@ -1423,6 +1493,8 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	_rage_t = 3.0 + perk("ragehold")
 	if mine:
 		ctx.hit = true
+		if perk("tread") > 0.0 and c.tags.has("air") and not soft and h.get("dmg", 0.0) > 0.0:
+			buffs.tread = 5.0
 		if not e.alive():
 			ctx.kill = true
 		if not _swept.has(e):
@@ -1502,6 +1574,10 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("heart") * heart
 	if perk("heat") > 0.0 and tags.has("fire"):      # 焚身：燒得愈久愈痛
 		add += perk("heat") * floorf(minf(Ailments.HOT, world.ails.of.get(e, {}).get("heat", 0.0)))
+	if perk("surge") > 0.0 and tags.has("dash"):
+		add += perk("surge") * _surge
+	if perk("turf") > 0.0 and world.fxs.spears.turf(self, e.pos):
+		add += perk("turf")
 	if perk("crowd") > 0.0:
 		add += perk("crowd") * clampi(_crowd() - 1, 0, 5)
 	dmg *= 1.0 + add / 100.0
@@ -1531,7 +1607,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	if perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
 		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze", "floor", "press"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	if tags.has("shield") and e.stun_state() and not ail.has("fell") and dmg > 0.0 and randf() * 100.0 < perk("bashfell"):      # 追撞：暈著再挨一下盾就倒
@@ -1601,9 +1677,28 @@ func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> in
 			continue
 		if h.has("arc") and v.length() > 0.7 and acos(clampf(v.normalized().dot(dir), -1.0, 1.0)) > h.arc:
 			continue
+		if _misses(e, h, v.length()):
+			continue
 		hurt(e, h, v.normalized() if v.length() > 0.05 else dir, with)
 		n += 1
 	return n
+
+## 長兵器與貼地招式的死角：hollow 貼身這麼近的掃不到（公尺），ground 飛著、浮在半空的搆不到
+func _misses(e, h: Dictionary, d: float) -> bool:
+	return h.has("hollow") and d - e.radius < h.hollow or h.get("ground", false) and (e.hover > 0.6 or world.ails.lifted(e))
+
+## 敵人衝得愈快，撞上槍尖愈痛（被動 impale）
+func rammed(e) -> float:
+	return 1.0 + perk("impale") / 100.0 * clampf(e.velocity().length() / FAST, 0.0, 1.0)
+
+## 又突進了一次：氣勢往上疊
+func surged() -> void:
+	if perk("surge") <= 0.0:
+		return
+	_surge = mini(SURGE + int(perk("surgen")), _surge + 1) if _surge_t > 0.0 else 0
+	_surge_t = SURGE_T
+	if _surge > 0:
+		_say("氣勢 %d" % _surge, "y")
 
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 	if art != "" and cur.get("dmg", 0) <= 0:      # 這個動作只有姿勢，傷害由事件算
@@ -1618,6 +1713,8 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 		if d - e.radius - 0.05 > a.reach * (1.0 + perk("reach") / 100.0 if art == "" else 1.0):
 			continue
 		if d > 0.7 and acos(clampf(ev.dot(dir) / d, -1.0, 1.0)) > a.arc:
+			continue
+		if _misses(e, a, d):
 			continue
 		_hitset.append(e)
 		var to := ev / maxf(d, 0.001)
@@ -1834,8 +1931,13 @@ func _guarded(info: Dictionary) -> String:
 			dir = to
 			inv = 0.35
 			Sfx.play("crash", 1.2)
-			_say("撞上槍尖", "y")
-			hurt(src, res(cur.tip), to)
+			var k := rammed(src)
+			_say("撞上槍尖" + ("！" if k > 1.5 else ""), "y")
+			var tip := res(cur.tip)
+			hurt(src, tip.merged({"dmg": tip.dmg * k}, true), to)
+			ctx.braced = true
+			if cur.get("once", false):      # 挑開：撞上一次就收槍
+				_next()
 			return "parry"
 		"soak":
 			var got: float = info.dmg
@@ -1851,7 +1953,7 @@ func _guarded(info: Dictionary) -> String:
 	Sfx.play("block")
 	world.add_shake(0.2)
 	vel = d * 1.2
-	st = maxf(0.0, st - 4.0)
+	st = maxf(0.0, st - (0.0 if cur.get("free", false) else 4.0))
 	_say("擋下", "y")
 	gain_ult(5.0)
 	if perk("read") > 0.0 or _has_read():

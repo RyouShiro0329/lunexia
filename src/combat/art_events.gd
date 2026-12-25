@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -213,7 +213,12 @@ static func run(p: Hero, what: String, a) -> void:
 		"field":
 			w.fxs.field(p, p.ctx, spot(p, o.get("at", "front"), o.get("f", 0.0)), o)
 		"wall":
-			w.fxs.wall(p, p.ctx, p.pos + d * o.get("f", 1.8), d, o)
+			var from: Vector2 = p.pos + d * o.get("f", 1.8)
+			if o.get("at", "") == "behind":      # 插到敵人背後，斷牠的退路
+				var e = p.foe(o.get("range", 9.0))
+				if e != null:
+					from = e.pos + (e.pos - p.pos).normalized() * (e.radius + 1.0)
+			w.fxs.wall(p, p.ctx, from, d, stay(p, o))
 		"orbit":
 			if o.get("worn", false):      # 跟增益一起撐著的，時間也一起變長
 				o = o.merged({"T": o.T * (1.0 + p.perk("buff_t") / 100.0)}, true)
@@ -409,7 +414,86 @@ static func run(p: Hero, what: String, a) -> void:
 		"rampart":   # 四周翻起一圈石牆
 			for i in o.n:
 				var s := d.rotated((i + 0.5) * TAU / o.n)
-				w.fxs.wall(p, p.ctx, p.pos + s * o.r, s, o.merged({"n": 2, "cap": o.n}, true))
+				w.fxs.wall(p, p.ctx, p.pos + s * o.r, s, stay(p, o).merged({"n": 2, "cap": o.n}, true))
+		# 長槍，見 src/combat/spears.gd
+		"javelin":
+			w.fxs.spears.toss(p, p.ctx, o)
+			if o.has("call") and not p.remote:
+				p.buffs[o.call] = o.get("stay", 1.0)
+		"pluck":     # 踩著槍柄落地，順手拔起來
+			w.fxs.spears.pluck(p)
+		"whistle":   # 把插在外面的槍叫回來
+			w.fxs.spears.recall(p)
+			p.buffs.erase("javel")
+		"alight":    # 槍插在哪裡，人就落到哪裡
+			var to = w.fxs.spears.at(p)
+			var u: float = o.T
+			if to != null and not p.on_ground:
+				var h: float = maxf(0.0, p.y - Forest.height(to.x, to.y))
+				if to.distance_to(p.pos) > 0.3:
+					p.dir = (to - p.pos).normalized()
+				p._leap = (to - p.pos) / u
+				p._leap_t = u
+				p.vy = -(h / u - 0.5 * PlayerActor.GRAV * u)
+		"banner":
+			w.fxs.spears.plant(p, p.ctx, stay(p, o))
+			p.snd("stomp", 0.7)
+		"strew":
+			w.fxs.spears.strew(p, p.ctx, stay(p, o))
+		"uproot":
+			w.fxs.spears.uproot(p, p.ctx, o)
+		"muster":
+			w.fxs.spears.muster(p, p.ctx, o)
+			p.snd("iai_charge", 0.7, -4.0)
+		"volley":
+			w.fxs.spears.volley(p, p.ctx, o)
+		"groove":    # 衝過的整條路犁開
+			var from: Vector2 = p.ctx.get("from", p.pos)
+			var l: float = from.distance_to(p.pos)
+			if l > 1.0:
+				w.fxs.rend(p, p.ctx, from, (p.pos - from) / l, o.merged({"d": l}, true))
+		"gaff":      # 刺中了就挑在槍尖上。頭目挑不動，只被頂一下
+			var q = p.held
+			if p.seize(o.r) and (p.held != null or p.grip != null):
+				var e = p.grip
+				p.ctx.gaffed = p.held != null
+				p.ctx.bounce = p.held == null
+				p.hurt(e, o.merged({"spare": p.held != null}, true), p.dir)
+				p.snd("cut", 0.7, 2.0)
+				p.quake(0.35)
+				if p.held == null:
+					p._say("挑不動", "d")
+			elif q == null:
+				p._say("沒刺中", "d")
+		"flail":     # 挑著人掃一圈，旁邊的都被撞開
+			p.around(p.pos, o, p.held)
+			p.snd("swing", 0.55, 2.0)
+		"fling":     # 甩出去：to back 是甩到身後
+			var e = p.grip
+			if e != null:
+				var way: Vector2 = d * (-1.0 if o.get("to", "") == "back" else 1.0)
+				var high: float = e.hover
+				p.let_go()
+				p.grip = null
+				p.hurt(e, o, way)
+				if e.alive() and not e.boss and not e.ghost:      # 從槍尖的高度飛出去
+					w.ails.loft(e, high, 2.2)
+				var push: Dictionary = p.res(o.push).duplicate()
+				for k in ["ram", "drop"]:
+					if push.has(k):
+						push[k] = p.res(push[k])
+				w.fxs.hurls.add(p, p.ctx, push, e, way)
+				p.snd("swing", 0.5, 3.0)
+				p.quake(0.4)
+		"hop":       # 連躍：踩中了才能再跳，到最後一次就沒有了
+			if p.ctx.get("hit", false) and p.ctx.turn + 1 < o.most:
+				p.buffs.hop = o.T
+			else:
+				p.buffs.erase("hop")
+		"part":      # 壓槍放開的那一下
+			var e = p.ctx.get("bound")
+			if e != null and e.alive():
+				p.hurt(e, o, d)
 		"skewer":    # 這一招刺過的每一隻，傷口再亮一次，光從背後穿出去打到後面的人
 			for q in p._swept.slice(0, 8):
 				if not q.alive() and q.state != "dead":
@@ -427,6 +511,10 @@ static func run(p: Hero, what: String, a) -> void:
 					w.fxs.strike(p, p.ctx, e, o, 0.0, "late")
 		_:
 			push_error("沒有這種招式事件：" + what)
+
+## 紮營：自己佈置的東西撐得更久
+static func stay(p: Hero, o: Dictionary) -> Dictionary:
+	return o.merged({"T": o.T * (1.0 + p.perk("stay") / 100.0)}, true) if p.perk("stay") > 0.0 and o.has("T") else o
 
 ## 半徑 r 內的敵人，近的排前面
 static func near(p: Hero, r: float) -> Array:
@@ -554,13 +642,17 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				d = (to - p.pos).normalized()
 			else:
 				to = p.pos + d * o.d * 0.6
+	if (o.has("cut") or o.get("surge", false)) and p.ctx.get("tags", []).has("dash"):
+		p.surged()
+	p.ctx.from = p.pos
 	p.dir = face if o.get("keep", false) else d      # keep：往後滑、往旁邊閃的時候照樣面向前方
 	p._hitset.clear()
 	p._dash = {"a": p.pos, "b": to, "T": o.T, "t": 0.0, "el": o.get("el", "gold"), "ease": o.get("ease", 1.0), "plain": o.get("plain", false)}
 	if face != null:
 		p._dash.face = face
 	if o.has("cut"):
-		p._dash.cut = p.res(o.cut)
+		var cut: Dictionary = p.res(o.cut)
+		p._dash.cut = cut.merged({"dmg": cut.dmg * p.ctx.get("dull", 1.0)}, true)
 	if o.get("bolt", false):
 		p.world.fxs.bolt(p.ground() + Vector3(0, 0.8, 0), Vector3(to.x, p.y + 0.8, to.y))
 	Sfx.play("dodge", 1.3, -4.0)
@@ -569,7 +661,7 @@ static func dash(p: Hero, o: Dictionary) -> void:
 ## 跳起來：v 起跳速度、d 水平多遠、T 幾秒內到。to：foe 敵人面前（gap 離牠的身體多遠）、back 後躍、front 往前、over 越過敵人
 static func leap(p: Hero, o: Dictionary) -> void:
 	p.on_ground = false
-	p.vy = o.v
+	p.vy = o.v * (1.0 + o.get("climb", 0.0) * p.ctx.get("turn", 0))
 	var d := p.dir
 	var l: float = o.d
 	var how: String = o.get("to", "foe")
@@ -582,7 +674,7 @@ static func leap(p: Hero, o: Dictionary) -> void:
 				p.dir = d
 				var gap: float = e.radius + o.gap if o.has("gap") else 1.1
 				l = clampf(p.pos.distance_to(e.pos) - gap, 0.0 if o.has("gap") else 0.4, o.d) if how == "foe" else p.pos.distance_to(e.pos) + e.radius + 1.4
-	p._leap_t = maxf(o.T, 2.0 * o.v / PlayerActor.GRAV)
+	p._leap_t = maxf(o.T, 2.0 * p.vy / PlayerActor.GRAV)
 	p._leap = d * l / (p._leap_t if how == "back" else o.T)
 	p.body.sqv += 0.9
 	Sfx.play("jump", 1.0, -5.0)

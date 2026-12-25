@@ -28,7 +28,7 @@
 
 - 武器九種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖、魔導具。基本數值與普攻在 `src/data/weapons.gd`。
 - 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
-- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有單手劍、雙手劍、刀、法杖、魔導具與了白。
+- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有單手劍、雙手劍、刀、長槍、法杖、魔導具與了白。
 - 法杖是兩兩搭配的樹：`staff.gd` 的四個職業各只寫一條路線（`half`），`Arts._pairs` 展開成十二種搭配，編號是「主屬性 × 3＋第幾個第二屬性」。同一格在不同搭配裡可能在左邊或右邊，所以查位置要用 `Growth.node()`（照目前職業）或 `Arts.node(武器, 格子, 職業編號)`。
 - 職業編號改過的武器，`INFO` 寫 `rev`（第幾版）與 `was`（舊編號對新編號，-1 是請玩家重選），`Growth` 讀舊紀錄時換一次。
 - 特殊角色的技能樹完全獨立（`Arts.CAST`，目前只有 `src/data/arts/ryohaku.gd`），檔案格式和武器一樣，但是 `INFO.base` 寫手上拿哪一把武器、`INFO.innate` 寫天生就會的招。`Growth.main` 可以是武器，也可以是這種樹：要手上那把武器就用 `profile.weapon()`，要查招式就用 `Hero.tree()`。得到過哪些記在 `Growth.known`（`teach()`），沒得到就換不過去。現在主角的身體是了白，所以 `main.gd` 的 `_meet()` 一開始就教會；拜師劇情也呼叫同一個函式。
@@ -52,12 +52,14 @@
 - 斬擊的氣流與爆焰另外畫（`src/combat/brush_mesh.gd` 只排帶子的形狀，圖案由 `slash.gdshader`、`blaze.gdshader` 即時算），邊緣是柔的，不用網點。
 - 命中、火花、火焰、震波與焦痕（`src/combat/flare.gd`）全部併成一個網格；刀光（`trail.gd`）、月牙與月亮（`ArtFx.pm`）用同一個 `flare.gdshader`，以 `UV2.y` 的整數分種類。月色的層次在 `shaders/moonlight.gdshaderinc`，只對 `Reap.GLOW` 這個顏色生效，兩邊要一起改。命中光會往鏡頭拉近並等比縮小，才不會被主角擋住。
 - 發光的圖形用 `glow.gdshader`：比玩家更靠近鏡頭的部分會淡掉，大招才不會蓋住自己。
-- 副手（`Arts.OFFS`）：盾、單手劍、短劍，或什麼都不拿。副手鍵做一個動作就回到主武器，`Arts.BUTT` 是沒拿副手時的動作。雙手武器不能帶副手。盾丟出去或卡在敵人身上時（`Hero._out`），手上就沒有盾：不能擋，也放不出要拿盾的招，等它飛回來。換副手時格子裡的招留著，和副手合不來的變暗、按了會說原因（`Growth.clash`）。
+- 副手（`Arts.OFFS`）：盾、單手劍、短劍，或什麼都不拿。副手鍵做一個動作就回到主武器，`Arts.BUTT` 是沒拿副手時的動作。雙手武器不能帶副手。盾丟出去或卡在敵人身上時（`Hero._out`），手上就沒有盾：不能擋，也放不出要拿盾的招，等它飛回來。長槍擲出去之後也一樣（`Hero._bare`）：不能打、不能擋、別的招也放不出來，等槍回到手上。換副手時格子裡的招留著，和副手合不來的變暗、按了會說原因（`Growth.clash`）。
 - 被動的效果寫成 `["vs", "slow|root", 2.5]` 這種格式，直線是「或」：兩種狀態都中也只加一次。
 - 法杖普攻是魔力彈。法術要詠唱（`chant`），長度受詠唱速度影響，主屬性的咒再快一成（`Hero.OWN_CAST`）；大型以上不能走動，被打中會中斷。備咒（增益 `primed`）跳過第一個詠唱動作，續詠（`Hero._paused`）記住唸到哪裡。
 - 法術留在場上的東西（`src/combat/spells.gd`，由 `ArtFx.spells` 推進）：落雷與雷雨、結冰、水牢、石林與石陣、往內塌、抬起來的山、跳到別隻身上的傷害。
 - 魔導具：招式欄位 `gem` 是花幾顆魔石，`drain` 是全部用光；存量與回充在 `Hero`（`gems`、`_recharge`、`charge_gem`）。`src/actors/relic_rig.gd` 只管它浮在哪裡、魔石亮幾顆，招式從 `blade()` 出去，留守時就是從留守的位置出去。
 - 魔導具的招式留在場上的東西（`src/combat/relics.gd`，由 `ArtFx.relics` 推進）：留守、折光、反轉、黑星、鎖印、逆咒、護符、結界、合盾、隕石坑。別人放的只畫出來；結界、護符、合盾由每個人在自己的畫面上算自己的，`Hero.take_hit` 挨打前先問 `relics.guards()`。
+- 長槍的招式留在場上的東西（`src/combat/spears.gd`，由 `ArtFx.spears` 推進）：擲出去的槍、插旗、插滿地面的槍、架槍時背後的槍影。槍陣本身是 `ArtFx` 的 `wall`（`what` 是 `spear`），自己插的槍陣自己也走不過去，離地 0.9 公尺以上才越得過。旗子的增益由每個人在自己的畫面上替自己加；不是玩家操作的同伴用 `shelter` 減傷。「領地」就是自己的槍陣、旗子、插滿的槍旁邊，判斷在 `spears.turf()`。
+- 被舉起來的敵人離地多高由 `Ailments` 記在 `held_y`：敵人自己每一格會把 `hover` 歸零，不能直接從 `hover` 往上加。
 - 岩石模型共用一個池子（`ArtFx._rock`，最多 18 個）：滿了先換掉閒著的別種石頭，再搶最舊的。
 
 ### 試招場（`src/trial/`）

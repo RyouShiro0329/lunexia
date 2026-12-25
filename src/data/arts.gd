@@ -5,7 +5,7 @@ class_name Arts
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
 ##   被動的「其他」是效果清單 [[鍵, 標籤, 每級數值], ...]，說明裡的 {0}、{1} 會換成目前等級的數值
 ##   進階的「其他」是要改的那一招的 id，改了什麼寫在那一招的 xx 裡
-## 舊版（長槍、短劍、弓、拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
+## 舊版（短劍、弓、拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
 ## 新版（主人 2026-12-24 同意的骨架，一把一把換過去）：一排四格，空格寫 null，一直欄由上往下接。
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
@@ -25,7 +25,7 @@ class_name Arts
 ##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
 ##   left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
 ##   guard 架式（counter 反擊、wall 擋、soak 吸收、spear 架槍）、hit_to 被打中跳到第幾個、miss_to 沒事發生跳到第幾個、calm 沒被打到也不算露出破綻、end 做完就結束、
-##   release 再按一次提早放、walk 可以走多快、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
+##   release 再按一次提早放、walk 可以走多快（揮砍也能寫，就是邊走邊揮）、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
 ##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢, 左右, 畫面歪幾度, 往後拉開的快慢, 至少繞到側面幾弧度]（後四個可以不寫；除了快慢與側面都是加減多少）、
 ##   only 有條件才做的動作（有 hit_to、miss_to 的招式不能用，編號會跑掉）。條件：2、3、4 是強化到第幾段（第 5、10、15 級）、"x" 是學了進階、"-x" 是還沒學、
 ##   "a"、"b" 是二選一選了哪個、"-a"、"-b" 是沒選那個，寫成陣列就是全部都要成立
@@ -37,7 +37,7 @@ class_name Arts
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
 ##   meet 不寫 march 也能用：敵人走進幾公尺內就接下一個動作，後面的動作可以寫 when "met"。relay [旗標, 第幾個, 最多幾輪, 回復幾成生命]：這一輪有那個旗標（kill 是打死了人）就補血、跳回去再來一輪。saya 左手抽出刀鞘來用
 ##   slip 這段無敵的時間裡躲過攻擊，算一次看破（when 用 slipped；fooled 是躲過了，或打中時對方正在出手）
-##   aim 還可以寫 stick 照推桿的方向、不看敵人。stale 是 aim "next" 找不到別人、又打回同一隻時，傷害剩下幾成。one 只打得到這一招最先盯上的那一隻
+##   aim 還可以寫 stick 照推桿的方向、不看敵人。stale 是 aim "next" 找不到別人、又打回同一隻時，傷害剩下幾成（事件 dash 的 cut 也一樣減）。one 只打得到這一招最先盯上的那一隻
 ##   upto counter 架式最多撥得開幾級的打斷，超過的與整片的攻擊照樣挨打。braced 這個架式剛擋下攻擊時，下一次出手的傷害乘多少
 ##   clinch 壓住面前那一隻：{r 多近, T 幾秒（頭目減半）, gap 每隔幾秒割一次, cut 割的那一下}，抵抗三級的壓不住；動作另外寫 walk 就能拖著走
 ## 明鏡 guard "mirror"：誰出手就還誰一刀 answer（寫 r 就是斬遍四周），full 次算滿，越多次 stock 越高；架式不會散
@@ -75,6 +75,14 @@ class_name Arts
 ##   taunt 叫陣（ult 每引來一隻多集幾 % 核心，最多算五隻）、rampart 四周翻起 n 面石牆、recall 把盾叫回來
 ##   fire 的 pinned 是盾卡在第一隻身上時給自己的增益；wall 的 cap 最多同時立幾面、drift 立好之後往前推。盾丟出去時 Hero._out 是真的：不能擋，也放不出要拿盾的招
 ##   命中欄位 daze：暈很久，同一隻二十秒內只吃得到一次；bind 武器被壓住、taunt 只看得見叫陣的人、rile 激怒（動作變快、受傷多兩成），都是秒數
+## 長槍（留在場上的東西見 src/combat/spears.gd）：dash 的 surge 是不割人的突進也算進氣勢；wall 的 at "behind" 插到敵人背後。
+##   gaff 刺中一隻挑在槍尖上（ctx.gaffed；頭目挑不動，ctx.bounce）、flail 挑著人掃一圈、fling 甩出去（push 欄位見 src/combat/hurl.gd，to back 往身後）、
+##   hop 踩中了就給增益 hop，可以再跳（most 最多幾次）、javelin 擲槍（call 是可以再按一次叫回來的增益）、alight 人往槍插著的地方落、pluck 拔起來、whistle 叫回來、
+##   groove 剛才 dash 走過的整條路犁開、banner 插旗、strew 插滿地面、uproot 全部往上再刺一輪、muster 背後站起一排槍影、volley 槍影一起出槍、part 壓槍放開時對那一隻的命中欄位。
+##   動作欄位：gaff [從幾度, 到幾度, 離人多遠] 挑著敵人的槍抬到哪裡、whirl 整個人帶著轉幾圈、fresh 附近沒有新的目標就不再重複、reward 打倒一隻多重複一次（最多幾次）、
+##   climb 每再跳一次多痛幾成（寫在 leap 裡就是跳得更高）、sated 架槍吸收了多少算滿（換成 stock，後面用 most）、swoop 往下掉的初速、free 擋下攻擊不耗耐力、once 撞上一次就接下一個動作。
+##   架式 spear 撞上槍尖的那一下寫 tip；clinch 寫 press 就是把人壓在地上。
+##   命中欄位 hollow 貼身這麼近的打不到（公尺）、ground 會飛的與浮在半空的打不到、floor 一次就倒地幾秒（頭目不吃）、press 壓在地上起不來
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
@@ -106,6 +114,8 @@ class_name Arts
 ##   gemdodge 與 gemguard 看破、完美格擋時充好幾顆、gemfree 看破後五秒內下一招不花魔石、pour 長按副手鍵花魔力充魔石（以上兩個有就算）、
 ##   drop 敵人從半空摔到地上時的傷害（點；dropwave 波及旁邊）、pit 隕石砸進同一個坑多痛多少（pitbig 坑大一號、留得久）、markt 標記多撐幾秒、markjump 有標記的敵人倒下時跳到旁邊的機率（markjumpn 多跳幾隻）、
 ##   bank 自己的盾擋掉的傷害存幾成給下一次核心技能（bankmax 上限加倍）、wardheal 盾、護符、結界每擋下一次回復幾 % 生命
+##   長槍：surge 四秒內接著突進每一次多痛多少（最多五次；surgen 再多幾次）、tread 跳躍招式刺中後，五秒內下一次跳躍招式不耗耐力、傷害加多少（treadcd 那一次冷卻縮短）、
+##   impale 敵人衝得愈快撞上槍尖愈痛，最快時多多少（impalew 槍陣也算，有就算）、turf 自己佈置的範圍裡敵人受傷多多少（turfslow 踩進來還會變慢，有就算）、stay 佈置的東西多撐多少時間、
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -208,15 +218,23 @@ const BUFF := {
 	"empty": {"name": "盾還沒回來"},
 	"stand": {"name": "站穩", "tough": 2, "el": "steel"},
 	"brave": {"name": "叫陣", "cut": 20},
+	"tread": {"name": "踏勢：下一跳不耗耐力"},
+	"hop": {"name": "踩中了：再按一次接著跳"},
+	"unspear": {"name": "槍不在手上"},
+	"javel": {"name": "槍釘在外面：再按一次叫回來"},
+	"banner": {"name": "軍旗", "cut": 25},
+	"warflag": {"name": "戰旗", "dmg": 20, "el": "red"},
+	"march": {"name": "軍陣", "cut": 18},
+	"myriad": {"name": "萬槍插著：再按一次全部刺起來", "el": "gold"},
 }
 
-const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
+const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "surge": "p-surge", "tread": "p-tread", "impale": "p-impale", "turf": "p-turf", "stay": "i-time", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
 	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising",
 	"thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye"}
-const TAG_ICON := {"grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
+const TAG_ICON := {"plant": "t-plant", "grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
 
 const ICON_FOR := {"g-mass": "i-rage"}   ## 照效果挑會和旁邊撞圖的，直接指定

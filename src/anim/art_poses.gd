@@ -520,6 +520,32 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.fr = v(-2.0, 2.0, -8.0)
 			o.pr = 0.9
 			o.blend = 0.05
+		"gaff":      # 穿挑：人在槍尖上，後手往下壓、前手往上抬，整根槍從身前甩過頭頂
+			var a: float = p.gaff_at() if p.has_method("gaff_at") else 0.3
+			var k := smoothstep(0.2, 1.7, a)
+			g.hp = v(0, lerpf(-3.4, -1.2, k), lerpf(1.2, -1.6, k))
+			g.hr = IK.eul(lerpf(18, -16, k), -8, 0)
+			g.tr = IK.eul(lerpf(16, -24, k), -8, 0)
+			g.ne = IK.eul(lerpf(-14, 30, k), 12, 0)
+			g.r = v(-4.0, 0.6, 2.6).lerp(v(-2.6, 11.4, 1.2), k)
+			g.rq = IK.aim(Vector3(0.04, sin(a), cos(a)), Vector3(0, cos(a), -sin(a)))
+			_two(g, 7.0)
+			o.wl = Vector2(2.6, 5.2) * U
+			o.wr = Vector2(-2.8, -5.0) * U
+			o.blend = 0.05
+		"press":     # 壓槍：槍桿橫著壓下去，整個人的重量都在上面
+			var s := smoothstep(0.0, 0.12, t)
+			var j := Vector3(sin(time * 43.0), cos(time * 37.0), 0) * 0.10 * U
+			g.hp = v(0, -5.4 * s, 1.8 * s)
+			g.hr = IK.eul(24 * s, -14 * s, 0)
+			g.tr = IK.eul(26 * s, -12 * s, 0)
+			g.ne = IK.eul(-22 * s, 18 * s, 0)
+			g.r = v(-4.0, 9.0, 4.0).lerp(v(-3.2, 8.4, 4.6), s) + j
+			g.rq = IK.aim(Vector3(lerpf(0.0, 0.30, s), 0.62, 0.72), Vector3.UP)      # 上半身往前壓了五十度，槍要抬回來才是平的
+			_two(g, 9.0)
+			o.wl = Vector2(2.6, 6.0) * U
+			o.wr = Vector2(-3.0, -4.6) * U
+			o.blend = 0.06
 		"throw":
 			var w := smoothstep(0.0, 0.14, t)
 			var s := smoothstep(0.14, 0.24, t)
