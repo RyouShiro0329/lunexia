@@ -18,7 +18,7 @@ const EL := {      # 屬性 -> [邊, 芯]
 	"bolt": [Color(0.55, 0.78, 1.0), Color(0.96, 1.0, 1.0)],
 }
 const ROCKS := 18                ## 同時最多幾塊岩石模型，超過就拿最舊的來用
-const SOLID := ["arrow", "dagger", "shield", "rock"]      ## 有模型的飛行物，其餘用光畫
+const SOLID := ["arrow", "dagger", "shield", "rock", "h_saya"]      ## 有模型的飛行物，其餘用光畫
 const KINDS := ["wave", "gale", "shot", "trap", "mine", "rain", "fall", "spike", "pillar", "field", "wall", "orbit", "rend", "strike", "ring", "mark", "shade"]
 const ECHO := 0.20               ## 月影：影子慢幾秒
 const MOONS := {"r": 1.6, "size": 0.72, "v": 5.6, "gap": 0.4, "dmg": 11.0}      ## 殘輪：繞身的月刃
@@ -35,6 +35,7 @@ var wakes := Wake.new(self)      ## 劍走過的地方留下的光
 var slabs := Slab.new(self)      ## 被劍掀起來翻過去的整塊地
 var hurls := Hurl.new(self)      ## 被重劍轟飛的敵人、借月腳下的月光
 var lunges := Lunge.new(self)    ## 平舉重劍往前衝、捅穿
+var gusts := Gusts.new(self)     ## 刀的風與霧：鐮鼬、隔空裂開、白霧
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -78,6 +79,7 @@ func clear() -> void:
 	slabs.clear()
 	hurls.clear()
 	lunges.clear()
+	gusts.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -572,6 +574,7 @@ func step(dt: float) -> void:
 	slabs.step(dt)
 	hurls.step(dt)
 	lunges.step(dt)
+	gusts.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -758,7 +761,7 @@ func _gales(dt: float) -> void:
 				continue
 			if not e.boss and not e.ghost and v.length() > 0.3:
 				_drag(e, e.pos + v.normalized() * h.get("pull", 3.6) * dt)
-			if hit and v.length() < h.r + e.radius:
+			if hit and h.get("dmg", 0) > 0 and v.length() < h.r + e.radius:
 				_hurt(o, e, o.d, h, true, true)
 		var g := Forest.height(o.p.x, o.p.y)
 		var a := clampf(o.t / 0.25, 0.0, 1.0) * clampf((h.T - o.t) / 0.4, 0.0, 1.0)
@@ -812,7 +815,10 @@ func _shots(dt: float) -> void:
 		var h: Dictionary = o.h
 		if o.stuck > 0.0:
 			o.stuck -= dt
-			if o.stuck <= 0.0:
+			if h.has("fetch") and o.by.alive() and o.by.pos.distance_to(Vector2(o.p.x, o.p.z)) < 1.3:      # 走過去撿回來
+				o.by.fetch(h.fetch)
+				l.remove_at(i)
+			elif o.stuck <= 0.0:
 				l.remove_at(i)
 			continue
 		var done := false
@@ -893,9 +899,20 @@ func _shots(dt: float) -> void:
 					Sfx.at("arrow_hit", o.p, 0.9, -6.0)
 				break
 		_draw_shot(o, dt)
-		if done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
+		if h.has("fetch") and (done or o.t > 1.2) and o.stuck <= 0.0:      # 刀鞘掉在地上，等人來撿
+			_lay(o)
+		elif done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
 			l.remove_at(i)
 	_draw_packs()
+
+## 丟出去的刀鞘彈開，平躺在旁邊的地上
+func _lay(o: Dictionary) -> void:
+	var p := Vector2(o.p.x, o.p.z)
+	p = world.walk(p, p - Vector2(o.v.x, o.v.z).normalized().rotated(randf_range(-0.9, 0.9)) * 0.9, Forest.height(p.x, p.y), 0.2)[0]
+	o.p = Forest.ground(p.x, p.y) + Vector3(0, 0.06, 0)
+	o.stuck = o.h.T
+	o.x = Transform3D(Basis(Vector3.UP, randf() * TAU), o.p)
+	Sfx.at("tick", o.p, 0.6)
 
 ## 有形體的飛行物，同一種一次畫完：射一把和插了滿地，都只畫本體與外框兩次
 func _draw_packs() -> void:
@@ -971,7 +988,7 @@ func _draw_shot(o: Dictionary, dt: float) -> void:
 		var b := Basis.from_euler(Vector3(0, o.t * 22.0, PI / 2.0))      # 盾：平著轉
 		if o.proj != "shield":
 			var f: Vector3 = -o.v.normalized() if o.v.length() > 0.1 else Vector3.FORWARD      # 模型的尖端朝 +z
-			b = Basis.looking_at(f, Vector3.UP if absf(f.y) < 0.999 else Vector3.RIGHT) * Basis(Vector3.RIGHT, o.t * {"dagger": 26.0, "rock": 7.0}.get(o.proj, 0.0))
+			b = Basis.looking_at(f, Vector3.UP if absf(f.y) < 0.999 else Vector3.RIGHT) * Basis(Vector3.RIGHT, o.t * {"dagger": 26.0, "rock": 7.0, "h_saya": 22.0}.get(o.proj, 0.0))
 		o.x = Transform3D(b.scaled(Vector3.ONE * s), o.p)
 	else:
 		var r := 0.17 * s
@@ -1424,6 +1441,8 @@ func _orbits(dt: float) -> void:
 			if h.has("out") and o.by.alive():      # 轉完一起飛出去
 				for k in h.get("n", 4):
 					var out := Vector2.from_angle(o.t * h.get("v", 5.5) + k * TAU / h.get("n", 4))
+					if h.out.has("fan"):      # 不往四周，全部往前面射
+						out = o.by.dir.rotated(lerpf(-h.out.fan, h.out.fan, k / maxf(1.0, h.get("n", 4) - 1.0)))
 					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
 				Sfx.at("swing", c, 0.6)
 			l.remove_at(i)
@@ -1519,6 +1538,9 @@ func _strikes() -> void:
 				world.fx.shock(e.at(), o.h.get("r", 1.6), vec(col[0]))
 				spray(c, 14, 4.0, col, -3.0)
 				Sfx.at("shatter", c, 1.1, -4.0)
+			"late":      # 傷口慢一拍裂開
+				gash(c, Vector3(d.x, randf_range(-0.6, 0.6), d.y), 0.9, col[1])
+				Sfx.at("cut", c, 1.3, -8.0)
 			_:
 				glint(c, 1.3, col[0])
 				glint(c, 1.0, col[1])

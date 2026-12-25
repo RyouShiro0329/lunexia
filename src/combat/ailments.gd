@@ -3,7 +3,7 @@ class_name Ailments
 ## 連線時只有房主的這一份會影響敵人，其他人把效果跟著傷害一起送過去。
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
-const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"]}
+const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"]}
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
 const LEG := 8.0                 ## 掃腿：幾秒內中第二次才會倒
@@ -49,6 +49,8 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 		var v: float = h.get(k, 0.0)
 		if v <= 0.0 or k == "root" and e.boss:
 			continue
+		if k == "blind" and e.boss:
+			v *= 0.5
 		if s.get(k, 0.0) <= 0.0 and v > 0.9:
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), NAMES[k][0], NAMES[k][1])
 		s[k] = maxf(s.get(k, 0.0), v)
@@ -167,9 +169,11 @@ func step(dt: float) -> void:
 			if e.state != "stun":
 				e.t -= dt * 0.45
 			_puff(e, dt * 8.0, Color(0.55, 0.7, 1.0), -0.4)
-		for k in ["crack", "mark"]:
+		for k in ["crack", "mark", "blind"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
+		if s.get("blind", 0.0) > 0.0:
+			_puff(e, dt * 7.0, Color(0.78, 0.68, 0.48), -0.6)
 		if s.get("crack", 0.0) > 0.0:
 			_puff(e, dt * 5.0, Color(1.0, 0.75, 0.4), -0.8)
 		var hot: bool = s.get("burn", 0.0) > 0.0

@@ -154,6 +154,8 @@ func step(dt: float) -> void:
 	if state != "dead" and not ghost:
 		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
+		if world.ails.has(self, "blind"):      # 沙子還在眼睛裡，看不見人
+			target = null
 		think(dt)
 	elif ghost and alive():
 		if try_blow() == "block":
@@ -305,7 +307,7 @@ func measure(info: Dictionary) -> Array:
 	if info.get("counter", false):
 		txt = "反擊"
 		col = "y"
-	return [maxi(1, roundi(info.dmg * mul * randf_range(0.92, 1.08))), txt, col]
+	return [maxi(1, roundi(info.dmg * mul * (1.0 if world.sandbox.get("even", false) else randf_range(0.92, 1.08)))), txt, col]
 
 ## 連斬中途的一刀：扣血但不會倒下，身體往刀的方向抖一下。side 是左右交替的 1、-1
 func nick(dmg: int, d: Vector2, side: float) -> void:

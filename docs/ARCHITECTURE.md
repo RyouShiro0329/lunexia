@@ -27,8 +27,8 @@
 ## 武器、職業與招式
 
 - 武器八種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖。基本數值與普攻在 `src/data/weapons.gd`。
-- 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。刀、單手劍、雙手劍共用的魔劍士招式在 `mage.gd`。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
-- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版只有雙手劍。
+- 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。單手劍、雙手劍共用的魔劍士招式在 `mage.gd`。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
+- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有雙手劍與刀。
 - `Growth`（`src/data/growth.gd`）管每把武器的熟練度、職業、點數、四格招式與核心，存在 `PlayerProfile` 裡。階段門檻在 `Arts.GATE`，熟練度跟著武器走，換職業只退回職業頁的點數。
 - 角色等級另外算（`src/data/skills.gd`），每升一級給 2 點屬性點。五種屬性：體魄、耐力、力量、技巧、精神。
 - 玩家是 `Hero`（`src/actors/hero.gd`，繼承 `PlayerActor`）。`PlayerActor` 管走、跑、滾、擋、普攻、拉弓、次元斬；`Hero` 管招式：讀一筆招式資料，依序做每個動作，時間到就觸發事件。同伴仍用 `PlayerActor`，不會放招式。
@@ -39,6 +39,8 @@
 - 劍走過留下的光（`src/combat/wake.gd`，事件 `wake`）：每格記下劍身在哪裡，把走過的面畫成氣流，黏著劍、不會飛出去。給上下揮的重招用，橫掃的用 `Reap`。
 - 平舉衝刺與捅穿（`src/combat/lunge.gd`，事件 `lunge`）：`run` 跟著 `dash` 一起放，把劍尖碰到的小型敵人頂著走，衝完、頂到頭目或岩壁就直接切到下一個動作（不看固定秒數，畫面更新慢的時候才不會衝到一半就停）；`thrust` 是捅穿一條線，後面可以接沿路炸開（`erupt`）
 - 轟飛（`src/combat/hurl.gd`）：`reap` 寫了 `hurl`，砍中的敵人就整隻飛出去，路上撞倒別人（`ram`）、撞牆就停、落地再痛一次（`drop`），頭目改成往後滑。敵人的位置只由放招的人或房主那一台移動，其他台只播翻滾與塵土。架式被打中時怎麼接（`stop`、`reel`、`lend`）寫在 `arts.gd` 檔頭。
+- 隱士的風（`src/combat/gusts.gd`）：會追人的風（`weasel`）、隔空裂開（`rive`）、站在裡面敵人看不見的白霧（`mist`）。藏身由 `Hero.hidden()` 判斷，出手後 `Gusts.SHY` 秒內藏不住。
+- 刀鞘：動作寫 `saya` 時左手拿著鞘；丟出去之後（增益 `bare`、`wield`）不能用從鞘裡拔出來的招，走到掉落處撿回。「納刀」是增益 `sheath`，附近有敵人時也不會自動拔刀。
 - 空中重劈（動作欄位 `dive`）：揮到哪裡看離地多高，人落地的那一瞬間劍剛好砸進土裡。地勢高低不同也對得上，所以落地的事件寫在 `ev` 的 a1，連線時別人也看得到。
 - 刃口方向：打刀的劍身寬在刀背方向，雙手劍、單手劍、短劍寬在側面，所以 `HeroAnim` 揮砍時會把直劍在手裡轉四分之一圈（`Swings.CUTS`、`Swings.edge`）。新增揮法後跑 `--trial=edge` 檢查，分數低於 0.80 就是用劍面在拍。
 - 特效與命中判定（`src/combat/art_fx.gd`）由 `world.fxs` 推進。連線時每個人只有自己放的招會造成傷害，別人的招只播畫面。

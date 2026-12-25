@@ -338,6 +338,41 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wl = Vector2(3.4, -5.4) * U
 			o.wr = Vector2(-2.6, 4.8) * U
 			o.blend = 0.05
+		"seiza":     # 跪坐下來，左手扶鞘、右手搭在柄上；等得愈久，拇指把刀推出愈多
+			var w := smoothstep(0.0, 0.24, t)
+			var k: float = p.ctx.get("stock", 0.0)
+			p.iai_d = 0.035 * k
+			g.hp = v(0.2, -7.6 * w, -0.6 * w)
+			g.hr = IK.eul(3.0 + 5.0 * k, 6.0, 0)
+			g.tr = IK.eul(4.0 + 9.0 * k, 10.0 + 8.0 * k, 0)
+			g.ne = IK.eul(6.0 - 14.0 * k, -14.0 - 8.0 * k, 0)
+			b.frame(g)
+			var h: Transform3D = b.H * p._hol["dao"].transform
+			var j := v(sin(time * 71.0), cos(time * 67.0), 0) * 0.10 * smoothstep(0.7, 1.0, k)
+			g.r = b.chest(h * Vector3(0, 0, -0.03 - p.iai_d)) + j
+			g.l = b.chest(h * Vector3(0.0, 0, 0.17))
+			g.rp = Vector3(-0.9, 0.2, 0.0)
+			g.lp = Vector3(0.9, 0.2, -0.6)
+			b.shut = maxf(b.shut, 0.05)
+			o.fl = v(2.4, lerpf(0.0, 1.0, w), lerpf(1.0, -4.6, w))
+			o.fr = v(-2.4, lerpf(0.0, 1.0, w), lerpf(-1.0, -4.6, w))
+			o.pl = 1.1 * w
+			o.pr = 1.1 * w
+			o.blend = 0.10
+		"prone":     # 整個人往後倒在地上，貼著地面滑過去；刀橫在身側
+			var w := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(c.dur - 0.16, c.dur, t) * (1.0 if c.get("rise", false) else 0.0))
+			g.hr = IK.eul(-78 * w, 0, 10 * w)
+			g.hp = Vector3(0, -0.345 * w, -0.06 * w)
+			g.tr = IK.eul(6 * w, 10 * w, 0)
+			g.ne = IK.eul(26 * w, 0, 0)
+			g.r = v(-7.6, 1.4, 4.4)
+			g.rq = IK.aim(Vector3(-0.75, 0.55, 0.35), Vector3(0, 0, 1))
+			g.l = v(6.6, 1.0, 3.0)
+			o.fl = v(2.6, 1.0, lerpf(1.0, 9.0, w))
+			o.fr = v(-2.6, 1.0 + 2.4 * w, lerpf(-1.0, 6.4, w))
+			o.pl = -0.7 * w
+			o.pr = -0.4 * w
+			o.blend = 0.06
 		"noto":
 			var k: float = c.get("click", 0.3)
 			var tt := lerpf(0.42, PlayerActor.IAI_SEAT, t / k) if t < k else PlayerActor.IAI_SEAT + (t - k) * 1.9

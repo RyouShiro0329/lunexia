@@ -1593,8 +1593,9 @@ func _loop() -> void:
 	pf.add("hide", -pf.count("hide"))
 	# 存檔接續
 	var coin := pf.coin
-	pf.growth.gain("dao", 1680)      # 剛好 15 級
+	pf.growth.gain("dao", 6090)      # 剛好 30 級，核心這時候才開放
 	pf.growth.choose(1)
+	pf.growth.plan(0)
 	pf.equip_off("dagger" if pf.owns("dagger") else "sword")
 	var kept: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots().duplicate(), pf.growth.left()]
 	q.save()
@@ -1608,7 +1609,7 @@ func _loop() -> void:
 	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("bandage") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
 	ck.call("讀檔後打倒的不會復活", alive.call("boar") == 4 and w.dead_ids.size() == 1, alive.call("boar"))
 	var back: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots(), pf.growth.left()]
-	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 15 and kept[1] == 1 and kept[3] != "" and back == kept, back)
+	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 30 and kept[1] == 1 and kept[3] == "triple" and back == kept, back)
 	# 倒下
 	pf.add("tusk", 4)
 	_stand(w.forest.camp + Vector2(1.5, 0), 0.0)

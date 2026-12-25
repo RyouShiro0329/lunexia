@@ -31,6 +31,9 @@ class_name Arts
 ##   cling 掛在大型敵人身上（先用事件 mount 抓住）：{b 離牠中心往背後幾個身體半徑, to 走到哪裡, up 站在牠身高的幾成, turn 面向尾巴, st 每秒耗多少耐力, steer 牠會被拉著往推桿的方向走}，耐力見底就被甩下來
 ##   leave 再按一次就直接跳到最後一個動作、meet [幾秒之後, 幾公尺] 跑到敵人跟前就接下一個動作
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
+##   meet 不寫 march 也能用：敵人走進幾公尺內就接下一個動作，後面的動作可以寫 when "met"。relay [旗標, 第幾個, 最多幾輪, 回復幾成生命]：這一輪有那個旗標（kill 是打死了人）就補血、跳回去再來一輪。saya 左手抽出刀鞘來用
+##   slip 這段無敵的時間裡躲過攻擊，算一次看破（when 用 slipped）
+## 明鏡 guard "mirror"：誰出手就還誰一刀 answer（寫 r 就是斬遍四周），full 次算滿，越多次 stock 越高；架式不會散
 ## counter 架式還可以寫：stop 擋下時頓幾秒、reel 出手的小型敵人站不穩（頭目照樣累積失衡）、lend 喊話帶上挨了多重。挨的那一下會記進 soak，後面的命中欄位寫 soak 就會照倍率加上去
 ## 姿勢 bury：把劍插進地裡撐著，花 T 秒從 from 走到 to（0～1 插下去、1～2 被打得往後退、3～4 把劍拔出來）。shove 被推著往後退，一開始每秒幾公尺
 ## 姿勢 charge：of 照哪個揮砍的起手蓄力、still 出手前完全靜止幾秒、coil 四周的光一圈一圈往劍上收、blaze 腳邊的氣焰一陣一陣炸開。揮砍的 keep 斬完停在那個姿勢多久（2.45 是一般的，3 是停到動作做完）。
@@ -46,7 +49,7 @@ class_name Arts
 ## 空中的重劈 dive：從最高點連人帶劍掉下來的初速（公尺／秒），sink 是停在最高點時每秒最多沉多少；事件寫在 a1，因為落地那一瞬間劍剛好砸進土裡。fly 揮砍時也帶著起跳往前的力道
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、
 ##   high 打得到天上、gap 隔幾秒再割一次。放出去就不折返；會回到手上的只有丟出去的短劍與盾（shot 的 back）
-## 命中欄位：lv 打斷幾級（沒寫的：核心三級，招式與重擊二級，連續的小傷害一級）、slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
+## 命中欄位：sure 必定會心、blind 看不見（頭目減半）、brink 失去的生命愈多愈痛、lv 打斷幾級（沒寫的：核心三級，招式與重擊二級，連續的小傷害一級）、slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
 ##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、solo 破甲同時只留最新的一隻、
 ##   fell 倒地幾秒（頭目是失衡，二十秒內不會再倒一次）、leg 掃腿：同一隻八秒內中第二次就倒地這麼多秒、trip 正在往前衝的敵人一次就倒、
 ##   pry 掀甲：只對破甲中的敵人有用，倒地這麼多秒；pryboss 頭目要先被破甲幾次才掀得倒，沒寫就掀不倒、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
@@ -65,6 +68,10 @@ class_name Arts
 ##   sweep 一招打中五隻以上，下一招不耗耐力、傷害加多少（sweepn 少幾隻就算）、grudge 重劈招式的重擊沒把敵人打死，下一招傷害加多少（grudgest 同時回復耐力，點）、
 ##   seam 打破甲中的敵人時頭骨的折減再減少、breakin 這時候打斷升一級（有就算）、high 人在半空或大型敵人背上時的傷害（highcrit 會心率）、
 ##   grit 忍痛撐幾秒、ward 與 fury 守勢少受多少傷害、攻勢多打多少傷害（有學就能長按副手鍵換架式）、gritcut 忍痛時受傷減少、perchcut 掛在敵人背上時受傷減少、crackon 每打中一次讓破甲多撐幾秒、
+##   late 砍中的傷口半秒後再裂一次（傷害是原本的幾 %）、heart 不動心每層傷害（完美格擋、看破、反擊各疊一層，最多五層；hearttough 疊滿時抵抗升到二級）、
+##   flowst 借勢時同時回復耐力（點）、resheath 收刀聲之後五秒借勢（有就算）、recd 反擊得手，那一招的冷卻立刻好（有就算）、killcd 打倒敵人時同標籤招式的冷卻少幾秒、
+##   sheath 長按副手鍵收刀，下一次輕擊變成拔刀，傷害加多少（sheathcrit 必定會心）、brink 生命每少一成傷害加多少、hitst 打中一下回復耐力（點）、
+##   crowd 五公尺內每多一隻敵人傷害加多少（最多五隻；crowdcut 有三隻以上時受傷減少）、third 每第三次放風屬性招式不耗魔力、傷害加多少（thirdcd 那一次冷卻縮短）
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -140,12 +147,19 @@ const BUFF := {
 	"lead": {"name": "號令", "dmg": 25, "el": "gold"},
 	"order": {"name": "號令", "dmg": 12, "tough": 3, "numb": true, "el": "gold"},
 	"plate": {"name": "甲片", "cut": 20, "dmg": 10},
+	"sheath": {"name": "納刀：等著出手"},
+	"heart": {"name": "不動心"},
+	"cleft": {"name": "裂風：再按一次炸開", "el": "wind"},
+	"bare": {"name": "刀鞘不在身上"},
+	"wield": {"name": "雙手握刀", "dmg": 15},
+	"hull": {"name": "厚鎧", "cut": 40, "spd": 10, "el": "wind"},
 }
 
 const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon"}
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath",
+	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising"}
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water"}
 
@@ -282,7 +296,7 @@ static func icon_of(w: String, id: String) -> String:
 		return ICON_FOR[id]
 	if n.of != "":
 		return n.of
-	if n.kind != "p":
+	if n.kind != "p" and not (n.kind == "b" and PERK_ICON.has(n.fx[0][0])):
 		return id
 	var f: Array = n.fx[0]
 	if f[0] in ["dmg", "crit"] and TAG_ICON.has(f[1]):

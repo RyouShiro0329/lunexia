@@ -22,6 +22,9 @@ const STANCES := ["grit", "ward", "fury"]      ## 長按副手鍵輪流換的架
 const POSE_ST := 10.0            ## 換一次架式耗多少耐力
 const BIG := 0.6                 ## 身體半徑多少以上算大型敵人，爬得上去
 const RUSH := {"name": "衝刺斬", "anim": "dash", "dur": 0.74, "a0": 0.14, "a1": 0.30, "dmg": 62, "reach": 3.0, "arc": 1.6, "lunge": 11.0, "st": 14, "heavy": true, "knock": 7.0}
+const DRAW := {"name": "拔刀", "saya": true, "anim": "dash", "dur": 0.66, "a0": 0.09, "a1": 0.22, "dmg": 74, "reach": 3.7, "arc": 1.6, "lunge": 11.0, "st": 10, "heavy": true}
+const RIFT := {"tag": ["iai"], "seq": []}      ## 了白的次元斬：動作在 PlayerActor，這裡只有標籤
+const CALM := 5                  ## 不動心最多疊幾層
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
 static var _brawl := Weapons.DEFS.staff.merged({"light": Weapons.STAFF_ARTS}, true)
 
@@ -80,6 +83,10 @@ var gift := 0.0                  ## 連掃：下一招傷害多幾 %
 var spite := 0.0                 ## 不死不休：下一劍傷害多幾 %
 var _easy := false               ## 連掃：下一招不耗耐力
 var _swept: Array = []           ## 這一招打中過哪些敵人
+var shown := 9.0                 ## 出手之後過了幾秒（白霧要隔一下才又藏得住人）
+var heart := 0                   ## 不動心疊了幾層，剩幾秒看 buffs.heart
+var breath := 0                  ## 三疊：放過幾次風屬性招式
+var _no_saya := false            ## 刀鞘丟出去了，腰上不畫
 var _pose_w := ""                ## 架式是拿哪把武器擺的，換武器就散掉
 
 # ---------- 查詢 ----------
@@ -166,6 +173,9 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	gift = 0.0
 	spite = 0.0
 	_easy = false
+	heart = 0
+	breath = 0
+	shown = 9.0
 
 # ---------- 出招 ----------
 func press(id: String) -> void:
@@ -183,6 +193,8 @@ func press_off() -> void:
 	press("off:" + off_id())
 
 func def_of(id: String) -> Dictionary:
+	if id == "rift":
+		return RIFT
 	if not id.begins_with("off:"):
 		return Arts.art(weapon_id(), id)
 	var o := id.substr(4)
@@ -208,7 +220,7 @@ func renew(a: Dictionary) -> bool:
 	return a.has("recast") and buffs.has(a.recast.buff)
 
 func is_core(id: String) -> bool:
-	return Arts.node(weapon_id(), id).get("kind", "") == "c"
+	return id == "rift" or Arts.node(weapon_id(), id).get("kind", "") == "c"
 
 ## 現在為什麼不能用這一招，空的是可以用
 func blocked(id: String) -> String:
@@ -223,6 +235,8 @@ func blocked(id: String) -> String:
 		return "沒有箭"
 	if is_core(id) and ult < core_cost():
 		return "核心還沒集滿"
+	if _no_saya and a.get("tag", []).has("iai") and a.seq[0].get("sheathed", false):
+		return "刀鞘不在身上"
 	if mp < a.get("mp", 0) * _thrift(a) and not again:
 		return "魔力不足"
 	if st <= 0.0 and a.get("st", 0) > 0 and not _easy:
@@ -230,7 +244,14 @@ func blocked(id: String) -> String:
 	return ""
 
 func _thrift(a: Dictionary) -> float:
-	return maxf(0.3, 1.0 - perks("mpc", a.get("tag", [])) / 100.0)
+	return 0.0 if _third(a) else maxf(0.3, 1.0 - perks("mpc", a.get("tag", [])) / 100.0)
+
+## 三疊：這一次放風屬性招式是不是第三次
+func _third(a: Dictionary) -> bool:
+	return perk("third") > 0.0 and breath % 3 == 2 and _windy(a)
+
+func _windy(a: Dictionary) -> bool:
+	return a.get("tag", []).has("wind") and not a.get("tag", []).has("core")
 
 func start(id: String) -> bool:
 	want = ""
@@ -249,6 +270,7 @@ func start(id: String) -> bool:
 	tier = 1 if off else Arts.tier(lv)
 	adv = 0 if off else profile.growth.extra(id)
 	var again := renew(a)
+	var free := _third(a) and not again
 	if not again:
 		if not _easy:
 			st = maxf(0.0, st - a.get("st", 0) * maxf(0.3, 1.0 - perks("st", tags) / 100.0))
@@ -263,14 +285,23 @@ func start(id: String) -> bool:
 		pw *= a.get("read", 1.0)
 		plus += perk("read")
 		buffs.erase("read")
-	var flow: bool = tags.has("iai") and buffs.has("flow")
-	if flow:
+	if free:
+		plus += perk("third")
+		_say("三疊", "g")
+	if _windy(a) and not again:
+		breath += 1
+	var flow: bool = tags.has("iai") and (buffs.has("flow") or buffs.has("sheath"))
+	if flow and buffs.has("flow"):
 		plus += perk("flow")
+	elif flow:      # 刀本來就收在鞘裡
+		plus += perk("sheath")
+	buffs.erase("sheath")
 	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
 	if again:      # 剩得愈久，收尾愈痛
 		ctx.stock = clampf(buffs[a.recast.buff] / a.recast.T, 0.0, 1.0)
 	if not a.get("quiet", false):
 		buffs.erase("hide")
+		shown = 0.0
 	if again:
 		pass
 	elif ctx.core:
@@ -278,7 +309,7 @@ func start(id: String) -> bool:
 		mp = minf(100.0, mp + perk("coremp"))
 	else:
 		var o := off_id()
-		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 and not a.has("t2") else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0)
+		var cd: float = Arts.OFFS["" if o == weapon_id() else o].cd if off else a.cd * (0.85 if tier >= 2 and not a.has("t2") else 1.0) * maxf(0.4, 1.0 - perks("cd", tags) / 100.0) * (1.0 - perk("thirdcd") / 100.0 if free else 1.0)
 		cds[id] = [cd, cd]
 	if a.get("need", "") == "arrow":
 		profile.add("arrow", -1)
@@ -292,8 +323,10 @@ func start(id: String) -> bool:
 	_swept.clear()
 	if flow:
 		buffs.erase("flow")
-		if seq[0].get("pose", "") == "stance" and not seq[0].has("guard"):      # 免蓄勢
+		if seq[0].get("pose", "") in ["stance", "seiza"] and not seq[0].has("guard"):      # 免蓄勢
 			_i = 1
+			if seq[0].has("store"):
+				ctx.stock = 1.0
 	if not off:
 		world.used(id)
 	_enter()
@@ -371,6 +404,8 @@ func _enter() -> void:
 	_said = 0
 	since_fire = 9.0
 	_high = 0.0
+	if cur.has("meet"):
+		ctx.erase("met")
 	if not cur.has("dive"):      # 空中重劈接在起跳後面，往前的力道還在
 		_leap_t = 0.0
 	if perch != null and not cur.has("cling"):      # 從背上下來
@@ -423,6 +458,17 @@ func _next(to: int = -1) -> void:
 	if to >= 0:
 		_i = to
 		_enter()
+		return
+	if cur.has("relay") and ctx.get(cur.relay[0], false):      # 打倒了就撲向下一隻
+		ctx.erase(cur.relay[0])
+		mend(cur.relay[3])
+		if _back + 1 < cur.relay[2] and foe(9.0) != null:
+			_back += 1
+			_rep = 0
+			_i = cur.relay[1]
+			_enter()
+			return
+		set_state("idle" if on_ground else "air")      # 撲完了，或附近沒有人了
 		return
 	if cur.has("rep") and _rep + 1 < _times(cur.rep):
 		_rep += 1
@@ -566,6 +612,14 @@ func _tick_art(dt: float) -> void:
 		var c: float = cur.click
 		iai_d = lerpf(0.30, 0.05, smoothstep(0.0, c - 0.04, now)) if now < c else 0.0
 		_wn["dao"].position = Vector3(0, 0, -iai_d)
+		if now >= c and not cur.has("shut"):      # 鞘走：收刀的那一聲之後，下一刀不用蓄勢
+			cur.shut = true
+			if perk("resheath") > 0.0:
+				buff("flow", 5.0)
+	if cur.has("meet") and not cur.has("march") and now > cur.meet[0] and foe(cur.meet[1]) != null:
+		ctx.met = true
+		_next()
+		return
 	if cur.has("store"):      # 蓄力：看現在蓄到幾成
 		ctx.stock = minf(cur.get("cap", 1.0), now / cur.store)
 	if perch != null and cur.has("cling") and not _ride(dt):
@@ -669,6 +723,9 @@ func step(dt: float) -> void:
 		next_pose()
 	if world.nearest_enemy(pos, 14.0) != null:      # 附近有對手就不要自動收刀
 		_peace = 0.0
+	shown += dt
+	if buffs.has("sheath") and armed and sheath_t <= 0.0:      # 舉刀格擋之類的，刀已經出鞘
+		buffs.erase("sheath")
 	if world.sandbox.core:
 		ult = 100.0
 	_basics(dt)
@@ -762,12 +819,17 @@ func roll_cost() -> float:
 # ---------- 架式 ----------
 ## 學過哪幾種架式
 func poses() -> Array:
+	if perk("sheath") > 0.0:      # 刀不擺架式，長按是把刀收回鞘裡
+		return ["sheath"]
 	return STANCES.filter(func(k): return perk(k) > 0.0)
 
 ## 換下一種架式：撐兩分鐘，同時只有一種，換武器就散掉
 func next_pose() -> void:
 	var l := poses()
 	if l.is_empty() or not alive() or art != "" or not state in ["idle", "run", "block", "air"]:
+		return
+	if l[0] == "sheath":
+		_seat()
 		return
 	if st < POSE_ST:
 		_say("耐力不足", "d")
@@ -783,6 +845,41 @@ func next_pose() -> void:
 	_say(Arts.BUFF[k].name, "y")
 	snd("eye", {"grit": 0.6, "ward": 0.8, "fury": 1.1}[k], -4.0)
 	world.fxs.spray(ground() + Vector3(0, 0.9, 0), 14, 2.4, ArtFx.EL[{"grit": "red", "ward": "steel", "fury": "fire"}[k]], 0.0)
+
+## 納刀：收進鞘裡，八秒內的下一次輕擊變成拔刀
+func _seat() -> void:
+	if off_id() == "shield":
+		_say("拿著盾就扶不了刀鞘", "d")
+	elif _no_saya:
+		_say("刀鞘不在身上", "d")
+	else:
+		buffs.sheath = 8.0
+		sheath_t = 0.0      # 刀正拔到一半也收得回去
+		arm(false)
+		snd("iai_slide", 1.2, -6.0)
+		_say("納刀", "y")
+
+func _kept() -> bool:
+	return buffs.has("sheath")
+
+## 撿回丟出去的刀鞘：那一招馬上可以再用
+func fetch(id: String) -> void:
+	buffs.erase("bare")
+	buffs.erase("wield")
+	if remote:
+		return
+	cds.erase(id)
+	snd("grab", 1.1)
+	_say("撿回刀鞘", "g")
+	if Arts.tier(profile.growth.level(id)) >= 4:
+		st = minf(profile.max_st(), st + 20.0)
+
+## 補回幾成生命
+func mend(k: float) -> void:
+	var v := minf(profile.max_hp() - hp, profile.max_hp() * k)
+	if v > 0.0 and alive():
+		hp += v
+		_say("+%d" % roundi(v), "g")
 
 ## 戰吼・號令：被隊友的氣勢帶起來
 func cheer(secs: float) -> void:
@@ -800,7 +897,18 @@ func blade() -> Transform3D:
 	return body.root.transform * body.T * body.grip[0].transform
 
 ## 身上與武器上的光點
+## 左手把刀鞘從腰上抽出來用，用完插回去
+func _hold_saya() -> void:
+	var n: Node3D = body.grip[1] if cur.get("saya", false) else _hol["dao"]
+	if _saya.get_parent() != n:
+		_move_to(_saya, n)
+
 func _aura(dt: float) -> void:
+	if "dao" in profile.carried():
+		_hold_saya()
+	if _no_saya != (buffs.has("bare") or buffs.has("wield")):
+		_no_saya = not _no_saya
+		_saya.visible = not _no_saya and "dao" in profile.carried()
 	_spark -= dt
 	if _spark > 0.0 or not alive():
 		return
@@ -854,17 +962,25 @@ func use_core() -> void:
 # ---------- 普攻 ----------
 func _basic(a: Dictionary) -> void:
 	var tags: Array = ["heavy"] if a.get("heavy", false) else ["light"]
-	var plus := perks("dmg", tags)
+	var sure := 0.0
+	if a.has("saya"):
+		tags = ["light", "iai"]
+		sure = 100.0 * perk("sheathcrit")
+	shown = 0.0
+	var plus := perks("dmg", tags) + (perk("sheath") if a.has("saya") else 0.0)
+	buffs.erase("sheath")
 	if buffs.has("read"):
 		plus += perk("read")
 		buffs.erase("read")
 	plus += spite
 	spite = 0.0
-	ctx = {"pw": _attr(tags) * _grip() * (1.0 + plus / 100.0), "tags": tags, "core": false, "id": "", "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
+	ctx = {"pw": _attr(tags) * _grip() * (1.0 + plus / 100.0), "tags": tags, "core": false, "id": "", "soak": 0.0, "crit": perks("crit", tags) + sure, "hid": hidden()}
 	buffs.erase("hide")
 
 func _melee(a: Dictionary, charged: bool = false) -> bool:
-	if _run > 0.35 and not a.get("heavy", false) and on_ground and perk("rush") > 0.0:
+	if buffs.has("sheath") and not a.get("heavy", false) and on_ground:
+		a = DRAW
+	elif _run > 0.35 and not a.get("heavy", false) and on_ground and perk("rush") > 0.0:
 		a = RUSH
 	if not super(a, charged):
 		return false
@@ -916,6 +1032,9 @@ func _move(dt: float) -> void:
 		vy = 0.0
 		y = lerpf(y, Forest.height(pos.x, pos.y) + cur.hover, 1.0 - exp(-5.0 * dt))
 		vnow = Vector2.ZERO
+		if cur.has("walk") and input.move.length() > 0.15:      # 踩著風在半空走
+			dir = input.world_move().normalized()
+			pos = world.walk(pos, pos + dir * cur.walk * dt, y, radius)[0]
 		return
 	if _leap_t > 0.0 and not on_ground and state == "atk" and cur.get("fly", false):      # 揮砍中的步伐由招式決定，起跳往前的力道要自己帶著
 		vcur = _leap
@@ -996,6 +1115,8 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	_rage_t = 3.0 + perk("ragehold")
 	if mine:
 		ctx.hit = true
+		if not e.alive():
+			ctx.kill = true
 		if not _swept.has(e):
 			_swept.append(e)
 			if _swept.size() == 5 - int(perk("sweepn")) and perk("sweep") > 0.0:
@@ -1005,6 +1126,12 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	if perk("grudge") > 0.0 and c.tags.has("smash") and h.get("heavy", false) and e.alive() and spite <= 0.0:
 		spite = perk("grudge")
 		st = minf(profile.max_st(), st + perk("grudgest"))
+	st = minf(profile.max_st(), st + perks("hitst", c.tags))
+	var late := perks("late", c.tags)
+	if late > 0.0 and not ranged and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:      # 傷口過半秒又裂開
+		var c3 := c.duplicate()
+		c3.echo = true
+		world.fxs.strike(self, c3, e, {"dmg": h.dmg * late / 100.0, "soft": true, "el": "steel"}, 0.5, "late")
 	if bare and perk("crackon") > 0.0:
 		world.ails.of[e].crack = minf(12.0, world.ails.of[e].crack + perk("crackon"))
 	if h.has("loot") and bare:
@@ -1041,13 +1168,25 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("dodge")
 	if c.hid:
 		add += 50.0 + perk("vs", "hide")
+	if perk("brink") > 0.0:
+		add += perk("brink") * floorf(10.0 * (1.0 - hp / profile.max_hp()))
+	if buffs.has("heart"):
+		add += perk("heart") * heart
+	if perk("crowd") > 0.0:
+		add += perk("crowd") * clampi(_crowd() - 1, 0, 5)
 	dmg *= 1.0 + add / 100.0
 	if h.has("vs") and (e.stun_state() or world.ails.lifted(e)):
 		dmg *= h.vs
-	var crit: bool = dmg > 0.0 and randf() * 100.0 < c.crit + (perk("highcrit") if high else 0.0)
+	if h.has("brink"):
+		dmg *= 1.0 + h.brink * (1.0 - hp / profile.max_hp())
+	var luck: float = c.crit + (perk("highcrit") if high else 0.0)
+	var even: bool = world.sandbox.get("even", false)
+	var crit: bool = dmg > 0.0 and (h.get("sure", false) or not even and randf() * 100.0 < luck)
 	var bare: bool = world.ails.has(e, "crack")
 	if crit:
 		dmg *= 1.5 + perks("critd", tags) / 100.0
+	elif even:
+		dmg *= 1.0 + clampf(luck, 0.0, 100.0) / 100.0 * (0.5 + perks("critd", tags) / 100.0)
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, (perk("skull") + (perk("seam") if bare else 0.0)) / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
@@ -1056,7 +1195,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		if h.has(k):
 			info[k] = h[k]
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	for k in ["bleed", "burn"]:
@@ -1088,8 +1227,13 @@ func _seems(e, k: String, d: Vector2) -> bool:
 	match k:
 		"stun": return e.stun_state()
 		"boss": return e.boss
+		"fresh": return e.hp >= e.max_hp * 0.95
 		"back": return d.dot(e.facing()) > 0.2
 	return world.ails.has(e, k)
+
+## 五公尺內有幾隻敵人
+func _crowd() -> int:
+	return world.enemies.reduce(func(n, e): return n + int(e.alive() and e.pos.distance_to(pos) - e.radius < 5.0), 0)
 
 ## 以 c 為中心，半徑 r 內全部打到。arc 是正面半角，不給就是整圈
 func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> int:
@@ -1107,7 +1251,7 @@ func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> in
 	return n
 
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
-	if art != "" and not cur.has("dmg"):      # 這個動作只有姿勢，傷害由事件算
+	if art != "" and cur.get("dmg", 0) <= 0:      # 這個動作只有姿勢，傷害由事件算
 		return
 	for e in world.enemies:
 		if not e.alive() or _hitset.has(e) or absf(e.y + e.hover - y) > 1.9 + e.height * 0.5:
@@ -1131,6 +1275,9 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 func killed(_e) -> void:
 	st = minf(profile.max_st(), st + perk("kill"))
 	mp = minf(100.0, mp + perk("killmp"))
+	for k in cds:
+		if not k.begins_with("off:"):
+			cds[k][0] -= perks("killcd", def_of(k).get("tag", []))
 	if perk("hp") > 0.0 and alive() and hp < profile.max_hp():
 		hp = minf(profile.max_hp(), hp + perk("hp"))
 		_say("+%d" % int(perk("hp")), "g")
@@ -1150,17 +1297,27 @@ func resist() -> int:
 	var v := maxi(super(), int(cur.get("armor", 1)) if art != "" else 1)
 	for b in buffs:
 		v = maxi(v, int(Arts.BUFF[b].get("tough", 1)))
+	if buffs.has("heart") and heart >= CALM and perk("hearttough") > 0.0:
+		v = maxi(v, 2)
 	return maxi(v, 2 if _sum("tough", _doing()) > 0.0 else 1)
 
 func take_hit(info: Dictionary) -> String:
+	if state != "dead" and inv > 0.0 and art != "" and cur.get("slip", false) and not info.get("area", false) and not ctx.get("slipped", false):      # 退開的瞬間躲過，算看破
+		ctx.slipped = true
+		ctx.stock = 1.0
+		world.on_dodge(self)
+		return "miss"
 	if state != "dead" and inv <= 0.0 and art != "" and cur.has("guard"):
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
 			return _guarded(info)
 	var tags := _doing()
-	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
+	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("crowdcut") if perk("crowdcut") > 0.0 and _crowd() >= 3 else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
 	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
+	var was := hp
 	var r := super(info)
+	if hp < was and heart > 0:      # 受傷掉一層
+		heart -= 1
 	if r in ["parry", "block"]:
 		if perk("read") > 0.0 or _has_read():
 			buff("read", 5.0)
@@ -1168,9 +1325,17 @@ func take_hit(info: Dictionary) -> String:
 			hurt(info.src, {"dmg": perk("thorn"), "blunt": true}, -info.dir, {"pw": profile.melee_mul(), "tags": ["block"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false})
 	if r == "parry":
 		_halo()
-		if perk("flow") > 0.0:
-			buff("flow", 5.0)
+		_poised()
 	return r
+
+## 完美格擋、看破、反擊得手：借勢與不動心
+func _poised() -> void:
+	if perk("flow") > 0.0:
+		buff("flow", 5.0)
+		st = minf(profile.max_st(), st + perk("flowst"))
+	if perk("heart") > 0.0:
+		heart = mini(CALM, heart + 1) if buffs.has("heart") else 1
+		buffs.heart = 12.0
 
 ## 月暈：擋得漂亮就回魔力、短時間減傷，點滿還會爆出一圈月光
 func _halo() -> void:
@@ -1197,8 +1362,7 @@ func _has_read() -> bool:
 
 func dodged() -> void:
 	_halo()
-	if perk("flow") > 0.0:
-		buff("flow", 5.0)
+	_poised()
 	if perk("read") > 0.0:
 		buff("read", 5.0)
 	_sharp = 3.0
@@ -1222,11 +1386,31 @@ func _guarded(info: Dictionary) -> String:
 			_say(cur.get("cry", "擋下") + (" %d" % roundi(info.dmg) if cur.get("lend", false) else ""), "y")
 			gain_ult(12.0)
 			_halo()
+			_poised()
+			if perk("recd") > 0.0:
+				cds.erase(art)
 			if cur.has("reel"):
 				src.reel()
 			else:
 				src.stagger()
 			_next(cur.hit_to)
+			return "parry"
+		"mirror":      # 明鏡：誰出手誰先挨一刀，架式不散
+			dir = to
+			inv = 0.14
+			ctx.stock = minf(1.0, ctx.get("stock", 0.0) + 1.0 / cur.full)
+			ctx.foes = ctx.get("foes", []).filter(func(q): return q != src) + [src]
+			world.hitstop(0.05)
+			world.add_shake(0.25)
+			Sfx.play("parry", 1.0 + 0.4 * ctx.stock)
+			snd("iai_go", 1.5, -8.0)
+			world.fxs.sweep(ground() + Vector3(0, 1.0, 0), to, 2.7, randf_range(-0.6, 0.6), ArtFx.EL.steel, [1.0, -1.0].pick_random())
+			_poised()
+			var h := res(cur.answer)
+			if h.has("r"):
+				around(pos, h)
+			else:
+				hurt(src, h, to)
 			return "parry"
 		"spear":
 			dir = to

@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -112,12 +112,16 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.trace(p._mark + Vector3(0, 0.9, 0), g + Vector3(0, 0.9, 0))
 		"line":      # 從記下的地方到現在的位置，一刀兩斷
 			var m := Vector2(p._mark.x, p._mark.z)
-			w.fxs.split(p._mark + Vector3(0, 0.9, 0), g + Vector3(0, 0.9, 0), ArtFx.EL[o.get("el", "moon")][1])
+			var to: Vector2 = p.pos
+			if o.has("d"):      # 寫了 d 就是從腳下往前 d 公尺，人不動
+				m = p.pos
+				to = p.pos + d * o.d
+			w.fxs.split(Vector3(m.x, g.y + 0.9, m.y) if o.has("d") else p._mark + Vector3(0, 0.9, 0), Vector3(to.x, g.y + 0.9, to.y), ArtFx.EL[o.get("el", "moon")][1])
 			w.rift.flash = 0.45
 			w.fx.shock(g, 3.0, ArtFx.vec(ArtFx.EL[o.get("el", "moon")][1]))
 			for e in w.enemies:
-				if e.alive() and absf(e.y - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, m, p.pos).distance_to(e.pos) < o.w + e.radius:
-					p.hurt(e, o, (p.pos - m).normalized())
+				if e.alive() and absf(e.y - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, m, to).distance_to(e.pos) < o.w + e.radius:
+					p.hurt(e, o, (to - m).normalized())
 		"shake":
 			w.add_shake(o.k)
 		"kick":      # 後座力
@@ -234,6 +238,51 @@ static func run(p: Hero, what: String, a) -> void:
 			p.dir = -p.dir
 		"swap":
 			swap(p, o)
+		"weasel":    # 會自己找人的風
+			w.fxs.gusts.weasel(p, p.ctx, o)
+			p.snd("swing", 0.5)
+		"rive":      # 看準一隻，隔空裂開
+			w.fxs.gusts.rive(p, p.ctx, o)
+		"mist":      # 蓋住身形的白霧
+			w.fxs.gusts.mist(p, p.pos + d * o.get("f", 0.0), o)
+		"pop":       # 自己放出去、正在跑的風立刻炸開
+			for q in w.fxs._l.gale:
+				if q.by == p and q.h.has("boom"):
+					q.t = q.h.T + 1.0
+		"loose":     # 身上繞著的風刃全部射出去
+			for q in w.fxs._l.orbit:
+				if q.by == p:
+					q.h = q.h.merged({"out": o})
+					q.t = q.h.T + 1.0
+		"blow":      # 把前面的敵人往外推，撞到東西更痛
+			for e in near(p, o.r):
+				var to: Vector2 = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else d
+				if absf(d.angle_to(to)) < o.get("arc", PI):
+					p.hurt(e, o, to)
+					if e.alive() and not e.flying:
+						w.fxs.hurls.add(p, p.ctx, o.push, e, to)
+		"sand":      # 踢起一把沙土
+			for i in o.get("n", 36):
+				var out: Vector2 = d.rotated(randf_range(-1.0, 1.0) * o.arc) * randf_range(0.5, 1.0) * o.r * 2.3
+				w.fx.add(g + f3 * 0.6 + Vector3(0, 0.3, 0), Vector3(out.x, randf_range(1.4, 3.6), out.y), randf_range(0.06, 0.17), randf_range(0.4, 0.8), Color(0.72, 0.60, 0.40).lerp(Color(0.50, 0.40, 0.26), randf()), -7.0, 1.6)
+			w.fx.dust(p.pos.x + d.x, p.pos.y + d.y, 8, 0.7)
+			p.around(p.pos, o)
+		"jab":       # 只捅得到最近的那一隻
+			var e = p.foe(o.r)
+			if e != null:
+				p.hurt(e, o, d)
+				if o.has("heal"):
+					p.mend(o.heal)
+		"rip":       # 這一招砍中過的敵人，傷口同時再裂一次
+			for i in p._swept.size():
+				w.fxs.strike(p, p.ctx, p._swept[i], o, i * 0.03, "late")
+		"ambush":    # 從藏身的地方出手
+			p.ctx.hid = true
+			p.buffs.erase("hide")
+		"repay":     # 明鏡收刀：剛才出過手的，不管多遠都裂開
+			for e in p.ctx.get("foes", []):
+				if e.alive() and e.pos.distance_to(p.pos) < o.r:
+					w.fxs.strike(p, p.ctx, e, o, 0.0, "late")
 		_:
 			push_error("沒有這種招式事件：" + what)
 

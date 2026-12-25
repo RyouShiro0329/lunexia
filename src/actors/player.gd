@@ -981,6 +981,10 @@ func on_step(p: Vector3) -> void:
 	if spd > 3.5 and randf() < 0.5:
 		world.fx.dust(p.x, p.z, 1, 0.16)
 
+## 刀故意收在鞘裡等著出手，附近有敵人也不要自動拔出來
+func _kept() -> bool:
+	return false
+
 func _step_arm(dt: float) -> void:
 	var e = world.nearest_enemy(pos, 11.0)
 	look_at = Vector3.ZERO
@@ -994,7 +998,7 @@ func _step_arm(dt: float) -> void:
 		if not armed:
 			arm(true, true)
 	elif state in ["idle", "run"]:
-		if need:
+		if need and not _kept():
 			_peace = 0.0
 			arm(true)
 		else:

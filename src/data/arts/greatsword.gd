@@ -415,7 +415,7 @@ const ARTS := {
 			[0.0, "rain", {"at": "self", "r": 9.0, "n": 14, "T": 1.6, "dmg": 30, "aim": 0.85, "size": 1.5, "down": 0.26, "more": 2, "what": "moon", "el": "moon", "x2": {"n": 20}, "x3": {"r": 12.0, "n": 22, "dmg": 32}, "xx": {"el": "red"}}],
 			[1.86, "sfx", ["iai_charge", 0.7, 0.0], "x"], [1.90, "gather", {"n": 12, "el": "red"}, "x"]]},
 		{"anim": "plunge", "dur": 1.1, "a0": 0.12, "a1": 0.3, "dmg": 70, "reach": 3.0, "arc": 3.2, "heavy": true, "gloom": 0.4, "glow": "moon", "inv": [0.0, 0.9], "cam": [1.6, 0.12, 2.2, 9.0, 14.0], "onland": [
-			["burst", {"r": 5.0, "dmg": 190, "stun": 2.4, "heavy": true, "el": "moon", "x4": {"r": 7.0, "dmg": 230}, "xx": {"r": 7.5, "dmg": 440, "el": "red", "x4": {"r": 9.0, "dmg": 520}}}],
+			["burst", {"r": 5.0, "dmg": 190, "stun": 2.4, "heavy": true, "el": "moon", "x4": {"r": 7.0, "dmg": 230}, "xx": {"r": 7.5, "dmg": 560, "el": "red", "x4": {"r": 9.0, "dmg": 650}}}],
 			["rubble", {"k": "crater", "f": 0.4, "w": 4.2, "n": 14, "ring": 2.2}, "x"], ["rend", {"n": 8, "fan": 0.785, "d": 8.0, "w": 0.9, "T": 1.4, "v": 26.0, "dmg": 46, "heavy": true, "el": "red"}, "x"], ["sweep", {"r": 5.0, "roll": 1.45, "el": "red"}, "x"], ["bloom", {"r": 5.0, "n": 12, "x4": {"r": 7.0}}], ["wave", {"dmg": 48, "size": 2.6, "v": 14.0, "life": 0.6, "n": 6, "fan": 1.047, "el": "moon"}],
 			["sfx", ["iai_break"]], ["shake", {"k": 1.1}], ["flash", {"k": 0.35, "dark": 0.92, "hold": 0.08}], ["gust", {"k": 1.4, "n": 20}], ["scar", {"arc": [[3.0, 3.1, 0.20], [5.0, 3.1, 0.12]]}]]}]},
 }
