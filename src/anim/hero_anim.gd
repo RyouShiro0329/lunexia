@@ -224,8 +224,8 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			_loco(p, b, g, style, spd, vf, vs, time, dt)
 			var u := smoothstep(0.0, 0.30, t) * (1.0 - smoothstep(0.86, 1.0, t))
 			var tip := smoothstep(0.25, 0.80, t)
-			var lip := v(1.6, 11.6 + 0.8 * tip, 8.6)
-			var way := IK.aim(Vector3(-0.10, -0.15 - 0.75 * tip, -0.90), Vector3.UP)
+			var lip := v(0.8, 8.4 + 1.2 * tip, 6.6)
+			var way := IK.aim(Vector3(-0.10, -0.10 - 0.50 * tip, -0.90), Vector3.UP)
 			g.ne *= IK.eul(-(6.0 + 20.0 * tip) * u, 0, 0)
 			if style == "bow":
 				g.r = g.r.lerp(lip * Vector3(-1, 1, 1), u)

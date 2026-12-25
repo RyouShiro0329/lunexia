@@ -1,13 +1,11 @@
 class_name CraftPage
 extends BoxContainer
-## 合成頁：上半（橫拿是左半）是三個格子和成品，下半（右半）捲動，放材料。直向拿手機時上下排（vertical 由選單設定）。
-## 筆記橫拿時放在左邊格子底下，直向時接在材料後面。畫面扁、左邊放不下的，右邊用按鈕切換材料與筆記。
-## 放了什麼、做到哪裡記在 bench 裡，選單整頁重畫也不會不見。
+## 合成頁（從背包進來的單獨一頁）：左半是三個格子、成品和製作鍵，右半用按鈕切換材料與筆記，不同時擠在一起。
+## 直向拿手機時上下排（vertical 由選單設定）。放了什麼、做到哪裡記在 bench 裡，選單整頁重畫也不會不見。
 
 var profile: PlayerProfile
 var bench := {}                  ## {mix 格子裡的材料, look 剛點的材料, t 做了幾秒（-1 是沒在做）, n 這次做幾份, won 剛做好什麼}
 var calm := true                 ## 附近沒有敵人，靜得下心來做
-var low := false                 ## 橫拿而且畫面扁
 var at := {}
 var _fs := 12
 var _w := 0.0
@@ -28,35 +26,41 @@ func refresh() -> void:
 	HoldScroll.note(self, at)
 	UiTheme.empty(self)
 	var top := VBoxContainer.new()
-	top.custom_minimum_size.x = 0.0 if vertical else _w * 0.42
+	top.custom_minimum_size.x = 0.0 if vertical else _w * 0.44
 	add_child(top)
 	_bench(top)
-	var v := UiTheme.column(self)
-	var turn: bool = low and bench.get("notes", false)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(side)
+	var turn: bool = bench.get("notes", false)
+	var h := HBoxContainer.new()
+	side.add_child(h)
+	for e in [["材料", false], ["筆記　%d／%d" % [_known().size(), Craft.RECIPES.size()], true]]:
+		h.add_child(UiTheme.tab(e[0], _fs, turn == e[1], func(): bench.notes = e[1]; refresh(), 8.0))
+	var v := UiTheme.column(side)
+	v.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.get_parent().back("notes" if turn else "craft", at)
-	if low:
-		var h := HBoxContainer.new()
-		v.add_child(h)
-		for e in [["材料", false], ["筆記　%d／%d" % [_known().size(), Craft.RECIPES.size()], true]]:
-			h.add_child(UiTheme.choice(e[0], _fs, turn == e[1], func(): bench.notes = e[1]; refresh(), 6.0))
-	if not turn:
-		_mats(v)
-	if vertical or turn:
+	if turn:
 		_notes(v)
+	else:
+		_mats(v)
 
 # ---------- 格子 ----------
 func _bench(v: VBoxContainer) -> void:
 	var mix: Array = bench.mix
 	var got: String = Craft.check(mix).get("make", "")
 	var busy: bool = bench.t >= 0.0
+	v.add_theme_constant_override("separation", _fs * 2 / 3)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
+	var side := minf(_fs * 5.6, ((_w if vertical else _w * 0.44) - _fs * 4.4) / 4.0)
 	for i in Craft.SLOTS:
 		var k: String = mix[i] if i < mix.size() else ""
-		h.add_child(_slot(k, Items.name_of(k) if k != "" else "", func(): _take(i), k == "" or busy))
+		h.add_child(_slot(k, Items.name_of(k) if k != "" else "", func(): _take(i), k == "" or busy, side))
 	h.add_child(UiTheme.label("＝", UiTheme.GOLD, false))
-	var out := _slot(got, "%s%s" % [Items.name_of(got), " ×%d" % Craft.RECIPES[got].n if Craft.RECIPES[got].n > 1 else ""] if got != "" else "？", func(): pass, true)
+	var out := _slot(got, "%s%s" % [Items.name_of(got), " ×%d" % Craft.RECIPES[got].n if Craft.RECIPES[got].n > 1 else ""] if got != "" else "？", func(): pass, true, side)
 	UiTheme.target(out, _fs, got != "")
 	out.add_theme_stylebox_override("disabled", out.get_theme_stylebox("normal"))
 	h.add_child(out)
@@ -67,18 +71,16 @@ func _bench(v: VBoxContainer) -> void:
 	c.add_child(t)
 	var say: String = "做好了：%s" % bench.won if bench.won != "" else Craft.hint(mix)
 	t.add_child(UiTheme.label(say, UiTheme.LIT if got != "" or bench.won != "" else UiTheme.INK))
-	if bench.look != "":
+	if got != "" and Items.DEFS[got].has("desc"):
+		t.add_child(UiTheme.label("%s：%s" % [Items.name_of(got), Items.DEFS[got].desc], UiTheme.BODY))
+	elif bench.look != "":
 		t.add_child(UiTheme.label(_uses(bench.look), UiTheme.DIM))
 	if not calm:
 		t.add_child(UiTheme.label("附近有敵人，現在靜不下心來做。", UiTheme.RED))
 	elif got != "" and not profile.fits(got):
 		t.add_child(UiTheme.label("%s最多帶 %d 個，帶不下了。" % [Items.name_of(got), Items.PACK[got].max], UiTheme.RED))
-	if low:
+	if not vertical:
 		c.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	elif not vertical:
-		var l := UiTheme.column(v)
-		l.get_parent().back("notes", at)
-		_notes(l)
 	var most := _most(got)
 	var r := HBoxContainer.new()
 	v.add_child(r)
@@ -91,9 +93,12 @@ func _bench(v: VBoxContainer) -> void:
 	_tick()
 
 ## 一格：上面圖、下面名稱
-func _slot(id: String, text: String, cb: Callable, off: bool) -> Button:
-	var b := UiTheme.slim(UiTheme.button(text, _fs, cb, not off, 4.0), _fs)
-	b.custom_minimum_size = Vector2(_fs * 4.8, _fs * 5.4)
+func _slot(id: String, text: String, cb: Callable, off: bool, side: float) -> Button:
+	var b := UiTheme.button(text, _fs, cb, not off, 4.0)
+	var u := maxi(1, _fs / 12)
+	for k in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(k, UiTheme.skin("slot", u, 4 * u, u))
+	b.custom_minimum_size = Vector2(side, maxf(side, _fs * 5.4))
 	if id != "":
 		UiTheme.with_icon(b, Items.icon_of(id))
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -124,10 +129,8 @@ func _uses(id: String) -> String:
 
 # ---------- 材料與筆記 ----------
 func _mats(v: VBoxContainer) -> void:
-	if not low:
-		UiTheme.section(v, "材料　點一下放進格子", _fs)
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 2 if vertical or _w * 0.56 < _fs * 40 else 3
 	v.add_child(g)
 	var l := Craft.TRAITS.keys().filter(func(k): return profile.count(k) > 0)
 	for id in l + Craft.TRAITS.keys().filter(func(k): return not l.has(k)):
@@ -146,8 +149,6 @@ func _known() -> Array:
 func _notes(v: VBoxContainer) -> void:
 	var all := Craft.RECIPES.keys()
 	var known := _known()
-	if not low:
-		UiTheme.section(v, "筆記　%d／%d" % [known.size(), all.size()], _fs)
 	for id in known:
 		var h := UiTheme.card(v, _fs)
 		h.add_child(UiTheme.picture(Items.icon_of(id), _fs * 2.6, Color.WHITE))

@@ -1083,7 +1083,7 @@ func _layout_edit() -> void:
 	main.menu._open_tab("set")
 	await _wait(0.3)
 	await _save("set_1")
-	main.menu._body.get_child(-1).scroll_vertical = 9 * main._fs * 2.6
+	_roll(main.menu._body).scroll_vertical = 9 * main._fs * 2.6
 	await _wait(0.3)
 	await _save("set_2")
 	main.menu._show_keys(true)
@@ -1704,7 +1704,7 @@ func _loop() -> void:
 	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
 	main._open_menu()
 	main.menu._open_tab("weapon")
-	var swap := func() -> int: return main.menu._body.get_child(0).find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size()
+	var swap := func() -> int: return main.menu._body.get_child(-1).find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size()
 	var outside: int = swap.call()
 	main.menu.close()
 	_stand(w.forest.start, 0.0)
@@ -1887,6 +1887,10 @@ func _loop() -> void:
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## 每一頁在各種手機尺寸都要放得下，加上幾個跨頁的行為
+## 這一塊裡第一個能捲的框
+func _roll(c: Node) -> ScrollContainer:
+	return c.find_children("*", "ScrollContainer", true, false).filter(func(k): return k.is_visible_in_tree())[0]
+
 func _pages() -> void:
 	var p = main.player
 	var w: GameWorld = main.world
@@ -1978,6 +1982,9 @@ func _pages() -> void:
 				await get_tree().process_frame
 			for e in FitCheck.bad(main.ui, main._area):
 				no.append("%s：%s" % [k, e])
+			if not pics and s in [[1080, 2400], [2400, 1080], [915, 412]]:      # 能捲的地方，手指從哪裡拖都要捲得動
+				for e in FitCheck.drags(main.ui):
+					no.append("%s：%s" % [k, e])
 			if pics:
 				await _wait(0.2)
 				await _save("pages_%s" % k.replace(" ", "_"))
@@ -2242,14 +2249,14 @@ func _flow(ck: Callable) -> void:
 		main.menu._open_tab(t)
 		for i in 2:
 			await get_tree().process_frame
-		main.menu._body.get_child(-1).scroll_vertical = 90
+		_roll(main.menu._body).scroll_vertical = 90
 		if t == "set":
 			push.call("重置進度")
 		await get_tree().process_frame
-		var at: int = main.menu._body.get_child(-1).scroll_vertical
+		var at: int = _roll(main.menu._body).scroll_vertical
 		var fly: Array = await FitCheck.steady(main.menu, pf.changed.emit)
 		ck.call("%s頁重畫時一格都沒有閃到最上面" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], fly.is_empty(), "%s" % [fly])
-		var now: int = main.menu._body.get_child(-1).scroll_vertical
+		var now: int = _roll(main.menu._body).scroll_vertical
 		ck.call("%s頁重畫之後停在原來的地方" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], at == now and (t == "attr" or at > 0) and (t != "set" or push.call("不要")), "%d → %d" % [at, now])
 	main.menu.close()
 	# 補給處買賣之後重畫，也要停在原來的地方

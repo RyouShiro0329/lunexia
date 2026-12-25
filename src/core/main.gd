@@ -68,7 +68,14 @@ func _ready() -> void:
 	bag_btn = TextureButton.new()
 	bag_btn.ignore_texture_size = true
 	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	bag_btn.texture_normal = UiTheme.tex("bag")
+	bag_btn.texture_normal = UiTheme.tex("hud-bag")
+	var rim := TextureRect.new()      # 和戰鬥按鍵同一種金屬框
+	rim.texture = UiTheme.tex("_ring")
+	rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -2)
+	bag_btn.add_child(rim)
 	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
@@ -274,7 +281,7 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 		return v
 	page.add_child(cc)
 	var frame := PanelContainer.new()      # 字一律放在面板上，不直接壓在場景上
-	frame.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.LINE, maxi(1, _fs / 12), int(12 * u)))
+	frame.add_theme_stylebox_override("panel", UiTheme.skin("win", maxi(1, _fs / 12), int(12 * u)))
 	cc.add_child(frame)
 	frame.add_child(v)
 	_line(v, head, _fs * 3, UiTheme.INK, 0)
@@ -380,7 +387,7 @@ func _show_title() -> void:
 		var b := _btn(e[0], e[1])
 		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.custom_minimum_size = Vector2(_fs * 16, _fs * 2.7)
+		b.custom_minimum_size = Vector2(_fs * (16 if box.columns < 3 else 13), _fs * 2.7)
 		if box.get_child_count() == 0:
 			UiTheme.primary(b, _fs)
 			b.custom_minimum_size.y = _fs * 3.4
@@ -655,7 +662,8 @@ func go_back() -> void:
 	if touch.editing:
 		touch._finish_edit()
 	elif menu.visible:
-		menu.close()
+		if not menu.back():
+			menu.close()
 	elif pack_page.visible:
 		pack_page._close(false)
 	elif board_page.visible:

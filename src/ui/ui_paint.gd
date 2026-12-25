@@ -2,7 +2,7 @@ class_name UiPaint
 extends RefCounted
 ## 介面專用的畫筆。形狀共用一個著色器，圖示共用兩張圖集（彩色、線條），文字分成黑邊、字面兩層，
 ## 所以整個介面只要幾次繪製呼叫，也不會每格重建多邊形（手機瀏覽器對這兩件事特別慢）。
-## 用法：begin() 之後依序呼叫 rect、disc、ring、diamond、icon、text。由下往上固定是形狀、圖示、文字。
+## 用法：begin() 之後依序呼叫 rect、gloss、fade、disc、ring、diamond、icon、text。由下往上固定是形狀、圖示、文字。
 
 const PX := 128.0                ## 形狀著色器用的貼圖大小，內容用不到
 
@@ -52,6 +52,16 @@ func _put(r: Rect2, kind: int, col: Color, thick: float = 0.0, k: float = 1.0) -
 func rect(r: Rect2, col: Color) -> void:
 	if r.size.x > 0.0 and r.size.y > 0.0:
 		_put(r, 1, col)
+
+## 血條那種有光澤的條：上緣一道亮光，往下漸暗
+func gloss(r: Rect2, col: Color) -> void:
+	if r.size.x > 0.0 and r.size.y > 0.0:
+		_put(r, 5, col)
+
+## 字底下的帶子，兩頭慢慢淡掉；right 是只有右邊淡掉
+func fade(r: Rect2, col: Color, right: bool = false) -> void:
+	if r.size.x > 0.0 and r.size.y > 0.0:
+		_put(r, 7 if right else 6, col)
 
 func disc(c: Vector2, r: float, col: Color) -> void:
 	_put(Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0), 2, col)

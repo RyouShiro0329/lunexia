@@ -134,7 +134,7 @@ func _build_bar() -> void:
 	var tall := _area.x < _area.y
 	var u := _fs / 12.0
 	_bar = PanelContainer.new()
-	_bar.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.FINE, int(u), int(5 * u)))
+	_bar.add_theme_stylebox_override("panel", UiTheme.skin("win", maxi(1, int(u)), int(5 * u)))
 	var v := VBoxContainer.new()
 	_bar.add_child(v)
 	_hint = UiTheme.label("", UiTheme.LIT, false)

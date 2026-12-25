@@ -9,7 +9,7 @@ var _d := {}                     ## 打算帶的補給，按下「付錢帶走�
 var _rows := {}
 var _head: WrapLabel
 var _sum: Label
-var _bar: ColorRect
+var _bar: HBoxContainer
 
 func open(p: PlayerProfile, fs: int) -> void:
 	profile = p
@@ -38,13 +38,8 @@ func _build() -> void:
 	_rows.clear()
 	_frame(tab)
 	_head = UiTheme.title_bar(head, "補給處", "", _fs, [_button("關閉", func(): _close(false), 5.0)])
-	var back := ColorRect.new()
-	back.color = Color(0.05, 0.045, 0.04, 0.9)
-	back.custom_minimum_size.y = 4 * _fs / 12.0
-	head.add_child(back)
-	_bar = ColorRect.new()
-	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
-	back.add_child(_bar)
+	_bar = HBoxContainer.new()
+	head.add_child(_bar)
 	_tabs([["pack", "補給"], ["gear", "武器"], ["sell", "賣戰利品"]], tab, func(t): tab = t; _build())
 	match tab:
 		"pack": _tab_pack()
@@ -164,8 +159,8 @@ func _step(k: String, s: int) -> void:
 func _show() -> void:
 	var w := _load()
 	_head.tell("錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
-	_bar.anchor_right = clampf(float(w) / Items.CAP, 0.0, 1.0)
-	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.LIT
+	UiTheme.empty(_bar)
+	_bar.add_child(UiTheme.meter(_fs, float(w) / Items.CAP, UiTheme.RED if w > Items.CAP else UiTheme.GOLD))
 	if tab != "pack":
 		return
 	var c := _cost()

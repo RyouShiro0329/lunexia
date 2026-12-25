@@ -10,7 +10,6 @@ func _init() -> void:
 	tabs = [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"], ["set", "設定"]]
 	tab = "weapon"
 	note = "名稱、數值都還可以改"
-	part = "craft"
 	skill.plans = true
 
 ## 不用真的挨打，也能試每一種傷

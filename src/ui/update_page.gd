@@ -67,7 +67,7 @@ func check() -> void:
 func layout(area: Vector2, fs: int) -> void:
 	var u := fs / 12.0
 	var w := minf(area.x * 0.86, fs * 34.0)
-	_panel.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.LINE, int(maxf(1.0, u)), int(16 * u)))
+	_panel.add_theme_stylebox_override("panel", UiTheme.skin("win", int(maxf(1.0, u)), int(16 * u)))
 	_box.add_theme_constant_override("separation", int(9 * u))
 	_head.add_theme_font_size_override("font_size", fs * 2)
 	for l in [_head, _text]:
@@ -78,7 +78,7 @@ func layout(area: Vector2, fs: int) -> void:
 	_go.custom_minimum_size = Vector2(w, fs * 4.0)
 	_go.add_theme_font_size_override("font_size", fs * 3 / 2)
 	for k in ["normal", "hover"]:
-		_go.add_theme_stylebox_override(k, UiTheme.box(UiTheme.SEL, UiTheme.GOLD, int(maxf(1.0, u)), 0))
+		_go.add_theme_stylebox_override(k, UiTheme.skin("main", int(maxf(1.0, u)), 0))
 	_gap.custom_minimum_size.y = 4 * u      # 兩顆隔開，免得按錯
 	_later.custom_minimum_size = Vector2(fs * 10, fs * 2.6)
 	_later.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

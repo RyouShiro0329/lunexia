@@ -18,6 +18,18 @@ const LIT := Color("ffda91")
 const RED := Color("d0705f")
 const GREEN := Color("a9c98a")
 const BLUE := Color("8fc3dd")
+## 有質感的框用的顏色：[上緣的底, 下緣的底, 框線, 四個角的短線]。底由上往下漸暗，半透明，看得到後面
+const SKIN := {
+	"btn": [Color(0.165, 0.152, 0.122, 0.80), Color(0.066, 0.062, 0.052, 0.82), Color("574d38"), Color("8d7a51")],
+	"hot": [Color(0.205, 0.186, 0.146, 0.84), Color(0.086, 0.080, 0.066, 0.84), Color("8d7a51"), Color("d2b579")],
+	"on": [Color(0.360, 0.285, 0.150, 0.92), Color(0.130, 0.104, 0.060, 0.90), Color("b3935a"), Color("ffda91")],
+	"off": [Color(0.075, 0.070, 0.060, 0.40), Color(0.050, 0.047, 0.040, 0.40), Color(0.340, 0.300, 0.220, 0.34), Color(0.340, 0.300, 0.220, 0.34)],
+	"main": [Color(0.500, 0.372, 0.165, 0.95), Color(0.205, 0.150, 0.070, 0.95), Color("d2b579"), Color("ffeec2")],
+	"card": [Color(0.128, 0.120, 0.098, 0.66), Color(0.058, 0.055, 0.046, 0.66), Color(0.400, 0.350, 0.240, 0.46), Color(0.620, 0.530, 0.345, 0.80)],
+	"slot": [Color(0.026, 0.024, 0.020, 0.88), Color(0.118, 0.108, 0.086, 0.80), Color("574d38"), Color("8d7a51")],
+	"want": [Color(0.075, 0.066, 0.044, 0.90), Color(0.205, 0.165, 0.095, 0.86), Color("d2b579"), Color("ffeec2")],
+	"win": [Color(0.090, 0.084, 0.070, 0.88), Color(0.034, 0.032, 0.028, 0.88), Color("8d7a51"), Color("ffda91")],
+}
 const IDS := preload("res://src/ui/icon_ids.gd").IDS
 const ICONS := preload("res://assets/ui/arts.png")
 const COLS := 12
@@ -100,25 +112,58 @@ static func box(bg: Color, border: Color, w: int = 1, pad: int = 5) -> StyleBoxF
 	s.anti_aliasing = false
 	return s
 
+static var _skins := {}          ## 畫好的框，同一種大小只畫一次
+
+## 有質感的框：底由上往下漸暗、上緣一道細亮線、四個角各一小段亮金線。kind 是 SKIN 裡的哪一種
+static func skin(kind: String, u: int, pad: int = 5, side: int = -1) -> StyleBoxTexture:
+	var key := kind + str(u)
+	if not _skins.has(key):
+		_skins[key] = _plate(SKIN[kind], u)
+	var s := StyleBoxTexture.new()
+	s.texture = _skins[key]
+	s.set_texture_margin_all(6 * u)
+	s.set_content_margin_all(pad)
+	if side >= 0:
+		s.content_margin_left = side
+		s.content_margin_right = side
+	return s
+
+static func _plate(c: Array, u: int) -> ImageTexture:
+	var w := 12 * u + 2
+	var h := 12 * u + 32
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		var bg: Color = c[0].lerp(c[1], clampf(float(y - 6 * u) / 31.0, 0.0, 1.0))
+		im.fill_rect(Rect2i(0, y, w, 1), bg.blend(Color(1.0, 0.95, 0.82, 0.10)) if y >= u and y < 2 * u else bg)
+		for x in [0, w - u]:
+			im.fill_rect(Rect2i(x, y, u, 1), bg.blend(c[2]))
+	for y in [0, h - u]:
+		im.fill_rect(Rect2i(0, y, w, u), (c[0] if y == 0 else c[1]).blend(c[2]))
+	for x in [0, w - 5 * u]:      # 四個角
+		for y in [0, h - u]:
+			im.fill_rect(Rect2i(x, y, 5 * u, u), c[3])
+	for x in [0, w - u]:
+		for y in [0, h - 5 * u]:
+			im.fill_rect(Rect2i(x, y, u, 5 * u), c[3])
+	return ImageTexture.create_from_image(im)
+
 static func make(fs: int) -> Theme:
 	var t := Theme.new()
 	t.default_font = font
 	t.default_font_size = fs
 	var u: int = max(1, fs / 12)
 	var p := 5 * u
-	t.set_stylebox("normal", "Button", box(BOX, BOX_LINE, u, p))
-	t.set_stylebox("hover", "Button", box(BOX, LINE, u, p))
-	t.set_stylebox("pressed", "Button", box(SEL, GOLD, u, p))
-	t.set_stylebox("hover_pressed", "Button", box(SEL, GOLD, u, p))
-	t.set_stylebox("disabled", "Button", box(Color(PANEL, 0.35), Color(FINE, 0.2), u, p))
+	for e in [["normal", "btn"], ["hover", "hot"], ["pressed", "on"], ["hover_pressed", "on"], ["disabled", "off"]]:
+		t.set_stylebox(e[0], "Button", skin(e[1], u, p))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_constant("h_separation", "Button", 5 * u)
 	t.set_color("font_color", "Button", INK)
 	t.set_color("font_hover_color", "Button", INK)
 	t.set_color("font_pressed_color", "Button", LIT)
 	t.set_color("font_hover_pressed_color", "Button", LIT)
 	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6))
 	t.set_color("font_color", "Label", BODY)
-	t.set_stylebox("panel", "PanelContainer", box(GLASS, FINE, u, 8 * u))
+	t.set_stylebox("panel", "PanelContainer", skin("win", u, 8 * u))
 	t.set_constant("separation", "VBoxContainer", 4 * u)
 	t.set_constant("separation", "HBoxContainer", 6 * u)
 	t.set_constant("h_separation", "HFlowContainer", 6 * u)
@@ -200,28 +245,89 @@ static func slide_row(text: String, fs: int, s: HSlider, wide: float) -> HBoxCon
 static func primary(b: Button, fs: int) -> Button:
 	var u := maxi(1, fs / 12)
 	for k in ["normal", "hover"]:
-		b.add_theme_stylebox_override(k, box(SEL, GOLD, u, 5 * u))
+		b.add_theme_stylebox_override(k, skin("main", u, 5 * u))
 	for k in ["font_color", "font_hover_color"]:
-		b.add_theme_color_override(k, LIT)
+		b.add_theme_color_override(k, Color("fff1cf"))
 	return b
 
-## 鋪滿整個畫面的半透明底，左右留得比上下多，字才不會貼到螢幕邊
+## 分頁：沒有框，選中的那一個底下亮起來，中間一顆菱形
+static func tab(text: String, fs: int, now: bool, cb: Callable, wide: float = 4.0) -> Button:
+	var b := choice(text, fs, now, cb, wide)
+	var u := maxi(1, fs / 12)
+	var none := StyleBoxEmpty.new()
+	none.set_content_margin_all(3 * u)
+	for k in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(k, none)
+	b.add_theme_color_override("font_color", DIM)
+	b.add_theme_color_override("font_hover_color", BODY)
+	b.draw.connect(func():
+		var w := b.size.x
+		var h := b.size.y
+		if b.button_pressed:
+			_shade(b, Rect2(0, h * 0.25, w / 2, h * 0.75), [Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD, 0.26), Color(GOLD, 0.0)])
+			_shade(b, Rect2(w / 2, h * 0.25, w / 2, h * 0.75), [Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD, 0.26)])
+		streak(b, Rect2(0, h - 1.5 * u, w, 1.5 * u), Color(LIT if b.button_pressed else LINE, 1.0 if b.button_pressed else 0.35))
+		if b.button_pressed:
+			gem(b, Vector2(w / 2, h - 0.75 * u), 3.0 * u, LIT))
+	return b
+
+## 四個角各自一個顏色的方塊（左上、右上、右下、左下），中間自己漸變
+static func _shade(ci: CanvasItem, r: Rect2, cols: Array) -> void:
+	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray(cols))
+
+## 兩頭淡出的細線；right 是從左邊實的開始，只有右邊淡掉
+static func streak(ci: CanvasItem, r: Rect2, col: Color, right: bool = false) -> void:
+	var no := Color(col, 0.0)
+	var m := 0.0 if right else r.size.x / 2.0
+	if m > 0.0:
+		_shade(ci, Rect2(r.position, Vector2(m, r.size.y)), [no, col, col, no])
+	_shade(ci, Rect2(r.position.x + m, r.position.y, r.size.x - m, r.size.y), [col, no, no, col])
+
+## 小菱形
+static func gem(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	for e in [[r * 1.6, Color(BG, col.a)], [r, col]]:
+		ci.draw_colored_polygon(PackedVector2Array([c - Vector2(e[0], 0), c - Vector2(0, e[0]), c + Vector2(e[0], 0), c + Vector2(0, e[0])]), e[1])
+
+static var _veil: GradientTexture2D
+
+## 鋪滿整個畫面的半透明底：上下深一點、中間透一點，左右留得比上下多，字才不會貼到螢幕邊
 static func full_page(fs: int) -> PanelContainer:
 	var u := maxi(1, fs / 12)
-	var s := box(GLASS, GLASS, 0, 9 * u)
+	if _veil == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.16, 0.80, 1.0])
+		g.colors = PackedColorArray([Color(BG, 0.93), Color(BG, 0.80), Color(BG, 0.80), Color(BG, 0.92)])
+		_veil = GradientTexture2D.new()
+		_veil.gradient = g
+		_veil.width = 4
+		_veil.height = 128
+		_veil.fill_to = Vector2(0, 1)
+	var s := StyleBoxTexture.new()
+	s.texture = _veil
+	s.set_content_margin_all(9 * u)
 	s.content_margin_left = SIDE * u
 	s.content_margin_right = SIDE * u
 	var p := PanelContainer.new()
 	p.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.add_theme_stylebox_override("panel", s)
+	p.draw.connect(func():      # 四個角的角線
+		var m := 4.0 * u
+		for k in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var c := Vector2(lerpf(m, p.size.x - m, k.x), lerpf(m, p.size.y - m, k.y))
+			var d: Vector2 = Vector2.ONE - k * 2.0
+			for v in [Vector2(16, 1), Vector2(1, 16)]:
+				p.draw_rect(Rect2(c, v * u * d).abs(), Color(LINE, 0.8)))
 	return p
 
-## 細橫線
-static func rule(fs: int) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = FINE
-	r.custom_minimum_size.y = maxi(1, fs / 12)
+## 細橫線：兩頭淡出。left 是從左邊一顆小菱形開始，往右淡掉
+static func rule(fs: int, left: bool = false) -> Control:
+	var u := maxi(1, fs / 12)
+	var r := Control.new()
+	r.custom_minimum_size.y = u
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.draw.connect(func():
+		streak(r, Rect2(0, 0, r.size.x, u), Color(LINE, 0.85), left)
+		gem(r, Vector2(2.0 * u if left else r.size.x / 2.0, u / 2.0), 2.4 * u, GOLD))
 	return r
 
 ## 標題列：左邊頁名與補充，右邊放按鈕（關閉一律在最右邊），底下一條細線
@@ -243,7 +349,7 @@ static func section(to: Control, text: String, fs: int) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", maxi(1, fs / 6))
 	v.add_child(label(text, GOLD))
-	v.add_child(rule(fs))
+	v.add_child(rule(fs, true))
 	to.add_child(v)
 
 ## 清單的一列：細框，裡面橫排
@@ -251,7 +357,7 @@ static func card(to: Control, fs: int) -> HBoxContainer:
 	var u := maxi(1, fs / 12)
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", box(PANEL, FINE, u, 4 * u))
+	p.add_theme_stylebox_override("panel", skin("card", u, 5 * u, 6 * u))
 	var h := HBoxContainer.new()
 	p.add_child(h)
 	to.add_child(p)
@@ -267,23 +373,55 @@ static func choice(text: String, fs: int, now: bool, cb: Callable, wide: float =
 ## 左右內距縮到最小的按鈕，給很窄的格子用
 static func slim(b: Button, fs: int) -> Button:
 	var u: int = maxi(1, fs / 12)
-	for e in [["normal", BOX, BOX_LINE], ["hover", BOX, LINE], ["pressed", SEL, GOLD], ["disabled", Color(PANEL, 0.35), Color(FINE, 0.2)]]:
-		var s := box(e[1], e[2], u, 5 * u)
-		s.content_margin_left = u
-		s.content_margin_right = u
-		b.add_theme_stylebox_override(e[0], s)
+	for e in [["normal", "btn"], ["hover", "hot"], ["pressed", "on"], ["disabled", "off"]]:
+		b.add_theme_stylebox_override(e[0], skin(e[1], u, 5 * u, u))
 	return b
 
 ## 可以裝東西進去的格子：亮金框。now 是東西已經在這一格
 static func target(b: Button, fs: int, now: bool) -> void:
 	var u: int = maxi(1, fs / 12)
 	for k in ["normal", "hover", "pressed"]:
-		var s := box(SEL if now else Color(BOX, 0.86), LIT if now else GOLD, u * 2, 5 * u)
-		s.content_margin_left = u
-		s.content_margin_right = u
-		b.add_theme_stylebox_override(k, s)
+		b.add_theme_stylebox_override(k, skin("on" if now else "want", u, 5 * u, u))
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(k, LIT if now else INK)
+
+## 放一樣東西的方格：中間是圖，右下角是數量。id 是空的就是空格
+static func cell(id: String, n: int, fs: int, side: float, now: bool, cb: Callable) -> Button:
+	var u := maxi(1, fs / 12)
+	var b := choice("", fs, now, cb)
+	b.custom_minimum_size = Vector2.ONE * fs * side
+	for e in [["normal", "slot"], ["hover", "slot"], ["pressed", "on"], ["hover_pressed", "on"], ["disabled", "slot"]]:
+		b.add_theme_stylebox_override(e[0], skin(e[1], u, 2 * u))
+	if id != "":
+		var t := picture(id, 0.0, Color.WHITE)
+		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3 * u)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(t)
+	if n >= 0:
+		var l := label(str(n), INK if n > 0 else DIM, false)
+		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3 * u)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l.add_theme_color_override("font_outline_color", BG)
+		l.add_theme_constant_override("outline_size", 4 * u)
+		b.add_child(l)
+	return b
+
+## 橫條：外框、底、有光澤的填色。k 是填到幾成
+static func meter(fs: int, k: float, col: Color, high: float = 0.5) -> Control:
+	var u := maxi(1, fs / 12)
+	var c := Control.new()
+	c.custom_minimum_size.y = fs * high
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, c.size)
+		c.draw_rect(r, Color("6d5c3a"))
+		c.draw_rect(r.grow(-u), Color(BG, 0.95))
+		var f := Rect2(r.position + Vector2.ONE * u, Vector2((r.size.x - 2 * u) * clampf(k, 0.0, 1.0), r.size.y - 2 * u))
+		_shade(c, f, [col.lightened(0.22), col.lightened(0.22), col.darkened(0.35), col.darkened(0.35)]))
+	return c
 
 ## 按鈕左邊放圖示
 static func with_icon(b: Button, id: String) -> Button:

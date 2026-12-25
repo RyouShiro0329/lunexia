@@ -60,7 +60,9 @@ func _title_lines() -> Array:
 	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["九種武器都換了新的技能樹：\n每個職業兩條路線，滿級只走得完一條。\n上場帶一把：四招加一顆核心技能。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
-	return 2 if _area.x > _area.y else 1
+	if _area.x < _area.y:
+		return 1
+	return 3 if _area.y < _fs * 30 and _area.x > _fs * 48 else 2      # 又寬又扁的手機，三排會超出畫面
 
 func _title_buttons() -> Array:
 	var l := [["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]

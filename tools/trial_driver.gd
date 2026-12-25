@@ -68,7 +68,7 @@ func _ready() -> void:
 		"bow": _case_bow()
 		"fist": _case_fist()
 		"med": MedCases.run(self)
-		"medui": await _med_ui()
+		"medui": await _med_ui(rest)
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -77,6 +77,7 @@ func _ready() -> void:
 		"pages":
 			await _pages()
 			await _taps()
+			await _drags()
 		"ui": await _ui()
 	print("［試玩版］問題 %d 件" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
@@ -12071,14 +12072,15 @@ func profile_free(w: String, j: int) -> void:
 	grow().choose(j)
 
 ## 受傷與醫療的畫面
-func _med_ui() -> void:
+## 醫療與合成的畫面。only 是 pose 只拍動作，是 page 只拍畫面
+func _med_ui(only: String = "") -> void:
 	main.touch.visible = false
 	main.hud.visible = false
 	main.quick.visible = false
 	main.world.go("dummy")
 	main.world.stock(true)
 	var p = main.player
-	for w in ["dao", "sword", "bow", "greatsword"]:      # 動作：上排喝，下排處理傷口
+	for w in ["dao", "sword", "bow", "greatsword"] if only != "page" else []:      # 動作：上排喝，下排處理傷口
 		p.profile.equip(w)
 		var sheet := Image.create(380 * 5, 300 * 2, false, Image.FORMAT_RGB8)
 		for row in 2:
@@ -12105,6 +12107,8 @@ func _med_ui() -> void:
 			p.wounds.cure()
 			p.set_state("idle")
 		sheet.save_png(out + "/med_pose_" + w + ".png")
+	if only == "pose":
+		return
 	main.touch.visible = true
 	main.hud.visible = true
 	main.set_process(true)
