@@ -147,6 +147,8 @@
 
 戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）與 `mix_world.py`（腳步、野獸、弓槍、碰撞）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
 
+量音效、找錄音的工具（Earshot、Openverse）與用法在 `tools/sfx/README.md`。
+
 介面、魔法、環境音、配樂由 `tools/web/audio.js` 在瀏覽器裡即時合成。遊戲端只透過 `Sfx` 發號施令。
 
 Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/audio/bank.*`。那是用 `tools/sfx/render_bank.js` 把同一套瀏覽器聲音離線算出來的，所以兩邊聽起來一樣。**改了 `audio.js`、`sfx.js` 或 `sfx/*.mp3` 之後要重跑一次**，否則 Android 版還是舊聲音。網頁版不打包這個檔案。
