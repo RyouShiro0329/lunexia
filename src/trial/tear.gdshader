@@ -19,6 +19,7 @@ void vertex() {
 		x = k * k - 0.5 + x * 0.30 * k;
 		w *= 1.0 - 0.6 * k;
 	}
+	if (cu.w > 1.5) w *= mix(1.0, length(c - INV_VIEW_MATRIX[3].xyz) / 8.0, 0.8);      // 離鏡頭近的不會變粗擋住畫面
 	vec3 p = c + ax * x + side * VERTEX.y * w;
 	if (cu.w < 0.0) p += side * (0.25 - x * x) * length(ax) * -cu.w;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
@@ -40,13 +41,13 @@ void fragment() {
 		float run = smoothstep(0.0, 0.055, age);
 		if (u > run) discard;
 		float n = texture(grain, vec2(u * ln * 0.014 + cu.y * 7.0, cu.y * 3.0)).r - 0.5;
-		float lens = pow(max(0.0, 1.0 - pow(abs(u * 2.0 - 1.0), 1.7)), 0.9);
+		float lens = pow(max(0.0, 1.0 - pow(abs(u * 2.0 - 1.0), 1.35)), 1.1);
 		float open = smoothstep(0.03, 0.26, age);
 		float hot = exp(-age * 11.0) + hush;
-		float half_w = lens * (0.10 + 0.52 * open) * (1.0 + n * 0.45 * open);
+		float half_w = lens * (0.05 + 0.21 * open) * (1.0 + n * 0.45 * open);
 		float d = y - half_w;                 // 小於 0 在裂口裡面
-		float line = exp(-abs(d) * 26.0) * smoothstep(0.0, 0.10, lens);
-		float glow = exp(-max(d, 0.0) * 6.5) * (0.30 + 0.9 * hot) * smoothstep(0.0, 0.35, lens) * (1.0 - smoothstep(0.7, 1.0, y)) * smoothstep(-0.10, 0.0, d);
+		float line = exp(-abs(d) / max(0.06, fwidth(v) * 0.8)) * smoothstep(0.0, 0.45, lens) * 1.25;
+		float glow = exp(-max(d, 0.0) * 5.0) * (0.55 + 0.8 * hot) * smoothstep(0.0, 0.35, lens) * (1.0 - smoothstep(0.7, 1.0, y)) * smoothstep(-0.10, 0.0, d);
 		float in_ = smoothstep(0.02, -0.03, d) * open;
 		// 裡面的黑空：用螢幕位置取圖，看起來在很遠的後面
 		vec2 s = FRAGCOORD.xy / VIEWPORT_SIZE.y;
@@ -54,10 +55,11 @@ void fragment() {
 		vec2 cell = floor(s * 90.0);
 		float star = step(0.955, fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5)) * smoothstep(0.42, 0.10, length(fract(s * 90.0) - 0.5));
 		vec3 deep = mix(vec3(0.004, 0.005, 0.014), vec3(0.07, 0.10, 0.24), smoothstep(0.50, 0.80, mist)) + star * vec3(0.75, 0.85, 1.0);
-		float light = clamp(line * (0.85 + hot) + glow, 0.0, 1.0);
+		float keen = mix(0.16, 1.0, smoothstep(0.25, -0.25, v / max(half_w, 0.02)));      // 一邊是亮刃，另一邊淡掉，才不會像兩條平行線
+		float light = clamp((line * (0.95 + hot) + glow) * mix(keen, 1.0, clamp(hot, 0.0, 1.0)), 0.0, 1.0);
 		c = mix(deep, mix(silver, vec3(1.0), smoothstep(0.35, 0.9, light)), light);
 		c = mix(c, vec3(1.0), clamp(hot * 1.1 - 0.15, 0.0, 1.0) * in_);
-		a = max(in_ * 0.97, light);
+		a = max(in_ * 0.42, light * 0.95);      // 裡面半透明，看得到後面的敵人
 	} else if (cu.w < 0.0) {                  // 弧光：外緣銳、裡面是刷痕，劈完就散
 		float run = smoothstep(0.0, 0.07, age);
 		if (u > run) discard;

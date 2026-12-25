@@ -83,18 +83,18 @@ func slash(p, r: float) -> void:
 	for i in CUTS:
 		var c := mid + Vector3(0, 1.15, 0)
 		var d := s * r * 1.5
-		var wide := 1.3
+		var wide := 0.52      # 裂口只比刀痕粗一點，太寬會擋住敵人
 		if i > 0:
 			turn += 2.4      # 黃金角：每一刀的方向都和前幾刀差很多
 			var a := wrapf(turn, -PI / 2, PI / 2)
 			a = clampf(a, -1.15, 1.15)      # 太直的會插進地裡看不到
-			c += s * randf_range(-2.6, 2.6) + f * randf_range(-1.4, 1.8) + Vector3(0, randf_range(-0.2, 1.5), 0)
+			c += s * randf_range(-3.6, 3.6) + f * randf_range(-1.4, 1.8) + Vector3(0, randf_range(-0.2, 1.5), 0)
 			d = (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.35, 0.35)).normalized() * randf_range(3.6, 7.0)
-			wide = randf_range(0.55, 1.0)
+			wide = randf_range(0.30, 0.48)
 			if i == CUTS - 1:      # 最後一刀從左上劈到右下，貫穿全場
 				c = mid + Vector3(0, 1.6, 0)
 				d = (s * 0.86 + Vector3.UP * -0.50).normalized() * r * 1.1
-				wide = 1.5
+				wide = 0.58
 			var o := d * (0.8 if randf() < 0.6 else -0.8)      # 正反都有，才不會疊成一個圓頂
 			_mm.set_instance_transform(CUTS + i - 1, _along(c - o, c + o))
 			_mm.set_instance_custom_data(CUTS + i - 1, Color(_at[i], randf(), randf_range(1.3, 2.2), -randf_range(0.75, 1.25)))
