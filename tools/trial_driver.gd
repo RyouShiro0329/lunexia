@@ -1526,6 +1526,7 @@ func _case_rift() -> void:
 				ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
 			ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
 			seen.append(w.rift._laid[0])
+		var rang := [Sfx.log.get("iai_break", 0), Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0)]
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()
@@ -1533,6 +1534,9 @@ func _case_rift() -> void:
 				w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
 				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
 					late += 1
+		if w.neo:      # 收尾只能響一次
+			rang = [Sfx.log.get("iai_break", 0) - rang[0], Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) - rang[1]]
+			ok(rang == [1, 0], "次元斬收尾響了 %s 次" % [rang])
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
 	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[2] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")

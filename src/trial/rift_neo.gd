@@ -35,8 +35,6 @@ var _drawn := 0                        ## 拍照時畫到第幾格，照片要�
 
 func _init(w) -> void:
 	super(w)
-	boom = "neo_end"
-	loud = 5.5
 	solo = true
 	_line.shader = preload("res://src/trial/tear.gdshader")
 	_line.set_shader_parameter("grain", BrushMesh.grain())

@@ -485,7 +485,7 @@ func iai_info(e) -> Dictionary:
 func _iai_hit() -> void:
 	world.rift.shatter(self)
 	world.add_shake(1.1)
-	Sfx.play(world.rift.boom, 1.0, world.rift.loud)
+	Sfx.play("iai_break")
 	Sfx.duck(1.0)
 	var r := iai_range()
 	if world.net == null:
