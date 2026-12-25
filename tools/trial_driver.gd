@@ -1497,6 +1497,21 @@ func _case_rift() -> void:
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
+	var reach: Array = []      # 範圍由按住多久決定，點一下只有身邊一圈
+	for hold in [2, 18, 45]:
+		use("dao", "rift", 10)
+		go()
+		tick(4)
+		main.input.ult = true
+		tick(hold)
+		main.input.ult = false
+		for k in 20:
+			if p.iai_p == 0:
+				tick()
+		reach.append(p.iai_range())
+		tick(110)
+	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
+	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[2] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
 	randomize()
 
 ## 舊存檔與壞掉的存檔：能救的都要留下來

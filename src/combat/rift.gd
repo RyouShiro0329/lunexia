@@ -13,6 +13,8 @@ var flash := 0.0                 ## 白光
 var neg := 0.0                   ## 負片的一瞬間
 var bars := 0.0                  ## 電影黑邊與介面淡出
 var title := 0.0                 ## 招式名稱的透明度
+var boom := "iai_break"          ## 收刀碎開的聲音
+var hush := 0.0                  ## 收刀後 12 下連打的聲音加減幾分貝
 var _now := 0.0
 var _brk := -1.0
 var _on := false
@@ -69,6 +71,10 @@ func _init(w) -> void:
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(x)
 	add_child(_ring)
+
+## 範圍（公尺）
+func reach(p) -> float:
+	return lerpf(PlayerActor.IAI_R0, PlayerActor.IAI_R1, p.iai_c)
 
 ## 開始蓄力
 func begin(p) -> void:
@@ -178,7 +184,7 @@ func step(dt: float) -> void:
 			bars = move_toward(bars, 0.55, dt * 3.0)
 			cut = 0.0
 			seams = 0.0
-			_ring.progress(lerpf(PlayerActor.IAI_R0, PlayerActor.IAI_R1, c) / PlayerActor.IAI_R1)
+			_ring.progress(reach(p) / PlayerActor.IAI_R1)
 			_dust -= dt
 			if _dust < 0.0:      # 塵土與光點往上飄
 				_dust = 0.03

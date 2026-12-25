@@ -82,6 +82,7 @@ var dodge_t := 0.0
 var ult := 100.0                 ## 次元斬的劍勢，滿 100 才能用；靠命中、格擋、看破、討伐累積
 var iai_p := 0                   ## 次元斬階段：0 蓄力、1 斬、2 收刀
 var iai_c := 0.0                 ## 蓄力程度
+var iai_h := 0.0                 ## 真正按住了幾秒（iai_c 至少會走到 IAI_MIN）
 var iai_d := 0.0                 ## 刀拔出刀鞘多少（公尺）
 var _clicked := false
 var _seated := false
@@ -395,6 +396,7 @@ func begin_iai() -> void:
 	set_state("iai")
 	iai_p = 0
 	iai_c = 0.0
+	iai_h = 0.0
 	iai_d = 0.0
 	_clicked = false
 	_seated = false
@@ -408,6 +410,8 @@ func _step_iai() -> void:
 	match iai_p:
 		0:
 			iai_c = clampf(t / IAI_CHARGE, 0.0, 1.0)
+			if input.ult:
+				iai_h = t
 			iai_d = 0.03 * smoothstep(0.75, 1.0, iai_c)      # 蓄滿時拇指把刀推出一點
 			charge = iai_c
 			var c := Vector2.ZERO
@@ -471,7 +475,7 @@ func hilt() -> Vector3:
 	return _hol["dao"].global_position
 
 func iai_range() -> float:
-	return lerpf(IAI_R0, IAI_R1, iai_c)
+	return world.rift.reach(self)
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
@@ -481,7 +485,7 @@ func iai_info(e) -> Dictionary:
 func _iai_hit() -> void:
 	world.rift.shatter(self)
 	world.add_shake(1.1)
-	Sfx.play("iai_break")
+	Sfx.play(world.rift.boom)
 	Sfx.duck(1.0)
 	var r := iai_range()
 	if world.net == null:

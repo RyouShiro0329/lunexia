@@ -5,19 +5,25 @@ uniform sampler2D shot : filter_linear, repeat_disable;
 uniform float now = -1.0;           // 小於 0 是還沒碎，只看得到裂痕
 uniform float crack = 0.0;
 uniform vec3 down = vec3(0.0, -1.0, 0.0);
+uniform float floor_d = 100.0;      // 地面在玻璃中心下方多遠，碎片落到地面就停住
 varying vec3 nn;
 varying float fly;
 
 void vertex() {
 	float t = max(0.0, now - CUSTOM0.w);
+	float room = max(0.0, floor_d - dot(CUSTOM0.xyz, down));
+	float land = sqrt(room / 7.5);
 	vec3 c = CUSTOM0.xyz, ax = normalize(CUSTOM1.xyz), o = VERTEX - c;
-	float w = CUSTOM1.w * t * (1.0 + t), cs = cos(w), sn = sin(w);
+	float tw = min(t, land);
+	float w = CUSTOM1.w * tw * (1.0 + tw), cs = cos(w), sn = sin(w);
 	o = o * cs + cross(ax, o) * sn + ax * dot(ax, o) * (1.0 - cs);
 	nn = vec3(0.0, 0.0, 1.0) * cs + cross(ax, vec3(0.0, 0.0, 1.0)) * sn + ax * ax.z * (1.0 - cs);
 	vec2 out_ = c.xy / max(0.6, length(c.xy));
 	vec3 v = vec3(out_ * (1.2 + 2.6 * UV2.y), 0.4 - 3.4 * fract(UV2.y * 7.3));
-	o *= 0.985 - 0.985 * smoothstep(0.55, 1.05, t);      // 最後縮小消失，不用半透明
-	vec3 p = c + o + v * t + down * 7.5 * t * t;
+	o *= 0.985 - 0.985 * smoothstep(0.55, 1.05, t + 0.5 * smoothstep(0.0, 0.15, t - land));      // 最後縮小消失，不用半透明
+	vec3 go = v * t + down * 7.5 * t * t;
+	go -= down * max(0.0, dot(go, down) - room);
+	vec3 p = c + o + go;
 	fly = t;
 	VERTEX = (VIEW_MATRIX * MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);

@@ -88,6 +88,7 @@ func rift(r: Rift) -> void:
 	grade.set_shader_parameter("own", own)
 	if own:
 		grade.set_shader_parameter("lines", r.lines)
+		grade.set_shader_parameter("spans", r.spans)
 		grade.set_shader_parameter("safe", r.safe)
 	grade.set_shader_parameter("drain", r.drain if own else 0.0)
 

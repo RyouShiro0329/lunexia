@@ -59,8 +59,8 @@ func _hit(k: int) -> void:
 		e.nick(dmg, a[2].dir.rotated(side * 0.9), side)
 		world.say(head, str(a[3]), "#%d" % e.id)
 	if last:
-		Sfx.play("cut2", 0.95, -1.0)
+		Sfx.play("cut2", 0.95, -1.0 + world.rift.hush)
 	else:
-		Sfx.play("cut", 1.05 + 0.03 * k, -9.0)
+		Sfx.play("cut", 1.05 + 0.03 * k, -9.0 + world.rift.hush)
 		var e = _all[k % _all.size()][0]      # 每一下輪流在一個敵人身上閃一道刀光
 		world.fx.impact(e.at() + Vector3(0, e.height * randf_range(0.35, 0.8), 0), true, true, true)
