@@ -30,7 +30,7 @@
 | 進入點、全域狀態、音效、輸入 | `src/core/` |
 | 模型、貼圖、礦坑資料 | 改 `tools/art/` 的腳本，成品輸出到 `assets/` |
 | 字型 | `assets/fonts/`，附上授權檔。加了新的字要重跑 `tools/art/serif_font.py` 與 `tools/charset.py` |
-| 介面圖示 | 一律寫實風格（主人 2026-12-24 選的，之後新增的也先照這個）：構圖改 `tools/art/pics.js`，武器與物品的模型在 `pics_real.py`，跑 `tools/art/pics.sh`。新增技能、武器或物品時一起補寫實圖示；線條的（`tools/art/icons.js`）只給還沒補到的舊圖示用 |
+| 介面圖示 | 主人 2026-12-25 定案 B+C：武器、物品採暗色寫實手繪；技能、被動與操作圖示採高對比手繪特效。任何技能圖示不得出現人物、人形、剪影；用武器、符文、元素、空護具等傳達招式。美術原圖與格位表在 `tools/art/bc_icons/`，執行 `tools/art/pics.sh` 重建。戰鬥按鍵仍維持圓形金屬框。新增圖示時保留既有 ID，不可用線條圖示取代已完成的美術。 |
 | 自動測試與截圖劇本 | `tools/dev_driver.gd`、`tools/*_test.gd` |
 | 瀏覽器端的聲音、連線、繪圖加速 | `tools/web/` |
 | 建置、混音腳本 | `tools/` |

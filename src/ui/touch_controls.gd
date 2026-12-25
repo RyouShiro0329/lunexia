@@ -530,6 +530,8 @@ func _paint() -> void:
 
 ## 一顆圓鍵：底、圖示、金屬框、下面的字。weak 是現在不能用，core 是核心技能的粗框
 func _disc(c: Vector2, r: float, pic: String, name: String, on: bool, col: Color, weak: bool = false, core: bool = false) -> void:
+	if UiTheme.has_pic("hud-" + pic):
+		pic = "hud-" + pic
 	var gray := Color(0.46, 0.46, 0.48, 0.80)
 	_pen.icon("_plate", c, r, Color(1, 1, 1, 0.45 if pic == "" else 0.92))
 	if UiTheme.has_pic(pic):

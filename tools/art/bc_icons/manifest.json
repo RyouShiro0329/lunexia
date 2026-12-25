@@ -1,0 +1,2422 @@
+[
+  {
+    "style": "B",
+    "tiles": [
+      {
+        "id": "w-sword",
+        "desc": "長劍 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-spear",
+        "desc": "長槍 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-dagger",
+        "desc": "短劍 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-bow",
+        "desc": "短弓 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-fist",
+        "desc": "拳套 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-staff",
+        "desc": "法杖 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-relic",
+        "desc": "floating ringed spherical violet magic gemstone device, bronze rings, arcane construct",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "w-shield",
+        "desc": "盾 realistic medieval equipment item",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-core",
+        "desc": "deep crimson faceted glowing raw crystal, NOT blue",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "bag",
+        "desc": "leather medieval adventurer satchel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "item",
+        "desc": "rolled linen bandage",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-arrow",
+        "desc": "箭：短弓用。",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-bandage",
+        "desc": "繃帶：蹲下包紮，回復生命。",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-salve",
+        "desc": "small clay jar of herbs and healing salve",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-fang",
+        "desc": "wolf ear and tail tip, actually fur not teeth",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-wing",
+        "desc": "dark translucent bat wings dusted with mineral powder",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-claw",
+        "desc": "巨熊的爪與牙：公會認定的熊類驗證部位。",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-pelt",
+        "desc": "污染狼皮：毛厚，北方以外的商人搶著要。",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-bearskin",
+        "desc": "large gray brown bear hide with embedded blue crystals",
+        "kind": "item",
+        "weapon": "item"
+      },
+      {
+        "id": "t-hide",
+        "desc": "污染野豬皮：北方毛皮賣得掉，就是重。",
+        "kind": "item",
+        "weapon": "item"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "aim",
+        "desc": "iron targeting reticle with arrow tip",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-bow",
+        "desc": "short wooden bow and arrow attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-dagger",
+        "desc": "short dagger attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-dao",
+        "desc": "curved katana attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-fist",
+        "desc": "armored fist attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-greatsword",
+        "desc": "heavy broad two-handed steel sword attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-relic",
+        "desc": "floating bronze-ringed arcane jewel attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-spear",
+        "desc": "long spear attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-staff",
+        "desc": "wooden staff with crystal attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "atk-sword",
+        "desc": "single straight sword attacking with sharp motion streak",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "attack",
+        "desc": "two crossed steel swords",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-flame",
+        "desc": "flaming arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-frost",
+        "desc": "frost-covered arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-rock",
+        "desc": "stone tipped arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-star",
+        "desc": "starlit arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-storm",
+        "desc": "storm lightning arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-tri",
+        "desc": "three arrows in triangle",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-wind",
+        "desc": "wind propelled arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "back",
+        "desc": "backward step footprint and arrow",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-bow",
+        "desc": "armored boot kicking sideways",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-dagger",
+        "desc": "armored fist quick shove",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-dao",
+        "desc": "curved katana close-range blunt strike using haft or pommel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-fist",
+        "desc": "empty detached battle boot with gold impact streak, no leg",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-greatsword",
+        "desc": "heavy broad two-handed steel sword close-range blunt strike using haft or pommel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-relic",
+        "desc": "armored fist quick shove",
+        "kind": "control",
+        "weapon": "control"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "butt-spear",
+        "desc": "long spear close-range blunt strike using haft or pommel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-staff",
+        "desc": "wooden staff with crystal close-range blunt strike using haft or pommel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "butt-sword",
+        "desc": "single straight sword close-range blunt strike using haft or pommel",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "chain",
+        "desc": "three connected metal links",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "follow",
+        "desc": "two interlinked silver compass arrows, tracking trail",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "hold",
+        "desc": "shield and spear held at defensive post",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "i-essence",
+        "desc": "glowing blue mana essence",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "i-ice",
+        "desc": "ice crystal",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "i-tri",
+        "desc": "three small brilliant shards",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "jump",
+        "desc": "detached empty bronze boot with an upward gold spiral, no wearer",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "k-cross",
+        "desc": "crossed twin daggers",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "k-dance",
+        "desc": "spinning daggers in arc",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "k-myriad",
+        "desc": "many daggers flying outward",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "k-ring",
+        "desc": "ring of daggers",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "k-wind",
+        "desc": "dagger in swirling gust",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "lock",
+        "desc": "iron padlock",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "mark",
+        "desc": "brass map pin and target",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "order",
+        "desc": "medieval command pennant",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "roll",
+        "desc": "blue circular rotating swoosh around curved wind spiral, no person",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "swap",
+        "desc": "two crossing arrows with blade silhouettes",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-fist",
+        "desc": "armored fist",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-kick",
+        "desc": "leather boot kick",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-plant",
+        "desc": "spear planted in earth",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-qi",
+        "desc": "flowing golden energy",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "t-spirit",
+        "desc": "ethereal blue wisp",
+        "kind": "control",
+        "weapon": "control"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "use",
+        "desc": "small skinning knife and animal hide",
+        "kind": "control",
+        "weapon": "control"
+      },
+      {
+        "id": "b-caught",
+        "desc": "困獸：被夾住、網住的敵人，挨到的第一箭有 {0}% 機率一定會心。",
+        "kind": "p",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-gallop",
+        "desc": "馳射：走動中射出的箭，變輕的部分補回 {0}%。",
+        "kind": "p",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-nerve",
+        "desc": "趁隙：打中弱點之後，下一箭的拉弓時間少 {0}%。破甲、暈眩、背後都算弱點。",
+        "kind": "p",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-snap",
+        "desc": "搭箭：翻滾完一秒內按住攻擊，弓直接就拉到七成。",
+        "kind": "b",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-yard",
+        "desc": "測距：離敵人每多五公尺，傷害就多 {0}%，最多算六次。",
+        "kind": "p",
+        "weapon": "bow"
+      },
+      {
+        "id": "i-draw",
+        "desc": "鷹眼：拉弓快 {0}%，八公尺外傷害 +{1}%。",
+        "kind": "p",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-trap",
+        "desc": "備料：佈置招式傷害 +{0}%，打倒敵人回復 {1} 點耐力。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "i-back",
+        "desc": "暗手：從背後打中時傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-five",
+        "desc": "連中：短劍連續丟中同一隻，每第五支就多丟一支，傷害是那一支的 {0}%。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-snare",
+        "desc": "牽機：敵人踩中自己佈置的東西，立刻累積 {0}% 核心技能。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-unseen",
+        "desc": "無蹤：從背後打倒敵人，立刻潛影 {0} 秒。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "t-shade",
+        "desc": "殘響：影子招式傷害 +{0}%，跑步快 {1}%。",
+        "kind": "p",
+        "weapon": "dagger"
+      },
+      {
+        "id": "atk",
+        "desc": "握刀：普攻與重擊傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "breath",
+        "desc": "呼吸法：耐力恢復快 {0}%，招式少耗 {1}% 耐力。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "flow",
+        "desc": "借勢：完美格擋、看破或反擊得手之後五秒內，下一次拔刀不用蓄勢，傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "foot",
+        "desc": "步法：跑步快 {0}%，翻滾少耗 {1}% 耐力。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "g-chain",
+        "desc": "連翻：翻滾快結束時再按一次翻滾，馬上接第二次，第二次只耗一半耐力。",
+        "kind": "b",
+        "weapon": "dao"
+      },
+      {
+        "id": "g-rising",
+        "desc": "起身斬：倒在地上時按攻擊，邊起身邊掃開四周。",
+        "kind": "b",
+        "weapon": "dao"
+      },
+      {
+        "id": "g-rush",
+        "desc": "衝刺斬：跑起來之後按攻擊，順著衝勢橫斬出去。",
+        "kind": "b",
+        "weapon": "dao"
+      },
+      {
+        "id": "g-tech",
+        "desc": "受身：被打倒的瞬間按翻滾，順勢滾起來。",
+        "kind": "b",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-bleed",
+        "desc": "朧：拔刀招式砍中的傷口，過半秒會再裂開一次，傷害是原本的 {0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-cd",
+        "desc": "鞘走：拔刀招式的冷卻縮短 {0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-core",
+        "desc": "靜心：核心集氣快 {0}%，站著不動時傷害 +{1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-crit",
+        "desc": "銳眼：會心率 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "i-cut",
+        "desc": "體幹：受到的傷害減少 {0}%，被打倒後爬起來快 {1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-dodge",
+        "desc": "見切：看破後三秒內傷害 +{0}%，翻滾少耗 {1}% 耐力。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-far",
+        "desc": "無形：對八公尺外的敵人傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-near",
+        "desc": "野性：貼身時傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-rage",
+        "desc": "殘風：打中一下疊一層，每層傷害 +{0}%，最多十層；三秒沒打中就歸零。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-still",
+        "desc": "不動心：完美格擋、看破、反擊得手各疊一層，每層傷害 +{0}%，最多五層。十二秒沒疊就散，受傷掉一層。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-time",
+        "desc": "乘風：增益時間 +{0}%，跑步快 {1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "i-vs",
+        "desc": "先手：對還沒受傷的敵人傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "p-reach",
+        "desc": "長風：風刃飛得遠 {0}%，魔力少耗 {1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "s-guard",
+        "desc": "鞘守：格擋少耗 {0}% 耐力，完美格擋的時間多 {1} 毫秒。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "sheath",
+        "desc": "拔刀術：拔刀招式傷害 +{0}%，會心率 +{1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "t-dash",
+        "desc": "極速：衝刺招式傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "t-spin",
+        "desc": "風眼：五公尺內每多一隻敵人，傷害 +{0}%，最多算五隻。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "t-wind",
+        "desc": "順風：風屬性傷害 +{0}%，魔力恢復快 {1}%。",
+        "kind": "p",
+        "weapon": "dao"
+      },
+      {
+        "id": "f-crater",
+        "desc": "墜震：用抓投招式打死的敵人會砸出一圈震波，四周的敵人受到 {0} 點傷害。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-settle",
+        "desc": "蓄勁：站定一秒以上再出的拳，傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-sprain",
+        "desc": "舊傷：被鎖過的關節不會好：同一隻敵人每被鎖技打過一次，之後鎖技對牠多痛 {0}%，最多疊五次。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-tempo",
+        "desc": "加速：不中斷地打中十下，出拳快 {0}%。二十下、三十下再各快一次。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "t-grab",
+        "desc": "擒拿要領：抓投招式傷害 +{0}%，出抓投招式時受到的傷害減少 {1}%。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "t-lock",
+        "desc": "熟關節：鎖技傷害 +{0}%，對緩慢的敵人傷害 +{1}%。",
+        "kind": "p",
+        "weapon": "fist"
+      },
+      {
+        "id": "i-lift",
+        "desc": "居高臨下：人在半空或在大型敵人背上時，傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "t-moon",
+        "desc": "殘輪：近身砍中敵人就多一輪月刃繞著自己轉，最多三輪，每輪八秒，威力 {0}%。",
+        "kind": "p",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "t-smash",
+        "desc": "沉劍：重劈招式傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "t-wave",
+        "desc": "聚魔：劍氣傷害 +{0}%，魔力恢復快 {1}%。",
+        "kind": "p",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "i-bank",
+        "desc": "蓄盾：魔盾、護符與結界替自己擋掉的傷害，{0}% 存起來，下一次核心技能一起還回去。",
+        "kind": "p",
+        "weapon": "relic"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "i-drop",
+        "desc": "墜落：敵人從半空摔到地上時，再受 {0} 點傷害。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "i-gem",
+        "desc": "蓄能：魔石回充快 {0}%。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "i-hop",
+        "desc": "跳印：身上有印的敵人倒下時，有 {0}% 機率把印跳到旁邊一隻身上。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "i-pit",
+        "desc": "隕石坑：隕石落地會留下坑，四秒內再砸進同一個坑，那一下傷害 +{0}%。砸過的坑就填平了。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-pour",
+        "desc": "灌注：長按副手鍵，花 30 魔力，魔石馬上充好三顆。",
+        "kind": "b",
+        "weapon": "relic"
+      },
+      {
+        "id": "t-grav",
+        "desc": "沉重：重力招式傷害 +{0}%，暈眩時間 +{1}%。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "t-rune",
+        "desc": "刻痕：咒印招式傷害 +{0}%，印多撐 {1} 秒。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "t-star",
+        "desc": "砸擊：隕石招式傷害 +{0}%，冷卻縮短 {1}%。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "t-ward",
+        "desc": "厚盾：護盾招式傷害 +{0}%，增益時間 +{1}%。",
+        "kind": "p",
+        "weapon": "relic"
+      },
+      {
+        "id": "block",
+        "desc": "鐵壁：完美格擋的時間多 {0} 毫秒，擋下攻擊時反彈 {1} 點傷害。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "i-skull",
+        "desc": "透甲：打中頭骨的折減少 {0}%，會心傷害 +{1}%。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-impale",
+        "desc": "借力：敵人衝得越快，撞上架著的槍尖就越痛，最快的時候多 {0}%。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-surge",
+        "desc": "氣勢：四秒內接著突進，每一次都比上一次多痛 {0}%，最多疊五次。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-tread",
+        "desc": "踏勢：跳躍招式刺中之後，五秒內下一次跳躍招式不耗耐力，傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-turf",
+        "desc": "領地：在自己的槍陣、旗子和插滿的槍附近，敵人受到的傷害多 {0}%。",
+        "kind": "p",
+        "weapon": "spear"
+      },
+      {
+        "id": "i-burn",
+        "desc": "灼熱：火屬性傷害 +{0}%，命中有 {1}% 機率燃燒。",
+        "kind": "p",
+        "weapon": "staff"
+      },
+      {
+        "id": "i-cast",
+        "desc": "熟練詠唱：詠唱快 {0}%。",
+        "kind": "p",
+        "weapon": "staff"
+      },
+      {
+        "id": "i-mp",
+        "desc": "瑪納容量：魔力恢復快 {0}%，法術少耗 {1}% 魔力。",
+        "kind": "p",
+        "weapon": "staff"
+      },
+      {
+        "id": "t-earth",
+        "desc": "厚土：土屬性傷害 +{0}%，暈眩時間 +{1}%。",
+        "kind": "p",
+        "weapon": "staff"
+      },
+      {
+        "id": "t-water",
+        "desc": "潮汐：水屬性傷害 +{0}%，魔力恢復快 {1}%。",
+        "kind": "p",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-prime",
+        "desc": "備咒：長按副手鍵，先把咒唸好留著。十二秒內的下一個法術不用唸，核心技能除外。",
+        "kind": "b",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-resume",
+        "desc": "續詠：詠唱時翻滾不算白唸。四秒內再按同一招，從唸到的地方接下去，也不再花魔力。",
+        "kind": "b",
+        "weapon": "staff"
+      },
+      {
+        "id": "i-hp",
+        "desc": "不落：打倒敵人回復 {0} 點生命和 {1} 點耐力。",
+        "kind": "p",
+        "weapon": "sword"
+      },
+      {
+        "id": "i-stun",
+        "desc": "追撞：暈眩中的敵人再挨到盾，有 {0}% 機率直接倒地。",
+        "kind": "p",
+        "weapon": "sword"
+      },
+      {
+        "id": "off-none",
+        "desc": "左手：副手鍵的動作傷害 +{0}%，冷卻縮短 {1}%。",
+        "kind": "p",
+        "weapon": "sword"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "s-half",
+        "desc": "看破反擊：用防禦鍵擋下或看破之後五秒內，下一招傷害 +{0}%。",
+        "kind": "p",
+        "weapon": "sword"
+      },
+      {
+        "id": "t-thrust",
+        "desc": "連珠：連續刺中同一隻，每第三下自動多刺一劍，傷害是那一下的 {0}%。",
+        "kind": "p",
+        "weapon": "sword"
+      },
+      {
+        "id": "b-back",
+        "desc": "後躍射：往後跳開，半空中射一箭。只能往後跳。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-bind",
+        "desc": "束縛箭：把敵人釘在原地三秒半。頭目釘不住，只會變慢。傷害很低。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-break",
+        "desc": "破眼箭：射眼睛：敵人暈兩秒，破甲六秒。要正面對著臉才射得到，不然只是普通一箭。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-charge",
+        "desc": "蓄力箭：拉滿再放，會貫穿敵人，頭骨也擋不住。拉弓的時候不能走。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-close",
+        "desc": "近射：等牠撲到面前才放，一箭把牠打退。愈近愈痛，貼著是兩倍；四公尺外只是普通一箭。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-cord",
+        "desc": "引線：打下一根樁，走到別處再按一次，中間就拉起一條線。敵人碰到線會絆一下，線旁五公尺內的夾子全部炸開。最長十二公尺，十秒內要拉好，最多同時兩條。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-fan",
+        "desc": "散射：一次搭五支箭，扇形射出去。離得愈遠，中的愈少。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-fire",
+        "desc": "火藥箭：箭頭綁著火藥，命中就炸開，自己放的夾子在範圍內也會一起炸。會把敵人從夾子旁邊推開。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-gaze",
+        "desc": "凝神：閉住氣瞄準，八秒內傷害 +30%，拉弓更快。離開原地一公尺半就散掉。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-hoof",
+        "desc": "踏射：踩著敵人跳過去，在半空往下射三箭，每一箭比站著射輕兩成。要貼到三公尺內才踩得到。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-hour",
+        "desc": "狩獵時刻：長嘯一聲，箭雨先落，用掉的夾子全部重新裝好；十二秒內跑得更快、拉弓更快，普通的箭也會貫穿。嘯聲會把附近的敵人都引過來。",
+        "kind": "c",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-lob",
+        "desc": "曲射：往天上射一把箭，過一秒半從頭頂落下，躲在東西後面也打得到。落點照敵人走的方向先抓好，牠一轉彎就落空。同一隻最多中五支。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-net",
+        "desc": "獵網：射出一張網，罩住落點三公尺半內的敵人，四秒動不了。大型的掙扎三下就掙脫，頭目只會變慢。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-parth",
+        "desc": "回馬箭：跑開的時候回頭射一箭。跑得愈久愈痛，連續跑三秒是三倍；停下來就歸零。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-pierce",
+        "desc": "貫通箭：加重的箭桿，整排貫穿，頭骨也擋不住。拉弓比較久，拉的時候不能走。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-prone",
+        "desc": "伏射：趴在地上瞄準，射出最遠、最重的一箭，四十五公尺都打得到。從趴下到爬起來一秒七，都不能動。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-rain",
+        "desc": "連珠箭：兩秒內連射十五箭，可以邊走邊射。愈遠愈散，走著射會輕三成。",
+        "kind": "c",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-refit",
+        "desc": "補箭：射在敵人身上插著的箭上，把它們打得更深。每插著一支多痛四成，最多算八支；身上沒有箭，就只是很輕的一箭。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-slide",
+        "desc": "滑射：貼著地滑出去，一邊滑一邊射三箭，每一箭比站著射輕兩成。方向定了就不能改。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-snipe",
+        "desc": "弱點狙擊：屏住氣瞄準一個點，一箭射穿，對單隻的傷害最高。瞄準的一秒只看得到前方，也沒有無敵。",
+        "kind": "c",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-sun",
+        "desc": "貫日：拉滿兩秒，一箭像一道光，打穿三十公尺。拉弓時不能動，也沒有無敵：每挨一下，這一箭就輕一成五。",
+        "kind": "c",
+        "weapon": "bow"
+      },
+      {
+        "id": "b-twin",
+        "desc": "雙矢：兩支箭同時離弦，打在同一點上。冷卻最短，威力普通。",
+        "kind": "a",
+        "weapon": "bow"
+      },
+      {
+        "id": "k-behind",
+        "desc": "繞背刺：閃到背後刺一刀，從背後打的倍率最高。刺完，人就停在敵人堆的另一邊。",
+        "kind": "a",
+        "weapon": "dagger"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "k-bomb",
+        "desc": "火藥瓶：丟出一瓶火藥，炸開之後留下一地火，燒三秒。自己踩進去也會燙到。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-boom",
+        "desc": "迴刃：兩把短劍飛出去再飛回手上，去一趟、回一趟。刀沒回來之前，不能再放投擲招式。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-bury",
+        "desc": "埋刃：蹲下來在前方的地上藏十二支短劍，再按一次全部彈起來。敵人不站在上面就白埋了。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-chain",
+        "desc": "影連：在影子之間跳四次，每次換一個敵人、換一個方向。旁邊沒有別人就回頭刺同一隻，會輕兩成五。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-drop",
+        "desc": "空襲：影子先撲下去按住敵人，人再從天上落在牠背上，一定算打在背後。落地的聲音會把附近的敵人引過來。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-fan",
+        "desc": "扇擲：一次甩出五支短劍，散成扇形。離得愈遠，中的愈少。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-flurry",
+        "desc": "貼身三連：貼上去連割三刀。要貼得很近才割得到。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-heel",
+        "desc": "割踵：壓低身子割腳跟，敵人五秒走不快。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-hide",
+        "desc": "潛影：融進影子裡五秒，敵人看不見。一出手就現身，那一刀傷害多五成。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-hook",
+        "desc": "倒鉤：從背後把刀插進去往下拖，撕開很深的傷口，頭目也會一直流血。不是背後，就只劃破一層皮。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-hundred",
+        "desc": "百刺：貼到面前連刺十二下，最後迴身一斬。只打得到面前，刺的時候不能走。",
+        "kind": "c",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-image",
+        "desc": "殘影：自己割一刀，兩個影子各自撲向一個敵人。影子只出一刀，威力是本人的六成。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-peg",
+        "desc": "釘刀：把一支短劍釘在敵人身上，三秒內丟出去的短劍全部飛向牠，而且多痛兩成。平常釘在腳上，會走不快。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-rain",
+        "desc": "刃雨：把身上所有的短劍丟上天，隔一會兒像雨一樣落下。落下之前，敵人看得到影子。",
+        "kind": "c",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-slide",
+        "desc": "滑步斬：壓低身子從敵人身邊滑到背後，順手割一刀。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-smoke",
+        "desc": "煙霧脫身：丟下煙霧彈，自己往後翻出去。煙裡的敵人看不見人，頭目只有前半段時間。自己走進煙裡也看不遠。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-stream",
+        "desc": "連擲：一支接一支，愈丟愈快，最多八支。再按一次就停手。丟的時候站著不能動，丟完兩秒內不能放投擲招式。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-swap",
+        "desc": "換位：和敵人交換位置，順手從背後補一刺。頭目換不動，只會繞到牠背後。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-thousand",
+        "desc": "千刃：短劍在身邊愈轉愈多，再一波一波射出去。轉滿之前要在空中停一秒半。",
+        "kind": "c",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-throat",
+        "desc": "封喉：割斷喉嚨，單發傷害最高的一刀。要在潛影中才能用。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-throw",
+        "desc": "擲短劍：把備用的短劍丟出去，中的敵人會變慢。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-void",
+        "desc": "無聲之刃：四周的光熄掉。等光回來，每個敵人身上都多了一道致命傷。",
+        "kind": "c",
+        "weapon": "dagger"
+      },
+      {
+        "id": "k-wire",
+        "desc": "絆索：在腳前拉一條繩子，踩到的敵人摔倒，暈三秒。會飛的絆不到。",
+        "kind": "a",
+        "weapon": "dagger"
+      },
+      {
+        "id": "after",
+        "desc": "後之先：擺好架式等對方出手，被打中的瞬間後發先至，先斬到他。等不到就露出破綻。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "bolt",
+        "desc": "迅雷斬：縮地接拔刀，從八公尺外殺到。路上有岩壁或樹就會停住。",
+        "kind": "a",
+        "weapon": "dao"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "chase",
+        "desc": "追身斬：跳起來追上半空中的敵人，砍一刀再劈下來。敵人在地上或站得穩的話，只有一半威力。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-chaos",
+        "desc": "亂步：繞著敵人衝五次，每次留下一刀，五刀來自五個方向。繞的時候停不下來。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-cross",
+        "desc": "交錯斬：擦身而過時斬一刀，站定再回身補一刀。斬完人在敵人身後，退路換了方向。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-fall",
+        "desc": "嵐落：踩著風騰空，帶著風壓劈下來，把四周的敵人壓在地上。往下劈之前改不了方向。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-gut",
+        "desc": "搏命：撲上去揪住一隻，刀尖連捅七下，最後一腳踹開。生命愈低捅得愈深。只打得到一隻，捅的時候背後全是空的。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-hack",
+        "desc": "亂砍：不講架式，左一刀右一刀往前硬擠，連砍四刀。砍到一半停不下來。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-haze",
+        "desc": "霞隱：呼出一口白霧罩住自己，再往後退開。站在霧裡，敵人看不見你；一出手就會露出位置。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-heaven",
+        "desc": "天嵐：把整片敵人捲上半空，在風裡連斬，最後一刀把風壓回地面。會飛的和太重的敵人捲不起來。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-mirror",
+        "desc": "明鏡：刀收進鞘裡，閉上眼睛站三秒。誰出手，誰就先挨一刀；收刀時把接下的次數一次還回去。沒有人出手，就只剩輕輕一刀。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-prone",
+        "desc": "臥斬：整個人往地上一倒，貼著地面滑過去砍腿，攻擊從頭上掃過去。八秒內砍中同一隻兩次，牠就倒。爬起來要半秒。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-pull",
+        "desc": "引風：刀往回一拉，把前面的敵人整群拽到身前。拉過來的是一整群，要接得住；頭目拉不動。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-recede",
+        "desc": "退身斬：後退半步讓對方揮空，再踏回去斬。退開的那一瞬間躲過攻擊，就算看破。背後沒有空間就退不開。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-ring",
+        "desc": "圓月斬：沉腰轉身，拔刀畫一整圈，四周的敵人一起斬到。沉腰那一下釘在原地，被打就斷。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-sand",
+        "desc": "踢沙：踢起一把沙土，眼前的敵人兩秒半看不見你。傷害很低，對頭目只有一半時間。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-scab",
+        "desc": "鞘擊：用刀鞘撥開攻擊，再拿鞘尾頂回去。鈍擊，頭骨再硬也會暈。撥得開的時間很短。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-seiza",
+        "desc": "坐居合：跪坐下來，手搭在刀柄上等。等得愈久，拔出來的那一刀愈深、愈遠。再按一次就拔刀。跪著完全不能動，被打就斷。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-string",
+        "desc": "風弦：橫斬放出一道又薄又快的風刃，貫穿一整排。很薄，要對得準。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-swallow",
+        "desc": "燕返：一刀斬下，刀還沒停就翻腕往上斬回來，兩刀快得像同一刀。只搆得到面前兩步。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-toss",
+        "desc": "擲鞘：把刀鞘丟出去砸頭，敵人會暈。走過去撿回來就能馬上再丟，不撿就要等冷卻。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-void",
+        "desc": "真空斬：拔刀快到把空氣抽空，十一公尺內的敵人原地被切開。看不見、擋不下來，但是一次只切得到一小塊。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-weasel",
+        "desc": "鐮鼬：放出一陣會咬人的風，八秒內在敵人之間來回穿梭，每一次都割出一道傷口。不聽指揮，只追最近的。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-wrap",
+        "desc": "風鎧：風刃繞著身體轉十秒，靠近的敵人一直被割。跑得更快，受傷也少一點。離敵人遠就浪費了。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "d-zan",
+        "desc": "殘心：斬完不收刀，誰靠近就補一刀，最多補四刀。兩秒半沒人靠近就收手。這段時間不能走，遠處的敵人打不到。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "flash",
+        "desc": "一閃：蓄滿架式，一刀穿過十公尺。收刀那一聲，線上的敵人才同時裂開。只打一直線，斬完人在敵陣裡。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "hard",
+        "desc": "強體：繃緊肌肉站穩：兩秒半內抵抗升到二級，傷害減半。",
+        "kind": "a",
+        "weapon": "dao"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "iai",
+        "desc": "拔刀斬：吐氣的瞬間拔刀，又快又深的一刀。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "lift",
+        "desc": "挑斬：由下往上挑，把敵人打上半空，接著可以追擊。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "m-gale",
+        "desc": "旋嵐：捲起一道旋風往前走，把敵人吸進去慢慢割。走得慢，頭目吸不動。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "noto",
+        "desc": "納刀斬：先斬一刀，收刀的那一聲才帶出第二段。第二段要等刀收完，中途被打斷就沒有。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "step",
+        "desc": "縮地：蹬地衝出四公尺半，穿過敵人。推著搖桿就往那個方向。",
+        "kind": "a",
+        "weapon": "dao"
+      },
+      {
+        "id": "triple",
+        "desc": "三連縮地：連續三次縮地斬，穿過一整群敵人。方向跟著推桿走，推錯就落空。",
+        "kind": "c",
+        "weapon": "dao"
+      },
+      {
+        "id": "f-body",
+        "desc": "鑽腹：壓低身子鑽進去，貼在肚子前面連打三拳。鑽的時候打不到你，鑽進去之後就站在最危險的地方。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-brace",
+        "desc": "沉肩：把肩膀沉下去，硬吃下一擊，力道全加進下一拳。真的會扣血；沒有人打你，就只是一記普通的拳。太重的一擊照樣把你打倒。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-catch",
+        "desc": "接招：張開手等一秒多。撲過來、衝過來的都接得住，接住就順勢砸在地上。沒有人撲，就只是露出破綻。頭目正在衝的話，會自己栽倒。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-choke",
+        "desc": "勒頸：繞到背後爬上去，勒住大型敵人的脖子。牠掙扎得愈兇，倒得愈快。勒的時候一直耗耐力，耗光就被甩下來。小型的直接從背後勒暈。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-crack",
+        "desc": "破甲拳：踏一大步，把身體的重量全送進去。打中的敵人甲裂開六秒，這段時間大家打牠都更痛。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-drop",
+        "desc": "天墜投：抱著敵人跳上半空，頭下腳上砸下來，落地的範圍很大。旁邊有岩壁會撞到，跳不高也摔得輕。頭目抱不動，改成踩著牠跳上去，雙手砸在頭上。",
+        "kind": "c",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-forge",
+        "desc": "百鍊投：左摔、右摔、再左摔，最後跳到最高的地方砸下來。從頭到尾都在打同一隻。頭目摔不動，改成左右各砸一拳。",
+        "kind": "c",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-ground",
+        "desc": "震地拳：一拳打進地面，四周的敵人全部掀翻。飛著的、浮在半空的打不到。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-hundred",
+        "desc": "百裂：貼上去連打二十拳，最後一記正拳。只打得到面前，站在旁邊的敵人照樣打得到你。",
+        "kind": "c",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-inch",
+        "desc": "寸勁：拳頭貼在牠身上才發力，整隻往後飛出去，撞到別人、撞到岩壁都更痛。要貼到面前，差一步就打空。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-lock",
+        "desc": "關節鎖：抓住一隻腳往反方向連扭三下，最後用力一折，六秒走不快，甲也鬆了。扭的時候自己也不能動。頭目扣不住，牠照樣會打人，但是三秒內不能撲、不能衝。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-one",
+        "desc": "一拳：沉腰坐馬，把力氣一寸一寸收到腰後，三秒後踏出一步，打出最重的一拳。只打得到面前一個，打空了什麼都沒有。",
+        "kind": "c",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-pin",
+        "desc": "掃倒：蹲下去掃腿，順勢把小型的敵人壓在地上兩秒，自己也站不起來。頭目壓不住，改成踩牠一腳，四秒走不快。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-rush",
+        "desc": "連環拳：左右開弓連打五拳，最後一拳把敵人打退。要貼得很近才打得到。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-side",
+        "desc": "側踢：側身一腳，把敵人踹飛。只踢得到正前方。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-slip",
+        "desc": "閃身拳：側身閃過正面，回一記重勾拳。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-spin",
+        "desc": "旋風腿：連轉三圈，一腳比一腳重，把四周的敵人往中間帶。轉完站不穩，有半秒的空檔。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-step",
+        "desc": "墊步直拳：墊一步，補一記直拳。距離短、傷害低，但是很快又能再用。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-swing",
+        "desc": "旋投：抓著腿愈轉愈快，掃開旁邊的敵人，最後整隻丟出去。轉的時候看不到後面，照樣會挨打。頭目轉不動，改成借力甩到牠背後補一腳。",
+        "kind": "a",
+        "weapon": "fist"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "f-throw",
+        "desc": "抓投：抓住身前的敵人舉過頭頂，砸在地上。頭目舉不起來，改成抱住牠的腿撞兩下膝蓋，八秒內撞兩次就會倒。抓空會站不穩。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-toss",
+        "desc": "拋接：把敵人往上拋，落到手邊的時候再按一次，接住重重砸下去。太早太晚都接不住，牠就只是自己摔下來。頭目拋不動，改成頂牠下巴，牠低頭時再按一次拉下來",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-upper",
+        "desc": "上勾拳：蹲低再往上打，把敵人打上半空。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "f-weave",
+        "desc": "搖閃：站在原地左右搖兩秒，正面打過來的都閃得掉。每閃一次，最後那一拳就更重。整片震過來的、從背後來的躲不掉。",
+        "kind": "a",
+        "weapon": "fist"
+      },
+      {
+        "id": "g-air",
+        "desc": "斷空：用力橫揮，劍壓飛出去推開一整排。推得開，但是不太痛。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-cleave",
+        "desc": "斷岳：舉劍蓄滿力氣，一劍劈開前方十四公尺的大地。只有一條直線。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-crack",
+        "desc": "碎甲：用劍脊砸下去，敵人的甲裂開六秒，受到的傷害都會增加。自己這一下不痛。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-cry",
+        "desc": "戰吼：吼出氣勢：八秒內傷害 +25%，抵抗升到三級，什麼都打不斷；但是這段時間耐力不會自己回來。貼近的敵人被吼聲震退。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-dragon",
+        "desc": "屠龍：高高躍起，劍尖朝下，像釘子一樣把自己釘進去，再從裡面炸開。落空的話，劍要拔很久。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-drill",
+        "desc": "破甲穿擊：全身的重量壓上劍尖，連厚甲一起刺穿。只有正前方一點，落空就要趴在地上爬起來。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-guard",
+        "desc": "劍身格擋：把劍身立在身前兩秒，擋下攻擊的瞬間重劈回去。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-hang",
+        "desc": "掛劍：跳上去把劍插進背裡，人掛在上面往下割三秒。牠怎麼動都甩不開你的劍，但是耐力見底就會被甩下來。再按一次可以提早下來。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-hook",
+        "desc": "劍柄重擊：倒過來握，拿劍柄當錘子砸。鈍擊，敵人會暈。起手慢、距離短。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-leap",
+        "desc": "躍斬：跳起來，連人帶劍劈進敵人堆裡。跳起來之後不能改方向。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-leg",
+        "desc": "斷足：貼著地面掃腿。同一隻八秒內中兩次就整隻倒下，頭目也會失衡。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-pierce",
+        "desc": "精準刺擊：左手握住劍刃中段，刺進盔甲的縫隙。打正面的頭骨也不打折，但是只打得到一點。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-press",
+        "desc": "壓劍：把劍高舉過頂壓著不放，撐得越久劈得越重。再按一次就劈下去。撐著的時候照樣會挨打。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-pry",
+        "desc": "掀甲：劍尖插進裂開的甲往上掀，敵人當場倒地。敵人沒有破甲就只是輕輕一挑。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-quake",
+        "desc": "踏地劈：踏步劈進地面，震暈四周。劍卡在土裡，要拔出來才能動。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-ram",
+        "desc": "頂肩：側過身用肩膀撞開對方的架式，立刻接一劍。撞到頭目的話，被彈開的是你。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-saw",
+        "desc": "鋸斬：劍刃壓在敵人身上來回拉，拉一次割一次，流血不止。整個過程都貼在敵人身上。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-step",
+        "desc": "墊步重斬：墊一步拉近距離，順著衝勢橫斬。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-stepon",
+        "desc": "踏背斬：踩上敵人的背跳起來，落下時往下劈。地面上搆不到的背，這樣才打得到。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-sweep",
+        "desc": "迴身橫掃：轉一整圈，把四周的敵人掃開。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-three",
+        "desc": "三段斬：橫、撩、劈，一劍比一劍重。三劍之間轉不了向。",
+        "kind": "a",
+        "weapon": "greatsword"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "g-tow",
+        "desc": "拖斬：拖著劍往前跑，劍尖一路犁地，停下來時慣性把劍甩成大半圈。跑得越久，掃得越大。推桿只能慢慢轉向。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-up",
+        "desc": "上撩：從地面往上撩，把敵人整隻挑起來。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-wheel",
+        "desc": "月輪：拖著重劍往左、往右各掃一次，每一下都收不住砸進土裡，再掄滿一圈從頭頂砸下去，把四周震開。掃的時候會把附近的敵人拉過來。整招都站在原地，不能走",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "g-whirl",
+        "desc": "旋風斬：帶著劍轉三秒，邊轉邊走。唯一能邊打邊走的重招，轉完腳步會晃半秒。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-borrow",
+        "desc": "借月：把重劍插進地裡當牆，四面八方都擋得下。擋下的那股力道一把掄回去，將對方整隻轟飛。立著劍不能走，沒等到人出手就白費了。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-claw",
+        "desc": "爪月：沉腰把劍拖在身後，由下往上劈向天空，三道爪痕貼著地面往前刨，扇形散開。大型敵人站得近三道都吃得到，小型敵人整招只吃一道。出招時不能走也不能轉",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-dance",
+        "desc": "月牙亂舞：連斬四刀，每一刀都甩出月牙，最後蓄滿迴身，放出最大的一道。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-edge",
+        "desc": "附刃：把月光附在刃上八秒：每一刀多帶魔法傷害，連段最後一刀放出劍氣。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-leap",
+        "desc": "躍月：拖著劍重重往上一撩，順勢跳起來，再整把劈進地裡。人在半空中打不到，落地後要把劍拔出來才能動。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-moon",
+        "desc": "月下：浮上半空，月亮升起，劍氣如雨落下，最後一斬收尾。",
+        "kind": "c",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-ring",
+        "desc": "貫月：把重劍端平、蹲低，再往前直直衝出去，劍尖頂著一路上的小型敵人一起走，停下來整把捅穿。只打得到一條線，衝出去就不能轉向。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "m-slip",
+        "desc": "流月：往後滑開，同時甩出三道月牙。滑開的途中打不到。",
+        "kind": "a",
+        "weapon": "greatsword"
+      },
+      {
+        "id": "r-aegis",
+        "desc": "魔盾：張開的瞬間把四周的敵人撞開，接著八秒受傷少三成，靠近的會被彈開，也不會被小傷害打斷。開著的時候攻擊變弱。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-black",
+        "desc": "黑星：把一顆黑色的星放在敵人中間，四秒內把四周全部吸過來，最後炸開。自己要一直撐著，不能動。",
+        "kind": "c",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-burst",
+        "desc": "咒印爆發：十四公尺內所有的印一起炸開。沒有先刻印，就只有自己身邊一小圈。",
+        "kind": "c",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-charm",
+        "desc": "護符：貼一張符在附近傷得最重的人身上，擋掉下一次攻擊。一樣重就貼自己。一次只有一張。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-comet",
+        "desc": "星隕：一整片隕石砸下來。會把魔石全部用光，剩得愈多，落得愈多。",
+        "kind": "c",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-dome",
+        "desc": "結界：張開一個半圓的罩子八秒，地面震波、地刺和落下來的東西都進不來，整隊躲得進去。走進來的敵人擋不住。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-fall",
+        "desc": "落星：瞄準一個地方，兩秒後砸下一顆大的。單發最痛，但是兩秒夠敵人走開。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-flip",
+        "desc": "反轉：一片地上的重力反過來，敵人全部浮上半空，再摔下來。浮起來之前有一秒空檔，走得開的抓不到。頭目浮不起來，但是照樣會痛。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-hail",
+        "desc": "星屑：五顆小石連續砸在同一點。對站著不動的很痛，敵人走開之後，剩下的就落空。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-hex",
+        "desc": "逆咒：八秒內誰打你，就炸誰。還是會受傷。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-light",
+        "desc": "輕身：身體變輕十秒：跑得快、跳得高。可是挨打會飛得很遠。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-pass",
+        "desc": "傳印：打一隻身上有印的敵人，印會傳給旁邊兩隻。附近沒有別的敵人就沒用。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-post",
+        "desc": "留守：把魔導具留在原地六秒，看到敵人就自己射，普攻和射出去的招式也從那裡出去。這段時間魔石不會回充。",
+        "kind": "a",
+        "weapon": "relic"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "r-press",
+        "desc": "重壓：在敵人腳下張開一圈重力，三秒內走不快、一直受傷，連頭目都會變慢。自己走進去也一樣走不動。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-prism",
+        "desc": "折光：一道光打中最近的敵人，再折到旁邊的敵人身上。每折一次剩七成。只有一隻的時候就是一道光。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-ray",
+        "desc": "光束：一道光貫穿一直線，照到的咒印立刻發動。放的時候站著不能走。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-repel",
+        "desc": "斥開：把貼在身邊的敵人全部震開。只管推開，不太痛。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-ring",
+        "desc": "星環：六塊石頭繞著自己轉八秒，擦到誰就砸誰。最花魔石的一招，要貼著敵人才打得到。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-rock",
+        "desc": "岩彈：射出一塊拳頭大的石頭，砸中就碎開。直來直往，打不遠。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-seal",
+        "desc": "咒印：替最近的三隻敵人刻上印，八秒內受到的傷害 +20%，全隊都受益。刻下去的那一下不痛。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-seven",
+        "desc": "七曜：身邊七道光柱輪流衝天，最後一道在自己身上炸開。站在圈子外面的打不到。",
+        "kind": "c",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-tie",
+        "desc": "鎖印：把兩隻敵人鎖在一起八秒，打一隻，另一隻也受三成半的傷害。打小的，頭目一起扣血。離太遠就斷。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-volley",
+        "desc": "連珠：魔導具連射五發會追人的魔力彈。一發一發都不痛，貼著打才會全中。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "r-well",
+        "desc": "引力球：放出一顆黑色的球慢慢往前飄，把沿路的敵人往中間拖，最後炸開。球很慢，追不上會跑的。",
+        "kind": "a",
+        "weapon": "relic"
+      },
+      {
+        "id": "y-cut",
+        "desc": "置斬：斬過的刀痕留在半空，八秒內誰碰到誰就裂開，最多留三道。敵人不過來，它就只是一道痕。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-dart",
+        "desc": "擲刃：把短劍丟出去插住，再按一次就衝過去拔出來。沒插中也會插在地上，一樣衝得過去。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-debt",
+        "desc": "遲斬：刺中一隻做記號。五秒內打在牠身上的傷害，時間到會再發生四成。一次只能記一隻。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-echo",
+        "desc": "仿月：偷看來的朧月式兩刀。第二刀收尾步子不對，乾脆補一腳。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-knife",
+        "desc": "擲短劍：抽出羅德里克送的短劍丟出去，打得到天上的敵人。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-mire",
+        "desc": "陷地：在敵人腳下刻土盧恩，把地面化成爛泥。張著魔眼的話，會放在牠下一步要踏上的地方。會飛的不受影響，頭目只會變慢。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-omen",
+        "desc": "預見：看準四秒內打過來的下一擊：人已經不在那裡，而是繞到背後斬回去。沒有人出手就白費；震波和落石那種整片的躲不掉。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-set",
+        "desc": "凝固：把自己化開的爛泥一口氣變回石頭，陷在裡面的都被夾碎。沒有爛泥，就只在腳邊冒出一圈石刺。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-sever",
+        "desc": "斷因：斬斷對方正要做的事。牠正在出手的話一定停下來，傷害加倍；頭目也一樣，不過不會暈。牠沒在出手，就只是普通的一刀。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-sink",
+        "desc": "陷界：把一大片地面整個化開，三秒後從四周一口氣合上，還陷在裡面的全部夾碎。走得出去的、會飛的都沒事。",
+        "kind": "c",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-slip",
+        "desc": "側身：閃開半步，讓對方從旁邊過去，再用手肘頂回去。閃開的那一瞬間躲過攻擊，就算看破。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-stone",
+        "desc": "踢石：跺腳把地裡的石塊震起來，再一腳踢出去。只會直直往前飛，震石頭的那一下要站定。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "y-sweep",
+        "desc": "掃腿：蹲低轉一圈掃倒腳步。八秒內掃中同一隻兩次就倒，正在往前衝的一次就倒。",
+        "kind": "a",
+        "weapon": "ryohaku"
+      },
+      {
+        "id": "p-back",
+        "desc": "退刺：一邊後退一邊連刺三下，槍尖始終對著敵人。往後退，看不到背後有什麼。",
+        "kind": "a",
+        "weapon": "spear"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "p-brace",
+        "desc": "架槍：槍尾抵地兩秒，衝過來的敵人自己撞上槍尖。只防得住正面，架著的時候不能走。再按一次提早收。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-dash",
+        "desc": "突進刺：挺槍往前衝，刺穿擋在路上的敵人。衝完，人就停在敵人中間。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-drive",
+        "desc": "貫穿突進：挺槍直衝十一公尺，路上的全部貫穿。撞到岩壁就停。",
+        "kind": "c",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-fall",
+        "desc": "擲落：跳起來把槍擲下去釘住敵人，人再落到槍上，踩著槍柄刺到底。槍離手的時候，手上沒有武器。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-flag",
+        "desc": "插旗：插一面軍旗，八秒內，旗下五公尺的自己和隊友受傷減少 25%。走出去就沒有了。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-flurry",
+        "desc": "連刺：槍桿在前手裡滑動，原地連刺五下。只刺得到正前方。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-heaven",
+        "desc": "天墜：跳到看不見的高度，帶著槍像流星一樣砸下來。在天上要待一秒半，敵人會走開。",
+        "kind": "c",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-hedge",
+        "desc": "槍陣：在前方插下一排槍，撞上來的敵人被刺傷、擋下。自己也走不過去，要用跳的。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-hop",
+        "desc": "連躍：跳起來刺下去；踩中了，兩秒內可以再按，踩著敵人彈起來再刺，最多三次。哪一下落空，就到那一下為止。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-jump",
+        "desc": "躍刺：高高跳起，瞄準敵人直直落下，躲得開地面的攻擊。落點在起跳時就決定了，敵人走開就落空。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-long",
+        "desc": "長刺：前手一鬆，讓槍桿整根滑出去，刺到五公尺外。近戰裡最長的一擊，但是收槍很慢。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-myriad",
+        "desc": "萬槍：一聲令下，幾十把槍從天上落下，插滿整片地面。插著的槍還會絆住敵人的腳六秒。落下之前，敵人看得到影子。",
+        "kind": "c",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-nail",
+        "desc": "釘足：一槍釘住敵人的腳，三秒走不動。釘住的敵人還是會打人。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-press",
+        "desc": "壓槍：槍桿從上往下砸，把一隻敵人壓在地上兩秒，本來就倒地的也多躺兩秒，放開時再補一刺。只壓得住一隻，自己也不能動。頭目只壓得住一秒。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-recoil",
+        "desc": "架槍反衝：架槍硬接一輪，再把力道一口氣刺回去。吃下的越多，衝得越遠、刺得越重；沒有人打你，就只有短短一刺。",
+        "kind": "c",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-sweep",
+        "desc": "槍桿橫掃：用槍桿橫掃，把靠近的敵人打退、打暈。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-three",
+        "desc": "三連突：連續突進三次，每一次都換一個目標。旁邊沒有別的目標，就只有一次。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-toss",
+        "desc": "穿挑：衝上去刺中一隻，挑在槍尖上甩到身後。用來把最兇的那隻丟出隊伍。頭目挑不動，只會被頂一下。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-trip",
+        "desc": "鉤腿：槍桿貼地一鉤，小型的敵人整個摔倒，正在衝過來的摔得更久。會飛的鉤不到；頭目要八秒內連鉤兩次才會倒。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-turn",
+        "desc": "迴旋槍：握住槍尾，大圈橫掃兩圈，再把人掃出去。槍尖掃得遠，貼在身邊的反而掃不到。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-up",
+        "desc": "挑槍：槍尖從下往上一挑，把敵人挑上半空。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-vault",
+        "desc": "撐竿跳刺：撐著槍桿躍起，從上面刺下來。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "p-wheel",
+        "desc": "輪轉：槍在身前轉成一面盾，正面的攻擊全部撥開，可以慢慢走。背後沒有保護。再按一次提早收。",
+        "kind": "a",
+        "weapon": "spear"
+      },
+      {
+        "id": "w-blink",
+        "desc": "風步：一個字的咒，按了就走。順著風滑開，落腳時推開四周。保命用的，不太痛。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-bog",
+        "desc": "泥沼：短咒。把一大片地面變成泥沼七秒，敵人走不快。幾乎沒有傷害。",
+        "kind": "a",
+        "weapon": "staff"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "w-cloud",
+        "desc": "捲雲：中型咒。捲起一道旋風追著敵人跑，把牠們帶上半空。太重的捲不起來。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-crust",
+        "desc": "岩鎧：短咒。石片裹住身體八秒：受傷少 45%，抵抗升到二級。穿著的時候走得慢。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-fire",
+        "desc": "火球：短咒。丟出一顆火球，打中就炸開。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-flood",
+        "desc": "洪流：大型咒。大水從身後湧上來，把整排敵人沖走。沖走之後要自己追。",
+        "kind": "c",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-fwall",
+        "desc": "火牆：中型咒。在前方拉出一道火牆，五秒內穿過去的敵人都會燒起來。敵人不過來就白費。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-grove",
+        "desc": "石林：大型咒。五根大石筍圍著敵人升起來，把牠夾在中間三秒，再一起往內倒。頭目夾不住，但是照樣被砸。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-ice",
+        "desc": "凝冰：中型咒。把一小片地凍成冰。濕透的敵人當場定住三秒，沒濕的只會變慢。頭目凍不住，只會變慢。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-jail",
+        "desc": "水牢：中型咒。用水球包住一隻敵人，三秒出不來。關著的時候打牠只有一半傷害。頭目包不住，只會濕透、走不快。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-judge",
+        "desc": "焰之審判：儀式級的長咒。敵人四周的地面裂開，火從裂縫裡一圈一圈衝上來。唸的時候不能動。",
+        "kind": "c",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-lance",
+        "desc": "水矛：短咒。三支水矛從身邊射出去，打中的敵人濕透六秒。冷卻最短，威力分散。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-pillar",
+        "desc": "火柱：中型咒。敵人腳下噴出一道火柱，燒上半空。鎖定就中，但是敵人跑得快就只燒到尾巴。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-quake",
+        "desc": "地崩：儀式級的長咒。大地裂開，巨石翻起，最後整片塌下去。唸得最久的一個咒，唸的時候不能動。",
+        "kind": "c",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-rain",
+        "desc": "火雨：大型咒。火球一顆一顆落在前方一大片。蓋得最廣，單隻最多中五顆。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-snake",
+        "desc": "火蛇：中型咒。一條火蛇貼著地追敵人，經過的地方都在燒。會自己追，可是追得慢。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-spikes",
+        "desc": "石筍陣：中型咒。敵人腳下冒出一圈石筍，又痛又暈。會飛的打不到。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-storm",
+        "desc": "雷雨：大型咒。烏雲壓下來，四秒內一直落雷。落點不能挑，同一隻最多中六道。",
+        "kind": "c",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-strike",
+        "desc": "落雷：中型咒。雲先聚到敵人頭上，一秒後劈下一道雷。單發最痛的中型咒，走得開的就劈不到。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-veil",
+        "desc": "水幕：短咒。水繞著身體轉十秒：受傷少 35%，靠近的敵人被沖開。沖開之後要自己追。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-wall",
+        "desc": "土壁：短咒。在面前升起一道土牆，衝鋒撞上去的敵人會暈。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-water",
+        "desc": "水刃：短咒。水壓成薄刃，貫穿一直線，切中的敵人會濕透。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "w-wind",
+        "desc": "風推：只有一句的咒。一陣風把靠近的敵人推開，打不遠也不太痛。",
+        "kind": "a",
+        "weapon": "staff"
+      },
+      {
+        "id": "s-bash",
+        "desc": "盾擊：用盾面猛撞，把敵人撞暈。鈍擊，頭骨再硬也沒用。剛擋下攻擊時不管冷卻都能用，傷害 +50%。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-bind",
+        "desc": "纏劍：用劍壓住對方兩秒，牠什麼都做不了，放開時再補一劍。自己也不能動，旁邊還有別的敵人就很危險。頭目只壓得住一秒。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-charge",
+        "desc": "盾衝：舉著盾往前衝，撞開擋路的敵人，途中抵抗二級。衝出去就轉不了彎。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-chase",
+        "desc": "追刺：對手站不穩的時候按下去，貼上去刺一劍，再按就再追，最多連追三劍。對手站得穩，就只有一劍。",
+        "kind": "a",
+        "weapon": "sword"
+      }
+    ]
+  },
+  {
+    "style": "C",
+    "tiles": [
+      {
+        "id": "s-cross",
+        "desc": "十字斬：一直一橫，兩劍交叉在同一個地方。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-disc",
+        "desc": "擲盾：把盾擲出去，在敵人之間彈三次，再飛回手上。盾回來之前，手上沒有東西可以擋。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-edge",
+        "desc": "盾緣下砸：用盾的邊緣砸下去，打倒地或暈眩的敵人更痛。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-feint",
+        "desc": "虛招：假裝出劍再抽身。對方正好出手就是騙到了，補上去的那一刺傷害加倍；沒騙到，就只是普通的一刺。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-final",
+        "desc": "終幕：看準一個人，八劍刺在同一點上，最後一劍貫穿。從頭到尾只打得到那一個。",
+        "kind": "c",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-fly",
+        "desc": "飛刺：整個人跟著劍飛出去，刺穿路上的敵人。追得最遠，但是刺空了，人就停在敵人面前。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-fort",
+        "desc": "落城：躍起來，把全身的重量壓在盾上砸進地面。震波一圈比一圈大。落點在起跳時就決定了。",
+        "kind": "c",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-heave",
+        "desc": "掀盾：盾緣插到敵人腳下，整隻往上掀。掀完盾還舉在頭上，正面全開。頭目掀不動，但是照樣會痛。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-low",
+        "desc": "撩腿斬：低身斬腿，把敵人絆倒。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-lunge",
+        "desc": "踏步連刺：往前踏步，連刺三劍。三劍都朝同一個方向，刺到一半轉不了。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-ripo",
+        "desc": "反擊斬：架開攻擊的瞬間回一劍。剛擋下攻擊時不管冷卻都能用，傷害加倍。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-side",
+        "desc": "側身斬：閃到旁邊躲開正面，順勢斬一劍。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-stance",
+        "desc": "招架架式：劍尖斜指等對手出手，被打中的瞬間撥開，再還一劍。三級的重擊和整片的攻擊擋不下來，背後也是空的。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-taunt",
+        "desc": "叫陣：用劍敲響盾牌，十二公尺內的敵人六秒內都會來找你。來得越多，核心集得越快。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-thousand",
+        "desc": "劍舞千刺：踩著舞步在敵人之間穿梭，一步一刺，每一步都換一個對手。行禮的瞬間，所有傷口同時裂開。只剩一個對手時，重複刺在同一個人身上，每一劍只剩一半。",
+        "kind": "c",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-thrust",
+        "desc": "直刺：踏一步，把劍筆直送出去。距離比揮砍遠，但是很窄。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-turn",
+        "desc": "撥轉：舉劍半秒，把攻擊撥開，順勢繞到側面刺一劍。被撥開的敵人會往前栽，撞進旁邊的敵人。太重的攻擊撥不動。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-ultl",
+        "desc": "盾牆反擊：硬吃一輪攻擊，再把力道全部還回去。挨得越多，還得越重；沒有人打你，就幾乎沒有威力。",
+        "kind": "c",
+        "weapon": "sword"
+      },
+      {
+        "id": "s-wall",
+        "desc": "盾牆：蹲穩立盾三秒，正面的攻擊全部擋下。立著的時候不能走，背後是空的。再按一次提早收。",
+        "kind": "a",
+        "weapon": "sword"
+      },
+      {
+        "id": "f-tackle",
+        "desc": "兩只互扣的空鐵手套，金色衝擊波；不出現手臂或人形（擒抱）",
+        "kind": "a",
+        "weapon": "fist"
+      }
+    ]
+  }
+]
