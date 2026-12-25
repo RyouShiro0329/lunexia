@@ -4,13 +4,15 @@ class_name Ailments
 ## 連線時只有房主的這一份會影響敵人，其他人把效果跟著傷害一起送過去。
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
-const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"], "deep": ["重印", "y"]}
+const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"], "deep": ["重印", "y"],
+	"bind": ["", ""], "taunt": ["叫陣", "r"], "rile": ["激怒", "r"]}
 const STOP := ["root", "ice", "jail"]      ## 頭目不吃的
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
 const HOT := 5.0                 ## 焚身：連續燒幾秒算到頂
 const LEG := 8.0                 ## 掃腿：幾秒內中第二次才會倒
 const REST := [6.0, 20.0]        ## 倒過一次之後幾秒內不會再倒：小型、頭目
+const DAZE := 20.0               ## 怒擊：同一隻幾秒內只暈得到一次
 
 var world
 var of := {}                     ## 敵人 -> {slow, root, burn, bleed, crack, mark 剩幾秒；lift 高度、lv 上升速度；dot 每秒扣多少、by 誰放的、tick；held}
@@ -27,6 +29,13 @@ func has(e, k: String) -> bool:
 ## 動不了的：定身、結冰、關在水牢裡
 func stuck(e) -> bool:
 	return STOP.any(func(k): return has(e, k))
+
+## 被誰的叫陣引住了，沒有就是 null
+func lure(e):
+	if not has(e, "taunt"):
+		return null
+	var q = of[e].get("lure")
+	return q if is_instance_valid(q) and q.alive() and not q.hidden() else null
 
 func lifted(e) -> bool:
 	return has(e, "lift")
@@ -70,7 +79,9 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 			continue
 		if k == "blind" and e.boss:
 			v *= 0.5
-		if s.get(k, 0.0) <= 0.0 and v > 0.9:
+		if k == "taunt":
+			s.lure = by
+		if s.get(k, 0.0) <= 0.0 and v > 0.9 and NAMES[k][0] != "":
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), NAMES[k][0], NAMES[k][1])
 		s[k] = maxf(s.get(k, 0.0), v)
 		if k == "crack":
@@ -83,6 +94,8 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 		if k in ["burn", "bleed"]:
 			s.dot = maxf(s.dot, h.get("dot", 9.0))
 			s.by = by
+	if h.get("daze", 0.0) > 0.0:
+		_daze(e, s, h.daze)
 	if h.get("knock", 0.0) != 0.0:
 		e.push += d * h.knock * (0.25 if e.boss else 1.0)
 	if s.lift > 0.0 and h.get("slam", 0.0) > 0.0:      # 在半空中被往下砸
@@ -97,6 +110,19 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 			s.lv = h.lift
 			s.toss = by
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
+
+## 怒擊：暈得最久，但是同一隻二十秒內只有一次。頭目不會暈，算一次失衡
+func _daze(e, s: Dictionary, secs: float) -> void:
+	if world.time - s.get("daze_t", -99.0) < DAZE:
+		world.say(e.at() + Vector3(0, e.height + 0.8, 0), "站穩了", "d")
+		return
+	s.daze_t = world.time
+	if e.boss:
+		e.stagger()
+		return
+	e.set_state("stun")
+	e.t = NAT.get(e.kind, 2.0) - secs
+	world.say(e.at() + Vector3(0, e.height + 0.8, 0), "暈眩", "y")
 
 ## 會不會倒地：fell 直接倒；leg 掃腿，八秒內中第二次才倒；trip 正在往前衝的一次就倒；pry 掀甲，只對破甲中的有用，頭目還要先被破甲 pryboss 次
 func _fell(e, s: Dictionary, h: Dictionary, was: String) -> void:
@@ -199,6 +225,8 @@ func step(dt: float) -> void:
 				e.hover = 0.0
 			if e.state == "stun":
 				e.t = NAT.get(e.kind, 2.0) - 0.6
+		if s.get("bind", 0.0) > 0.0:      # 武器被壓住，拖到哪裡就在哪裡
+			e.pos = s.pos
 		if s.get("ice", 0.0) > 0.0:
 			s.ice -= dt
 			e.pos = s.pos
@@ -222,7 +250,11 @@ func step(dt: float) -> void:
 				world.fxs.bolt(c, c + Vector3(randf_range(-0.5, 0.5), randf_range(-0.4, 0.4), randf_range(-0.5, 0.5)))
 		if s.get("wet", 0.0) > 0.0:
 			_puff(e, dt * 12.0, Color(0.45, 0.75, 1.0), -1.6)
-		for k in ["crack", "mark", "blind", "wet", "shock", "deep"]:
+		if s.get("rile", 0.0) > 0.0 and e.state != "stun":      # 氣昏了頭，動作快兩成半
+			e.t += dt * 0.25
+			e.cd -= dt * 0.25
+			_puff(e, dt * 7.0, Color(1.0, 0.35, 0.25), 1.2)
+		for k in ["crack", "mark", "blind", "wet", "shock", "deep", "bind", "taunt", "rile"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
 		if s.get("blind", 0.0) > 0.0:

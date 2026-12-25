@@ -95,6 +95,10 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 				a.w.ails.clear()
 				b.w.ails.clear()
 				tick.call(6)
+				for i in 200:      # 擲盾嵌在敵人身上的時候放不出盾招式，等它回來
+					if not b.p._out:
+						break
+					tick.call(1)
 				b.p.press(id)
 				var saw := false
 				all += 1

@@ -115,6 +115,7 @@ var _arrow: Node3D
 var _str: Array = []             ## 弓弦上下兩段
 var _rig: RelicRig               ## 浮在身邊的魔導具
 var cover := 0.0                 ## 被隊友的盾罩著，還剩幾秒
+var cover_by := 0.0              ## 那面盾擋掉幾成
 var veil := 0.0                  ## 擋住鏡頭而變淡的程度
 var _str_k := -1.0
 var _push_t := 0.0
@@ -241,6 +242,15 @@ func wdef() -> Dictionary:
 ## 左手拿的東西：shield 盾、sword 單手劍、dagger 短劍，空的是沒有
 func off_id() -> String:
 	return profile.off()
+
+## 現在擋得了嗎（盾丟出去的時候不行）
+func can_guard() -> bool:
+	return true
+
+## 隊友的盾罩過來，擋掉 k 成。兩面盾一起罩就算比較厚的那一面
+func shelter(k: float) -> void:
+	cover_by = maxf(k, cover_by) if cover > 0.0 else k
+	cover = 0.2
 
 func has_shield() -> bool:
 	return off_id() == "shield"
@@ -680,7 +690,7 @@ func step(dt: float) -> void:
 				set_state("carve")
 				Sfx.play("cut", 0.7, -10.0)
 			elif melee:
-				if input.block and st > 0.0:
+				if input.block and st > 0.0 and can_guard():
 					set_state("block")
 					block_t = 0.0
 				elif _buf_heavy > 0.0:
@@ -723,7 +733,7 @@ func step(dt: float) -> void:
 					_roll(mvn)
 				elif input.jump > 0.0 and on_ground:
 					_jump()
-				elif input.block and st > 0.0 and melee:
+				elif input.block and st > 0.0 and melee and can_guard():
 					set_state("block")
 					block_t = 0.0
 				elif _buf_heavy > 0.0 and melee:
@@ -746,7 +756,7 @@ func step(dt: float) -> void:
 				sp = w.get("charge_speed", 1.6) * m
 			if input.roll > 0.0 and st > 0.0:
 				_roll(mvn)
-			elif input.block and st > 0.0:
+			elif input.block and st > 0.0 and can_guard():
 				set_state("block")
 				block_t = 0.0
 			elif not input.attack:
@@ -769,7 +779,7 @@ func step(dt: float) -> void:
 				_melee(Weapons.heavy_attack(w, _buf_stage))
 			elif _buf_light > 0.0:
 				_melee(_light(w))
-			elif not input.block or st <= 0.0 or not melee:
+			elif not input.block or st <= 0.0 or not melee or not can_guard():
 				set_state("idle")
 		"draw":
 			draw_t = minf(1.0, draw_t + dt * draw_rate() / w.draw)
@@ -1314,7 +1324,7 @@ func take_hit(info: Dictionary) -> String:
 	if ward != "":
 		return ward
 	if cover > 0.0:
-		info = info.merged({"dmg": info.dmg * (1.0 - Relics.COVER)}, true)
+		info = info.merged({"dmg": info.dmg * (1.0 - cover_by)}, true)
 	var d: Vector2 = info.dir
 	var src = info.src
 	var lv := Grit.of(info)

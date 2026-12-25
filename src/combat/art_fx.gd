@@ -203,7 +203,28 @@ func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 
 func wall(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("wall", {"by": by, "c": c, "p": p, "d": d, "h": h, "rocks": [], "hit": []})
-	_cap("wall", by, 2)
+	_cap("wall", by, h.get("cap", 2))
+
+## by 的盾還在外面飛（或插在敵人身上）嗎
+func flung(by) -> bool:
+	return _l.shot.any(func(o): return o.proj == "shield" and o.by == by)
+
+## 把插在外面的盾叫回來
+func recall(by) -> void:
+	for o in _l.shot:
+		if o.proj == "shield" and o.by == by and o.stuck > 0.0:
+			_home(o)
+
+func _home(o: Dictionary) -> void:
+	o.stuck = 0.0
+	o.t = 0.0
+	o.back = true
+	o.hit.clear()
+	o.left = 99
+	if is_same(o.by.get("dart"), o):
+		o.by.dart = null
+		o.by.buffs.erase(o.h.get("pinned", "dart"))
+	Sfx.at("grab", o.p, 0.8, -4.0)
 
 func orbit(by, c: Dictionary, h: Dictionary) -> void:
 	_l.orbit = _l.orbit.filter(func(o): return o.by != by or o.c.id != c.id)
@@ -866,6 +887,8 @@ func _shots(dt: float) -> void:
 			if h.has("fetch") and o.by.alive() and o.by.pos.distance_to(Vector2(o.p.x, o.p.z)) < 1.3:      # 走過去撿回來
 				o.by.fetch(h.fetch)
 				l.remove_at(i)
+			elif o.stuck <= 0.0 and h.get("back", false):      # 卡夠久了，自己飛回來
+				_home(o)
 			elif o.stuck <= 0.0:
 				l.remove_at(i)
 			continue
@@ -903,7 +926,7 @@ func _shots(dt: float) -> void:
 				if p2.distance_to(e.pos) < e.radius + 0.25 + h.get("wide", 0.0) and o.p.y > gy - h.get("wide", 0.0) and o.p.y < gy + e.height + 0.25 + h.get("wide", 0.0):
 					o.hit.append(e)
 					_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
-					if h.has("pin"):
+					if h.has("pin") and not home:      # 往回飛的時候不會再卡住
 						_pin(o, e)
 						break
 					if h.has("net"):
@@ -968,7 +991,7 @@ func _pin(o: Dictionary, e) -> void:
 		o.off = o.p - e.at()
 	if not o.by.remote:
 		o.by.dart = o
-		o.by.buffs.dart = o.h.T
+		o.by.buffs[o.h.get("pinned", "dart")] = o.h.T
 	Sfx.at("arrow_hit", o.p, 1.1, -3.0)
 
 ## 丟出去的刀鞘彈開，平躺在旁邊的地上
@@ -1470,7 +1493,7 @@ func _draw_field(o: Dictionary, dt: float) -> void:
 				var ff := Vector3(cos(an), 0, sin(an))
 				gm.arc(g + Vector3(0, 0.25 + 0.2 * k, 0), ff, Vector3(-ff.z, 0, ff.x), h.r * (0.95 - 0.1 * k), 0.05, 0.8, col[0] if k % 2 == 0 else col[1], a * 0.9, 6)
 
-func _walls(_dt: float) -> void:
+func _walls(dt: float) -> void:
 	var l: Array = _l.wall
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
@@ -1508,6 +1531,17 @@ func _walls(_dt: float) -> void:
 				var tip := g + Vector3(o.d.x, 1.05 + 0.12 * (k % 3), o.d.y) * 1.25 * k1
 				gm.spindle(g - Vector3(o.d.x, 0.6, o.d.y) * 0.3, tip, 0.055, Color(0.42, 0.29, 0.18), k1)
 				gm.spindle(g.lerp(tip, 0.72), tip + (tip - g).normalized() * 0.18, 0.085, EL.steel[1], k1)
+		if h.has("drift") and not o.has("stop"):      # 整面往前推，碰到陡坡就停
+			var on: Vector2 = o.p + o.d * h.drift * dt
+			if absf(Forest.height(on.x, on.y) - Forest.height(o.p.x, o.p.y)) > 0.6 or world.forest.blocked(on, Forest.height(on.x, on.y) + 0.5):
+				o.stop = true
+			else:
+				o.p = on
+				for k in o.rocks.size():
+					var q: Vector2 = o.p + side * (k - (n - 1) / 2.0) * 0.95
+					o.rocks[k].n.position = Forest.ground(q.x, q.y)
+					if randf() < 14.0 * dt:
+						world.fx.dust(q.x, q.y, 2, 0.5)
 		var up := smoothstep(0.0, 0.12, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
 		for r in o.rocks:
 			r.t = 0.0

@@ -1757,7 +1757,7 @@ func _pages() -> void:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
 	show["選單 鍵盤"] = func(): main._open_menu(); main.menu._open_tab("set"); main.menu._show_keys(true)
 	show["調整按鍵"] = func(): main._start(false); main.touch.start_edit()
-	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 2], ["確認換職業", "job", true, -2]]:
+	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 0], ["確認換職業", "job", true, -2]]:
 		show["技能 " + q[0]] = func():
 			main._open_menu()
 			main.menu._open_tab("skill")

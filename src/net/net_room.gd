@@ -14,7 +14,8 @@ const ROOM := 2600               ## 一份狀態最多幾個字元，超過就�
 const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "shot", "roll", "climb", "mantle", "hurt", "down", "dead", "heal", "iai", "carve", "art"]
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
-const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0, "slam": 30.0, "fell": 5.0, "leg": 5.0, "trip": 5.0, "pry": 5.0, "pryboss": 5.0, "solo": 1.0, "wet": 20.0, "shock": 20.0, "ice": 8.0, "jail": 6.0, "thin": 1.0, "dry": 1.0, "unshock": 1.0, "deep": 15.0}      ## 收得下的異常狀態與上限
+const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0, "slam": 30.0, "fell": 5.0, "leg": 5.0, "trip": 5.0, "pry": 5.0, "pryboss": 5.0, "solo": 1.0, "wet": 20.0, "shock": 20.0, "ice": 8.0, "jail": 6.0, "thin": 1.0, "dry": 1.0, "unshock": 1.0, "deep": 15.0,
+	"blind": 8.0, "bind": 1.0, "taunt": 12.0, "rile": 12.0, "daze": 8.0}      ## 收得下的異常狀態與上限
 
 var main
 var world
@@ -213,7 +214,7 @@ func _recent(room: int) -> Array:
 	return l
 
 func _pose(p: PlayerActor) -> Array:
-	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on) + (8 * p.moons.size() if p is Hero else 0), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
+	return [int(p.pos.x * 100), int(p.pos.y * 100), int(p.y * 100), int(p.yaw * 100), PST.find(p.state), int(p.t * 100), int(p.hp), int(p.profile.max_hp()), int(p.vnow.x * 10), int(p.vnow.y * 10), p.combo_n, int(p.armed) + 2 * int(p.hidden()) + 4 * int(p.eye_on) + (8 * p.moons.size() + 32 * p.rear() if p is Hero else 0), p.charge_stage, int(p.draw_t * 100), int(p.aid * 100), int(p.cph * 100)]
 
 func _swing(p: PlayerActor) -> Array:
 	var a := p.atk
@@ -381,7 +382,7 @@ func _handle(o: Dictionary, e: Array) -> void:
 						info.lv = int(e[7])
 					if not ail.is_empty():
 						info.ail = ail
-					x.apply_hit(clampi(int(e[3]), 1, 9999), info)
+					x.apply_hit(clampi(int(e[3]), 0, 9999), info)
 		"r":
 			if _host:
 				var x = world.enemy_by_id(int(e[2]))
@@ -477,6 +478,7 @@ func puppet(p: PlayerActor, dt: float) -> void:
 	p.eye_on = fl & 4 == 4
 	if h != null:
 		h.sneak = fl & 2 == 2
+		h.far_rear = (fl >> 5) & 63
 		h.moons.resize((fl >> 3) & 3)
 		h.moons.fill(1.0)
 	p.charge_stage = int(n[12])

@@ -426,6 +426,42 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wl = f[0]
 			o.wr = f[1]
 			o.blend = 0.05
+		"lock":      # 纏劍：劍壓在對方的武器上，整個人往前頂著，手一直在抖
+			var a := smoothstep(0.0, 0.14, t)
+			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
+			var j := Vector3(sin(time * 57.0), cos(time * 49.0), 0) * 0.14 * U
+			g.hp = g.hp.lerp(v(0, -2.6, 2.2), a)
+			g.hr = IK.eul(12 * a, -12 * a, 0)
+			g.tr = IK.eul(16 * a, -20 * a, 0)
+			g.ne = IK.eul(-14 * a, 26 * a, 0)
+			g.r = g.r.lerp(v(-1.2, 4.6, 9.4) + j, a)
+			g.rq = IK.aim(Vector3(0.42, 0.46, 0.78), Vector3(-0.3, 0.8, -0.4))
+			if p.has_shield():
+				g.l = g.l.lerp(v(4.4, 3.6, 7.6), a)
+				g.lq = HeroAnim._shield(Vector3(0.3, 0.1, 1))
+			else:
+				g.l = g.l.lerp(v(1.6, 5.4, 8.6) + j, a)      # 左手也頂上去壓著
+			o.wl = Vector2(2.4, 5.0) * U
+			o.wr = Vector2(-2.6, -4.2) * U
+			o.blend = 0.08
+			o.cycle = true
+		"clang":     # 叫陣：盾立起來，用劍身敲三下
+			var beat := 0.0
+			for at in [0.18, 0.40, 0.62]:
+				beat = maxf(beat, 1.0 - clampf(absf(t - at) / 0.11, 0.0, 1.0))
+			beat = smoothstep(0.0, 1.0, beat)
+			var a := smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.82, 1.0, u))
+			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
+			g.hp = g.hp.lerp(v(0, -1.6, 0.6), a)
+			g.tr = IK.eul((4 - 6 * beat) * a, (-10 + 16 * beat) * a, 0)
+			g.ne = IK.eul(-10 * a, (6 - 10 * beat) * a, 0)
+			g.l = g.l.lerp(v(2.6, 5.6, 7.8 - 0.8 * beat), a)
+			g.lq = HeroAnim._shield(Vector3(0.12, 0.06, 1))
+			g.r = g.r.lerp(v(-7.6, 7.4, 5.0).lerp(v(-2.6, 6.6, 9.6), beat), a)
+			g.rq = IK.aim(Vector3(0.1, 0.75, 0.65).lerp(Vector3(0.86, 0.42, 0.28), beat), Vector3(0, -0.4, 0.9))
+			o.wl = Vector2(3.0, 2.6) * U
+			o.wr = Vector2(-3.0, -2.6) * U
+			o.blend = 0.08
 		"wall", "guard":
 			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
 			HeroAnim._block(p, g, sty)

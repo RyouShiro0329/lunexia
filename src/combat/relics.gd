@@ -486,7 +486,7 @@ func _cover(o: Dictionary, _dt: float) -> bool:
 	fx.gm.hoop(fx._pts(o.by.pos, o.h.r, 26), o.by.ground(), 0.07, ArtFx.EL.gold[0], 0.8)
 	for p in fx.world.players:
 		if p != o.by and fx.world.is_local(p) and p.pos.distance_to(o.by.pos) < o.h.r:
-			p.cover = 0.2
+			p.shelter(COVER)
 	return true
 
 ## 有人要挨打了：結界擋掉飛過來的，護符擋掉下一次。回傳空字串就是沒擋到

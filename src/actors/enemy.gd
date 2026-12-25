@@ -151,11 +151,14 @@ func step(dt: float) -> void:
 	cd -= dt
 	flash = maxf(0.0, flash - dt * 5.0)
 	var old := pos
-	if alive() and world.ails.has(self, "ice"):      # 整隻凍住，連正要咬下去的動作也停在半路
+	if alive() and (world.ails.has(self, "ice") or world.ails.has(self, "bind")):      # 整隻凍住、武器被纏住：連正要咬下去的動作也停在半路
 		t -= dt
 	elif state != "dead" and not ghost:
 		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
+		var lure = world.ails.lure(self)
+		if lure != null:      # 有人在敲盾叫陣，只看得見那個人
+			target = lure
 		if world.ails.has(self, "blind"):      # 沙子還在眼睛裡，看不見人
 			target = null
 		think(dt)
@@ -249,7 +252,7 @@ func roam(dt: float, sp: float, turn: float, sight: float) -> bool:
 	if wv.length() > 0.6:
 		face(atan2(wv.x, wv.y), turn, dt)
 		go(facing(), sp, dt)
-	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp)
+	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp or world.ails.has(self, "taunt"))
 
 ## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度；lv 打斷幾級
 func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: bool = false) -> String:
@@ -277,7 +280,8 @@ func take_hit(info: Dictionary) -> void:
 	if info.get("src") != null:
 		world.fxs.fates.tally(info.src, self, dmg)
 		world.fxs.relics.share(self, dmg, info)
-	world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
+	if dmg > 0:
+		world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
 	if ghost:      # 連線：數字先顯示，實際扣血交給房主
 		var i := info.duplicate()
 		i.dmg = dmg
@@ -295,6 +299,8 @@ func take_hit(info: Dictionary) -> void:
 
 ## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
 func measure(info: Dictionary) -> Array:
+	if info.dmg <= 0.0:      # 只上狀態、不傷人
+		return [0, "", ""]
 	var d: Vector2 = info.dir
 	var w := weak(info, -1.0 if info.get("behind", false) else -d.dot(facing()))
 	var mul: float = w[0]
@@ -333,6 +339,7 @@ func jerk(side: float) -> void:
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	var by = info.get("src")
 	var was := state
+	var t0 := t
 	if info.get("spare", false):      # 還抓在手上、後面還要再摔：留一口氣，最後一摔才會倒
 		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
@@ -353,6 +360,8 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		on_hurt(Grit.of(info), info)
 	if alive() and info.has("ail"):
 		world.ails.afflict(self, info.ail, info.dir, by, was)
+	if was == "stun" and state == "stun":      # 本來就暈得比較久，不會被短的蓋掉
+		t = minf(t, t0)
 
 ## 燃燒、流血慢慢扣血：不會打斷動作
 func drain(dmg: int, by, col: String) -> void:

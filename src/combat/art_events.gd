@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -369,6 +369,58 @@ static func run(p: Hero, what: String, a) -> void:
 			else:
 				p.buff("curse", o.T)
 				p.curse = {"h": o, "c": p.ctx, "left": o.get("left", 0)}
+		"hound":     # 追刺：對手還站不穩，就可以再追一次。追到最後一次記下來
+			var e = p.foe(o.r)
+			var open: bool = e != null and p.reeling(e)
+			p.ctx.last = open and p.ctx.turn >= o.most
+			if open and p.ctx.turn < o.most:
+				p.buffs.chase = o.T
+			else:
+				p.buffs.erase("chase")
+		"nail":      # 最後一刺把人推出去，撞到牆就釘在上面
+			var e = p.foe(o.r)
+			if p.ctx.get("last", false) and e != null and not e.boss:
+				w.fxs.hurls.add(p, p.ctx, o.push, e, d)
+				p.quake(0.4)
+		"usher":     # 撥開的敵人順著自己的力道往前栽，撞進旁邊的敵人
+			var e = p.ctx.get("src")
+			if e != null and e.alive() and not e.boss and not e.flying:
+				w.fxs.hurls.add(p, p.ctx, o.push, e, (p.pos - e.pos).normalized())
+		"lend":      # 撥開的那一擊，力道改打在旁邊的敵人身上
+			var src = p.ctx.get("src")
+			var l: Array = near(p, o.r).filter(func(q): return q != src)
+			if l.is_empty():
+				p._say("旁邊沒有人", "d")
+			else:
+				w.fxs.split(g + Vector3(0, 1.0, 0), l[0].at() + Vector3(0, l[0].height * 0.5, 0), col[1])
+				p.hurt(l[0], o, (l[0].pos - p.pos).normalized())
+		"taunt":     # 敲盾叫陣：來的愈多，核心集得愈多
+			var l := near(p, o.r)
+			for e in l:
+				p.hurt(e, o.merged({"dmg": 0.0}), d, {}, true, true)
+			p.gain_ult(o.get("ult", 0.0) * mini(5, l.size()))
+		"refund":    # 這一招馬上又可以用
+			p.cds.erase(p.art)
+			p._say("再來", "y")
+		"balm":      # 吃下的力道，有幾成變回生命
+			p.mend(p.ctx.soak * o.k / p.profile.max_hp())
+		"recall":
+			w.fxs.recall(p)
+		"rampart":   # 四周翻起一圈石牆
+			for i in o.n:
+				var s := d.rotated((i + 0.5) * TAU / o.n)
+				w.fxs.wall(p, p.ctx, p.pos + s * o.r, s, o.merged({"n": 2, "cap": o.n}, true))
+		"skewer":    # 這一招刺過的每一隻，傷口再亮一次，光從背後穿出去打到後面的人
+			for q in p._swept.slice(0, 8):
+				if not q.alive() and q.state != "dead":
+					continue
+				var to: Vector2 = (q.pos - p.pos).normalized() if q.pos.distance_to(p.pos) > 0.05 else d
+				var from: Vector3 = Forest.ground(q.pos.x, q.pos.y) + Vector3(0, q.height * 0.55, 0)
+				w.fxs.beam(from, from + Vector3(to.x, 0, to.y) * o.d, 0.35, col[0])
+				p.hurt(q, o, to)
+				for x in w.enemies:
+					if x != q and x.alive() and absf(x.y - q.y) < 2.0 and Geometry2D.get_closest_point_to_segment(x.pos, q.pos, q.pos + to * o.d).distance_to(x.pos) < 0.4 + x.radius:
+						p.hurt(x, o.merged({"dmg": o.dmg * 0.5}, true), to, p.ctx, true)
 		"repay":     # 明鏡收刀：剛才出過手的，不管多遠都裂開
 			for e in p.ctx.get("foes", []):
 				if e.alive() and e.pos.distance_to(p.pos) < o.r:
@@ -483,6 +535,16 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				to = p.pos + d * clampf(p.pos.distance_to(e.pos) - e.radius - o.get("stop", 0.9), 0.0, o.d)
 			else:
 				to = p.pos + d * o.d * 0.6
+		"flank":      # 繞到牠的側面，臉朝著牠。推桿決定走哪一邊
+			var q = p.ctx.get("src", e)
+			if q != null and q.pos.distance_to(p.pos) > 0.05:
+				var off: Vector2 = (p.pos - q.pos).normalized()
+				var s := off.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+				if p.input.move.length() > 0.25 and p.input.world_move().dot(s) < 0.0:
+					s = -s
+				to = q.pos + s * (q.radius + 1.0)
+				face = -s
+				d = (to - p.pos).normalized()
 		"behind":
 			if e != null and e.pos.distance_to(p.pos) > 0.05:
 				d = (e.pos - p.pos).normalized()

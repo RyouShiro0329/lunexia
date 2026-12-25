@@ -59,6 +59,8 @@ func _fly(o: Dictionary, dt: float) -> bool:
 	if o.down or e.boss:      # 在地上滑：愈滑愈慢，腳下的土往前堆
 		o.v = maxf(0.0, o.v - (22.0 if o.down else 17.0) * dt)
 		_drag_feet(o)
+		if o.down and o.h.has("ram") and e.alive():
+			_ram(o)
 		if stuck and o.h.has("wall") and e.alive():
 			_land(o, true)
 			o.by.hurt(e, o.h.wall, o.d, o.c, true)

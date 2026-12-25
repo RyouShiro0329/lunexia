@@ -96,6 +96,11 @@ var shown := 9.0                 ## 出手之後過了幾秒（白霧要隔一�
 var heart := 0                   ## 不動心疊了幾層，剩幾秒看 buffs.heart
 var breath := 0                  ## 三疊：放過幾次風屬性招式
 var _no_saya := false            ## 刀鞘丟出去了，腰上不畫
+var _out := false                ## 盾丟出去了，還沒回到手上
+var far_rear := 0                ## 別人的角色學了幾成的後盾（見 rear）
+var _turn := 0                   ## 同一招連著按了第幾次（見招式的 recast）
+var _prick = null                ## 連珠：正在連刺哪一隻、刺了幾下
+var _pricks := 0
 var dart = null                  ## 插在外面的短劍（ArtFx 的飛行物），再按一次就衝過去拔
 var _saw := false                ## 次元斬蓄勢時眼睛會閉上，但是出手之前已經看清楚了：張著眼睛的加成照算
 var omen := {}                   ## 預見：躲開之後要做什麼，left 還能躲幾次。還剩幾秒看 buffs.omen
@@ -120,6 +125,20 @@ func cine() -> Array:
 
 func hidden() -> bool:
 	return sneak if remote else buffs.has("hide")
+
+func has_shield() -> bool:
+	return super() and not _out
+
+func can_guard() -> bool:
+	return not _out
+
+## 後盾：舉盾時替身後的隊友擋掉幾 %。連線時跟著狀態一起送，別人的角色用收到的
+func rear() -> int:
+	return far_rear if remote else mini(63, int(perk("rear")))
+
+## 正把盾立在身前嗎
+func shielding() -> bool:
+	return has_shield() and alive() and (state == "block" or art != "" and cur.get("guard", "") in ["wall", "soak"])
 
 func busy() -> bool:
 	return super() or state == "art"
@@ -191,6 +210,8 @@ func _place_weapons() -> void:
 	super()
 	if _flip and armed and weapon_id() != "fist":      # 倒過來握：尾端朝前
 		_wnode(weapon_id()).transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0, 0.62 if weapon_id() == "spear" else 0.0))
+	if _out:
+		_shield.visible = false
 	if _half and off_id() in ["sword", "dagger"]:      # 兩手都握在劍上，副手先收著
 		_move_to(_lnode(off_id())[0], _lnode(off_id())[1])
 
@@ -286,6 +307,8 @@ func blocked(id: String) -> String:
 		return "核心還沒集滿"
 	if _no_saya and a.get("tag", []).has("iai") and a.seq[0].get("sheathed", false):
 		return "刀鞘不在身上"
+	if _out and not again and (a.get("need", "") == "shield" or id == "off:shield"):
+		return "盾還沒回來"
 	if mp < a.get("mp", 0) * _thrift(a) and not again:
 		return "魔力不足"
 	if gems + 0.001 < gem_cost(a) and not again:
@@ -363,6 +386,7 @@ func start(id: String) -> bool:
 	adv = 0 if off else profile.growth.extra(id)
 	var back: bool = _resumes(id)      # 已經付過的不再付
 	var again := renew(a)
+	_turn = _turn + 1 if again else 0
 	var free := _third(a) and not again
 	if not again and not back:
 		if not _easy:
@@ -379,9 +403,11 @@ func start(id: String) -> bool:
 	gift = 0.0
 	spite = 0.0
 	var pw := Arts.power(lv) * _attr(tags) * _grip()
+	var sure := 0.0
 	if buffs.has("read"):      # 反擊斬、盾擊自己的倍率之外，看破反擊照樣加
 		pw *= a.get("read", 1.0)
 		plus += perk("read")
+		sure = perk("readcrit")
 		buffs.erase("read")
 	if free:
 		plus += perk("third")
@@ -394,7 +420,7 @@ func start(id: String) -> bool:
 	elif flow:      # 刀本來就收在鞘裡
 		plus += perk("sheath")
 	buffs.erase("sheath")
-	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags), "hid": hidden(), "gems": stock_gems}
+	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags) + sure, "hid": hidden(), "gems": stock_gems, "turn": _turn}
 	if ctx.core and bank > 0.0 and not again:      # 蓄盾：擋下來的一次還回去
 		ctx.soak = bank
 		_say("蓄盾 +%d" % roundi(bank), "y")
@@ -476,6 +502,7 @@ func _fit(o) -> bool:
 	match k:
 		"mount": v = perch != null
 		"miss": v = not ctx.get("hit", false)
+		"fooled": v = ctx.get("clash", false) or ctx.get("slipped", false)
 		_: v = ctx.get(k, false)
 	return v != o.begins_with("-")
 
@@ -522,6 +549,10 @@ func _enter() -> void:
 	_high = 0.0
 	if cur.has("meet"):
 		ctx.erase("met")
+	if cur.has("braced") and ctx.get("braced", false):      # 擋刺：剛剛擋到了，這一刺加倍
+		ctx.erase("braced")
+		cur.dmg *= cur.braced
+		_say("擋刺", "y")
 	if not cur.has("dive"):      # 空中重劈接在起跳後面，往前的力道還在
 		_leap_t = 0.0
 	if perch != null and not cur.has("cling"):      # 從背上下來
@@ -535,6 +566,8 @@ func _enter() -> void:
 		_place_weapons()
 	if not remote:
 		_aim(cur.get("aim", ""))
+		if cur.has("stale") and _seen.size() > 1 and is_same(_seen[-1], _seen[-2]):      # 找不到別人，又刺回同一隻
+			cur.dmg *= cur.stale
 	if cur.has("chant"):
 		cur.dur = cur.dur / (1.0 + cast_speed(ctx.tags) / 100.0)
 		world.fxs.circle(self, cur.get("r", 1.1), cur.get("el", "moon"), cur.dur)
@@ -669,6 +702,9 @@ func foe(r: float, skip: Array = []):
 func _aim(how: String) -> void:
 	if how == "keep":
 		return
+	if how == "stick" and input.move.length() > 0.25:      # 照推桿的方向，不看敵人
+		dir = input.world_move().normalized()
+		return
 	if weapon_id() == "bow" and not cur.has("anim"):
 		dir = _aim_dir()
 		return
@@ -678,6 +714,7 @@ func _aim(how: String) -> void:
 			_seen.append(e)
 		if e.pos.distance_to(pos) > 0.05:
 			dir = (e.pos - pos).normalized()
+			_dash.erase("face")      # 前一段閃避還差最後一格沒走完（畫面慢的時候），不要又把臉轉回去
 	elif input.move.length() > 0.25:
 		dir = input.world_move().normalized()
 
@@ -745,6 +782,8 @@ func _tick_art(dt: float) -> void:
 	if cur.has("store"):      # 蓄力：看現在蓄到幾成
 		ctx.stock = minf(cur.get("cap", 1.0), now / cur.store)
 	if perch != null and cur.has("cling") and not _ride(dt):
+		return
+	if cur.has("clinch") and not _clinch(now, dt):
 		return
 	if cur.has("march"):      # 自己一直往前跑，推桿只能慢慢轉向
 		if input.move.length() > 0.25:
@@ -829,6 +868,54 @@ func _ride(dt: float) -> bool:
 		perch.shift(perch.pos + to * c.steer * dt)
 		perch.face(atan2(to.x, to.y), 2.0, dt)
 	return true
+
+## 纏劍：壓住對方的武器，一直補到時間到。自己一被打斷就鬆開。回傳 false 是已經換到別的動作了
+func _clinch(now: float, dt: float) -> bool:
+	var c: Dictionary = cur.clinch
+	var e = ctx.get("bound")
+	if e == null:
+		e = foe(c.r)
+		if e == null or e.hover > 1.6:
+			_say("沒搆到", "d")
+			set_state("idle")
+			return false
+		if e.resist() >= 3:      # 正在使盡全力的時候壓不住
+			_say("壓不住", "d")
+			Sfx.play("parry", 0.7)
+			vel = (pos - e.pos).normalized() * 6.0
+			set_state("idle")
+			return false
+		ctx.bound = e
+		ctx.clinched = 0.0
+		ctx.nicked = 0.0
+		e.stagger()
+		_say("纏住", "y")
+		Sfx.play("parry", 0.85)
+	var to: Vector2 = e.pos - pos
+	if not e.alive() or now > c.T * (0.5 if e.boss else 1.0) or to.length() > c.r + e.radius + 1.0:
+		_next()
+		return false
+	if to.length() > 0.05:
+		dir = to.normalized()
+	ctx.clinched -= dt
+	if ctx.clinched <= 0.0:
+		ctx.clinched = 0.2
+		hurt(e, {"dmg": 0.0, "bind": 0.4}, dir, ctx, false, true)
+	if c.has("cut"):
+		ctx.nicked -= dt
+		if ctx.nicked <= 0.0:
+			ctx.nicked = c.gap
+			hurt(e, res(c.cut), dir)
+			snd("cut", 1.2, -5.0)
+	if randf() < dt * 16.0:      # 兩把武器磨出火花
+		world.fx.sparks(ground() + Vector3(dir.x * 0.9, 1.15, dir.y * 0.9), 2)
+	if cur.has("walk") and not e.boss and not e.ghost:      # 拖著走
+		world.fxs._drag(e, pos + dir * (e.radius + 1.0))
+	return true
+
+## e 站不穩：正被打退、暈著，或人還在半空
+func reeling(e) -> bool:
+	return e.stun_state() or e.state in ["flinch", "skid"] or e.push.length() > 1.0 or world.ails.lifted(e)
 
 ## 原本的步伐每格會煞車，先把煞車的量補回來
 func _drive(v: Vector2, dt: float) -> void:
@@ -1083,6 +1170,16 @@ func _hold_saya() -> void:
 func _aura(dt: float) -> void:
 	if "dao" in profile.carried():
 		_hold_saya()
+	if _out != world.fxs.flung(self):
+		_out = not _out
+		_shield.visible = off_id() == "shield" and armed and not _out
+	if _out:
+		buffs.empty = 0.2
+	if rear() > 0 and shielding():      # 後盾：罩住身後的隊友
+		for q in world.players:
+			var v: Vector2 = q.pos - pos
+			if q != self and not q.remote and q.alive() and v.length() < 5.0 + perk("rearr") and v.dot(facing()) < 0.3:
+				q.shelter(rear() / 100.0)
 	if _no_saya != (buffs.has("bare") or buffs.has("wield")):
 		_no_saya = not _no_saya
 		_saya.visible = not _no_saya and "dao" in profile.carried()
@@ -1279,7 +1376,7 @@ func _step_dash(dt: float) -> void:
 ## 從 a 走到 b 途中擦過的敵人
 func _along(a: Vector2, b: Vector2, w: float, h: Dictionary) -> void:
 	for e in world.enemies:
-		if e.alive() and not _hitset.has(e) and absf(e.y - y) < 2.0 and Geometry2D.get_closest_point_to_segment(e.pos, a, b).distance_to(e.pos) < w + e.radius:
+		if e.alive() and not _hitset.has(e) and not (h.get("one", false) and e != ctx.get("prey")) and absf(e.y - y) < 2.0 and Geometry2D.get_closest_point_to_segment(e.pos, a, b).distance_to(e.pos) < w + e.radius:
 			_hitset.append(e)
 			hurt(e, h, dir)
 
@@ -1318,6 +1415,10 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		ctx.clash = true
 	var bare: bool = world.ails.has(e, "crack")
 	e.take_hit(_reckon(e, h, d, c, ranged, soft))
+	if soft and h.get("dmg", 0.0) <= 0.0:      # 只是補狀態，不算打中
+		return
+	if perk("thrice") > 0.0 and c.tags.has("thrust") and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:
+		_beads(e, h, c)
 	rage = mini(10, rage + 1)
 	_rage_t = 3.0 + perk("ragehold")
 	if mine:
@@ -1361,6 +1462,17 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		var c2 := c.duplicate()
 		c2.echo = true
 		world.fxs.strike(self, c2, e, {"dmg": h.get("dmg", 0.0) * 0.4, "el": "dark"}, 0.3, "clone")
+
+## 連珠：連續刺中同一隻，每第三下自動多刺
+func _beads(e, h: Dictionary, c: Dictionary) -> void:
+	_pricks = _pricks + 1 if is_same(_prick, e) else 1
+	_prick = e
+	if _pricks % 3 != 0:
+		return
+	var c2 := c.duplicate()
+	c2.echo = true
+	for i in 1 + int(perk("thricen")):
+		world.fxs.strike(self, c2, e, {"dmg": h.dmg * perk("thrice") / 100.0, "skull": h.get("skull", 0.6), "el": "gold"}, 0.10 + 0.08 * i, "late")
 
 ## 算出打在 e 身上的這一擊：招式倍率、被動、增益、會心與附帶的異常狀態
 func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, soft: bool = false) -> Dictionary:
@@ -1419,9 +1531,11 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	if perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
 		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
+	if tags.has("shield") and e.stun_state() and not ail.has("fell") and dmg > 0.0 and randf() * 100.0 < perk("bashfell"):      # 追撞：暈著再挨一下盾就倒
+		ail.fell = 1.8
 	for k in ["bleed", "burn"]:
 		if not ail.has(k) and randf() * 100.0 < perks(k, tags):
 			ail[k] = 3.0
@@ -1453,6 +1567,8 @@ func _force(h: Dictionary, c: Dictionary, soft: bool) -> int:
 ## 對手現在的狀態讓傷害加多少 %。"slow|root" 是緩慢或定身，兩種都中也只加一次
 func _on(e, d: Vector2) -> float:
 	var v := (40.0 if world.ails.has(e, "deep") else 20.0) if world.ails.has(e, "mark") else 0.0
+	if world.ails.has(e, "rile"):      # 激怒：露出的空檔也多
+		v += 20.0
 	for k in profile.growth.tags("vs"):
 		for s in k.split("|"):
 			if _seems(e, s, d):
@@ -1492,8 +1608,10 @@ func around(c: Vector2, h: Dictionary, skip = null, with: Dictionary = {}) -> in
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 	if art != "" and cur.get("dmg", 0) <= 0:      # 這個動作只有姿勢，傷害由事件算
 		return
+	if a.get("one", false) and (ctx.get("prey") == null or not ctx.prey.alive()):      # 只認一個對手
+		ctx.prey = foe(a.reach + 1.0)
 	for e in world.enemies:
-		if not e.alive() or _hitset.has(e) or absf(e.y + e.hover - y) > 1.9 + e.height * 0.5:
+		if not e.alive() or _hitset.has(e) or absf(e.y + e.hover - y) > 1.9 + e.height * 0.5 or a.get("one", false) and e != ctx.prey:
 			continue
 		var ev: Vector2 = e.pos - pos
 		var d := ev.length()
@@ -1555,7 +1673,9 @@ func take_hit(info: Dictionary) -> String:
 		return _foreseen(info.src)
 	if state != "dead" and inv <= 0.0 and art != "" and cur.has("guard"):
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
-			return _guarded(info)
+			if not cur.has("upto") or Grit.of(info) <= cur.upto and not info.get("area", false):
+				return _guarded(info)
+			_say("擋不下來", "d")
 	var tags := _doing()
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("crowdcut") if perk("crowdcut") > 0.0 and _crowd() >= 3 else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
@@ -1679,6 +1799,8 @@ func _guarded(info: Dictionary) -> String:
 			world.add_shake(0.3)
 			Sfx.play("parry")
 			ctx.soak += info.dmg
+			ctx.src = src
+			ctx.parried = true
 			_say(cur.get("cry", "擋下") + (" %d" % roundi(info.dmg) if cur.get("lend", false) else ""), "y")
 			gain_ult(12.0)
 			_halo()
@@ -1734,6 +1856,7 @@ func _guarded(info: Dictionary) -> String:
 	gain_ult(5.0)
 	if perk("read") > 0.0 or _has_read():
 		buff("read", 5.0)
+	ctx.braced = true
 	if cur.has("reflect"):
 		hurt(src, res(cur.reflect), to)
 	return "block"
