@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -49,6 +49,10 @@ static func run(p: Hero, what: String, a) -> void:
 			p.snd("eye", 1.3, -8.0)
 		"unbuff":
 			p.buffs.erase(o.k)
+		"prime":     # 下一個法術不用唸
+			p.prime(o.T)
+		"hush":      # 這一招繞在身邊的東西安靜收掉，不會炸開
+			w.fxs._l.orbit = w.fxs._l.orbit.filter(func(q): return q.by != p or q.c.id != p.art)
 		"rally":      # 隊友和同伴一起吃到。別人喊的時候，在自己的畫面上替自己加
 			for q in w.players:
 				if q != p and q.alive() and not q.remote and q.pos.distance_to(p.pos) < o.r:
@@ -142,15 +146,23 @@ static func run(p: Hero, what: String, a) -> void:
 		"fire":
 			shoot(p, o)
 		"beam":      # 一直線貫穿
-			var from := g + f3 * 0.8 + Vector3(0, 1.05, 0)
-			w.fxs.beam(from, from + f3 * o.d, o.w, ArtFx.EL[o.get("el", "gold")][0])
 			w.rift.flash = maxf(w.rift.flash, o.get("flash", 0.4))
 			p.quake(0.6)
 			p.since_fire = 0.0
 			p.snd("gun", 0.6, -2.0)
-			for e in w.enemies:
-				if e.alive() and absf(e.y + e.hover * 0.5 - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, p.pos, p.pos + d * o.d).distance_to(e.pos) < o.w + e.radius:
-					p.hurt(e, o, d, {}, true)
+			var ate := []      # 分成好幾股時，同一隻只中一股
+			for i in o.get("n", 1):
+				var dd := d.rotated((i - (o.get("n", 1) - 1) / 2.0) * o.get("fan", 0.0))
+				var df := Vector3(dd.x, 0, dd.y)
+				var from := g + df * 0.8 + Vector3(0, 1.05, 0)
+				w.fxs.beam(from, from + df * o.d, o.w, col[0])
+				if o.get("bolt", false):
+					for k in 3:
+						w.fxs.bolt(from, from + df * o.d, col[k % 2])
+				for e in w.enemies:
+					if e.alive() and not ate.has(e) and absf(e.y + e.hover * 0.5 - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, p.pos, p.pos + dd * o.d).distance_to(e.pos) < o.w + e.radius:
+						ate.append(e)
+						p.hurt(e, o, dd, {}, true)
 		"wave":
 			var n: int = o.get("n", 1)
 			var up: float = clampf(p.y - Forest.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
@@ -164,7 +176,7 @@ static func run(p: Hero, what: String, a) -> void:
 			var n: int = o.get("n", 1)
 			for i in n:
 				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.6))
-				w.fxs.gale(p, p.ctx, p.pos + dd * o.get("f", 1.5), dd, o)
+				w.fxs.gale(p, p.ctx, spot(p, "foe", 5.0) if o.has("at") else p.pos + dd * o.get("f", 1.5), dd, o)
 			p.snd("swing", 0.5)
 		"moon":
 			w.fxs.moonrise(p, o.T, o.get("el", "moon"))
@@ -176,11 +188,27 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.spikes(p, p.ctx, _spikes(p, o), o)
 		"pillar":
 			w.fxs.pillars(p, p.ctx, _pillars(p, o), o)
+		"thunder":
+			w.fxs.spells.thunder(p, p.ctx, o)
+		"storm":
+			w.fxs.spells.storm(p, p.ctx, o)
+		"frost":
+			w.fxs.spells.frost(p, p.ctx, o)
+		"jail":
+			w.fxs.spells.jail(p, p.ctx, o)
+		"grove":
+			w.fxs.spells.grove(p, p.ctx, o)
+		"pull":      # 整圈往內塌
+			w.fxs.spells.pull(p, p.ctx, o)
+		"peak":      # 地面抬起來變成一座山
+			w.fxs.spells.peak(p, p.ctx, o)
 		"field":
 			w.fxs.field(p, p.ctx, spot(p, o.get("at", "front"), o.get("f", 0.0)), o)
 		"wall":
 			w.fxs.wall(p, p.ctx, p.pos + d * o.get("f", 1.8), d, o)
 		"orbit":
+			if o.get("worn", false):      # 跟增益一起撐著的，時間也一起變長
+				o = o.merged({"T": o.T * (1.0 + p.perk("buff_t") / 100.0)}, true)
 			w.fxs.orbit(p, p.ctx, o)
 		"rend":
 			var n: int = o.get("n", 1)
@@ -322,8 +350,12 @@ static func near(p: Hero, r: float) -> Array:
 	l.sort_custom(func(a, b): return a.pos.distance_to(p.pos) < b.pos.distance_to(p.pos))
 	return l
 
-## 法術落在哪裡：self 腳下、front 前方 f 公尺、foe 敵人身上（沒有敵人就是前方）
+## 法術落在哪裡：self 腳下、front 前方 f 公尺、foe 敵人身上（沒有敵人就是前方）、there 這一招第一次看準的地方（分好幾段的大招才不會跟著人跑）
 static func spot(p: Hero, at: String, f: float) -> Vector2:
+	if at == "there":
+		if not p.ctx.has("there"):
+			p.ctx.there = spot(p, "foe", f)
+		return p.ctx.there
 	if at == "self":
 		return p.pos
 	if at == "foe":
@@ -354,7 +386,7 @@ static func _spikes(p: Hero, o: Dictionary) -> Array:
 				var s := Vector2(-p.dir.y, p.dir.x) * (1.0 if i % 2 == 0 else -1.0)
 				l.append([p.pos + p.dir * lerpf(1.6, o.d, float(i / 2) / maxi(1, (n - 1) / 2)) + s * o.get("side", 1.5), i / 2 * gap, s])
 		"foe":
-			var c := spot(p, "foe", 4.0)
+			var c := spot(p, o.get("at", "foe"), 4.0)
 			for i in n:
 				l.append([c + Vector2.from_angle(i * 2.4) * o.get("r", 1.2) * sqrt(float(i) / maxi(1, n - 1)), i * gap])      # 從腳下往外一圈一圈冒
 	for q in l:

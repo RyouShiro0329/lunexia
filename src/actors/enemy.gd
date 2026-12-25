@@ -126,7 +126,7 @@ func on_hurt(lv: int, info: Dictionary) -> void:
 func _flinch(lv: int, info: Dictionary) -> void:
 	if state == "stun" or not Grit.breaks(lv, resist()):
 		return
-	var f: bool = resist() == 2 and not info.get("heavy", false)
+	var f: bool = resist() == 2 and not info.get("heavy", false) and not info.get("open", false)
 	if f and state == "flinch" and not firm:      # 破綻已經開著，不能靠連打一直延長
 		return
 	set_state("flinch")
@@ -151,7 +151,9 @@ func step(dt: float) -> void:
 	cd -= dt
 	flash = maxf(0.0, flash - dt * 5.0)
 	var old := pos
-	if state != "dead" and not ghost:
+	if alive() and world.ails.has(self, "ice"):      # 整隻凍住，連正要咬下去的動作也停在半路
+		t -= dt
+	elif state != "dead" and not ghost:
 		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
 		if world.ails.has(self, "blind"):      # 沙子還在眼睛裡，看不見人
@@ -293,13 +295,15 @@ func take_hit(info: Dictionary) -> void:
 ## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
 func measure(info: Dictionary) -> Array:
 	var d: Vector2 = info.dir
-	var w := weak(info, -d.dot(facing()))
+	var w := weak(info, -1.0 if info.get("behind", false) else -d.dot(facing()))
 	var mul: float = w[0]
 	var txt: String = w[1]
 	var col: String = w[2]
 	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
 		mul = maxf(mul, 1.0) * 1.25
-	if stun_state() or state == "skid" or state == "flinch" and not firm:
+	if world.ails.has(self, "jail"):      # 隔著一層水打不痛
+		mul = maxf(mul, 1.0) * (1.0 if world.ails.of[self].get("thin", false) or info.get("inside", false) else 0.5)
+	elif stun_state() or state == "skid" or state == "flinch" and not firm:
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"

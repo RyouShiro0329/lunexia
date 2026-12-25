@@ -19,6 +19,8 @@ const BUTT := {      # 沒有副手時的動作
 	"staff": {"anim": "stab", "flip": true, "dur": 0.44, "a0": 0.13, "a1": 0.25, "dmg": 16, "blunt": true, "knock": 6.0, "reach": 2.0, "arc": 0.7, "lunge": 3.0},
 }
 const STANCES := ["grit", "ward", "fury"]      ## 長按副手鍵輪流換的架式：忍痛、守勢、攻勢
+const OWN_CAST := 10.0           ## 法杖：主屬性的咒唸得快幾 %
+const PAUSE := 4.0               ## 續詠：幾秒內接得回去
 const POSE_ST := 10.0            ## 換一次架式耗多少耐力
 const BIG := 0.6                 ## 身體半徑多少以上算大型敵人，爬得上去
 const RUSH := {"name": "衝刺斬", "anim": "dash", "dur": 0.74, "a0": 0.14, "a1": 0.30, "dmg": 62, "reach": 3.0, "arc": 1.6, "lunge": 11.0, "st": 14, "heavy": true, "knock": 7.0}
@@ -26,7 +28,6 @@ const DRAW := {"name": "拔刀", "saya": true, "anim": "dash", "dur": 0.66, "a0"
 const IAI_GROW := 0.21           ## 次元斬每練一級重多少
 const CALM := 5                  ## 不動心最多疊幾層
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
-static var _brawl := Weapons.DEFS.staff.merged({"light": Weapons.STAFF_ARTS}, true)
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
 var buffs := {}                  ## 增益 -> 剩幾秒
@@ -59,6 +60,7 @@ var _dash := {}
 var _leap := Vector2.ZERO        ## 跳躍時的水平速度
 var _leap_t := 0.0
 var _high := 0.0                ## 從多高開始往下劈
+var _paused := {}                ## 續詠：剛才翻滾打斷的咒 {id, i 第幾個動作, k 唸了幾成, t 什麼時候}
 var _mark := Vector3.ZERO
 var _seen: Array = []
 var _half := false
@@ -99,9 +101,6 @@ func perk(key: String, tag: String = "") -> float:
 ## 招式標籤的加成全部加起來
 func perks(key: String, tags: Array) -> float:
 	return profile.growth.sums(key, tags) if not remote else 0.0
-
-func wdef() -> Dictionary:
-	return _brawl if weapon_id() == "staff" and perk("brawl") > 0.0 else super()
 
 func cine() -> Array:
 	return cur.get("cam", [])
@@ -248,6 +247,8 @@ func is_core(id: String) -> bool:
 ## 現在為什麼不能用這一招，空的是可以用
 func blocked(id: String) -> String:
 	var a := spec(id)
+	if _resumes(id):
+		return ""
 	var again := renew(a)
 	if cds.has(id) and not again and not (a.has("read") and buffs.has("read")):
 		return "冷卻中"
@@ -265,6 +266,10 @@ func blocked(id: String) -> String:
 	if st <= 0.0 and a.get("st", 0) > 0 and not _easy:
 		return "耐力不足"
 	return ""
+
+## 續詠：剛才滾到一半的那個咒還接得回去
+func _resumes(id: String) -> bool:
+	return _paused.get("id", "") == id and world.time - _paused.t < PAUSE
 
 func _thrift(a: Dictionary) -> float:
 	return 0.0 if _third(a) else maxf(0.3, 1.0 - perks("mpc", a.get("tag", [])) / 100.0)
@@ -292,9 +297,10 @@ func start(id: String) -> bool:
 	lv = 1 if off else maxi(1, profile.growth.level(id))
 	tier = 1 if off else Arts.tier(lv)
 	adv = 0 if off else profile.growth.extra(id)
+	var back: bool = _resumes(id)      # 已經付過的不再付
 	var again := renew(a)
 	var free := _third(a) and not again
-	if not again:
+	if not again and not back:
 		if not _easy:
 			st = maxf(0.0, st - a.get("st", 0) * maxf(0.3, 1.0 - perks("st", tags) / 100.0))
 			st_t = 0.75
@@ -325,7 +331,7 @@ func start(id: String) -> bool:
 	if not a.get("quiet", false):
 		buffs.erase("hide")
 		shown = 0.0
-	if again:
+	if again or back:
 		pass
 	elif ctx.core:
 		ult = maxf(0.0, ult - core_cost())
@@ -350,10 +356,24 @@ func start(id: String) -> bool:
 			_i = 1
 			if seq[0].has("store"):
 				ctx.stock = 1.0
+	if back:
+		_i = _paused.i
+	elif buffs.has("primed") and not again and not ctx.core and id != "w-prime" and seq[0].has("chant"):      # 備咒：早就唸好了
+		buffs.erase("primed")
+		_i = 1
 	if not off:
 		world.used(id)
 	_enter()
+	if back:
+		t = cur.dur * _paused.k
+		_said = ceili(_paused.k * cur.chant.split("／").size())
+	_paused = {}
 	return true
+
+## 備咒：下一個法術不用唸
+func prime(secs: float) -> void:
+	buffs.primed = maxf(buffs.get("primed", 0.0), secs)
+	_say("備咒", "y")
 
 ## 這個動作要不要做
 func _uses(d: Dictionary) -> bool:
@@ -443,7 +463,7 @@ func _enter() -> void:
 	if not remote:
 		_aim(cur.get("aim", ""))
 	if cur.has("chant"):
-		cur.dur = cur.dur / (1.0 + perk("cast") / 100.0)
+		cur.dur = cur.dur / (1.0 + cast_speed(ctx.tags) / 100.0)
 		world.fxs.circle(self, cur.get("r", 1.1), cur.get("el", "moon"), cur.dur)
 		snd("eye", 0.8, -6.0)
 	if cur.has("anim"):
@@ -465,6 +485,12 @@ func _enter() -> void:
 			arm(not cur.get("sheathed", false), true)
 		set_state("art")
 	_tint(cur.get("glow", _blade()))
+
+## 唸咒快幾 %。法杖的主屬性另外再快一成
+func cast_speed(tags: Array) -> float:
+	var j: int = profile.growth.job() if not remote else -1
+	var own: String = Arts.W[tree()].jobs[j].get("own", "") if j >= 0 else ""
+	return perks("cast", tags) + (OWN_CAST if own != "" and tags.has(own) else 0.0)
 
 ## 刀光的顏色
 func _tint(e: String) -> void:
@@ -676,6 +702,8 @@ func _tick_art(dt: float) -> void:
 		_next(seq.size() - 1)
 		return
 	if cur.has("chant") and input.roll > 0.0 and now > 0.1 and not cur.get("armor", false):      # 詠唱可以翻滾取消
+		if perk("resume") > 0.0:
+			_paused = {"id": art, "i": _i, "k": clampf(now / cur.dur, 0.0, 0.95), "t": world.time}
 		set_state("idle")
 		return
 	var a := def_of(art)
@@ -844,6 +872,8 @@ func roll_cost() -> float:
 func poses() -> Array:
 	if perk("sheath") > 0.0:      # 刀不擺架式，長按是把刀收回鞘裡
 		return ["sheath"]
+	if perk("prime") > 0.0:      # 法杖是先把咒唸好
+		return ["prime"]
 	return STANCES.filter(func(k): return perk(k) > 0.0)
 
 ## 換下一種架式：撐兩分鐘，同時只有一種，換武器就散掉
@@ -853,6 +883,10 @@ func next_pose() -> void:
 		return
 	if l[0] == "sheath":
 		_seat()
+		return
+	if l[0] == "prime":
+		if on_ground:
+			start("w-prime")
 		return
 	if st < POSE_ST:
 		_say("耐力不足", "d")
@@ -910,7 +944,7 @@ func cheer(secs: float) -> void:
 	_say("號令", "y")
 
 func mp_rate() -> float:
-	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + perk("mp") / 100.0)
+	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + (perk("mp") + _buff("mpr")) / 100.0)
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
@@ -1151,6 +1185,14 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		return
 	if c.is_empty():
 		c = ctx
+	if h.get("el", "") == "bolt" and h.get("dmg", 0.0) > 0.0 and world.ails.has(e, "shock") and randf() * 100.0 < perk("shocksure"):      # 感應：順著身上的麻痺劈進去
+		h = h.merged({"sure": true, "shock": 0.0, "unshock": 1.0}, true)
+		if perk("shockjump") > 0.0 and not c.get("echo", false):
+			world.fxs.spells.link(self, c, e, {"dmg": h.dmg * 0.5, "el": "bolt"}, int(perk("shockjump")), 6.0)
+	var led: float = perk("conduct") if world.ails.has(e, "wet") and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0 else 0.0
+	if led > 0.0 and not c.get_or_add("led", []).has(e):      # 導引：順著水傳到旁邊
+		c.led.append(e)
+		world.fxs.spells.link(self, c, e, {"dmg": h.dmg * led / 100.0, "el": h.get("el", "water") if h.get("el", "") == "bolt" else "water"}, 1 + int(perk("conductn")), 5.0)
 	var mine: bool = art != "" and is_same(c, ctx)
 	if mine and e.striking():
 		ctx.clash = true
@@ -1172,6 +1214,8 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		spite = perk("grudge")
 		st = minf(profile.max_st(), st + perk("grudgest"))
 	st = minf(profile.max_st(), st + perks("hitst", c.tags))
+	if not soft and not c.get("echo", false):
+		mp = minf(100.0, mp + perks("hitmp", c.tags))
 	var late := perks("late", c.tags)
 	if late > 0.0 and not ranged and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:      # 傷口過半秒又裂開
 		var c3 := c.duplicate()
@@ -1219,11 +1263,15 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("brink") * floorf(10.0 * (1.0 - hp / profile.max_hp()))
 	if buffs.has("heart"):
 		add += perk("heart") * heart
+	if perk("heat") > 0.0 and tags.has("fire"):      # 焚身：燒得愈久愈痛
+		add += perk("heat") * floorf(minf(Ailments.HOT, world.ails.of.get(e, {}).get("heat", 0.0)))
 	if perk("crowd") > 0.0:
 		add += perk("crowd") * clampi(_crowd() - 1, 0, 5)
 	dmg *= 1.0 + add / 100.0
 	if h.has("vs") and (e.stun_state() or world.ails.lifted(e)):
 		dmg *= h.vs
+	if h.has("vswet") and world.ails.has(e, "wet"):
+		dmg *= h.vswet
 	if h.has("brink"):
 		dmg *= 1.0 + h.brink * (1.0 - hp / profile.max_hp())
 	var luck: float = c.crit + (perk("highcrit") if high else 0.0)
@@ -1238,16 +1286,31 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, (perk("skull") + (perk("seam") if bare else 0.0)) / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
 		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "lv": mini(3, _force(h, c, soft) + int(bare and perk("breakin") > 0.0)), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
-	for k in ["stop", "gash", "poise"]:
+	for k in ["stop", "gash", "poise", "inside"]:
 		if h.has(k):
 			info[k] = h[k]
+	if perks("open", tags) > 0.0:
+		info.open = true
+	if perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
+		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	for k in ["bleed", "burn"]:
 		if not ail.has(k) and randf() * 100.0 < perks(k, tags):
 			ail[k] = 3.0
+	if ail.has("burn"):
+		ail.dot *= 1.0 + perk("scorch") / 100.0
+	if ail.has("wet"):
+		ail.wet += perk("soakt")
+	if ail.has("shock"):
+		ail.shock += perk("shockt")
+	if h.get("freeze", 0.0) > 0.0:      # 濕透的整隻凍住，沒濕的和頭目只變慢
+		var k: String = "ice" if world.ails.has(e, "wet") and not e.boss else "slow"
+		ail[k] = maxf(ail.get(k, 0.0), h.freeze)
+	if h.get("dry", false):
+		ail.dry = 1.0
 	if not ail.has("slow") and randf() * 100.0 < perk("chill"):
 		ail.slow = 2.0
 	if ail.size() > 2 or info.stun > 0.0:
@@ -1277,6 +1340,7 @@ func _seems(e, k: String, d: Vector2) -> bool:
 		"act": return acting(e)
 		"fresh": return e.hp >= e.max_hp * 0.95
 		"back": return d.dot(e.facing()) > 0.2
+		"root": return world.ails.stuck(e)
 	return world.ails.has(e, k)
 
 ## 五公尺內有幾隻敵人
@@ -1320,7 +1384,9 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 		if _blade() != "":
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 
-func killed(_e) -> void:
+func killed(e) -> void:
+	if perk("spread") > 0.0 and world.ails.has(e, "burn"):      # 延燒：火傳給旁邊的
+		world.fxs.boom(self, moonlight(["fire"]), e.at() + Vector3(0, 0.2, 0), {"r": 3.0, "dmg": 12.0, "burn": 4.0, "soft": true, "el": "fire"})
 	st = minf(profile.max_st(), st + perk("kill"))
 	mp = minf(100.0, mp + perk("killmp"))
 	for k in cds:
@@ -1418,6 +1484,8 @@ func dodged() -> void:
 	_poised()
 	if perk("read") > 0.0:
 		buff("read", 5.0)
+	if perk("castprime") > 0.0:
+		prime(5.0)
 	_sharp = 3.0
 
 ## 預見：看準接下來的一擊

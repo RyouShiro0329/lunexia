@@ -1405,7 +1405,7 @@ func _sound() -> void:
 	var a := NativeAudio.new()
 	add_child(a)
 	var ms := Time.get_ticks_msec() - t0
-	var rx := RegEx.create_from_string("Sfx\\.(play|at|stop|mood)\\(\"([a-z_0-9]+)\"")
+	var rx := RegEx.create_from_string("(?:Sfx\\.(play|at|stop|mood)\\(|\"sfx\", \\[)\"([a-z_0-9]+)\"")
 	var lack: Array = []
 	var used := 0
 	var dirs := ["res://src"]

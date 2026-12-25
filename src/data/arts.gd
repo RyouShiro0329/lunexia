@@ -11,6 +11,10 @@ class_name Arts
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
 ##   b 動作：1 點，「其他」是效果清單。s 二選一：1 點，「其他」是要改的那一招，再接 [[名稱, 說明], [名稱, 說明]]，改了什麼寫在那一招的 xa、xb 裡。
 ##   e 覺醒：1 點，「其他」是要改的那個核心，同一條路線要先投 ESSENCE 點，改了什麼寫在那個核心的 xx 與 only "x" 裡
+## 兩兩搭配（法杖，主人 2026-12-24）：職業不寫 grid，改寫 half（一排兩格：外欄、內欄）、path（路線名稱與說明）、el（屬性標籤）。
+##   選職業是選主屬性，另外再挑第二屬性。每種搭配在程式裡各算一個職業，編號＝主屬性 × span ＋ 第幾個第二屬性；主屬性放左邊，第二屬性左右翻過來放右邊。
+##   同一格在不同搭配裡的位置不同，所以要問位置、路線時 node() 要給職業編號。職業的 own 是主屬性的標籤
+## INFO 的 rev 是這棵樹改版過幾次，was 是上一版的職業編號現在變成幾號（-1 是收起來了，要重選）
 ##   核心的前置是同一條路線的左右兩欄，兩邊都要到。職業只有一個名字（name），轉職寫「一轉、二轉、三轉」（主人 2026-12-24）
 ##
 ## 招式：cd 冷卻、st 耐力、mp 魔力、tag 標籤（被動照標籤加成）、need 需要什麼、seq 依序做的動作、
@@ -50,10 +54,12 @@ class_name Arts
 ## 劍氣 wave：size 大小、v 速度、life 飛多久、roll 斜幾弧度、n 幾道、fan 張開幾弧度、side 平行隔幾公尺、pierce 能不能貫穿、
 ##   high 打得到天上、gap 隔幾秒再割一次。放出去就不折返；會回到手上的只有丟出去的短劍與盾（shot 的 back）
 ## 命中欄位：sure 必定會心、blind 看不見（頭目減半）、brink 失去的生命愈多愈痛、lv 打斷幾級（沒寫的：核心三級，招式與重擊二級，連續的小傷害一級）、slam 把浮在半空的敵人往下砸（公尺／秒）、dmg、heavy、blunt、stun 暈眩、knock 擊退（負的是拉近）、lift 浮空、slow 緩慢、root 定身、
-##   burn 燃燒、bleed 流血、crack 破甲、mark 標記（以上都是秒數）、solo 破甲同時只留最新的一隻、
+##   burn 燃燒、bleed 流血、crack 破甲、mark 標記、wet 濕透、shock 麻痺、freeze 結冰（濕透的定住，沒濕的只變慢）（以上都是秒數）、vswet 打濕透的敵人乘多少（dry 之後就乾了）、solo 破甲同時只留最新的一隻、
 ##   fell 倒地幾秒（頭目是失衡，二十秒內不會再倒一次）、leg 掃腿：同一隻八秒內中第二次就倒地這麼多秒、trip 正在往前衝的敵人一次就倒、
 ##   pry 掀甲：只對破甲中的敵人有用，倒地這麼多秒；pryboss 頭目要先被破甲幾次才掀得倒，沒寫就掀不倒、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
+## 法杖的雷、冰、水牢、石林見 src/combat/spells.gd。beam 可以寫 n、fan 分成幾股。pillar 可以寫 drift 每秒往前推幾公尺、field 熄了之後留下的地面。
+##   field 的 first 是每隻敵人第一次踏進去時多中的欄位。orbit 不寫 dmg 就只是繞著，結束時 boom 炸開
 ## 特殊角色的樹（CAST）：INFO 多寫 base 手上拿的是什麼武器、innate 天生就會的。了白的招式留在場上的東西見 src/combat/fates.gd
 ## 次元斬 rift 的動作在 PlayerActor，資料只有 hit 命中欄位、full 幾秒蓄滿、far 蓄滿斬得到多遠、left 斬完留下的裂口
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
@@ -65,7 +71,7 @@ class_name Arts
 ##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時抵抗升到二級（有就算）、
 ##   stun 暈眩時間、skull 打頭骨的折減減少、bleed 與 burn 命中時附加的機率、buff_t 增益時間、combo 輕擊多一下而且那一下傷害、
 ##   kill 擊殺回復耐力（點）、hp 擊殺回復生命（點）、thorn 擋下時反傷（點）、
-##   affinity 普通的箭輪流帶上火、風、冰而且傷害增加、brawl 法杖的輕擊改成拿杖打人（有就算）、
+##   affinity 普通的箭輪流帶上火、風、冰而且傷害增加、
 ##   critd 會心傷害再加、farat 與 nearat 把「八公尺外」「貼身」放寬幾公尺、chill 命中時變慢的機率、rise 被打倒後爬起來加快、last 生命低於三成時受傷減少、
 ##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大（原地的大範圍斬擊是範圍變大）、wide 原地的大範圍斬擊範圍變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
 ##   halo 擋得漂亮時回復魔力（點）、halocut 之後三秒受傷減少、haloburst 同時爆出一圈月光（有就算）、
@@ -77,6 +83,10 @@ class_name Arts
 ##   sheath 長按副手鍵收刀，下一次輕擊變成拔刀，傷害加多少（sheathcrit 必定會心）、brink 生命每少一成傷害加多少、hitst 打中一下回復耐力（點）、
 ##   crowd 五公尺內每多一隻敵人傷害加多少（最多五隻；crowdcut 有三隻以上時受傷減少）、third 每第三次放風屬性招式不耗魔力、傷害加多少（thirdcd 那一次冷卻縮短）
 ##   eye 張著魔眼少耗多少魔力、eyed 張著魔眼時傷害加多少、tear 魔眼用到見底不會流血（有就算）、seer 看破的判定時間（毫秒）、slipcd 看破時同標籤招式的冷卻少幾秒、vs 的 act 是對正在出手的敵人、
+##   prime 長按副手鍵把下一個法術先唸好、resume 詠唱時翻滾，滾完再按同一招從唸到的地方接下去（以上有就算）、castprime 看破後五秒內的下一個法術不用唸（有就算）、
+##   hitmp 打中一下回復魔力（點，連續的小傷害不算）、scorch 燃燒每一跳多痛幾成、heat 敵人連續燃燒每秒，火屬性傷害加多少（最多算五秒；heatcrack 燒滿五秒就破甲）、
+##   spread 燃燒的敵人倒下時把火傳出去（有就算）、soakt 濕透多撐幾秒、shockt 麻痺多撐幾秒、shocksure 打麻痺的敵人有多少機率必定會心（會用掉麻痺；shockjump 用掉時再跳到旁邊幾隻）、
+##   conduct 打濕透的敵人時，有幾成傷害導到旁邊一隻（每次出招每隻一次；conductn 多導幾隻）、open 打斷時一定露出破綻（有就算）、behind 打定身、緩慢或暈眩的敵人都算打背後（有就算）、
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -163,12 +173,16 @@ const BUFF := {
 	"owed": {"name": "遲斬：再按一次提早結算"},
 	"dart": {"name": "短劍插著：再按一次衝過去拔"},
 	"hull": {"name": "厚鎧", "cut": 40, "spd": 10, "el": "wind"},
+	"primed": {"name": "備咒：下一個法術不用唸"},
+	"spring": {"name": "淨水：魔力恢復加快", "cut": 35, "mpr": 100, "el": "water"},
+	"crust": {"name": "岩鎧", "cut": 45, "tough": 2, "spd": -15, "el": "earth"},
+	"shell": {"name": "輕鎧", "cut": 25, "tough": 2, "el": "earth"},
 }
 
-const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
+const PERK_ICON := {"dmg": "atk", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising"}
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
@@ -186,7 +200,9 @@ static func _static_init() -> void:
 			_grid(o, src.COMMON, COMMON_ROWS, -1)
 		else:
 			_put(o, src.COMMON, COMMON_AT, -1)
-		for j in src.JOBS.size():
+		if src.JOBS[0].has("half"):
+			_pairs(o, src.JOBS)
+		for j in src.JOBS.size() if not o.has("seats") else 0:
 			var job: Dictionary = src.JOBS[j]
 			var d := {"name": job.name, "say": job.say, "paths": job.get("paths", [])}
 			if job.has("grid"):
@@ -259,6 +275,34 @@ static func _grid(o: Dictionary, l: Array, gates: Array, job: int) -> void:
 			o.order.append(d.id)
 			above[x] = d.id
 
+## 兩兩搭配的職業頁：l 是每種屬性自己的半頁
+static func _pairs(o: Dictionary, l: Array) -> void:
+	o.span = l.size() - 1
+	o.seats = []      # 職業編號 -> {id: 這種搭配裡的節點}
+	var own := []
+	for i in l.size():
+		var t := {"id": o.id, "nodes": {}, "order": []}
+		_grid(t, l[i].half.map(func(r): return [r[0], r[1], null, null]), JOB_ROWS, i * o.span)
+		own.append(t.nodes)
+		o.nodes.merge(t.nodes)
+		o.order.append_array(t.order)
+	for i in l.size():
+		for s in l.size():
+			if s == i:
+				continue
+			var here := []
+			for n in own[i].values():
+				here.append(n.merged({"job": o.seats.size()}, true))
+			for n in own[s].values():
+				here.append(n.merged({"job": o.seats.size(), "x": 3 - n.x, "side": 1}, true))
+			here.sort_custom(func(a, b): return a.row * 4 + a.x < b.row * 4 + b.x)
+			var seat := {}
+			for n in here:
+				seat[n.id] = n
+			o.seats.append(seat)
+			var gifts := [l[i].half[0][0][0], l[s].half[0][0][0]]
+			o.jobs.append({"name": l[i].name, "say": l[i].say, "own": l[i].el, "paths": [l[i].path, l[s].path], "gifts": gifts, "icon": l[i].half[3][0][0]})
+
 ## 複製一份招式資料；共用的魔劍士招式裡，寫成 {"dao": …, "sword": …} 的值各武器挑自己的，沒寫到的就沒有這個欄位
 static func _fold(v, w: String):
 	if v is Dictionary:
@@ -300,7 +344,10 @@ static func hold(w: String, id: String) -> int:
 	var l: Array = art(w, id).get("seq", []).filter(func(a): return not ["a", "b", "x"].any(func(k): return a.get("only", 0) is String and a.only == k or a.get("only", 0) is Array and a.only.has(k)))
 	return l.reduce(func(m, a): return maxi(m, int(a.get("armor", 1))), 1)
 
-static func node(w: String, id: String) -> Dictionary:
+## j 是職業編號：兩兩搭配的樹，同一格在不同搭配裡的位置與路線不同
+static func node(w: String, id: String, j: int = -1) -> Dictionary:
+	if j >= 0 and W[w].has("seats") and W[w].seats[j].has(id):
+		return W[w].seats[j][id]
 	return W[w].nodes.get(id, {})
 
 ## 圖示：招式各有各的，進階用原本那一招的，被動照效果共用
@@ -322,6 +369,8 @@ static func name_of(w: String, id: String) -> String:
 
 ## 這一頁的節點。job 是 -1 就是通用頁
 static func page(w: String, job: int) -> Array:
+	if job >= 0 and W[w].has("seats"):
+		return W[w].seats[job].keys()
 	return W[w].order.filter(func(id): return W[w].nodes[id].job == job)
 
 ## 這一頁的招式與核心
@@ -343,6 +392,14 @@ static func stage_name(w: String, s: int) -> String:
 ## 職業名稱，還沒選就是空的
 static func job_name(w: String, job: int) -> String:
 	return W[w].jobs[job].name if job >= 0 else ""
+
+## 這把武器有幾種職業（兩兩搭配的，同一個主屬性算一種）
+static func job_count(w: String) -> int:
+	return W[w].jobs.size() / W[w].get("span", 1)
+
+## 第二屬性的名稱，沒有搭配的武器是空的
+static func second(w: String, job: int) -> String:
+	return W[w].jobs[job].paths[1][0] if job >= 0 and W[w].has("seats") else ""
 
 ## 新版的頁面（四欄）嗎
 static func is_grid(w: String, job: int) -> bool:

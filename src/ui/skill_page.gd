@@ -11,6 +11,7 @@ var growth: Growth
 var home := true                 ## 人在村裡，可以換副手
 var tab := "common"              ## common 通用、job 職業
 var cards := false               ## 正在看職業卡
+var _pair := {}              ## 法杖的職業卡：主屬性 -> 現在看的是第幾個第二屬性
 var peek := -1                   ## 還沒選、先看看哪個職業的招式
 var plans := false               ## 給一鍵配點的按鈕（試玩版用）
 var ask := ""                    ## 等玩家確認的事：job:編號、wipe
@@ -37,7 +38,7 @@ func _go(f: Callable) -> void:
 
 ## 跳到某一招
 func show_node(id: String) -> void:
-	var n := Arts.node(growth.main, id)
+	var n := growth.node(id)
 	if n.is_empty():
 		return
 	tab = "common" if n.job < 0 else "job"
@@ -157,8 +158,8 @@ func _cards(to: Control) -> void:
 	var ok: bool = growth.free or growth.lv() >= Arts.GATE[1]
 	if ask.begins_with("job:"):
 		var j := int(ask.substr(4))
-		var back := growth.spent_on_job()
-		to.add_child(UiTheme.label("換成「%s」？職業頁的 %d 點會退回來，通用頁和熟練度不變。" % [Arts.job_name(w, j), back], UiTheme.LIT))
+		var back := growth.spent_on_job(j)
+		to.add_child(UiTheme.label("換成「%s」？職業頁的 %d 點會退回來，通用頁和熟練度不變。" % [Arts.job_name(w, j) + ("・第二屬性" + Arts.second(w, j) if Arts.second(w, j) != "" else ""), back], UiTheme.LIT))
 		var r := HBoxContainer.new()
 		to.add_child(r)
 		r.add_child(UiTheme.button("確定換", _fs, func(): _choose(j), true, 6.0))
@@ -180,7 +181,9 @@ func _cards(to: Control) -> void:
 		sc.add_child(row)
 	else:
 		to.add_child(row)
-	for j in Arts.W[w].jobs.size():
+	var span: int = Arts.W[w].get("span", 1)      # 法杖：一張卡是一種主屬性，卡片裡再挑第二屬性
+	for i in Arts.job_count(w):
+		var j: int = i * span + _pair.get(i, growth.job() % span if growth.job() / span == i and growth.job() >= 0 else 0)
 		var d: Dictionary = Arts.W[w].jobs[j]
 		var on: bool = growth.job() == j
 		var p := PanelContainer.new()
@@ -199,10 +202,17 @@ func _cards(to: Control) -> void:
 		h.add_child(UiTheme.picture(d.icon, _fs * 2.6, UiTheme.LIT))
 		h.add_child(UiTheme.head(d.name, _fs))
 		v.add_child(UiTheme.label(d.say, UiTheme.BODY))
+		if span > 1:
+			v.add_child(UiTheme.label("第二屬性", UiTheme.GOLD))
+			var pick := HFlowContainer.new()
+			v.add_child(pick)
+			for k in span:
+				pick.add_child(UiTheme.choice(Arts.second(w, i * span + k), _fs, j == i * span + k, func(): _go(func(): _pair[i] = k; ask = ""), 2.6))
+			v.add_child(UiTheme.label("主屬性的咒唸得快一成。之後只換第二屬性，主屬性的點數不用退。", UiTheme.DIM))
 		var core: String = Growth.gift(w, j)
 		if Arts.is_grid(w, j):
-			for i in 2:
-				v.add_child(UiTheme.label("%s　%s" % d.paths[i], Arts.SIDE[i]))
+			for q in 2:
+				v.add_child(UiTheme.label("%s　%s" % d.paths[q], Arts.SIDE[q]))
 			v.add_child(UiTheme.label("兩條路線滿級只走得完一條。選了就送%s。" % "和".join(Growth.gifts(w, j).map(func(k): return "「%s」" % Arts.name_of(w, k))), UiTheme.DIM))
 		else:
 			v.add_child(UiTheme.label("選了就送核心「%s」：%s" % [Arts.name_of(w, core), Arts.node(w, core).say], UiTheme.DIM))
@@ -235,7 +245,7 @@ func _needs_shield(id: String) -> bool:
 # ---------- 說明與加點 ----------
 func _info(v: VBoxContainer, id: String) -> void:
 	var w := growth.main
-	var n := Arts.node(w, id)
+	var n := Arts.node(w, id, _job())
 	var lv := growth.level(id) if peek < 0 else 0
 	var top := growth.top(id)
 	var head := HBoxContainer.new()

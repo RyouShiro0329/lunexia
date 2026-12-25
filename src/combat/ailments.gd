@@ -1,11 +1,14 @@
 class_name Ailments
 ## 敵人身上的異常狀態：緩慢、定身、浮空、燃燒、流血、破甲、標記，以及被抓在手上。
+## 法杖的：濕透（結冰、導引的前提）、麻痺（動作慢兩成半）、結冰（整隻停住）、水牢（關在水球裡，thin 是關著也照樣打得痛）。
 ## 連線時只有房主的這一份會影響敵人，其他人把效果跟著傷害一起送過去。
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
-const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"]}
+const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"]}
+const STOP := ["root", "ice", "jail"]      ## 頭目不吃的
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
+const HOT := 5.0                 ## 焚身：連續燒幾秒算到頂
 const LEG := 8.0                 ## 掃腿：幾秒內中第二次才會倒
 const REST := [6.0, 20.0]        ## 倒過一次之後幾秒內不會再倒：小型、頭目
 
@@ -20,6 +23,10 @@ func clear() -> void:
 
 func has(e, k: String) -> bool:
 	return of.has(e) and of[e].get(k, 0.0) > 0.0
+
+## 動不了的：定身、結冰、關在水牢裡
+func stuck(e) -> bool:
+	return STOP.any(func(k): return has(e, k))
 
 func lifted(e) -> bool:
 	return has(e, "lift")
@@ -40,14 +47,26 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 	if e.ghost:      # 別人房間裡的敵人：只記時間，讓自己的被動知道牠中了什麼
 		for k in NAMES:
 			s[k] = maxf(s.get(k, 0.0), h.get(k, 0.0))
+		if h.get("burn", 0.0) > 0.0:
+			s.by = by
+		if h.has("dry"):
+			s.wet = 0.0
+		if h.has("unshock"):
+			s.shock = 0.0
 		return
+	if h.has("dry"):
+		s.wet = 0.0
+	if h.has("unshock"):
+		s.shock = 0.0
+	if h.get("jail", 0.0) > 0.0:
+		s.thin = h.get("thin", 0.0) > 0.0
 	_fell(e, s, h, was)      # 先看有沒有破甲，這一下自己帶的破甲不算
 	var stun: float = h.get("stun", 0.0)
 	if stun > 0.0 and e.state == "stun" and NAT.has(e.kind):
 		e.t = NAT[e.kind] - stun
 	for k in NAMES:
 		var v: float = h.get(k, 0.0)
-		if v <= 0.0 or k == "root" and e.boss:
+		if v <= 0.0 or k in STOP and e.boss:
 			continue
 		if k == "blind" and e.boss:
 			v *= 0.5
@@ -123,7 +142,11 @@ func pre() -> void:
 				e.hover = 0.0
 			continue
 		of[e].pos = e.pos
-		if of[e].lift > 0.0 or of[e].has("held"):
+		if of[e].get("jail", 0.0) > 0.0:
+			if e.state != "stun":
+				e.set_state("stun")
+			e.t = 0.12
+		elif of[e].lift > 0.0 or of[e].has("held"):
 			e.hover = 0.0
 			if e.state != "stun":
 				e.set_state("stun")
@@ -137,6 +160,7 @@ func step(dt: float) -> void:
 		if e.ghost:
 			for k in NAMES:
 				s[k] = s.get(k, 0.0) - dt
+			_bake(e, s, dt)
 			continue
 		if s.has("held"):
 			var by = s.held.by
@@ -159,7 +183,23 @@ func step(dt: float) -> void:
 				e.t = NAT.get(e.kind, 2.0) - 1.1
 				world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
 				Sfx.at("thud", e.at())
-		if s.get("root", 0.0) > 0.0:
+		if s.get("jail", 0.0) > 0.0:
+			s.jail -= dt
+			s.lift = 0.0
+			e.pos = s.pos
+			e.hover = lerpf(e.hover, 0.4 + 0.08 * sin(world.time * 3.0), 1.0 - exp(-9.0 * dt))
+			e.root().position = e.at()
+		elif s.has("thin"):      # 水球破了，掉回地上
+			s.erase("thin")
+			if not e.flying:
+				e.hover = 0.0
+			if e.state == "stun":
+				e.t = NAT.get(e.kind, 2.0) - 0.6
+		if s.get("ice", 0.0) > 0.0:
+			s.ice -= dt
+			e.pos = s.pos
+			_puff(e, dt * 8.0, Color(0.8, 0.95, 1.0), -0.3)
+		elif s.get("root", 0.0) > 0.0:
 			s.root -= dt
 			e.pos = s.pos
 			_puff(e, dt * 10.0, Color(0.5, 0.95, 0.45), 0.9)
@@ -169,7 +209,16 @@ func step(dt: float) -> void:
 			if e.state != "stun":
 				e.t -= dt * 0.45
 			_puff(e, dt * 8.0, Color(0.55, 0.7, 1.0), -0.4)
-		for k in ["crack", "mark", "blind"]:
+		if s.get("shock", 0.0) > 0.0:      # 動作一頓一頓的
+			e.pos = s.pos.lerp(e.pos, 0.75)
+			if e.state != "stun":
+				e.t -= dt * 0.25
+			if randf() < dt * 9.0:
+				var c: Vector3 = e.at() + Vector3(randf_range(-1, 1) * e.radius, randf() * e.height, randf_range(-1, 1) * e.radius)
+				world.fxs.bolt(c, c + Vector3(randf_range(-0.5, 0.5), randf_range(-0.4, 0.4), randf_range(-0.5, 0.5)))
+		if s.get("wet", 0.0) > 0.0:
+			_puff(e, dt * 12.0, Color(0.45, 0.75, 1.0), -1.6)
+		for k in ["crack", "mark", "blind", "wet", "shock"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
 		if s.get("blind", 0.0) > 0.0:
@@ -192,6 +241,19 @@ func step(dt: float) -> void:
 				e.drain(maxi(1, roundi(s.dot * DOT * (2.0 if hot and cut else 1.0))), s.by, "y" if hot else "r")
 		else:
 			s.dot = 0.0
+		_bake(e, s, dt)
+
+## 連續燒了幾秒。學了焚身的，燒滿五秒甲也軟了；別人房間裡的敵人由放火的那一邊自己算
+func _bake(e, s: Dictionary, dt: float) -> void:
+	if s.get("burn", 0.0) <= 0.0:
+		s.heat = 0.0
+		s.baked = false
+		return
+	s.heat = s.get("heat", 0.0) + dt
+	if s.heat < HOT or s.get("baked", false) or s.by == null or s.by.remote or s.by.perk("heatcrack") <= 0.0:
+		return
+	s.baked = true
+	s.by.hurt(e, {"dmg": 1.0, "crack": 6.0, "soft": true, "el": "fire"}, Vector2.ZERO, s.by.moonlight(["fire"]), true)
 
 func _puff(e, chance: float, col: Color, up: float) -> void:
 	if randf() < chance:

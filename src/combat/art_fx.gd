@@ -37,6 +37,7 @@ var hurls := Hurl.new(self)      ## 被重劍轟飛的敵人、借月腳下的�
 var lunges := Lunge.new(self)    ## 平舉重劍往前衝、捅穿
 var gusts := Gusts.new(self)     ## 刀的風與霧：鐮鼬、隔空裂開、白霧
 var fates := Fates.new(self)     ## 了白：停在空中的刀痕、遲來的一刀、爛泥
+var spells := Spells.new(self)   ## 法杖：雷、冰、水牢、石林
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -82,6 +83,7 @@ func clear() -> void:
 	lunges.clear()
 	gusts.clear()
 	fates.clear()
+	spells.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -186,7 +188,7 @@ func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 
 func pillars(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 	for q in l:
-		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false})
+		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false, "d": by.dir})
 
 func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 	var s: Array = []
@@ -578,6 +580,7 @@ func step(dt: float) -> void:
 	lunges.step(dt)
 	gusts.step(dt)
 	fates.step(dt)
+	spells.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -749,7 +752,7 @@ func _gales(dt: float) -> void:
 			l.remove_at(i)
 			continue
 		if h.get("hunt", false):
-			var e = world.nearest_enemy(o.p, 12.0)
+			var e = _prey(o)
 			if e != null and e.pos.distance_to(o.p) > 0.4:
 				o.d = o.d.slerp((e.pos - o.p).normalized(), 1.0 - exp(-3.0 * dt)).normalized()
 		o.p = world.walk(o.p, o.p + o.d * h.v * dt, Forest.height(o.p.x, o.p.y), 0.4)[0]
@@ -781,6 +784,22 @@ func _gales(dt: float) -> void:
 		if randf() < dt * 30.0:
 			var an := randf() * TAU
 			world.fx.add(Vector3(o.p.x + cos(an) * h.r * 0.6, g + 0.1, o.p.y + sin(an) * h.r * 0.6), Vector3(-sin(an) * 3.0, randf_range(2.0, 4.5), cos(an) * 3.0), randf_range(0.05, 0.14), randf_range(0.4, 0.8), Fx.LEAF if randf() < 0.4 else col[0], 0.0, 0.6)
+
+## 會自己追人的旋風與火蛇追哪一隻：同一招放出來的別道已經在追的先讓開
+func _prey(o: Dictionary):
+	var best = null
+	var bd := 1e9
+	for e in world.enemies:
+		var k: float = e.pos.distance_to(o.p)
+		if not e.alive() or k > 12.0:
+			continue
+		if _l.gale.any(func(q): return not is_same(q, o) and is_same(q.c, o.c) and is_same(q.get("prey"), e)):
+			k += 20.0
+		if k < bd:
+			bd = k
+			best = e
+	o.prey = best
+	return best
 
 ## 貼著地游的蛇：記住走過的地方，頭昂起來、身體左右擺
 func _snake(o: Dictionary, g: float, a: float, col: Array) -> void:
@@ -1186,7 +1205,7 @@ func _falls() -> void:
 				_land(o, g, what, s, col)
 			var r: float = h.get("hit_r", 1.0)
 			for e in world.enemies:
-				if not o.show and e.alive() and e.pos.distance_to(o.p) < r + e.radius and absf(e.y - g.y) < 3.5:
+				if not o.show and e.alive() and e.pos.distance_to(o.p) < r + e.radius and absf(e.y - g.y) < 3.5 and not (h.has("most") and _shared(o, e, "fall")):
 					_hurt(o, e, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else Vector2(cos(o.a), sin(o.a)))
 			if h.has("field") and not o.show:
 				field(o.by, o.c, o.p, h.field)
@@ -1296,8 +1315,14 @@ func _pillars(dt: float) -> void:
 			Sfx.at("gun" if h.get("el", "fire") == "fire" else "crash", o.g, 0.75, -4.0)
 			spray(o.g + Vector3(0, 0.3, 0), 12, 5.0, col, -3.0)
 		if o.t > h.T:
+			if h.has("field"):      # 熄了之後，地面還在燒
+				field(o.by, o.c, o.p, h.field)
 			l.remove_at(i)
 			continue
+		if h.has("drift"):      # 整道火牆往前推
+			o.p += o.d * h.drift * dt
+			o.g = Forest.ground(o.p.x, o.p.y)
+			o.pts = _pts(o.p, h.r, 18)
 		o.tick -= dt
 		if o.tick <= 0.0:
 			o.tick = h.get("tick", 0.25)
@@ -1350,8 +1375,11 @@ func _fields(dt: float) -> void:
 				continue
 			if h.has("pull") and not e.boss and not e.ghost and v.length() > 0.4:
 				_drag(e, e.pos + v.normalized() * h.pull * dt)
-			if hit:
-				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h, true, true)
+			var new: bool = h.has("first") and not o.get_or_add("seen", []).has(e)      # 剛踩進來的那一下
+			if new:
+				o.seen.append(e)
+			if hit or new:
+				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h.merged(h.first, true) if new else h, true, true)
 		_draw_field(o, dt)
 
 func _draw_field(o: Dictionary, dt: float) -> void:
@@ -1469,11 +1497,13 @@ func _orbits(dt: float) -> void:
 						out = o.by.dir.rotated(lerpf(-h.out.fan, h.out.fan, k / maxf(1.0, h.get("n", 4) - 1.0)))
 					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
 				Sfx.at("swing", c, 0.6)
+			if h.has("boom") and o.by.alive():
+				boom(o.by, o.c, o.by.ground(), h.boom)
 			l.remove_at(i)
 			continue
 		o.tick -= dt
 		var col := el(h)
-		if o.tick <= 0.0:
+		if o.tick <= 0.0 and h.get("dmg", 0) + h.get("knock", 0.0) > 0:
 			o.tick = h.get("tick", 0.4)
 			for e in world.enemies:
 				if e.alive() and e.pos.distance_to(o.by.pos) < h.r + 0.5 + e.radius and absf(e.y + e.hover - o.by.y) < 2.6:
@@ -1490,6 +1520,10 @@ func _orbits(dt: float) -> void:
 			var p: Vector3 = c + out * h.r + Vector3(0, 0.22 * sin(o.t * 4.0 + k * 1.9), 0)
 			if h.get("what", "blade") == "orb":
 				gm.orb(p, 0.17, col[0], col[1], a)
+			elif h.get("what", "blade") == "stone":      # 貼著身體的石片
+				var q: Vector3 = p + Vector3(0, 0.35 * sin(k * 2.4), 0)
+				gm.flat(q - go * 0.2, q + go * 0.2, 0.34, Color(0.36, 0.31, 0.26), a)
+				gm.flat(q - go * 0.16 + out * 0.02, q + go * 0.1 + out * 0.02, 0.16, Color(0.56, 0.49, 0.40), a)
 			elif h.get("what", "blade") == "sword":
 				gm.spindle(p - go * 0.75, p + go * 0.75, 0.10, col[0], a)
 				gm.spindle(p - go * 0.6, p + go * 0.65, 0.045, col[1], a * 1.2)

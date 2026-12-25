@@ -37,7 +37,7 @@ func setup(g: Growth, w: String, j: int, wide: float, p_fs: int) -> void:
 	_at.clear()
 	_rows.clear()
 	for id in Arts.page(w, j):
-		var n := Arts.node(w, id)
+		var n := Arts.node(w, id, j)
 		if not _rows.has(n.row):
 			if not tops.has(n.stage):
 				tops[n.stage] = y * u
@@ -112,9 +112,9 @@ func _draw() -> void:
 		_word(str(_rows[r][1]), _left - 5.0, _rows[r][0] + 27.0, UiTheme.DIM if lv >= _rows[r][1] else WARM, 1)
 	# 接下去的箭頭
 	for id in _at:
-		var n := Arts.node(weapon, id)
+		var n := Arts.node(weapon, id, job)
 		for k in n.pre:
-			var up := Arts.node(weapon, k)
+			var up := Arts.node(weapon, k, job)
 			var on: bool = _level(id) > 0
 			var ready: bool = _level(k) >= mini(n.need, up.top)
 			var col: Color = Color(_tint(n), 0.85) if on else (Color(UiTheme.GOLD, 0.7) if ready else Color("5a5139", 0.6))
@@ -154,7 +154,7 @@ func _heads() -> void:
 		var full := 0
 		var done := false      # 這條路線的核心覺醒了沒
 		for id in _at:
-			var n := Arts.node(weapon, id)
+			var n := Arts.node(weapon, id, job)
 			if n.side == i:
 				full += n.top
 				done = done or n.kind == "e" and _level(id) > 0
@@ -169,7 +169,7 @@ func _heads() -> void:
 		_word("核心已覺醒" if done else ("點數夠了" if got >= Arts.ESSENCE else "覺醒要 %d" % Arts.ESSENCE), x + w, 68.0, UiTheme.LIT if done or got >= Arts.ESSENCE else UiTheme.DIM, 1)
 
 func _node(id: String, mine: bool) -> void:
-	var n := Arts.node(weapon, id)
+	var n := Arts.node(weapon, id, job)
 	var c: Vector2 = _at[id] / u
 	var lv := _level(id)
 	var on := lv > 0
@@ -214,7 +214,7 @@ func _node(id: String, mine: bool) -> void:
 		draw_string(UiTheme.font, (p + Vector2(-_wide(t) / 2.0, 4.2)) * u, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1a1712"))
 
 func _legend_items() -> Array:
-	var here := Arts.page(weapon, job).map(func(id): return Arts.node(weapon, id).kind)
+	var here := Arts.page(weapon, job).map(func(id): return Arts.node(weapon, id, job).kind)
 	return LEGEND.filter(func(e): return e[0] in here)
 
 func _legend_wide() -> float:

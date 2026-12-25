@@ -111,12 +111,6 @@ const DEFS := {
 
 ## 空中按攻擊：往下斬，落地有小範圍震波
 const PLUNGE := {"anim": "plunge", "dur": 0.62, "a0": 0.12, "a1": 0.30, "dmg": 46, "st": 20, "reach": 2.1, "arc": 3.2, "lunge": 0.0, "heavy": true}
-## 戰法師的杖法：輕擊改成拿杖打人，最後一下才放魔力彈
-const STAFF_ARTS := [
-	{"anim": "l1", "dur": 0.44, "a0": 0.14, "a1": 0.26, "dmg": 18, "st": 9, "reach": 2.1, "arc": 1.2, "lunge": 3.2, "blunt": true},
-	{"anim": "l2", "dur": 0.44, "a0": 0.14, "a1": 0.26, "dmg": 18, "st": 9, "reach": 2.1, "arc": 1.2, "lunge": 3.0, "blunt": true},
-	{"anim": "l3", "dur": 0.64, "a0": 0.2, "a1": 0.36, "dmg": 26, "st": 12, "reach": 2.3, "arc": 2.6, "lunge": 2.6, "blunt": true, "cast": {"proj": "orb", "el": "moon", "dmg": 16, "speed": 26.0, "home": 3.0}},
-]
 ## 完美格擋後的自動反擊
 const RIPOSTE := {"anim": "l2", "dur": 0.5, "a0": 0.1, "a1": 0.24, "dmg": 20, "st": 0, "reach": 2.5, "arc": 1.5, "lunge": 3.0, "auto": true}
 const BASH := {"anim": "bash", "dur": 0.52, "a0": 0.1, "a1": 0.24, "dmg": 10, "st": 0, "reach": 1.9, "arc": 1.3, "lunge": 2.6, "auto": true, "stun": 2.6, "blunt": true}

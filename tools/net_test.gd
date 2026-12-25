@@ -72,7 +72,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 		if Vector2(q.x, q.z).distance_to(prey.pos) < 6.0:
 			num.call(t, 1))
 	for w in Arts.ORDER + Arts.CAST:
-		for j in Arts.W[w].jobs.size():
+		for j in [0, 8] if Arts.W[w].has("seats") else range(Arts.W[w].jobs.size()):      # 兩兩搭配的挑兩種，四個屬性剛好各一次
 			g.main = w
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")

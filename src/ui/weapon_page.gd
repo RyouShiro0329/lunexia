@@ -51,7 +51,7 @@ func _fill() -> void:
 		var own: bool = profile.can_equip(w)
 		var line: String = "熟練 %d　%s" % [g.of(w).lv, g.title(w)] if own else "還沒有"
 		if g.free:
-			line = g.title(w) if g.job(w) >= 0 else "三個職業"
+			line = g.title(w) if g.job(w) >= 0 else "%s種職業" % ["", "一", "兩", "三", "四"][Arts.job_count(w)]
 		if Arts.CAST.has(w):      # 特殊角色：沒有職業，寫手上拿什麼
 			line = "%s拿%s" % ["" if g.free else "熟練 %d　" % g.of(w).lv, Arts.W[Arts.base(w)].name]
 		var b := UiTheme.choice("%s\n%s" % [Arts.W[w].name, line], _fs, g.main == w, func(): profile.equip(w); refresh())
