@@ -1,21 +1,19 @@
 class_name RiftField
 extends MeshInstance3D
-## 新版次元斬蓄力時的地面範圍：貼著地形的圓盤，蓄力時從腳下往外變暗，收尾時刀弧往外衝
+## 新版次元斬蓄力時的地面範圍：貼著地形的圓盤，蓄力時從腳下往外變暗，放開就淡掉
 
 var mat := ShaderMaterial.new()
 var r := 15.0
 var _o := Vector3.ZERO
 var _v := PackedVector3Array()
 var _uv := PackedVector2Array()
-var _age := 0.0
-var _mode := 0                   ## 0 蓄力、1 淡出、2 碎開時往外衝
+var _mode := 0                   ## 0 蓄力、1 淡出
 var _t := 0.0
 var _lit := 0.0
 var _full := false
 
 func _init() -> void:
 	mat.shader = preload("res://src/trial/field.gdshader")
-	mat.set_shader_parameter("grain", BrushMesh.grain())
 	mat.render_priority = 1
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -29,11 +27,9 @@ func open(o: Vector3, reach: float) -> void:
 	_mode = 0
 	_lit = 0.0
 	_full = false
-	_age = 0.0
 	visible = true
 	mat.set_shader_parameter("reach", r)
 	mat.set_shader_parameter("u", 0.0)
-	mat.set_shader_parameter("arcs", false)
 	mat.set_shader_parameter("full", 0.0)
 	mat.set_shader_parameter("fade", 1.0)
 
@@ -50,29 +46,14 @@ func close() -> void:
 		_mode = 1
 		_t = 0.0
 
-func burst() -> void:
-	mat.set_shader_parameter("arcs", true)
-	_mode = 2
-	_t = 0.0
-	visible = true
-	mat.set_shader_parameter("full", 0.0)
-
 func step(dt: float) -> void:
 	if not visible:
 		return
-	_age += dt
 	_t += dt
 	_lit = maxf(0.0, _lit - dt * 2.6)
-	match _mode:
-		1:
-			mat.set_shader_parameter("fade", maxf(0.0, 1.0 - _t / 0.25))
-			visible = _t < 0.25
-		2:
-			_lit = 1.0 - smoothstep(0.1, 0.5, _t)
-			mat.set_shader_parameter("u", 1.0 - pow(1.0 - minf(1.0, _t / 0.45), 3.0))
-			mat.set_shader_parameter("fade", 1.0 - smoothstep(0.25, 0.7, _t))
-			visible = _t < 0.7
-	mat.set_shader_parameter("now", _age)
+	if _mode == 1:
+		mat.set_shader_parameter("fade", maxf(0.0, 1.0 - _t / 0.25))
+		visible = _t < 0.25
 	mat.set_shader_parameter("lit", _lit)
 
 ## 地面上的一點（相對於中心）

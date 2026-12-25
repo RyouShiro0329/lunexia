@@ -280,7 +280,6 @@ func shatter(p) -> void:
 	cut = 0.0
 	seams = 0.0
 	flash = 0.30
-	_field.burst()
 	for i in 26:      # 銀色碎光，從主角背後往四周飛
 		var a := randf() * TAU
 		var k := sqrt(randf()) * _r * 0.8
