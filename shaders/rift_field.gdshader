@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// 新版次元斬的地面範圍：蓄力時地面變暗、往外擴散，邊緣一圈細邊。UV.y 是離中心多遠
+// 次元斬的地面範圍：蓄力時地面變暗、往外擴散，邊緣一圈細邊。UV.y 是離中心多遠
 uniform float u = 0.0;              // 掃到哪裡，1 是整個範圍
 uniform float lit = 0.0;            // 蓄滿那一下特別亮
 uniform float full = 0.0;           // 蓄滿了是 1

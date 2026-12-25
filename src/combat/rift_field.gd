@@ -1,6 +1,6 @@
 class_name RiftField
 extends MeshInstance3D
-## 新版次元斬蓄力時的地面範圍：貼著地形的圓盤，蓄力時從腳下往外變暗，放開就淡掉
+## 次元斬蓄力時的地面範圍：貼著地形的圓盤，蓄力時從腳下往外變暗，放開就淡掉
 
 var mat := ShaderMaterial.new()
 var r := 15.0
@@ -14,7 +14,7 @@ var _lit := 0.0
 var _full := false
 
 func _init() -> void:
-	mat.shader = preload("res://src/trial/field.gdshader")
+	mat.shader = preload("res://shaders/rift_field.gdshader")
 	mat.render_priority = 1
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -58,8 +58,6 @@ func _hit(k: int) -> void:
 		a[3] += dmg
 		e.nick(dmg, a[2].dir.rotated(side * 0.9), side)
 		world.say(head, str(a[3]), "#%d" % e.id)
-	if not world.rift.solo:
-		Sfx.play("cut2" if last else "cut", 0.95 if last else 1.05 + 0.03 * k, -1.0 if last else -9.0)
 	if not last:
 		var e = _all[k % _all.size()][0]      # 每一下輪流在一個敵人身上閃一道刀光
 		world.fx.impact(e.at() + Vector3(0, e.height * randf_range(0.35, 0.8), 0), true, true, true)

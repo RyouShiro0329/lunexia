@@ -380,9 +380,9 @@ func impact(info: Dictionary) -> void:
 	q.kick(1, Vector3(l.y * 3.0, -l.x * 2.5, -l.x * 4.0) * k)
 	q.kick(3, Vector3(-3.0, -l.x * 7.0, 0) * k)
 
-## 次元斬收尾只響碎開那一聲，命中、哀號與倒下都不再疊上去
+## 次元斬收尾只響碎開那一聲，命中、哀號與倒下都不再疊上去。其他核心技能的 rift 也是 true，所以要看是不是正在收尾
 func _hushed(info: Dictionary) -> bool:
-	return info.get("rift", false) and world.rift.solo
+	return info.get("rift", false) and world.rift.quiet > 0.0
 
 func die(info: Dictionary) -> void:
 	set_state("dead")

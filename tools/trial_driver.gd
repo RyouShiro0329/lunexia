@@ -1459,7 +1459,7 @@ func _case_tired() -> void:
 		ok(shots <= swings, "%s 揮 %d 下卻射了 %d 發" % [q[0], swings, shots])
 		print("重擊 %s：十秒 %d 下、%d 發" % [q[0], swings, shots])
 
-## 次元斬也要吃被動、增益、標記；借勢時放開就是滿蓄
+## 次元斬也要吃被動、增益、標記；借勢時一按就是滿蓄
 func _case_rift() -> void:
 	var p = main.player
 	var w = main.world
@@ -1498,12 +1498,11 @@ func _case_rift() -> void:
 	ok(trained > bare * 1.35, "次元斬沒吃到被動")
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3 and flow > bare * 0.9, "借勢沒有讓次元斬直接滿蓄")
-	if w.neo:
-		ok(quick == 0.0, "次元斬沒蓄滿還是打出 %d 傷害" % quick)
-		_rift_strict(p, w)
-	var reach: Array = []      # 重做版蓄滿之後按多久都一樣
+	ok(quick == 0.0, "次元斬沒蓄滿還是打出 %d 傷害" % quick)
+	_rift_strict(p, w)
+	var reach: Array = []      # 蓄滿之後按多久都一樣
 	var seen: Array = []
-	for hold in ([48, 55, 90] if w.neo else [2, 18, 45]):
+	for hold in [48, 55, 90]:
 		use("dao", "rift", 10)
 		go()
 		tick(4)
@@ -1513,48 +1512,56 @@ func _case_rift() -> void:
 		for k in 40:
 			if p.iai_p == 0:
 				tick()
-		reach.append(p.iai_range())
-		if w.neo:      # 刀砍到地面的落點要真的貼著地
-			for q in w.rift._hits.values():
-				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
-			ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
-			var a0: Vector3 = w.rift._axis[0][1].normalized()      # 起手那一刀不能又是一條橫跨畫面的水平線
-			ok(absf(a0.y) > 0.3 and w.rift._axis[0][1].length() < 13.0, "次元斬起手又是一條橫線")
-			ok(w.rift._floor.size() >= 12, "次元斬地面的細刀痕只有 %d 條" % w.rift._floor.size())
-			for e in w.rift._laid + w.rift._floor:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
-				for k in 13:
-					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
-					var gap: float = q.y - Forest.height(q.x, q.z)
-					ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
-			var side := [0, 0, 0, 0]      # 刀痕以自己為中心，前後左右都要有
-			for e in w.rift._floor + w.rift._laid + w.rift._axis.map(func(q): return [q[0], q[0]]):
-				var g: Vector3 = (e[0] + e[1]) * 0.5 - w.rift._field.position
-				side[posmod(int(floorf(atan2(g.x, g.z) / (PI / 2))), 4)] += 1
-			ok(side.min() >= 5, "次元斬的刀痕偏向一邊：四個方向各 %s 條" % [side])
-			ok(w.rift._laid.size() >= 6, "次元斬貼地的刀只有 %d 刀" % w.rift._laid.size())
-			for k in range(1, w.rift._laid.size()):      # 一刀接一刀，不能同時整批出現
-				ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
-			ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
-			seen.append(w.rift._laid[0])
+		reach.append(w.rift._r)
+		# 刀砍到地面的落點要真的貼著地
+		for q in w.rift._hits.values():
+			ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
+		ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
+		var a0: Vector3 = w.rift._axis[0][1].normalized()      # 起手那一刀不能又是一條橫跨畫面的水平線
+		ok(absf(a0.y) > 0.3 and w.rift._axis[0][1].length() < 13.0, "次元斬起手又是一條橫線")
+		ok(w.rift._floor.size() >= 12, "次元斬地面的細刀痕只有 %d 條" % w.rift._floor.size())
+		for e in w.rift._laid + w.rift._floor:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
+			for k in 13:
+				var q: Vector3 = e[0].lerp(e[1], k / 12.0)
+				var gap: float = q.y - Forest.height(q.x, q.z)
+				ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
+		var side := [0, 0, 0, 0]      # 刀痕以自己為中心，前後左右都要有
+		for e in w.rift._floor + w.rift._laid + w.rift._axis.map(func(q): return [q[0], q[0]]):
+			var g: Vector3 = (e[0] + e[1]) * 0.5 - w.rift._field.position
+			side[posmod(int(floorf(atan2(g.x, g.z) / (PI / 2))), 4)] += 1
+		ok(side.min() >= 5, "次元斬的刀痕偏向一邊：四個方向各 %s 條" % [side])
+		ok(w.rift._laid.size() >= 6, "次元斬貼地的刀只有 %d 刀" % w.rift._laid.size())
+		for k in range(1, w.rift._laid.size()):      # 一刀接一刀，不能同時整批出現
+			ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
+		ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
+		seen.append(w.rift._laid[0])
 		Sfx.ear(p.ground(), Vector3.RIGHT)      # 耳朵在主角身上，遠近才算得對；沒設的話會當成太遠而不響
 		var rang := Sfx.log.duplicate()
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()
-			if w.neo:
-				w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
-				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
-					late += 1
-		if w.neo:      # 收尾只能響一次
-			var extra := []
-			for n in Sfx.log:
-				if Sfx.log[n] > rang.get(n, 0) and not n.begins_with("step") and not n.begins_with("mood"):
-					extra.append("%s×%d" % [n, Sfx.log[n] - rang.get(n, 0)])
-			extra.sort()
-			ok(extra == ["iai_break×1", "iai_click×1", "iai_slide×1"], "次元斬收尾還有別的聲音：%s" % [extra])
+			w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
+			if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
+				late += 1
+		# 收尾只能響一次
+		var extra := []
+		for n in Sfx.log:
+			if Sfx.log[n] > rang.get(n, 0) and not n.begins_with("step") and not n.begins_with("mood"):
+				extra.append("%s×%d" % [n, Sfx.log[n] - rang.get(n, 0)])
+		extra.sort()
+		ok(extra == ["iai_break×1", "iai_click×1", "iai_slide×1"], "次元斬收尾還有別的聲音：%s" % [extra])
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
-	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
-	ok(not w.neo or reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")
+	print("次元斬範圍：按 1.6 秒 %.1f、1.8 秒 %.1f、3 秒 %.1f" % reach)
+	ok(reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")
+	use("dao", "triple", 10)      # 收尾安靜只限次元斬，其他核心技能的命中聲要照響
+	go()
+	tick(90)
+	Sfx.ear(p.ground(), Vector3.RIGHT)
+	var cuts: int = Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0)
+	p.press("triple")
+	for k in 90:
+		tick()
+	ok(Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) > cuts, "三連雷步打中了卻沒有命中聲")
 	randomize()
 
 ## 蓄力的地面範圍：空地鋪滿 15 公尺，碰到岩壁停在牆腳，不能爬上去
@@ -1584,7 +1591,7 @@ func _case_field() -> void:
 	ok(f.edge[14] < 1.8 and f.edge[14] > 0.8, "正對岩壁 1.6 公尺，範圍卻鋪到 %.1f 公尺" % f.edge[14])
 	f.free()
 
-## 重做版次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
+## 次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
 func _rift_strict(p, w) -> void:
 	use("dao", "rift", 10)      # 一直按著不會自己出手，放開才出
 	go()

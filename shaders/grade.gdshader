@@ -11,8 +11,7 @@ uniform float seams = 0.0;
 uniform float flash = 0.0;
 uniform float neg = 0.0;
 uniform float aspect = 1.8;
-uniform bool own = false;          // 試玩版的重做版次元斬：切線由程式給
-uniform vec3 lines[7];
+uniform vec3 lines[7];              // 次元斬的切線（法線 xy、距離），由 Rift 每格算好
 uniform vec2 spans[7];              // 每條切線從哪裡到哪裡，超出刀痕的地方不切（不然會一路劃進地面）
 uniform vec4 safe = vec4(0.0);      // 主角的位置（xy）與範圍（zw），這裡不錯開
 uniform float drain = 0.0;         // 世界褪成冷灰
@@ -24,25 +23,17 @@ void fragment() {
 		for (int i = 0; i < 7; i++) {
 			float f = float(i);
 			if (f >= seams) break;
-			float a = f * 2.39 + 0.42;
-			vec2 n = vec2(cos(a), sin(a));
-			float on = 1.0;
-			float d = dot(p, n) - (fract(f * 0.618 + 0.31) - 0.5) * 0.85;
-			if (own) {
-				if (dot(lines[i].xy, lines[i].xy) < 0.5) continue;
-				n = lines[i].xy;
-				d = dot(p, n) - lines[i].z;
-				float s = dot(p, vec2(-n.y, n.x));
-				on = smoothstep(spans[i].x, spans[i].x + 0.06, s) * smoothstep(spans[i].y, spans[i].y - 0.06, s);
-			}
+			if (dot(lines[i].xy, lines[i].xy) < 0.5) continue;
+			vec2 n = lines[i].xy;
+			float d = dot(p, n) - lines[i].z;
+			float s = dot(p, vec2(-n.y, n.x));
+			float on = smoothstep(spans[i].x, spans[i].x + 0.06, s) * smoothstep(spans[i].y, spans[i].y - 0.06, s);
 			uv += vec2(-n.y / aspect, n.x) * sign(d) * cut * (0.35 + fract(f * 0.371 + 0.2)) * on;
 			crack += smoothstep(0.0035 + cut * 0.05, 0.0, abs(d)) * min(1.0, cut * 60.0) * on;
 		}
-		if (own) {
-			float k = safe.z > 0.0 ? smoothstep(0.75, 1.25, length((p - safe.xy) / safe.zw)) : 1.0;
-			uv = mix(UV, uv, k);
-			crack *= k * 0.6;
-		}
+		float k = safe.z > 0.0 ? smoothstep(0.75, 1.25, length((p - safe.xy) / safe.zw)) : 1.0;
+		uv = mix(UV, uv, k);
+		crack *= k * 0.6;
 		uv = 1.0 - abs(1.0 - abs(uv));      // 錯開後露出的邊緣用鏡射補
 	}
 	vec2 q = UV - 0.5;

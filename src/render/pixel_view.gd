@@ -84,13 +84,10 @@ func rift(r: Rift) -> void:
 	grade.set_shader_parameter("flash", r.flash)
 	grade.set_shader_parameter("neg", r.neg)
 	grade.set_shader_parameter("aspect", _area.x / maxf(1.0, _area.y))
-	var own: bool = "lines" in r      # 試玩版的重做版：沿著看得到的裂口錯開
-	grade.set_shader_parameter("own", own)
-	if own:
-		grade.set_shader_parameter("lines", r.lines)
-		grade.set_shader_parameter("spans", r.spans)
-		grade.set_shader_parameter("safe", r.safe)
-	grade.set_shader_parameter("drain", r.drain if own else 0.0)
+	grade.set_shader_parameter("lines", r.lines)      # 沿著看得到的裂口錯開
+	grade.set_shader_parameter("spans", r.spans)
+	grade.set_shader_parameter("safe", r.safe)
+	grade.set_shader_parameter("drain", r.drain)
 
 func is_dark() -> bool:
 	return _dark > 0.99

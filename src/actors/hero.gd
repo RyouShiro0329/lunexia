@@ -550,8 +550,8 @@ func step(dt: float) -> void:
 		press_off()
 	if world.nearest_enemy(pos, 14.0) != null:      # 附近有對手就不要自動收刀
 		_peace = 0.0
-	if world.sandbox.core:      # 重做版次元斬慢慢補，才看得出扣了多少
-		ult = 100.0 if not world.rift.strict else minf(100.0, ult + (0.0 if state == "iai" else 40.0 * dt))
+	if world.sandbox.core:      # 慢慢補，才看得出次元斬失敗扣了多少
+		ult = minf(100.0, ult + (0.0 if state == "iai" else 40.0 * dt))
 	_basics(dt)
 	if art != "":
 		_tick_art(dt)
@@ -686,7 +686,7 @@ func _step_iai() -> void:
 	buffs.erase("hide")
 
 func iai_info(e) -> Dictionary:
-	return _reckon(e, {"dmg": lerpf(95.0, 180.0, iai_c), "heavy": true, "back": 1.0, "stun": 2.2}, (e.pos - pos).normalized(), ctx)
+	return _reckon(e, {"dmg": IAI_DMG, "heavy": true, "back": 1.0, "stun": 2.2}, (e.pos - pos).normalized(), ctx)
 
 func use_core() -> void:
 	var c := core_id()
@@ -700,8 +700,7 @@ func use_core() -> void:
 		world.used("rift")
 		begin_iai()
 		if buffs.has("flow"):      # 借勢：免蓄勢，放開就是滿的
-			t = world.rift.charge
-			iai_h = t
+			t = IAI_CHARGE
 
 # ---------- 普攻 ----------
 func _basic(a: Dictionary) -> void:

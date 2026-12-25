@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
-// 新版次元斬的裂口、弧光、細線與聚氣線。每一條都是朝向鏡頭的面片，INSTANCE_CUSTOM：x 出現時間、y 亂數、z 寬度、w 種類（0 細線、1 聚氣、2 裂口、3 劈到地面的裂口、4 平躺在地面上的；負數是弧光，數值是彎度）
+// 次元斬的裂口、弧光、細線與聚氣線。每一條都是朝向鏡頭的面片，INSTANCE_CUSTOM：x 出現時間、y 亂數、z 寬度、w 種類（0 細線、1 聚氣、2 裂口、3 劈到地面的裂口、4 平躺在地面上的；負數是弧光，數值是彎度）
 uniform float now = 0.0;
 uniform float gather = 0.0;
 uniform float hush = 0.0;           // 收刀那一聲：全部裂口同時亮起

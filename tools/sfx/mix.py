@@ -81,7 +81,7 @@ swish = lambda k, r=1.0: [clip('784302', .0, .42, r), clip('784302', .88, 1.2, r
 heavy = lambda k, r=1.0, hp=70: clip('512785', *[(.12, .52), (.74, 1.24), (1.50, 2.24), (2.38, 3.25)][k % 4], rate=r, hp=hp, fo=.08)
 ring = lambda k, r=1.0: [clip('840716', .06, .75, r, hp=900, fo=.2), clip('529019', .0, 1.35, r, hp=900, fo=.4), clip('441666', .0, .78, r, hp=1500, fo=.2), clip('581594', .27, 1.6, r, hp=900, fo=.4)][k % 4]
 clash = lambda k, r=1.0, sec=1.2: clip(APP + f'sword-knife-clash-{k:02d}.wav', 0, sec, r, hp=350, fo=.3)
-ARC = [.10 + .86 * (i / 64) ** .75 for i in range(2, 64, 5)]      # 彎月斬光的時刻，和 src/combat/rift.gd 一致
+ARC = [.10 + .86 * (i / 64) ** .75 for i in range(2, 64, 5)]      # 每道裂口的時刻，和 src/combat/rift.gd 一致
 
 def iai_charge():
     m = Mix(3.4)
