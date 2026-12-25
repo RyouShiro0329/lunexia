@@ -5,6 +5,7 @@ extends Rift
 
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
+const LOW := 16                  ## 平躺在地面上的刀痕，比空中的先出現
 const R_TAP := 2.5               ## 點一下的範圍
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
@@ -25,9 +26,9 @@ var _pane_m := ShaderMaterial.new()
 var _pane_t := -1.0                    ## 拍照之後過了幾秒；-1 是沒拍
 var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃也不會露邊
 var _last := false
-var _scar := MeshInstance3D.new()      ## 砍在地面上的軌跡
-var _scar_m := ShaderMaterial.new()
-var _scar_t := -1.0                    ## 碎開之後過了幾秒；-1 是還沒碎
+var _laid: Array = []                  ## 地面上每條刀痕的 [起點, 終點]
+var _low := MultiMesh.new()            ## 地面上的刀痕，和空中的用同一種畫法
+var _low_n := MultiMeshInstance3D.new()
 var _drawn := 0                        ## 拍照時畫到第幾格，照片要下一格才拍好
 
 func _init(w) -> void:
@@ -53,14 +54,16 @@ func _init(w) -> void:
 		_at.append(0.10 + 0.86 * pow((2.0 + 5.0 * i) / LINES, 0.75))
 	lines.resize(7)
 	spans.resize(7)
-	_scar_m.shader = preload("res://src/trial/scar.gdshader")
-	_scar_m.set_shader_parameter("grain", BrushMesh.grain())
-	_scar_m.render_priority = 18
-	_scar.material_override = _scar_m
-	_scar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_scar.top_level = true
-	_scar.visible = false
-	add_child(_scar)
+	_low.transform_format = MultiMesh.TRANSFORM_3D
+	_low.use_custom_data = true
+	_low.mesh = _mm.mesh
+	_low.instance_count = LOW
+	_low_n.multimesh = _low
+	_low_n.material_override = _line
+	_low_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_low_n.custom_aabb = AABB(Vector3(-400, -50, -400), Vector3(800, 100, 800))
+	_low_n.visible = false
+	add_child(_low_n)
 
 ## 範圍只看按住多久：點一下只有身邊一圈，按滿才是全範圍
 func reach(p) -> float:
@@ -70,14 +73,13 @@ func begin(p) -> void:
 	super(p)
 	_beat = 0
 	_last = false
-	_scar_t = -1.0
-	_scar.visible = false
+	_low_n.visible = false
 	_drop()
 
 func clear() -> void:
 	super()
 	drain = 0.0
-	_scar.visible = false
+	_low_n.visible = false
 	_drop()
 
 func _drop() -> void:
@@ -101,7 +103,6 @@ func slash(p, r: float) -> void:
 			mid += e.at() / l.size()
 	var turn := randf_range(0.5, 0.9)
 	var z := lerpf(0.28, 1.0, clampf((r - R_TAP) / (PlayerActor.IAI_R1 - R_TAP), 0.0, 1.0))      # 範圍小，刀痕也短
-	var marks: Array = []
 	_hits.clear()
 	for i in LINES:
 		_mm.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
@@ -128,9 +129,7 @@ func slash(p, r: float) -> void:
 		var up := _meet(c, -down, 1.0)
 		var a := c - down * (up if up > 0.0 else 1.0)
 		var b := c + down * (fall if fall > 0.0 else 1.0)
-		if fall > 0.0 and i > 0:      # 從落點接著沿地面劃出去，空中和地上是同一刀
-			var g := Vector3(down.x, 0, down.z).normalized() * randf_range(0.9, 1.7) * z
-			marks.append([b + g, g, _at[i] + 0.05])
+		if fall > 0.0 and i > 0:
 			_hits[i] = b
 		c = (a + b) * 0.5
 		d = (b - a) * 0.5
@@ -146,7 +145,7 @@ func slash(p, r: float) -> void:
 		var e1 := _meet(c, -d, 1.0)
 		_mm.set_instance_transform(i, _along(c - d * (e1 if e1 > 0.0 else 1.0), c + d * (e0 if e0 > 0.0 else 1.0)))
 		_mm.set_instance_custom_data(i, Color(randf_range(0.16, 0.98), randf(), randf_range(0.03, 0.09), 0.0))
-	_carve(marks, p.y)
+	_floor(p, mid, s, f, z, r)
 
 ## 從 c 沿著 v 走，走到 v 的幾倍長會碰到地面；走完 far 倍還沒碰到是 -1
 static func _meet(c: Vector3, v: Vector3, far: float) -> float:
@@ -167,50 +166,44 @@ static func _meet(c: Vector3, v: Vector3, far: float) -> float:
 		last = k
 	return -1.0
 
-## 沿著地形鋪出一條條地面軌跡，全部合成一個網格，只多一次繪製
-func _carve(marks: Array, y: float) -> void:
-	var V := PackedVector3Array()
-	var U := PackedVector2Array()
-	var W := PackedVector2Array()
-	var N := PackedVector3Array()
-	for m in marks:
-		var d: Vector3 = m[1]
-		var n := ceili(d.length() * 2.0 / 0.4)
-		var rnd := randf()
-		var row: Array = []
-		for i in n + 1:
-			var t := float(i) / n
-			var a: Vector3 = m[0] + d * (t * 2.0 - 1.0)
-			a.y = Forest.height(a.x, a.z) + 0.05
-			row.append([a, Vector2(t, 0.0)])
-			row.append([a, Vector2(t, 1.0)])
-		for i in n:
-			var j := i * 2
-			if absf(row[j][0].y - y) > 4.0 or absf(row[j + 2][0].y - row[j][0].y) > 0.7:      # 陡坡、岩壁不劃
-				continue
-			for k in [j, j + 1, j + 2, j + 1, j + 3, j + 2]:
-				V.append(row[k][0])
-				U.append(row[k][1])
-				W.append(Vector2(m[2], rnd))
-				N.append(d.normalized())
-	_scar.visible = not V.is_empty()
-	if V.is_empty():
-		return
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = V
-	arr[Mesh.ARRAY_TEX_UV] = U
-	arr[Mesh.ARRAY_TEX_UV2] = W
-	arr[Mesh.ARRAY_NORMAL] = N
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.custom_aabb = mesh.get_aabb().grow(1.5)
-	_scar.mesh = mesh
-	_scar_m.set_shader_parameter("fade", 1.0)
+## 地面上的刀痕：一條條獨立的直線，平躺在地上，拔刀的瞬間先劃滿一地。
+## 空中的刀劈到地面的地方一定有一條經過，其餘平均鋪在範圍內
+func _floor(p, mid: Vector3, s: Vector3, f: Vector3, z: float, r: float) -> void:
+	_low_n.visible = true
+	_laid.clear()
+	var hits: Array = _hits.values()
+	var o: Vector3 = p.ground().lerp(mid, 0.35)
+	for i in LOW:
+		var a := randf_range(-0.8, 0.8) if i % 3 != 2 else randf_range(0.95, 1.3) * (1.0 if i % 2 else -1.0)      # 多半橫著，偶爾一條斜的
+		var d := (s * cos(a) + f * sin(a)) * randf_range(1.8, 3.6) * z
+		var c := o + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * r * 0.62 * sqrt((i + 0.5) / LOW)
+		if i % 3 == 0 and i / 3 < hits.size():
+			c = hits[i / 3] + d * randf_range(-0.5, 0.5)
+		var e := _lay(c, d)
+		if e.size() > 2:
+			_laid.append([e[0], e[1]])
+		_low.set_instance_transform(i, _along(e[0], e[1]) if i % 3 else _along(e[1], e[0]))
+		_low.set_instance_custom_data(i, Color(0.015 + 0.10 * i / LOW, randf(), randf_range(0.26, 0.38), 4.0) if e.size() > 2 else Color(1e6, 0, 0, 0))
+
+## 把一條直線放到地上：兩端貼地，中間有起伏就整條抬高到剛好不埋進土裡；起伏太大就縮短。放得下時多回傳一個 true
+static func _lay(c: Vector3, d: Vector3) -> Array:
+	for k in [1.0, 0.7, 0.45, 0.25]:
+		var a: Vector3 = c - d * k
+		var b: Vector3 = c + d * k
+		a.y = Forest.height(a.x, a.z)
+		b.y = Forest.height(b.x, b.z)
+		var up := 0.0
+		for i in range(1, 12):
+			var q := a.lerp(b, i / 12.0)
+			up = maxf(up, Forest.height(q.x, q.z) - q.y)
+		if up < 0.12 and absf(a.y - b.y) < d.length() * k * 0.7:
+			var h := Vector3(0, up + 0.04, 0)
+			return [a + h, b + h, true]
+	return [c - d * 0.1, c + d * 0.1]
 
 func shatter(p) -> void:
 	_brk = 0.0
-	_scar_t = 0.0
+	_low_n.visible = false
 	cut = 0.0
 	seams = 0.0
 	flash = 0.30
@@ -228,15 +221,6 @@ func step(dt: float) -> void:
 	_dust = 1.0      # 原本往上飄的方塊離鏡頭太近，會擋住主角，改用細小的光點
 	super(dt)
 	_dome.visible = false
-	if _scar.visible:      # 地面軌跡在碎開之後再留一下才淡掉
-		visible = true
-		if _scar_t >= 0.0:
-			_scar_t += dt
-		elif not _on:
-			_scar_t = 0.5
-		_scar_m.set_shader_parameter("now", 9.0 if _scar_t >= 0.0 or p == null or p.iai_p == 2 else _now)
-		_scar_m.set_shader_parameter("fade", 1.0 - smoothstep(0.5, 1.5, _scar_t))
-		_scar.visible = _scar_t < 1.5
 	if p == null:
 		return
 	var act: bool = _on and p.state == "iai"
@@ -300,7 +284,6 @@ func step(dt: float) -> void:
 			_drop()
 	var ping := exp(-_pane_t * 16.0) if _pane_t > 0.0 and _brk < 0.0 and _pane.visible else 0.0
 	_line.set_shader_parameter("hush", ping)
-	_scar_m.set_shader_parameter("hush", ping)
 	_project(p)
 
 ## 揮刀的殘影：站在裂口靠鏡頭的這一側，亮到暗幕蓋不住

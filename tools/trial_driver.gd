@@ -1513,6 +1513,12 @@ func _case_rift() -> void:
 			for q in w.rift._hits.values():
 				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
 			ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
+			for e in w.rift._laid:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
+				for k in 13:
+					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
+					var gap: float = q.y - Forest.height(q.x, q.z)
+					ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
+			ok(w.rift._laid.size() >= 8, "次元斬的地面刀痕只有 %d 條" % w.rift._laid.size())
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()

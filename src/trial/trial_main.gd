@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 ## 重做版次元斬的著色器也先各畫一次，第一次放才不會卡
 func _warm_up() -> void:
 	super()
-	for s in ["tear", "pane", "shade", "scar"]:
+	for s in ["tear", "pane", "shade"]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
