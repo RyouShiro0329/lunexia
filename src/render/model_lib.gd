@@ -67,7 +67,7 @@ static func make_bend_mats(length: float, near_fade: float = 0.0) -> Array:
 
 ## 在 parent 底下放一個方塊零件：本體加外框（同一個網格，外框著色器把它往外推）
 static func add_part(parent: Node3D, name: String, mats: Array, outline: bool = true) -> void:
-	var m: Mesh = load("res://assets/models/%s.res" % name)
+	var m: Mesh = mesh(name)
 	var c := MeshInstance3D.new()
 	c.mesh = m
 	c.material_override = mats[0]
@@ -81,7 +81,7 @@ static func add_part(parent: Node3D, name: String, mats: Array, outline: bool = 
 
 ## 場景模型，每個貼圖面都配好材質。baked＝礦坑道具（光從 INSTANCE_CUSTOM 來）
 static func env(name: String, fade: bool = false, baked: bool = false, lod: Vector2 = Vector2.ZERO, shrink: float = 0.0) -> ArrayMesh:
-	var m: ArrayMesh = load("res://assets/models/env_%s.res" % name)
+	var m: ArrayMesh = mesh("env_" + name)
 	if baked:
 		m = m.duplicate()
 	for i in m.get_surface_count():
@@ -114,6 +114,9 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 		if t == "tree":
 			m.set_shader_parameter("two", true)
 			m.set_shader_parameter("tex2", tex("bark"))
+	if not baked and not vbaked:      # 花草樹木的貼圖只有明暗，顏色由著色器決定
+		m.set_shader_parameter("plant", {"tuft": 1, "tuft2": 1, "fern": 1, "bush": 1, "tree": 2, "fartree": 3, "ivy": 4, "vine": 4, "hangvine": 4, "cloth": 5}.get(t, 0))
+		m.set_shader_parameter("noise_l", tex("noise"))
 	m.set_shader_parameter("baked", baked)
 	m.set_shader_parameter("vbaked", vbaked)
 	m.set_shader_parameter("lod", lod)

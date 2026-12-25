@@ -54,10 +54,17 @@ void fragment() {
 	vec3 e = mix(vec3(g) * vec3(0.62, 0.66, 0.80), c * vec3(1.25, 0.9, 0.9), clamp((c.r - max(c.g, c.b)) * 3.0, 0.0, 1.0));
 	c = mix(c, e, eye * 0.85);
 	float v = smoothstep(0.34, 0.80, r);
-	c *= 1.0 - v * (0.42 + 0.3 * eye);
+	c *= 1.0 - v * (0.26 + 0.4 * eye);
 	c += vec3(0.62, 0.05, 0.05) * v * (hurt + low * 0.35 * (0.7 + 0.3 * sin(TIME * 5.0)) + eye * 0.35);
 	c = mix(c, vec3(0.90, 0.92, 0.96), min(1.0, crack * 0.85));
 	if (neg > 0.0) c = mix(c, vec3(1.0 - smoothstep(0.25, 0.55, dot(c, vec3(0.3, 0.59, 0.11)))) * vec3(0.93, 0.95, 0.98), step(0.3, neg));
 	c = mix(c, vec3(0.95, 0.97, 1.0), flash);
+	// 暗部偏藍紫、亮部偏暖，過鮮豔的綠壓低一點
+	c = pow(max(c, vec3(0.0)), vec3(0.85));
+	float y = dot(c, vec3(0.3, 0.59, 0.11));
+	float gr = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
+	c = mix(c, vec3(y), 0.06 + 0.20 * gr);
+	c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);
+	c += vec3(0.020, 0.016, 0.044) * (1.0 - smoothstep(0.0, 0.45, y)) + vec3(0.030, 0.012, -0.014) * smoothstep(0.45, 1.0, y);
 	COLOR = vec4(c * (1.0 - dark), 1.0);
 }

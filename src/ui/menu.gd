@@ -247,7 +247,10 @@ func _settings(v: VBoxContainer) -> void:
 	r.add_child(_label("畫質", UiTheme.BODY, false))
 	for e in [[0, "自動"], [400, "省電"], [600, "標準"], [860, "高"]]:
 		r.add_child(UiTheme.choice(e[1], _fs, int(s.px) == e[0], func(): Game.set_setting("px", e[0]); _refresh()))
-	r.add_child(_switch("影格率：%s" % ("顯示" if s.fps else "隱藏"), "fps", s.fps, not s.fps))
+	r.add_child(_label("畫面幀數", UiTheme.BODY, false))
+	for e in [[30, "30"], [60, "60"], [120, "120"], [0, "不限"]]:
+		r.add_child(UiTheme.choice(e[1], _fs, int(s.cap) == e[0], func(): Game.set_setting("cap", e[0]); _refresh()))
+	r.add_child(_switch("顯示幀數：%s" % ("開" if s.fps else "關"), "fps", s.fps, not s.fps))
 	r.add_child(_switch("方向：%s" % ("橫向" if s.landscape else "跟著手機"), "landscape", s.landscape, not s.landscape))
 	r.add_child(_button("全螢幕", func(): request_fullscreen.emit()))
 	_slides(v, [["畫面晃動", "shake"]])

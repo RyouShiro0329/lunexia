@@ -109,13 +109,13 @@ func _init() -> void:
 	_flush_solids()
 	add_child(halos(_halos))
 	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.93, 0.80)
-	sun.light_energy = 1.45
+	sun.light_color = Color(1.0, 0.84, 0.66)
+	sun.light_energy = 1.78
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.0
+	sun.shadow_bias = 0.07      # 再小的話，正面受光的臉和衣物會出現一條條黑線
+	sun.shadow_normal_bias = 2.2
 	sun.shadow_opacity = 0.88
 	add_child(sun)
 	sun.look_at_from_position(Vector3(-0.62, 0.74, -0.30) * 50.0, Vector3.ZERO)

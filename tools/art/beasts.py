@@ -1,5 +1,7 @@
 # 魔物造型：野豬 b_、狼 w_、蝙蝠 t_、巨熊 e_。腿沿 -y 做成直的，彎曲由遊戲的反向運動學決定
+from functools import partial
 from voxlib import *
+mesh=partial(mesh,ao=.26,soft=.24,edge=.06)                       # 毛皮的明暗：角落壓暗一點，格子邊線淡一點
 CR=[c(0x2f7f95),c(0x3fc4d2,1),c(0x7ff0ec,1),c(0xd2fffa,1)]
 def crystal(v,p,d,L,r,seed=0):
     p=np.array(p,float);d=np.array(d,float);d/=np.linalg.norm(d); R=np.random.default_rng(seed+7); up=np.cross(d,[0,0,1.]); up=up/max(1e-6,np.linalg.norm(up)); sd=np.cross(d,up)
@@ -14,8 +16,8 @@ class Fur:
     def n(s,x,y,z,f):
         x,y,z=x*f,y*f,z*f; i,j,k=int(x//1),int(y//1),int(z//1); u,v,w=x-i,y-j,z-k; g=lambda a,b,c_:s.g[(i+a)%24,(j+b)%24,(k+c_)%24]
         L=lambda a,b,t:a+(b-a)*t; return L(L(L(g(0,0,0),g(1,0,0),u),L(g(0,1,0),g(1,1,0),u),v),L(L(g(0,0,1),g(1,0,1),u),L(g(0,1,1),g(1,1,1),u),v),w)
-    def __call__(s,bias=lambda x,y,z:0.): return lambda x,y,z: s.R(.18+.5*s.n(x*1.0,y*.55,z*.5,.55)+.22*s.n(x,y,z,1.3)+bias(x,y,z))
-def tufts(v,fur,p=.16,seed=0,down=True,cond=lambda x,y,z:True):     # 表面零星突起一格，讓毛皮有層次
+    def __call__(s,bias=lambda x,y,z:0.): return lambda x,y,z: s.R(.21+.50*s.n(x*.8,y*.42,z*.42,.50)+.09*s.n(x,y,z,1.3)+bias(x,y,z))      # 毛色收成大塊明暗，不要雜點
+def tufts(v,fur,p=.048,seed=0,down=True,cond=lambda x,y,z:True):     # 表面零星突起一格，讓毛皮有層次
     r=np.random.default_rng(seed); K=list(v.d.items())
     for (x,y,z),cc in K:
         if cc[3]<.5 or not cond(x,y,z): continue
@@ -50,7 +52,7 @@ def boar():
     B=lambda x,y,z:-.30*np.clip((y-15)/7,0,1)+.24*np.clip((9.5-y)/4,0,1)
     fu=F(B)
     v=V(); v.ell(0,14.3,5,6.4,7.0,8.6,fu,p=2.3); v.ell(0,16,9,5.2,5.6,5.0,fu)
-    tufts(v,F,.30,1)
+    tufts(v,F,.09,1)
     for z in range(-3,13):                                                                          # 鬃毛
         top=max([y for (x,y,q) in v.d if q==z and x in(-1,0)],default=0)
         if top:
@@ -59,7 +61,7 @@ def boar():
                 for x in((-1,0) if k<h else (-1 if z%2 else 0,)): v.set(x,top+k,z-(k>2),D())
     for i,(p,d,L,r) in enumerate((((4,18,5),(.65,1,-.1),8,1.5),((5,16,2),(1,.75,-.4),6,1.2),((-4,18.5,3),(-.6,1,-.25),9,1.6),((-5.2,16,6),(-1,.7,.2),5,1.1),((3.4,18.5,8),(.4,1,.4),5,1.1),((-3,19,-1),(-.45,1,-.6),6,1.2))): crystal(v,p,d,L,r,i)
     reg(pre+'chest',v,u,(0,14*u,4*u))
-    v=V(); v.ell(0,13.4,-8,5.6,6.0,8.2,fu,p=2.3); tufts(v,F,.28,2)
+    v=V(); v.ell(0,13.4,-8,5.6,6.0,8.2,fu,p=2.3); tufts(v,F,.084,2)
     for z in range(-15,0):
         top=max([y for (x,y,q) in v.d if q==z and x in(-1,0)],default=0)
         if top:
@@ -73,7 +75,7 @@ def boar():
         for x in range(-5,5):
             for y in range(7,19):
                 if abs(x+.5)<=w and lo<=y+.5<=hi and not(abs(x+.5)>w-1 and (y+.5>hi-1 or y+.5<lo+1)): v.set(x,y,z,hf(x,y,z))
-    tufts(v,F,.20,3,cond=lambda x,y,z:z<19)
+    tufts(v,F,.06,3,cond=lambda x,y,z:z<19)
     v.box(-3,3,9,14,25,27,shade([0xa9716a,0x98625d,0xb98079]),1)
     for x in(-2,1): v.set(x,12,27,c(0x2d191b)); v.set(x,12,26,c(0x2d191b)); v.set(x,11,27,c(0x2d191b)) 
     IV=shade([0xf2ead2,0xe4d8ba]); IVD=c(0xb9a986)
@@ -102,16 +104,16 @@ def boar():
 def wolf():
     u=.045; pre='w_'; F=Fur([0x20242f,0x313847,0x475164,0x616d81,0x8390a2,0xb4bdc9,0xdce1e6],3); D=shade([0x1b1f29,0x262b37,0x20242f]); 
     B=lambda x,y,z:-.22*np.clip((y-17)/4,0,1)+.40*np.clip((13-y)/4,0,1); fu=F(B)
-    v=V(); v.ell(0,15,3,4.0,5.0,7.0,fu,p=2.2); v.ell(0,16.6,7.5,4.2,4.8,4.4,fu); tufts(v,F,.42,1)
+    v=V(); v.ell(0,15,3,4.0,5.0,7.0,fu,p=2.2); v.ell(0,16.6,7.5,4.2,4.8,4.4,fu); tufts(v,F,.126,1)
     for z in range(-4,9,1):
         top=max([y for (x,y,q) in v.d if q==z and x in(-1,0)],default=0)
         for k in range(1,2+(z%3==0)+(z>2)): v.set(-1+(z%2),top+k,z-k//2,D())
     crystal(v,(2.4,18.6,3),(.55,1,-.35),6,1.1,1); crystal(v,(-2.2,18.8,0),(-.5,1,-.5),5,1.,2); crystal(v,(-1.6,19.2,6),(-.35,1,.1),4,.9,3)
     reg(pre+'chest',v,u,(0,15.5*u,3*u))
-    v=V(); v.ell(0,15,-6.5,3.4,4.0,6.6,fu,p=2.2); tufts(v,F,.36,2); crystal(v,(1.6,18,-5),(.5,1,-.5),4,.9,4)
+    v=V(); v.ell(0,15,-6.5,3.4,4.0,6.6,fu,p=2.2); tufts(v,F,.108,2); crystal(v,(1.6,18,-5),(.5,1,-.5),4,.9,4)
     reg(pre+'rear',v,u,(0,15.5*u,-2*u))
     v=V(); hf=F(lambda x,y,z:.36*np.clip((17.5-y)/4,0,1)-.10*np.clip((y-20)/3,0,1))
-    v.ell(0,18.6,11,4.4,4.8,4.0,hf); v.ell(0,20,13,3.8,3.8,3.8,hf); tufts(v,F,.40,3,cond=lambda x,y,z:z<13)
+    v.ell(0,18.6,11,4.4,4.8,4.0,hf); v.ell(0,20,13,3.8,3.8,3.8,hf); tufts(v,F,.12,3,cond=lambda x,y,z:z<13)
     for z in range(15,23):
         t=(z-15)/7; w=2.8*(1-t)+1.6*t; hi=21.6*(1-t)+19.4*t; lo=17.8
         for x in range(-4,4):
@@ -143,7 +145,7 @@ def wolf():
 # ---------------------------------------------------------------- 蝙蝠
 def bat():
     u=.042; pre='t_'; F=Fur([0x221a28,0x34283a,0x4a3a4e,0x655166,0x87708a],5); fu=F(); D=shade([0x1e1722,0x2a2030]); MB=cloth_=ramp([0x3a1f36,0x55304c,0x734463,0x93607e])
-    v=V(); v.ell(0,0,0,3.6,4.4,3.4,fu,p=2.2); v.ell(0,4,1.5,3.4,3.0,3.0,fu); tufts(v,F,.5,1)
+    v=V(); v.ell(0,0,0,3.6,4.4,3.4,fu,p=2.2); v.ell(0,4,1.5,3.4,3.0,3.0,fu); tufts(v,F,.15,1)
     for s in(1,-1):
         X=(lambda a:a) if s>0 else (lambda a:-1-a); eye(v,X(2),4,4,s,0xc58bff); v.d.pop((X(2),4,5),None)
         for k in range(6):
@@ -168,14 +170,14 @@ def bat():
 def bear():
     u=.064; pre='e_'; F=Fur([0x171318,0x251d20,0x382a28,0x4e3a31,0x68503f,0x866a52],7); D=shade([0x171316,0x211a1d,0x120f12]); 
     B=lambda x,y,z:-.20*np.clip((y-24)/6,0,1)+.12*np.clip((14-y)/5,0,1); fu=F(B)
-    v=V(); v.ell(0,21,5,9.6,10.0,11,fu,p=2.3); v.ell(0,26,3,7.6,7.6,8.4,fu); tufts(v,F,.42,1)
+    v=V(); v.ell(0,21,5,9.6,10.0,11,fu,p=2.3); v.ell(0,26,3,7.6,7.6,8.4,fu); tufts(v,F,.126,1)
     for i,(p,d,L,r) in enumerate((((3,30,3),(.35,1,-.12),15,2.6),((-4,29.5,1),(-.5,1,-.3),13,2.3),((7,27,5),(1,.85,.05),10,2.0),((-7.5,26.5,6),(-1,.8,.15),9,1.9),((0,31,-3),(.05,1,-.55),12,2.1),((5,28.5,-4),(.6,1,-.6),8,1.6),((-5.5,28,-5),(-.7,1,-.55),8,1.6),((-1.5,31,8),(-.15,1,.35),8,1.6),((4.6,29,9),(.5,1,.45),6,1.3),((9,22,2),(1,.25,-.2),6,1.5),((-9,21,0),(-1,.3,-.2),6,1.4))): crystal(v,p,d,L,r,i)
     reg(pre+'chest',v,u,(0,22*u,4*u))
-    v=V(); v.ell(0,19.6,-10,8.8,9.2,10.4,fu,p=2.3); tufts(v,F,.40,2)
+    v=V(); v.ell(0,19.6,-10,8.8,9.2,10.4,fu,p=2.3); tufts(v,F,.12,2)
     for i,(p,d,L,r) in enumerate((((2,27,-8),(.3,1,-.5),8,1.7),((-4,26.5,-11),(-.5,1,-.5),7,1.5),((5,25,-13),(.7,1,-.6),5,1.2))): crystal(v,p,d,L,r,20+i)
     v.ell(0,22,-20,2.2,2.2,2.2,fu)
     reg(pre+'rear',v,u,(0,21*u,-3*u))
-    v=V(); hf=F(lambda x,y,z:-.10*np.clip((y-27)/3,0,1)+.16*np.clip((z-24)/4,0,1)); v.ell(0,23,15,7.0,7.4,6.0,hf); v.ell(0,24.5,20,6.4,6.0,5.6,hf); tufts(v,F,.44,3,cond=lambda x,y,z:z<21)
+    v=V(); hf=F(lambda x,y,z:-.10*np.clip((y-27)/3,0,1)+.16*np.clip((z-24)/4,0,1)); v.ell(0,23,15,7.0,7.4,6.0,hf); v.ell(0,24.5,20,6.4,6.0,5.6,hf); tufts(v,F,.132,3,cond=lambda x,y,z:z<21)
     for z in range(24,32):
         t=(z-24)/7; w=4.4*(1-t)+3.2*t; hi=27*(1-t)+24.4*t
         for x in range(-6,6):

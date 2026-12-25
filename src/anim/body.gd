@@ -2,6 +2,9 @@ class_name Body
 ## 人形：關節節點、雙手反向運動學、腿、布料與表情。姿勢由 HeroAnim 填進 tg，這裡負責平滑與擺放。
 
 const U := 0.045                 ## 一格體素的公尺數，姿勢數值都以格為單位書寫
+const K := 1.15                  ## 整隻的放大倍率：模型先縮到和姿勢數值同樣的肩高，再放大。和 tools/art/chars.py 的 K 相同
+const HANDS := 0.82              ## 肩膀比姿勢數值窄，手的左右位置跟著收
+const HEAD := 0.90               ## 頭的大小
 var root := Node3D.new()
 var pre := "h_"
 var mats: Array                  ## 武器與刀鞘共用的材質
@@ -55,6 +58,7 @@ func _init(prefix: String) -> void:
 	mats = ModelLib.make_mats(0.0, near)
 	var parts := {}
 	_reg = parts
+	root.scale = Vector3.ONE * K
 	hips = _node(root, "hips")
 	torso = _node(hips, "torso")
 	head = _node(torso, "head")
@@ -86,7 +90,7 @@ func _init(prefix: String) -> void:
 		g.b = pv.call("legL" + s).y - pv.call("foot" + s).y
 		g.h = pv.call("foot" + s).y
 		g.off = 0.5 if i == 0 else 0.0
-		g.base = Vector2(g.s.x, 0.0)
+		g.base = Vector2(g.s.x * K, 0.0)
 		legs.append(g)
 	_ua = pv.call("armUR").y - pv.call("armLR").y
 	_la = pv.call("armLR").y - pv.call("handR").y
@@ -119,6 +123,7 @@ func add_strand(name: String, parent: Node3D, pname: String, cfg: Dictionary) ->
 	parent.add_child(s.node)
 	s.length = ModelLib.bend_len(pre + name)
 	s.mats = ModelLib.make_bend_mats(s.length, near)
+	s.length *= K
 	ModelLib.add_part(s.node, pre + name, s.mats)
 	for k in cfg:
 		s.set(k, cfg[k])
@@ -213,13 +218,13 @@ func apply(dt: float, clip: String, blend: float) -> void:
 	hips.transform = H
 	torso.transform = Transform3D(Basis(gp.tr * Quaternion.IDENTITY.slerp(shake, 0.75)), _to)
 	T = H * torso.transform
-	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)), _he)
+	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)).scaled(Vector3.ONE * HEAD), _he)
 	for i in 2:
-		IK.solve(sh[i], gp.r if i == 0 else gp.l, _ua, _la + _ha, gp.rp if i == 0 else gp.lp, -1.0)
+		IK.solve(sh[i], (gp.r if i == 0 else gp.l) * Vector3(HANDS, 1.0, 1.0), _ua, _la + _ha, gp.rp if i == 0 else gp.lp, -1.0)
 		au[i].transform = Transform3D(IK.up, sh[i])
 		al[i].transform = Transform3D(IK.lo, IK.mid)
 		hand[i].transform = Transform3D(IK.lo, IK.mid + IK.lo * Vector3(0, -_la, 0))
-		grip[i].transform = Transform3D(Basis(gp.rq if i == 0 else gp.lq), IK.tip)
+		grip[i].transform = Transform3D(Basis(gp.rq if i == 0 else gp.lq).scaled(Vector3.ONE / K), IK.tip)
 	var ry := root.rotation.y
 	var inv := root.transform.affine_inverse()
 	for g in legs:

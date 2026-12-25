@@ -1,13 +1,13 @@
 # 露涅希亞 Lunexia
 
-第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。高解析場景搭配像素貼圖與方塊角色。
+第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。像素寫實畫風：高解析場景搭配像素貼圖與約三頭身的方塊角色。
 
 世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：八種武器、二十四個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
-- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
+- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`textures_land.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
 - 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
 - 匯出測試頁：`SLOT=lunexia-v11 tools/build_web.sh`，紀錄和平常玩的版本分開（名稱可以換），結果在 `export/web/`。
@@ -66,7 +66,7 @@
 | `src/ui/` | 介面外觀、畫筆（`ui_paint.gd`）、圖示、觸控按鍵、戰鬥資訊、操作提示（`coach.gd`）、選單 |
 | `tools/art/` | 產生所有美術的腳本 |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
-| `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`） |
+| `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`）、影格率上限（`pace.js`） |
 | `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`） |
 
 ## 常見的修改
@@ -74,7 +74,7 @@
 - 加武器或調數值：`src/data/weapons.gd`；揮砍動作在 `src/anim/swings.gd`。
 - 加招式、改職業：`src/data/arts/`，改完跑 `godot --headless -s tools/skills_doc.gd` 更新 `docs/SKILLS.md`。熟練度門檻：`src/data/arts.gd` 的 `GATE`；熟練度曲線：`src/data/growth.gd` 的 `need()`。
 - 屬性與角色升級曲線：`src/data/skills.gd`。物品、價格、重量、剝取：`src/data/items.gd`。委託與報酬：`src/data/contracts.gd`。
-- 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。
+- 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。改到樹或枝葉、樹皮的貼圖時，再跑一次 `tools/art/bake_far.gd` 重拍遠景的樹（用法在檔案開頭）。
 - 改礦坑地形與擺設：`tools/art/cave.py`（地形公式在 `cave.c`），光影會一起重新烘焙。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.make_enemy()` 與 `spawn_all()` 登記，並在 `src/net/net_room.gd` 的 `KINDS`、`EST` 補上種類與狀態名稱。
 - 加同伴、改同伴的台詞：`src/data/companions.gd`。誰在哪件委託加入：`src/data/contracts.gd` 的 `with`。什麼時候說話在 `src/world/quest.gd` 的 `_chat()`。
