@@ -23,6 +23,10 @@ gzip -9 -c "$OUT/raw/index.pck" > "$OUT/index.pck.bin"
 cp "$OUT/raw/index.js" "$OUT/index.js"
 cp tools/web/*.js "$OUT/"
 mkdir -p "$OUT/sfx" && cp tools/web/sfx/*.mp3 "$OUT/sfx/"
+if [ "$1" = trial ]; then      # 只有試玩版用到的聲音
+  cp src/trial/sfx/neo.mp3 "$OUT/sfx/"
+  cat src/trial/sfx/neo.js >> "$OUT/sfx.js"
+fi
 for f in "$OUT"/raw/index.audio*.js; do cp "$f" "$OUT/"; done
 TOTAL=$(( $(stat -c %s "$OUT/raw/index.wasm") + $(stat -c %s "$OUT/raw/index.pck") ))
 sed -e "s/__TOTAL__/$TOTAL/" "${PAGE[@]}" tools/web_shell.html > "$OUT/index.html"

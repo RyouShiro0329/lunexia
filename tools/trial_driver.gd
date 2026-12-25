@@ -1514,6 +1514,8 @@ func _case_rift() -> void:
 			for q in w.rift._hits.values():
 				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
 			ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
+			var a0: Vector3 = w.rift._axis[0][1].normalized()      # 起手那一刀不能又是一條橫跨畫面的水平線
+			ok(absf(a0.y) > 0.3 and w.rift._axis[0][1].length() < 13.0, "次元斬起手又是一條橫線")
 			for e in w.rift._laid:      # 地面上的刀痕要貼著地，不能浮起來或埋進土裡
 				for k in 13:
 					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
@@ -1531,7 +1533,6 @@ func _case_rift() -> void:
 				w.rift._drawn = -1      # 沒有畫面時不會真的拍照，當成已經拍好
 				if p.state != "iai" and w.rift.visible and w.rift._pane.visible:
 					late += 1
-		ok(not w.neo or w.rift._mute, "次元斬收尾聲的尾音沒有收掉")
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
 	ok(reach[0] < 4.0 and reach[1] > reach[0] + 2.0 and reach[2] > reach[1] + 2.0, "次元斬的範圍沒有跟著按住的時間")
