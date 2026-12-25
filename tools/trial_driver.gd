@@ -1509,6 +1509,10 @@ func _case_rift() -> void:
 			if p.iai_p == 0:
 				tick()
 		reach.append(p.iai_range())
+		if w.neo:      # 刀砍到地面的落點要真的貼著地
+			for q in w.rift._hits.values():
+				ok(absf(q.y - Forest.height(q.x, q.z)) < 0.25, "次元斬的刀痕落點離地 %.2f 公尺" % (q.y - Forest.height(q.x, q.z)))
+			ok(w.rift._hits.size() >= 3, "次元斬只有 %d 刀砍到地面" % w.rift._hits.size())
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
-// 次元斬砍在地面上的軌跡。UV：x 沿著刀痕、y 橫向；寬度在這裡展開；UV2：x 出現時間、y 亂數
+// 次元斬砍在地面上的軌跡，起點就是空中那一刀的落點，所以起點不收尖。UV：x 沿著刀痕、y 橫向；寬度在這裡展開；UV2：x 出現時間、y 亂數
 uniform float now = 0.0;
 uniform float hush = 0.0;
 uniform float fade = 1.0;           // 收招後慢慢消失
@@ -19,7 +19,7 @@ void fragment() {
 	float age = now - UV2.x;
 	if (age < 0.0 || UV.x > age / 0.06) discard;
 	float n = texture(grain, vec2(UV.x * 0.9 + UV2.y * 7.0, UV2.y * 3.0)).r - 0.5;
-	float tip = pow(max(0.0, 1.0 - pow(abs(UV.x * 2.0 - 1.0), 1.6)), 0.9);
+	float tip = pow(max(0.0, 1.0 - pow(abs((0.45 + 0.55 * UV.x) * 2.0 - 1.0), 1.6)), 0.9);
 	float y = abs(UV.y * 2.0 - 1.0 + n * 0.25);
 	float hot = exp(-age * 8.0) + hush;
 	float core = 1.0 - smoothstep(0.10 * tip, 0.26 * tip + 0.01, y);

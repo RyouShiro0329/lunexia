@@ -5,9 +5,7 @@ extends Rift
 
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
-const ENDS := [["neo_cut", "刀聲收尾"], ["neo_glass", "碎裂收尾"], ["neo_void", "空間震盪收尾"]]      ## 收尾的聲音，試玩版可以切換
 const R_TAP := 2.5               ## 點一下的範圍
-const SCARS := 16                ## 除了刀痕落地的地方，再散布在範圍裡的地面軌跡
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
 var spans := PackedVector2Array()      ## 每條切線在畫面上的兩端
@@ -15,6 +13,7 @@ var safe := Vector4(0, 0, 0, 0)        ## 主角在畫面上的位置與範圍�
 var drain := 0.0                       ## 世界褪色
 var _at := PackedFloat32Array()        ## 每一刀的時間
 var _axis: Array = []                  ## 每道裂口 [中心, 方向（半長）]
+var _hits := {}                        ## 第幾刀 -> 砍到地面的位置
 var _beat := 0
 var _kick := 0.0
 var _mote := 0.0
@@ -54,8 +53,6 @@ func _init(w) -> void:
 		_at.append(0.10 + 0.86 * pow((2.0 + 5.0 * i) / LINES, 0.75))
 	lines.resize(7)
 	spans.resize(7)
-	boom = ENDS[0][0]
-	hush = -6.0
 	_scar_m.shader = preload("res://src/trial/scar.gdshader")
 	_scar_m.set_shader_parameter("grain", BrushMesh.grain())
 	_scar_m.render_priority = 18
@@ -105,6 +102,7 @@ func slash(p, r: float) -> void:
 	var turn := randf_range(0.5, 0.9)
 	var z := lerpf(0.28, 1.0, clampf((r - R_TAP) / (PlayerActor.IAI_R1 - R_TAP), 0.0, 1.0))      # 範圍小，刀痕也短
 	var marks: Array = []
+	_hits.clear()
 	for i in LINES:
 		_mm.set_instance_custom_data(i, Color(1e6, 0, 0, 0))
 	for i in CUTS:
@@ -115,8 +113,8 @@ func slash(p, r: float) -> void:
 			turn += 2.4      # 黃金角：每一刀的方向都和前幾刀差很多
 			var a := wrapf(turn, -PI / 2, PI / 2)
 			a = clampf(a, -1.15, 1.15)      # 太直的會插進地裡看不到
-			c += (s * randf_range(-3.6, 3.6) + f * randf_range(-1.4, 1.8)) * z + Vector3(0, randf_range(-0.2, 1.5), 0)
-			d = (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.35, 0.35)).normalized() * randf_range(3.6, 7.0) * z
+			c += (s * randf_range(-3.6, 3.6) + f * (3.2 - 5.6 * fmod(i * 0.618, 1.0))) * z + Vector3(0, randf_range(-0.2, 1.5), 0)
+			d = (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(3.6, 7.0) * z
 			wide = randf_range(0.30, 0.48)
 			if i == CUTS - 1:      # 最後一刀從左上劈到右下，貫穿全場
 				c = mid + Vector3(0, 1.6, 0)
@@ -125,51 +123,49 @@ func slash(p, r: float) -> void:
 			var o := d * (0.8 if randf() < 0.6 else -0.8)      # 正反都有，才不會疊成一個圓頂
 			_mm.set_instance_transform(CUTS + i - 1, _along(c - o, c + o))
 			_mm.set_instance_custom_data(CUTS + i - 1, Color(_at[i], randf(), randf_range(1.3, 2.2), -randf_range(0.75, 1.25)))
-		var cl := _land(c, d)
-		if cl[2] != Vector3.INF:      # 砍到地面：從落點沿著地面繼續劃出去
-			var g := Vector3(cl[3].x, 0, cl[3].z)
-			g = g.normalized() if g.length() > 0.1 else s
-			marks.append([cl[2] + g * randf_range(0.6, 1.5) * z, g * randf_range(1.6, 3.0) * z, _at[i] + 0.04])
-		c = cl[0]
-		d = cl[1]
-		_mm.set_instance_transform(i, _along(c - d, c + d) if i % 2 else _along(c + d, c - d))
-		_mm.set_instance_custom_data(i, Color(_at[i], randf(), wide, 2.0))
+		var down := d if d.y < 0.0 else -d
+		var fall := _meet(c, down, 1.8 if i > 0 and -down.y > down.length() * 0.25 else 1.0)      # 斜的刀一路劈到地上
+		var up := _meet(c, -down, 1.0)
+		var a := c - down * (up if up > 0.0 else 1.0)
+		var b := c + down * (fall if fall > 0.0 else 1.0)
+		if fall > 0.0 and i > 0:      # 從落點接著沿地面劃出去，空中和地上是同一刀
+			var g := Vector3(down.x, 0, down.z).normalized() * randf_range(0.9, 1.7) * z
+			marks.append([b + g, g, _at[i] + 0.05])
+			_hits[i] = b
+		c = (a + b) * 0.5
+		d = (b - a) * 0.5
+		var flip := fall <= 0.0 and i % 2 == 0
+		_mm.set_instance_transform(i, _along(b, a) if flip else _along(a, b))
+		_mm.set_instance_custom_data(i, Color(_at[i], randf(), wide, 3.0 if _hits.has(i) else 2.0))
 		_axis.append([c, d])
 	for i in range(CUTS + ARCS, LINES):      # 細線只是陪襯
 		var c: Vector3 = mid + (s * randf_range(-6.0, 6.0) + f * randf_range(-3.0, 5.0)) * z + Vector3(0, randf_range(0.2, 4.0), 0)
 		var a := randf_range(-1.2, 1.2)
 		var d := (s * cos(a) + Vector3.UP * sin(a) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(4.0, 11.0) * z
-		var cl := _land(c, d)
-		c = cl[0]
-		d = cl[1]
-		_mm.set_instance_transform(i, _along(c - d, c + d))
+		var e0 := _meet(c, d, 1.0)
+		var e1 := _meet(c, -d, 1.0)
+		_mm.set_instance_transform(i, _along(c - d * (e1 if e1 > 0.0 else 1.0), c + d * (e0 if e0 > 0.0 else 1.0)))
 		_mm.set_instance_custom_data(i, Color(randf_range(0.16, 0.98), randf(), randf_range(0.03, 0.09), 0.0))
-	for i in SCARS:
-		var a := (i + randf()) * TAU / SCARS
-		var k := sqrt(randf_range(0.04, 1.0)) * r * 0.85
-		var b := randf() * TAU
-		var o: Vector3 = p.ground() + Vector3(cos(a), 0, sin(a)) * k      # 一半繞著主角，一半在前方敵人腳下
-		if i % 2:
-			o = mid + Vector3(cos(a), 0, sin(a)) * k * 0.6
-		marks.append([o, Vector3(cos(b), 0, sin(b)) * randf_range(1.2, 3.2) * z, randf_range(0.12, 0.98)])
 	_carve(marks, p.y)
 
-## 刀痕只留在地面以上的一段。回傳 [中心, 半長, 落點（沒碰到地是 INF）, 往落點的方向]
-static func _land(c: Vector3, d: Vector3) -> Array:
-	var e := [1.0, -1.0]
-	var hit := Vector3.INF
-	var way := d
-	for q in 2:
-		var side: float = e[q]
-		for i in 17:
-			var v: Vector3 = c + d * side * i / 16.0
-			if v.y < Forest.height(v.x, v.z) + 0.10:
-				e[q] = side * maxf(0.0, i - 1.0) / 16.0
-				hit = Vector3(v.x, 0, v.z)
-				way = d * side
-				break
-	var m: float = (e[0] + e[1]) * 0.5
-	return [c + d * m, d * maxf(0.05, (e[0] - e[1]) * 0.5), hit, way]
+## 從 c 沿著 v 走，走到 v 的幾倍長會碰到地面；走完 far 倍還沒碰到是 -1
+static func _meet(c: Vector3, v: Vector3, far: float) -> float:
+	var gap := func(k: float) -> float:
+		var q := c + v * k
+		return q.y - Forest.height(q.x, q.z) - 0.05
+	var last := 0.0
+	for i in range(1, 25):
+		var k := far * i / 24.0
+		if gap.call(k) < 0.0:
+			for n in 6:
+				var m := (last + k) * 0.5
+				if gap.call(m) < 0.0:
+					k = m
+				else:
+					last = m
+			return maxf(0.02, last)
+		last = k
+	return -1.0
 
 ## 沿著地形鋪出一條條地面軌跡，全部合成一個網格，只多一次繪製
 func _carve(marks: Array, y: float) -> void:
@@ -237,10 +233,10 @@ func step(dt: float) -> void:
 		if _scar_t >= 0.0:
 			_scar_t += dt
 		elif not _on:
-			_scar_t = 1.0
+			_scar_t = 0.5
 		_scar_m.set_shader_parameter("now", 9.0 if _scar_t >= 0.0 or p == null or p.iai_p == 2 else _now)
-		_scar_m.set_shader_parameter("fade", 1.0 - smoothstep(0.8, 2.6, _scar_t))
-		_scar.visible = _scar_t < 2.6
+		_scar_m.set_shader_parameter("fade", 1.0 - smoothstep(0.5, 1.5, _scar_t))
+		_scar.visible = _scar_t < 1.5
 	if p == null:
 		return
 	var act: bool = _on and p.state == "iai"
@@ -265,6 +261,9 @@ func step(dt: float) -> void:
 				world.add_shake(0.44 if big else 0.22)
 				if big:
 					Game.buzz(30)
+				if _hits.has(_beat):      # 刀砍進地面：濺起碎光
+					for k in 4:
+						world.fx.flare.spark(_hits[_beat], Vector3(randf_range(-2.0, 2.0), randf_range(1.5, 4.0), randf_range(-2.0, 2.0)), randf_range(0.2, 0.45), 0.04, Flare.SILVER, -9.0)
 				if _beat > 0:
 					var q: Array = _axis[_beat]
 					_shade(p, q)

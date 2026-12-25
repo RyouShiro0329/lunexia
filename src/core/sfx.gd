@@ -29,7 +29,7 @@ func ear(p: Vector3, right: Vector3) -> void:
 
 func play(name: String, pitch: float = 1.0, db: float = 0.0, pan: float = 0.0) -> void:
 	log[name] = log.get(name, 0) + 1
-	var p := pitch if name.begins_with("iai") or name.begins_with("neo") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
+	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
 	_t(["play", name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0])
 	if _out != null and not Game.settings.mute:
 		_out.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)

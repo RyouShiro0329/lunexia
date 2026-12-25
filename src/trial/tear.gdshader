@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
-// 新版次元斬的裂口、弧光、細線與聚氣線。每一條都是朝向鏡頭的面片，INSTANCE_CUSTOM：x 出現時間、y 亂數、z 寬度、w 種類（0 細線、1 聚氣、2 裂口；負數是弧光，數值是彎度）
+// 新版次元斬的裂口、弧光、細線與聚氣線。每一條都是朝向鏡頭的面片，INSTANCE_CUSTOM：x 出現時間、y 亂數、z 寬度、w 種類（0 細線、1 聚氣、2 裂口、3 砍到地面的裂口；負數是弧光，數值是彎度）
 uniform float now = 0.0;
 uniform float gather = 0.0;
 uniform float hush = 0.0;           // 收刀那一聲：全部裂口同時亮起
@@ -23,6 +23,7 @@ void vertex() {
 	vec3 p = c + ax * x + side * VERTEX.y * w;
 	if (cu.w < 0.0) p += side * (0.25 - x * x) * length(ax) * -cu.w;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
+	if (cu.w > 2.5) VERTEX *= 1.0 - min(0.8, length(VERTEX) * 0.2) * smoothstep(0.55, 1.0, UV.x) / length(VERTEX);      // 靠近地面的一段不被草擋住
 	dist = -VERTEX.z;
 	ln = length(ax);
 }
@@ -41,7 +42,7 @@ void fragment() {
 		float run = smoothstep(0.0, 0.055, age);
 		if (u > run) discard;
 		float n = texture(grain, vec2(u * ln * 0.014 + cu.y * 7.0, cu.y * 3.0)).r - 0.5;
-		float lens = pow(max(0.0, 1.0 - pow(abs(u * 2.0 - 1.0), 1.35)), 1.1);
+		float lens = pow(max(0.0, 1.0 - pow(abs((cu.w > 2.5 ? u * 0.55 : u) * 2.0 - 1.0), 1.35)), 1.1);      // 砍到地面的那一端不收尖，接著地面的刀痕
 		float open = smoothstep(0.03, 0.26, age);
 		float hot = exp(-age * 11.0) + hush;
 		float half_w = lens * (0.05 + 0.21 * open) * (1.0 + n * 0.45 * open);
