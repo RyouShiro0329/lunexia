@@ -6,8 +6,8 @@ extends Rift
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
 const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空中的刀之間
-const FILL := 40                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
-const FLOOR := 23                ## 細刀痕裡有幾條砍在地面上，其餘在空中
+const FILL := 56                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
+const FLOOR := 32                ## 細刀痕裡有幾條砍在地面上，其餘在空中
 const SWIPE := 0.09              ## 一刀劃完要多久
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var lines := PackedVector3Array()      ## 畫面上的切線（法線 xy、距離），給調色著色器錯開畫面
@@ -30,6 +30,7 @@ var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃�
 var _last := false
 var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, 時間]，照先後排
 var _floor: Array = []               ## 地面上的細刀痕 [起點, 終點]
+var _field := RiftField.new()          ## 蓄力時地上往外裂開的範圍
 var _swept := 0                        ## 貼地的刀已經出到第幾刀
 var _low := MultiMesh.new()            ## 地面上的刀痕，和空中的用同一種畫法
 var _low_n := MultiMeshInstance3D.new()
@@ -39,6 +40,9 @@ func _init(w) -> void:
 	super(w)
 	solo = true
 	strict = true
+	charge = 1.5
+	far = 15.0
+	add_child(_field)
 	_line.shader = preload("res://src/trial/tear.gdshader")
 	_line.set_shader_parameter("grain", BrushMesh.grain())
 	_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -73,10 +77,12 @@ func _init(w) -> void:
 
 ## 蓄滿才放得出來，範圍固定
 func reach(_p) -> float:
-	return PlayerActor.IAI_R1
+	return far
 
 func begin(p) -> void:
 	super(p)
+	_ring.done()
+	_field.open(p.ground(), far)
 	_beat = 0
 	_last = false
 	_low_n.visible = false
@@ -86,6 +92,7 @@ func clear() -> void:
 	super()
 	drain = 0.0
 	_low_n.visible = false
+	_field.visible = false
 	_drop()
 
 func _drop() -> void:
@@ -130,8 +137,8 @@ func slash(p, r: float) -> void:
 		if i == 0 and absf(g) < 0.5:      # 起手那一刀單獨在畫面上，橫的會像一條地平線，一定要斜
 			g = 0.5 if g >= 0.0 else -0.5
 			turn = g
-		var c: Vector3 = mid + _apart(been, s * 3.6, f * 3.0) + Vector3(0, randf_range(0.95, 2.65), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(3.6, 7.0)
+		var c: Vector3 = mid + _apart(been, s * r * 0.30, f * r * 0.25) + Vector3(0, randf_range(0.95, 2.65), 0)
+		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(0.30, 0.58) * r
 		var wide := randf_range(0.30, 0.48)      # 裂口只比刀痕粗一點，太寬會擋住敵人
 		if i == CUTS - 1:      # 最後一刀斜斜劈下
 			c = mid + Vector3(0, 1.6, 0)
@@ -180,7 +187,7 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
 			var e: Array = []
 			for n in 6:
 				var w := s * cos(turn) + f * sin(turn)
-				e = _lay(o - f * r * 0.25 + _apart(been, s * r * 0.7, f * r * 0.6), w * randf_range(1.5, 3.4))
+				e = _lay(o - f * r * 0.25 + _apart(been, s * r * 0.7, f * r * 0.6), w * randf_range(1.8, 4.2))
 				if e.size() == 3:
 					break
 			if e.size() == 3:
@@ -190,7 +197,7 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
 				continue
 		var g := clampf(wrapf(turn, -PI / 2, PI / 2), -1.25, 1.25)
 		var c := o + _apart(been, s * r * 0.72, f * r * 0.55) + Vector3(0, randf_range(0.4, 4.4), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.0, 7.5)
+		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.6, 9.0)
 		var down := d if d.y < 0.0 else -d
 		var fall := _meet(c, down, 1.5 if -down.y > down.length() * 0.25 else 1.0)
 		var up := _meet(c, -down, 1.0)
@@ -273,7 +280,7 @@ func shatter(p) -> void:
 	cut = 0.0
 	seams = 0.0
 	flash = 0.30
-	_ring.show_at(p.ground(), _r, 2, Vector3(0.84, 0.87, 0.92))
+	_field.burst()
 	for i in 26:      # 銀色碎光，從主角背後往四周飛
 		var a := randf() * TAU
 		var k := sqrt(randf()) * _r * 0.8
@@ -287,8 +294,11 @@ func step(dt: float) -> void:
 	_dust = 1.0      # 原本往上飄的方塊離鏡頭太近，會擋住主角，改用細小的光點
 	super(dt)
 	_dome.visible = false
-	if _on and p != null and p.state == "iai" and p.iai_p == 0:      # 外圈是範圍，裡面這圈是蓄力程度，碰到外圈就是蓄滿
-		_ring.progress(p.iai_c)
+	if _on and p != null and p.state == "iai" and p.iai_p == 0:      # 掃到最外圈就是蓄滿
+		_field.charge(p.iai_c)
+	else:
+		_field.close()
+	_field.step(dt)
 	if p == null:
 		return
 	var act: bool = _on and p.state == "iai"
@@ -303,7 +313,8 @@ func step(dt: float) -> void:
 			_mote -= dt
 			if _mote < 0.0:
 				_mote = 0.05
-				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(0.7, 3.2)
+				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * maxf(0.7, far * p.iai_c * randf_range(0.85, 1.0))      # 光點從往外掃的刀弧上濺起來
+				o.y = Forest.height(o.x, o.z)
 				world.fx.flare.spark(o + Vector3(0, 0.05, 0), Vector3(0, randf_range(1.0, 2.4), 0), randf_range(0.4, 0.8), 0.025, Flare.SILVER, 0.5)
 		1:
 			drain = move_toward(drain, 0.62, dt * 8.0)
@@ -548,7 +559,7 @@ func lens(p, pitch: float, dist: float) -> Array:
 	match p.iai_p:
 		0:
 			var c: float = p.iai_c
-			return [[1.25, 0.34 - pitch, 6.2 + 1.0 * c - dist, 6.0 * c, 0.55, 0.0, 0.0], 5.0]      # 在背後往前看，隨範圍拉遠，看得到圈內有誰
+			return [[1.25, 0.34 - pitch, 6.6 + 1.8 * c - dist, 8.0 * c, 0.55, 0.0, 0.0], 5.0]      # 在背後往前看，隨範圍拉遠，看得到圈內有誰
 		1:
 			return [[1.35, 0.24 - pitch, 3.2 + 1.5 * _now - dist, 8.0, 0.0, -0.30 + 0.60 * _now, _kick * 90.0], 10.0]
 	if p._clicked:

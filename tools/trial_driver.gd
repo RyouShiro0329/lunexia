@@ -101,7 +101,7 @@ func go() -> void:
 func cast(id: String) -> void:
 	if id == "rift":
 		main.input.ult = true
-		tick(40)
+		tick(48)
 		main.input.ult = false
 	else:
 		main.player.press(id)
@@ -164,7 +164,7 @@ func _moves(ws: Array, solo: bool = false) -> void:
 						last[e] = e.hp
 					began = began or not idle()
 					if began and idle() and secs < 0.0:
-						secs = i / 30.0 + (1.33 if id == "rift" else 0.0)
+						secs = i / 30.0 + (1.6 if id == "rift" else 0.0)
 					if secs >= 0.0 and i / 30.0 > secs + (7.0 if hp <= 0.0 else 3.5):
 						break
 				ok(began, "%s 第%s：放不出來（%s）" % [id, what, p.blocked(id)])
@@ -1483,14 +1483,14 @@ func _case_rift() -> void:
 			main.input.ult = true
 			tick(hold)
 			main.input.ult = false
-			for k in 140:
+			for k in 150:
 				tick()
 				low = minf(low, e.hp)
 			sum += h - low
 		return sum / 6.0
-	var bare: float = hit.call([], false, 40)
-	var trained: float = hit.call(["stance", "d-mist", "calm"], false, 40)
-	var marked: float = hit.call([], true, 40)      # 不帶會心的被動，數字才不會跳
+	var bare: float = hit.call([], false, 50)
+	var trained: float = hit.call(["stance", "d-mist", "calm"], false, 50)
+	var marked: float = hit.call([], true, 50)      # 不帶會心的被動，數字才不會跳
 	var quick: float = hit.call([], false, 12)
 	var flow: float = hit.call(["flow!"], false, 12)
 	print("次元斬：沒被動 %d、被動點滿 %d、只加標記 %d；短蓄 %d、借勢短蓄 %d" % [bare, trained, marked, quick, flow])
@@ -1502,7 +1502,7 @@ func _case_rift() -> void:
 		_rift_strict(p, w)
 	var reach: Array = []      # 重做版蓄滿之後按多久都一樣
 	var seen: Array = []
-	for hold in ([38, 45, 90] if w.neo else [2, 18, 45]):
+	for hold in ([48, 55, 90] if w.neo else [2, 18, 45]):
 		use("dao", "rift", 10)
 		go()
 		tick(4)
@@ -1543,7 +1543,7 @@ func _case_rift() -> void:
 			ok(rang == [1, 0], "次元斬收尾響了 %s 次" % [rang])
 		ok(late <= 1, "次元斬結束後玻璃還留了 %d 格" % late)
 	print("次元斬範圍：點一下 %.1f、按 0.6 秒 %.1f、按滿 %.1f" % reach)
-	ok(not w.neo or reach.min() == PlayerActor.IAI_R1, "次元斬的範圍不該跟著按住的時間變")
+	ok(not w.neo or reach.min() == 15.0, "次元斬的範圍不該跟著按住的時間變")
 	randomize()
 
 ## 重做版次元斬：劍勢要滿、蓄滿後放開才出手；沒滿就鬆手或被打斷就是施放失敗
@@ -1573,7 +1573,7 @@ func _rift_strict(p, w) -> void:
 		go()
 		tick(4)
 		main.input.ult = true
-		tick(32 if how == "差一點" else 12)
+		tick(42 if how == "差一點" else 12)
 		ok(p.state == "iai" and p.iai_p == 0, "次元斬沒有開始蓄力")
 		var had: float = p.ult
 		if how == "翻滾":

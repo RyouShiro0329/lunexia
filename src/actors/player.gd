@@ -403,20 +403,20 @@ func begin_iai() -> void:
 	eye_on = false
 	vcur = Vector2.ZERO
 	world.rift.begin(self)
-	Sfx.play("iai_charge")
+	Sfx.play("iai_charge", IAI_CHARGE / world.rift.charge)
 	Sfx.duck(0.35)
 
 func _step_iai() -> void:
 	match iai_p:
 		0:
-			iai_c = clampf(t / IAI_CHARGE, 0.0, 1.0)
+			iai_c = clampf(t / world.rift.charge, 0.0, 1.0)
 			if input.ult:
 				iai_h = t
 			iai_d = 0.03 * smoothstep(0.75, 1.0, iai_c)      # 蓄滿時拇指把刀推出一點
 			charge = iai_c
 			var c := Vector2.ZERO
 			for e in world.enemies:      # 面向敵人最多的方向
-				if e.alive() and e.pos.distance_to(pos) < IAI_R1 and absf(e.y - y) < 6.0:
+				if e.alive() and e.pos.distance_to(pos) < world.rift.far and absf(e.y - y) < 6.0:
 					c += (e.pos - pos) / maxf(1.0, e.pos.distance_to(pos))
 			if c.length() > 0.2:
 				dir = c.normalized()
@@ -424,7 +424,7 @@ func _step_iai() -> void:
 				input.roll = 0.0
 				Sfx.duck(1.0)
 				set_state("idle")
-			elif not input.ult and t < IAI_CHARGE and world.rift.strict:      # 沒蓄滿就鬆手：施放失敗
+			elif not input.ult and t < world.rift.charge and world.rift.strict:      # 沒蓄滿就鬆手：施放失敗
 				Sfx.duck(1.0)
 				set_state("idle")
 			elif not input.ult and t >= IAI_MIN:

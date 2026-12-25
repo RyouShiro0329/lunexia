@@ -700,8 +700,8 @@ func use_core() -> void:
 		world.used("rift")
 		begin_iai()
 		if buffs.has("flow"):      # 借勢：免蓄勢，放開就是滿的
-			t = IAI_CHARGE
-			iai_h = IAI_CHARGE
+			t = world.rift.charge
+			iai_h = t
 
 # ---------- 普攻 ----------
 func _basic(a: Dictionary) -> void:
