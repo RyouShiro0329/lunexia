@@ -81,6 +81,8 @@ func _fly(o: Dictionary, dt: float) -> bool:
 	var high: bool = fx.world.ails.lifted(e) if o.mine and not o.dead and not e.flying else (e.hover > 0.0 if o.dead and not e.flying else o.t < FLY)
 	if stuck or o.t > 0.08 and not high:
 		_land(o, stuck)
+		if stuck and o.h.has("wall") and e.alive():      # 整隻拍在岩壁上
+			o.by.hurt(e, o.h.wall, o.d, o.c, true)
 		o.down = true
 		o.v = 0.0 if stuck else o.v * 0.55
 	return true

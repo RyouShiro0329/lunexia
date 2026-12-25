@@ -5,8 +5,8 @@ class_name Arts
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
 ##   被動的「其他」是效果清單 [[鍵, 標籤, 每級數值], ...]，說明裡的 {0}、{1} 會換成目前等級的數值
 ##   進階的「其他」是要改的那一招的 id，改了什麼寫在那一招的 xx 裡
-## 舊版（拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
-## 新版（主人 2026-12-24 同意的骨架，一把一把換過去）：一排四格，空格寫 null，一直欄由上往下接。
+## 舊版（2026-12-25 起已經沒有武器在用，讀取的程式還留著）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
+## 新版（主人 2026-12-24 同意的骨架，九種武器與了白都是這種）：一排四格，空格寫 null，一直欄由上往下接。
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
 ##   b 動作：1 點，「其他」是效果清單。s 二選一：1 點，「其他」是要改的那一招，再接 [[名稱, 說明], [名稱, 說明]]，改了什麼寫在那一招的 xa、xb 裡。
@@ -19,7 +19,7 @@ class_name Arts
 ##
 ## 招式：cd 冷卻、st 耐力、mp 魔力、tag 標籤（被動照標籤加成）、need 需要什麼、seq 依序做的動作、
 ##   t2、t3、t4 第 5、10、15 級多了什麼（給人看的說明；沒寫 t2 的，第 5 級是冷卻縮短 15%、核心量表 85% 就能放）、
-##   xa、xb、xx 寫在招式最外層時，換掉冷卻、耐力、魔力、recast。recast {buff, at, T}：身上還有這個增益時再按一次，不管冷卻、不花魔力，直接從第 at 個動作開始，stock 是剩下幾成（T 秒算滿）
+##   xa、xb、xx 寫在招式最外層時，換掉冷卻、耐力、魔力、recast。recast {buff, at, T}：身上還有這個增益時再按一次，不管冷卻、不花魔力，直接從第 at 個動作開始，stock 是剩下幾成（T 秒算滿），寫 pay 就是每次都再耗一次耐力
 ##   loop 整串重複 [平常幾次, 第 10 級幾次]、read 剛格擋或看破時不管冷卻，傷害乘上這個倍率
 ## 動作有 anim 就是揮砍（欄位同 Weapons，拳腳的動作在 Fists），有 pose 就是擺姿勢（ArtPoses）。共同欄位：
 ##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
@@ -81,7 +81,7 @@ class_name Arts
 ##   groove 剛才 dash 走過的整條路犁開、banner 插旗、strew 插滿地面、uproot 全部往上再刺一輪、muster 背後站起一排槍影、volley 槍影一起出槍、part 壓槍放開時對那一隻的命中欄位。
 ##   動作欄位：gaff [從幾度, 到幾度, 離人多遠] 挑著敵人的槍抬到哪裡、whirl 整個人帶著轉幾圈、fresh 附近沒有新的目標就不再重複、reward 打倒一隻多重複一次（最多幾次）、
 ##   climb 每再跳一次多痛幾成（寫在 leap 裡就是跳得更高）、sated 架槍吸收了多少算滿（換成 stock，後面用 most）、swoop 往下掉的初速、free 擋下攻擊不耗耐力、once 撞上一次就接下一個動作。
-##   架式 spear 撞上槍尖的那一下寫 tip；clinch 寫 press 就是把人壓在地上。
+##   架式 spear 撞上槍尖的那一下寫 tip；clinch 寫 press 就是把人壓在地上，再寫 flat 會整隻側躺下去。dash 的 to "ahead" 是直直踏出去，路上有人就停在牠面前。
 ##   命中欄位 hollow 貼身這麼近的打不到（公尺）、ground 會飛的與浮在半空的打不到、floor 一次就倒地幾秒（頭目不吃）、press 壓在地上起不來
 ## 短劍（留在場上的東西見 src/combat/knives.gd）：fire 的 peg 是釘住這一隻，之後的飛刀都打牠；fuse 黏在敵人身上過幾秒才炸；hang [停幾秒, 每隔幾秒割一次, 傷害幾成] 是迴刃停在盡頭轉；
 ##   backk 回程多痛幾倍、catch 接回來時回復幾點耐力。field 的 oil 是碰到火之後換成的欄位、scald 自己踩進去每一跳扣幾點血。trap 的 uses 可以絆幾次、cry 踩到時跳的字。
@@ -96,6 +96,14 @@ class_name Arts
 ##   動作欄位：sight 看得到多遠、nearby 這麼近的敵人不必在鏡頭前面也瞄得到、swift 這一招的拉弓再快幾倍、ran 連續跑幾秒算滿（換成 stock，後面用 most）、keepran 射完不歸零、waver 每挨一下這一招輕幾成（最多三下）、lain 本來就趴著。
 ##   命中欄位：swell 每穿過一隻多痛幾成、brow 正對著臉到什麼程度（餘弦）才多中 eyeshot 的欄位、nigh 愈近愈痛 {k 幾倍, from 這麼近算滿, to 到這麼遠就沒有, knock, stun 貼著才有, rebuke 對方正在出手就會心, gain 回復耐力}、
 ##   wedge 每插著一支箭多痛 more 倍 {most 最多幾支, keep 不用掉, burst 波及幾公尺, bleed}、vital 打中弱點必定會心、brisk 打中弱點時冷卻少幾秒、net 罩住幾公尺內的敵人、reelin 拖過來 d 公尺再定住 root 秒
+## 拳（抓著的敵人怎麼擺、留在場上的東西見 src/combat/grapples.gd）：抓到之後 when 用 got 抓到了、big 搬不動（頭目，或別人房間裡的敵人）、walled 推到撞上岩壁、rushing 接招時牠正往前衝。
+##   seize 抓空了照樣往下做（後面接 when "-got" 的踉蹌），mount 要寫 soft 才會；seize 的 quiet 是手還沒伸到底、等一下還會再抓。wrench 扭一下不放手、snatch 接住撲過來的那一隻、size 看眼前這一隻壓不壓得住、lob 往上拋（頭目是頂下巴；給增益 falling）、snag 再按一次接住、
+##   soar 抓著人跳（旁邊有岩壁會撞到）、inch 寸勁：只打貼在面前 r 公尺的一隻（push 往後飛、bore 等一下從裡面炸開）、beyond 透勁：打中的那一隻背後 d 公尺也打到、chips 甲片崩到旁邊、cavein 前面整片地塌下去、
+##   loan 沉肩吃下的力道存起來、keel 附近的頭目一定失衡、say 喊一句話。throw 摔下去：r 是砸出來的震波、more 摔完還抓著、to back 往身後。
+##   動作欄位：clasp 抓著的敵人怎麼擺、snap 貼上手的快慢、ramp whirl 愈轉愈快（次方）、mow 甩著的敵人掃到別人時的命中欄位（gap 幾秒一次）、crush 推到撞牆就接下一個動作、
+##   strain 掛在背上勒：T 幾秒勒倒、wild 牠掙扎時快幾倍，其他是勒倒那一下的命中欄位。once 接到東西就接下一個動作。
+##   架式 weave 搖閃（正面打過來的都閃過，每次拳頭更重：full 幾次算滿、relief 每次回復耐力、answer 每次還手）、brace 沉肩（真的扣血，力道記進 soak：full 吃幾下、soften 少受幾成）。這兩種的 upto 是最多應付幾級的打斷。
+##   命中欄位 caught：對方正在出手才多中的欄位、dizzy 被掀上天的摔下來之後還要躺幾秒（沒寫是 1.1）
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
@@ -132,7 +140,8 @@ class_name Arts
 ##   snare 敵人踩中自己佈置的東西累積幾 % 核心（snarecrack 踩中就破甲，有就算）、
 ##   弓：yard 每離五公尺多痛多少（最多六次；yardst 打中十五公尺外回復耐力，點，每次出手算一次）、weakdraw 打中弱點後下一箭的拉弓時間少多少（weakst 同時回復耐力，點）、
 ##   trapsure 被夾住、網住的敵人挨到的第一箭必定會心的機率（trapcrit 那一箭的會心傷害）、amble 走動中射出的箭變輕的部分補回幾成（amblex 反而更痛）、snapdraw 翻滾完馬上拉到七成滿（有就算）、
-##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（弓是起身射）（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
+##   拳：tempo 不中斷地打中十、二十、三十下，出拳各快多少、settle 站定一秒以上再出的拳傷害加多少、crater 抓投招式打死的敵人砸出震波（點）、sprain 同一隻每被鎖技打過一次，之後鎖技多痛多少（最多五次）、
+##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（弓是起身射，拳是起身掃腿）（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
 	"dao": preload("res://src/data/arts/dao.gd"),
@@ -260,6 +269,9 @@ const BUFF := {
 	"volley": {"name": "千刃：再按一次再射一波"},
 	"restock": {"name": "正在補短劍"},
 	"flying": {"name": "刀還沒飛回來"},
+	"paces": {"name": "打中了：再按一次接著墊"},
+	"falling": {"name": "落到手邊時再按一次"},
+	"loan": {"name": "借勁：下一記重拳更重", "held": true},
 }
 
 const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "surge": "p-surge", "tread": "p-tread", "impale": "p-impale", "turf": "p-turf", "stay": "i-time", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
@@ -268,9 +280,10 @@ const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": 
 	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising",
 	"snapdraw": "b-snap", "yard": "b-yard", "weakdraw": "b-nerve", "trapsure": "b-caught", "amble": "b-gallop",
-	"unseen": "k-unseen", "shadecore": "i-core", "fifth": "k-five", "snare": "k-snare", "thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye"}
+	"unseen": "k-unseen", "shadecore": "i-core", "fifth": "k-five", "snare": "k-snare", "thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye",
+	"tempo": "f-tempo", "settle": "f-settle", "crater": "f-crater", "sprain": "f-sprain"}
 const TAG_ICON := {"plant": "t-plant", "grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
-	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "t-shade", "veil": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
+	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "t-shade", "veil": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye", "fist": "t-fist", "kick": "t-kick", "smash": "t-smash", "lock": "t-lock"}
 
 const ICON_FOR := {"g-mass": "i-rage", "k-stab": "i-back", "k-dark": "i-back", "k-breath": "i-still", "k-gap": "i-crit"}   ## 照效果挑會和旁邊撞圖的，直接指定
 

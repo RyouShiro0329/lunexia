@@ -37,9 +37,11 @@ const CALM := 5                  ## 不動心最多疊幾層
 const SURGE := 5                 ## 氣勢最多疊幾次
 const SURGE_T := 4.0             ## 幾秒沒突進就歸零
 const FAST := 12.0               ## 借力：敵人衝到每秒幾公尺算最快（野豬的衝撞）
-const RUSH_BY := {"spear": {"name": "順勢刺", "anim": "stab", "dur": 0.70, "a0": 0.13, "a1": 0.30, "dmg": 62, "reach": 3.6, "arc": 0.5, "lunge": 13.0, "st": 14, "heavy": true, "knock": 5.0}}
+const RUSH_BY := {"spear": {"name": "順勢刺", "anim": "stab", "dur": 0.70, "a0": 0.13, "a1": 0.30, "dmg": 62, "reach": 3.6, "arc": 0.5, "lunge": 13.0, "st": 14, "heavy": true, "knock": 5.0},
+	"fist": {"name": "飛膝", "anim": "knee", "dur": 0.66, "a0": 0.14, "a1": 0.32, "dmg": 58, "reach": 1.9, "arc": 0.8, "lunge": 13.0, "st": 14, "heavy": true, "blunt": true, "knock": 6.0}}
 const PULL := 3.0                ## 招式的拉弓最多快幾倍
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
+const RISING_BY := {"fist": {"name": "起身掃腿", "anim": "round", "spin": 1.0, "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 46, "reach": 2.4, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "blunt": true, "floor": 1.4, "knock": 3.0}}
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
 var buffs := {}                  ## 增益 -> 剩幾秒
@@ -125,6 +127,9 @@ var _bare := false               ## 槍擲出去了，還沒回到手上
 var dim := 0.0                   ## 站在自己的煙裡看不遠，還剩幾秒
 var _flick = null                ## 連中：正在連續丟哪一隻、丟中幾支
 var _flicks := 0
+var shed = null                  ## 剛從手上放開的敵人
+var _streak := 0                 ## 加速：不中斷地打中了幾下
+var loan := 0.0                  ## 借勁：沉肩吃下的力道，下一記重拳傷害多幾 %
 var _rear_hit := false           ## 剛才那一下是不是從背後打中的
 var _ran := 0.0                  ## 回馬箭：一直跑了幾秒，停下來就歸零
 var _rested := 0.0               ## 停下來幾秒了
@@ -272,6 +277,8 @@ func refresh_equipment() -> void:
 		edge = {}
 		moons.clear()
 		bank = 0.0
+		loan = 0.0
+		_streak = 0
 		_paused = {}
 
 func respawn(p: Vector2, face: float = 0.0) -> void:
@@ -281,6 +288,9 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	moons.clear()
 	edge = {}
 	rage = 0
+	_streak = 0
+	loan = 0.0
+	shed = null
 	gift = 0.0
 	spite = 0.0
 	_easy = false
@@ -523,6 +533,9 @@ func start(id: String) -> bool:
 			st_t = 0.75
 		_easy = false
 		mp -= a.get("mp", 0) * _thrift(a)
+	elif again and a.recast.get("pay", false):      # 連墊：再按一次一樣要耗耐力
+		st = maxf(0.0, st - a.get("st", 0) * maxf(0.3, 1.0 - perks("st", tags) / 100.0))
+		st_t = 0.75
 	var stock_gems := gems
 	if (a.has("gem") or a.get("drain", false)) and not again:
 		gems = 0.0 if a.get("drain", false) else gems - gem_cost(a)
@@ -552,6 +565,12 @@ func start(id: String) -> bool:
 	if _windy(a) and not again:
 		breath += 1
 	var flow: bool = tags.has("iai") and (buffs.has("flow") or buffs.has("sheath"))
+	if loan > 0.0 and tags.has("smash") and id != "f-brace" and not again:
+		if buffs.has("loan"):
+			plus += loan
+			_say("借勁 +%d%%" % roundi(loan), "y")
+		loan = 0.0
+		buffs.erase("loan")
 	if flow and buffs.has("flow"):
 		plus += perk("flow")
 	elif flow:      # 刀本來就收在鞘裡
@@ -688,12 +707,15 @@ func _enter() -> void:
 	_high = 0.0
 	if cur.has("meet"):
 		ctx.erase("met")
+	if _calm > 1.0:      # 蓄勁：站定了一秒才出的拳
+		ctx.settled = true
 	if cur.has("braced") and ctx.get("braced", false):      # 擋刺：剛剛擋到了，這一刺加倍
 		ctx.erase("braced")
 		cur.dmg *= cur.braced
 		_say("擋刺", "y")
-	if cur.has("clinch"):
-		cur.clinch = res(cur.clinch)
+	for k in ["clinch", "mow", "strain"]:
+		if cur.has(k):
+			cur[k] = res(cur[k])
 	if cur.has("climb") and _turn > 0:      # 疊高：每多踩一次更痛
 		cur.dmg *= 1.0 + cur.climb * _turn
 	if not cur.has("dive"):      # 空中重劈接在起跳後面，往前的力道還在
@@ -809,6 +831,7 @@ func _next(to: int = -1) -> void:
 			_i = cur.again[-1]
 			_enter()
 			return
+		_back = 0      # 後面還可以有另一段
 	if cur.has("miss_to"):
 		if not cur.get("calm", false):
 			_say("露出破綻", "d")
@@ -949,7 +972,16 @@ func _tick_art(dt: float) -> void:
 	if cur.has("whirl"):      # 帶著人整圈轉
 		if not ctx.has("face"):
 			ctx.face = dir
-		dir = ctx.face.rotated(cur.whirl * TAU * smoothstep(0.0, 1.0, t / cur.dur))
+		dir = ctx.face.rotated(cur.whirl * TAU * (pow(clampf(t / cur.dur, 0.0, 1.0), cur.ramp) if cur.has("ramp") else smoothstep(0.0, 1.0, t / cur.dur)))      # ramp：愈轉愈快
+	if cur.has("mow") and held != null:
+		world.fxs.grapples.mow(self, cur.mow)
+	if cur.get("crush", false) and held != null:      # 推行：腳在跑，人卻沒有往前，就是把牠推到撞上東西了
+		var gone: float = pos.distance_to(ctx.get("trod", pos + dir))
+		ctx.trod = pos
+		if t > 0.2 and gone < vnow.length() * dt * 0.35:
+			ctx.walled = true
+			_next()
+			return
 	if cur.has("gaff") and held != null:      # 挑在槍尖上，跟著槍一路甩過頭頂
 		var up := gaff_at()
 		world.ails.hold(held, self, cos(up) * cur.gaff[2], maxf(0.1, sin(up) * cur.gaff[2] + 0.4))
@@ -968,6 +1000,9 @@ func _tick_art(dt: float) -> void:
 				buff("flow", 5.0)
 	if cur.has("meet") and not cur.has("march") and now > cur.meet[0] and foe(cur.meet[1]) != null:
 		ctx.met = true
+		_next()
+		return
+	if cur.get("once", false) and ctx.get("got", false):      # 接住了就不用再等
 		_next()
 		return
 	if cur.has("store"):      # 蓄力：看現在蓄到幾成
@@ -1058,6 +1093,9 @@ func _ride(dt: float) -> bool:
 		_say("被甩下來", "d")
 		_damage(0.0, -perch.facing(), 2)
 		return false
+	if cur.has("strain") and world.fxs.grapples.choke(self, cur.strain, dt):
+		_next()
+		return false
 	if c.has("steer") and input.move.length() > 0.25 and not perch.ghost:
 		var to := input.world_move().normalized()
 		perch.shift(perch.pos + to * c.steer * dt)
@@ -1086,6 +1124,8 @@ func _clinch(now: float, dt: float) -> bool:
 		if c.has("press"):      # 壓槍：槍桿從上往下砸在牠身上，順勢壓住
 			dir = (e.pos - pos).normalized() if e.pos.distance_to(pos) > 0.05 else dir
 			hurt(e, res(c.press), dir)
+			if c.get("flat", false):      # 拳：整隻壓得側躺在地上
+				world.fxs.grapples.lay(e, self)
 			_say("壓住", "y")
 			Sfx.play("thud", 0.6, 3.0)
 			quake(0.3)
@@ -1220,6 +1260,7 @@ func _count_down(dt: float) -> void:
 	_rage_t -= dt
 	if _rage_t <= 0.0:
 		rage = 0
+		_streak = 0
 	_sharp -= dt
 	_calm = _calm + dt if vnow.length() < 0.4 else 0.0
 	if world.sandbox.nocd:
@@ -1248,6 +1289,9 @@ func _basics(dt: float) -> void:
 		draw_t = 0.7
 	if state in ["down", "hurt"]:
 		t += dt * perk("rise") / 100.0
+	if state == "atk" and _streak >= 10 and perk("tempo") > 0.0:      # 加速：連續打中十下、二十下、三十下各快一次。不可以一格就跳過判定的時間
+		var q: float = t + dt * mini(3, _streak / 10) * perk("tempo") / 100.0
+		t = minf(q, maxf(t, atk.a1 - 1.5 * dt)) if t < atk.a1 else q
 	if st <= 0.0:
 		return
 	var way := input.world_move().normalized() if input.move.length() > 0.25 else Vector2.ZERO
@@ -1269,8 +1313,9 @@ func _basics(dt: float) -> void:
 			_shove = false
 			inv = maxf(inv, 0.6)
 	elif state == "down" and t > 0.30 and (_buf_light > 0.0 or _buf_heavy > 0.0) and perk("rising") > 0.0:
-		_say("起身斬", "y")
-		_melee(RISING)
+		var up: Dictionary = RISING_BY.get(weapon_id(), RISING)
+		_say(up.name, "y")
+		_melee(up)
 		inv = maxf(inv, 0.6)
 
 func _roll(mvn: Vector2) -> void:
@@ -1668,6 +1713,8 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	if mine and e.striking():
 		ctx.clash = true
 	var bare: bool = world.ails.has(e, "crack")
+	if h.has("caught") and acting(e):      # 截擊：對方正在出手才有的
+		h = h.merged(h.caught, true)
 	if h.has("aback"):      # 影子從背後、人從頭頂上落下來：都算打在背後
 		d = e.facing()
 	_rear_hit = d.dot(e.facing()) > 0.2 and not h.get("umbra", false)      # 影子從哪一邊穿過去是隨機的，不算
@@ -1686,6 +1733,9 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	if perk("thrice") > 0.0 and c.tags.has("thrust") and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:
 		_beads(e, h, c)
 	rage = mini(10, rage + 1)
+	_streak += int(not soft)
+	if _streak in [10, 20, 30] and perk("tempo") > 0.0 and not soft:
+		_say("加速 %d" % (_streak / 10), "g")
 	_rage_t = 3.0 + perk("ragehold")
 	if _rear_hit and not soft:
 		st = minf(profile.max_st(), st + perk("backst"))
@@ -1786,6 +1836,10 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("yard") * clampf(floorf(far / 5.0), 0.0, 6.0)
 	if _calm > 0.4:
 		add += perk("still")
+	if c.get("settled", false):
+		add += perk("settle")
+	if perk("sprain") > 0.0 and tags.has("lock") and h.get("dmg", 0.0) > 0.0:
+		add += perk("sprain") * world.fxs.grapples.sore(e, c)
 	if _sharp > 0.0:
 		add += perk("dodge")
 	if eye_on or c.get("eye", false):
@@ -1831,7 +1885,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	if h.has("aback") or perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
 		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze", "floor", "press", "maim"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze", "floor", "press", "maim", "dizzy"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	if tags.has("shield") and e.stun_state() and not ail.has("fell") and dmg > 0.0 and randf() * 100.0 < perk("bashfell"):      # 追撞：暈著再挨一下盾就倒
@@ -1948,7 +2002,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			hurt(e, a, to)
 		else:
 			var counter: bool = a.get("auto", false) and not a.get("blunt", false)
-			hurt(e, {"dmg": a.dmg + (7.0 * edge.get("thick", 1.0) if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0), "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1}, to)
+			hurt(e, {"dmg": a.dmg + (7.0 * edge.get("thick", 1.0) if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0), "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1}.merged({"floor": a.floor} if a.has("floor") else {}), to)
 		if _blade() != "":
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 
@@ -1960,6 +2014,8 @@ func killed(e) -> void:
 		world.fxs.boom(self, moonlight(["fire"]), e.at() + Vector3(0, 0.2, 0), {"r": 3.0, "dmg": 12.0, "burn": 4.0, "soft": true, "el": "fire"})
 	if world.ails.has(e, "mark") and randf() * 100.0 < perk("markjump"):      # 跳印：倒下的那隻身上的印換到旁邊
 		world.fxs.relics.jump(self, e, 1 + int(perk("markjumpn")))
+	if perk("crater") > 0.0 and ctx.get("tags", []).has("grab"):      # 墜震：摔死的砸出一圈震波
+		world.fxs.grapples.crater(self, e, perk("crater"))
 	st = minf(profile.max_st(), st + perk("kill"))
 	mp = minf(100.0, mp + perk("killmp"))
 	charge_gem(perk("gemkill") / 100.0)
@@ -2137,6 +2193,7 @@ func _guarded(info: Dictionary) -> String:
 			_poised()
 			if perk("recd") > 0.0:
 				cds.erase(art)
+			ctx.rushing = src.state in ["charge", "leap", "dive"]      # 接招：牠正往前衝
 			if cur.has("reel"):
 				src.reel()
 			else:
@@ -2172,6 +2229,45 @@ func _guarded(info: Dictionary) -> String:
 			if cur.get("once", false):      # 挑開：撞上一次就收槍
 				_next()
 			return "parry"
+		"weave":      # 搖閃：身子一偏讓過去，拳頭愈來愈重
+			dir = to
+			inv = 0.22
+			ctx.stock = minf(1.0, ctx.get("stock", 0.0) + 1.0 / cur.full)
+			ctx.swayed = ctx.get("swayed", 0) + 1
+			cur.lean = 1.0 if ctx.swayed % 2 == 0 else -1.0
+			cur.bob = t
+			st = minf(profile.max_st(), st + cur.get("relief", 0.0))
+			_say("閃過 %d" % ctx.swayed, "y")
+			snd("dodge", 1.4)
+			world.hitstop(0.04)
+			world.on_dodge(self)
+			if cur.has("answer"):
+				hurt(src, res(cur.answer), to)
+				snd("thud", 1.2, -2.0)
+			if ctx.stock >= 0.99:
+				_next()
+			return "miss"
+		"brace":      # 沉肩：真的吃下這一下，力道留到下一拳
+			var got: float = info.dmg * (1.0 - cur.get("soften", 0.0)) * (1.0 - minf(75.0, perk("cut") + _buff("cut") + perks("armor", ctx.tags)) / 100.0)
+			if got >= hp and not world.sandbox.god:
+				return _damage(got, d, 2)
+			if not world.sandbox.god:
+				hp -= got
+			dir = to
+			inv = 0.15
+			ctx.soak += info.dmg
+			ctx.took = ctx.get("took", 0) + 1
+			vel = d * 1.2
+			body.hit_impulse(_local(d), 1.0)
+			rig_flash = 1.0
+			world.hitstop(0.08)
+			world.add_shake(0.3)
+			Sfx.play("hurt")
+			Sfx.play("thud", 0.7)
+			_say("吃下 %d" % roundi(ctx.soak), "y")
+			if ctx.took >= cur.get("full", 1):
+				_next()
+			return "hit"
 		"soak":
 			var got: float = info.dmg
 			ctx.soak += got
@@ -2202,12 +2298,18 @@ func seize(r: float) -> bool:
 	var e = foe(r)
 	if e == null or e.flying and e.hover > 1.6:
 		return false
+	clutch(e)
+	return true
+
+## 抓住這一隻。後面的動作用 when 分：got 抓到了、big 搬不動（頭目，或別人房間裡的）
+func clutch(e) -> void:
 	grip = e
+	ctx.got = true
+	ctx.big = e.boss or e.ghost
 	dir = (e.pos - pos).normalized() if e.pos.distance_to(pos) > 0.05 else dir
-	if not e.boss and not e.ghost:
+	if not ctx.big:
 		held = e
 		world.ails.hold(e, self, 0.9, 0.2)
-	return true
 
 ## 爬上身前 r 公尺內的敵人。大型的爬到背上（之後的位置看動作的 cling），小型的踩在腳邊動不了
 func mount(r: float) -> bool:
@@ -2215,6 +2317,7 @@ func mount(r: float) -> bool:
 	if e == null or e.flying and e.hover > 1.6:
 		return false
 	grip = e
+	ctx.got = true
 	if e.radius >= BIG:
 		perch = e
 	elif not e.ghost:
@@ -2222,7 +2325,12 @@ func mount(r: float) -> bool:
 		world.ails.hold(e, self, 0.9, 0.0)
 	return true
 
+## 抱在手上的、剛從手上丟出去還在飛的，都不算擋路，不然人會被牠推著走
+func _clear_of(e) -> bool:
+	return e == held or e == shed and e.hover > 0.1
+
 func let_go() -> void:
+	shed = held
 	if held != null:
 		world.ails.release(held)
 		held = null

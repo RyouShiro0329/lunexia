@@ -651,6 +651,8 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.pl = 0.6
 			o.pr = 0.8
 			o.blend = 0.16
+		_:      # 拳的架式與抓投
+			Grips.pose(p, b, g, c, t, u, time, o)
 	if c.get("left", false) and c.pose != "wind":      # 左手出招：整個姿勢左右對調
 		Swings.mirror(g)
 		var wl: Vector2 = o.wl

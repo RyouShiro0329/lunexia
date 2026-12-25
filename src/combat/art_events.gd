@@ -2,7 +2,8 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part", "encore", "clatter", "relight", "gaze", "stumble"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part", "encore", "clatter", "relight", "gaze", "stumble", "snatch", "lob", "snag", "size", "inch", "soar", "wrench", "beyond", "chips", "loan", "keel", "say"]      ## 連線時別人的這些不用播
+const LOAN := 100.0              ## 借勁最多存多少 %
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -274,11 +275,12 @@ static func run(p: Hero, what: String, a) -> void:
 		"drop":
 			w.fxs.drop(p)
 		"seize":
-			if not p.seize(o.r):
-				p._say("抓空了", "d")
-				p.set_state("idle")
-			else:
+			if p.ctx.get("got", false):      # 前面已經抓到了
+				return
+			if p.seize(o.r):
 				p.snd("grab", 0.8)
+			elif not o.get("quiet", false):      # quiet：手還在伸，等一下還會再抓
+				p._say("抓空了", "d")
 		"throw":
 			toss(p, o)
 		"turn":      # 轉身往反方向摔
@@ -481,13 +483,16 @@ static func run(p: Hero, what: String, a) -> void:
 			if e != null:
 				var way: Vector2 = d * (-1.0 if o.get("to", "") == "back" else 1.0)
 				var high: float = e.hover
+				if w.fxs.grapples.grabs.has(e):      # 抱著甩出去的，落地是側躺著
+					w.fxs.grapples.lay(e, p)
+					o = o.merged({"back": 1.0})
 				p.let_go()
 				p.grip = null
 				p.hurt(e, o, way)
 				if e.alive() and not e.boss and not e.ghost:      # 從槍尖的高度飛出去
 					w.ails.loft(e, high, 2.2)
 				var push: Dictionary = p.res(o.push).duplicate()
-				for k in ["ram", "drop"]:
+				for k in ["ram", "drop", "wall"]:
 					if push.has(k):
 						push[k] = p.res(push[k])
 				w.fxs.hurls.add(p, p.ctx, push, e, way)
@@ -548,7 +553,7 @@ static func run(p: Hero, what: String, a) -> void:
 			p.since_fire = 0.0
 			p.snd("bow", 1.2, -5.0)
 		"encore":    # 還可以再按：most 是總共幾次
-			if p.ctx.turn + 1 < o.most:
+			if p.ctx.turn + 1 < o.most and (p.ctx.get("hit", false) or not o.get("landed", false)):      # landed：打中了才有
 				p.buffs[o.k] = o.T
 			else:
 				p.buffs.erase(o.k)
@@ -561,6 +566,56 @@ static func run(p: Hero, what: String, a) -> void:
 			var e = p.ctx.get("bound")
 			if e != null and e.alive():
 				p.hurt(e, o, d)
+		# 拳，見 src/combat/grapples.gd
+		"snatch":    # 接招：抓住剛才撲過來的那一隻
+			var e = p.ctx.get("src")
+			if e != null and e.alive() and e.hover < 2.2:
+				p.clutch(e)
+				p.snd("grab", 0.8)
+		"wrench":    # 扭一下，手不放開
+			if p.grip != null:
+				p.hurt(p.grip, o.merged({"spare": true, "back": 1.0} if p.held == p.grip else {}), d)
+				p.snd("parry", 0.6, -6.0)
+				p.quake(0.15)
+		"size":      # 看眼前這一隻壓不壓得住：後面的動作用 when 分 got 與 big
+			var e = p.foe(o.r)
+			if e != null and p.ctx.get("hit", false):
+				p.ctx.got = true
+				p.ctx.big = e.boss or e.ghost
+		"lob":
+			w.fxs.grapples.lob(p, o)
+		"snag":
+			w.fxs.grapples.snag(p, o)
+		"inch":
+			w.fxs.grapples.inch(p, o)
+		"beyond":
+			w.fxs.grapples.beyond(p, o)
+		"say":       # 喊一句話。前面有記下原因（ctx.why）就喊原因
+			p._say(p.ctx.get("why", a), "d")
+		"loan":      # 借勁：剛才吃下的力道存起來，加在下一記重拳招式上
+			if p.ctx.soak > 0.0:
+				p.loan = minf(LOAN, p.ctx.soak * o.k)
+				p.buffs.loan = o.T
+				p._say("存下 +%d%%" % roundi(p.loan), "y")
+				p.snd("eye", 0.9, -4.0)
+			else:
+				p._say("沒有人打過來", "d")
+		"keel":      # 被鎖死的頭目，落地的那一刻一定失衡
+			for e in near(p, 3.0):
+				if e.boss and not e.stun_state():
+					e.topple(o.T)
+					break
+		"chips":
+			w.fxs.grapples.chips(p, o)
+		"cavein":
+			w.fxs.grapples.sink(p, p.ctx, o)
+		"soar":      # 抓著人跳起來。頭頂旁邊有岩壁就會撞到：跳不高，摔得也輕
+			if tight(p, 2.4):
+				p.ctx.pw *= 0.7
+				p._say("撞到岩壁", "d")
+				p.snd("thud", 0.7)
+				o = o.merged({"v": o.v * 0.7}, true)
+			leap(p, o)
 		"skewer":    # 這一招刺過的每一隻，傷口再亮一次，光從背後穿出去打到後面的人
 			for q in p._swept.slice(0, 8):
 				if not q.alive() and q.state != "dead":
@@ -709,6 +764,13 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				to = q.pos + s * (q.radius + 1.0)
 				face = -s
 				d = (to - p.pos).normalized()
+		"ahead":     # 直直踏出去，擋在前面的人是誰就停在誰面前
+			var far: float = o.d
+			for q in p.world.enemies:
+				var v: Vector2 = q.pos - p.pos
+				if q.alive() and v.dot(d) > 0.0 and absf(v.dot(d.orthogonal())) < q.radius + 0.4:
+					far = minf(far, maxf(0.0, v.dot(d) - q.radius - o.get("stop", 0.9)))
+			to = p.pos + d * far
 		"home":      # 回到出招的地方
 			to = p.ctx.get("origin", p.pos)
 			face = (p.pos - to).normalized() if to.distance_to(p.pos) > 0.05 else d
@@ -805,12 +867,22 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 		w.fxs.push(from, v.normalized(), r, 1.6, 3 if r < 1.0 else 5, ArtFx.EL[o.get("el", "gold")][0])
 	p.snd({"arrow": "bow", "fireball": "gun"}.get(proj, "swing"), 1.0 if proj == "arrow" else 1.5, 0.0 if proj == "arrow" else -8.0)
 
+## 頭頂旁邊 r 公尺內有沒有比人高的岩壁
+static func tight(p: Hero, r: float) -> bool:
+	return range(8).any(func(i):
+		var q: Vector2 = p.pos + Vector2.from_angle(i * TAU / 8.0) * r
+		return Forest.height(q.x, q.y) > p.y + 2.2 or p.world.forest.blocked(q, p.y + 2.2))
+
 ## 摔出去：手上的敵人吃傷害，落點附近的也被砸到
 static func toss(p: Hero, o: Dictionary) -> void:
 	var e = p.grip
 	if e == null:
 		return
+	if p.held == e:      # 抓在手上翻來翻去，不分正面背後
+		o = o.merged({"back": 1.0})
 	if not o.get("more", false):      # more：摔完還抓著，後面再摔一次
+		if p.held != null:
+			p.world.fxs.grapples.lay(e, p)
 		p.let_go()
 		p.grip = null
 	var d := p.dir * (-1.0 if o.get("to", "front") == "back" else 1.0)

@@ -110,6 +110,7 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 		else:
 			s.lift = 0.02
 			s.lv = h.lift
+			s.dizzy = h.get("dizzy", 1.1)
 			s.toss = by
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
 
@@ -186,6 +187,7 @@ func release(e) -> void:
 
 ## 敵人行動之前：浮空和被抓的不能動
 func pre() -> void:
+	world.fxs.grapples.pre()
 	for e in of.keys():
 		if not world.enemies.has(e) or not e.alive():
 			of.erase(e)
@@ -234,7 +236,8 @@ func step(dt: float) -> void:
 			if s.lift <= 0.0:
 				s.lift = 0.0
 				e.hover = 0.0
-				e.t = NAT.get(e.kind, 2.0) - 1.1
+				e.t = NAT.get(e.kind, 2.0) - s.get("dizzy", 1.1)      # 摔下來還要躺幾秒
+				s.erase("dizzy")
 				world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
 				Sfx.at("thud", e.at())
 				if s.get("toss") != null and s.toss.has_method("fell"):
@@ -305,6 +308,7 @@ func step(dt: float) -> void:
 		else:
 			s.dot = 0.0
 		_bake(e, s, dt)
+	world.fxs.grapples.post(dt)
 
 ## 連續燒了幾秒。學了焚身的，燒滿五秒甲也軟了；別人房間裡的敵人由放火的那一邊自己算
 func _bake(e, s: Dictionary, dt: float) -> void:

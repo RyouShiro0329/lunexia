@@ -28,7 +28,7 @@
 
 - 武器九種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖、魔導具。基本數值與普攻在 `src/data/weapons.gd`。
 - 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
-- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有單手劍、雙手劍、刀、長槍、短劍、弓、法杖、魔導具與了白。
+- 技能樹一律是四欄兩路線，畫面是 `src/ui/skill_grid.gd`。舊版（通用頁 7 格、職業頁 13 格，`src/ui/skill_tree.gd` 的畫法、`Arts.COMMON_AT`、`JOB_AT`、`Arts.is_grid`）已經沒有武器在用，程式還沒拿掉。
 - 法杖是兩兩搭配的樹：`staff.gd` 的四個職業各只寫一條路線（`half`），`Arts._pairs` 展開成十二種搭配，編號是「主屬性 × 3＋第幾個第二屬性」。同一格在不同搭配裡可能在左邊或右邊，所以查位置要用 `Growth.node()`（照目前職業）或 `Arts.node(武器, 格子, 職業編號)`。
 - 職業編號改過的武器，`INFO` 寫 `rev`（第幾版）與 `was`（舊編號對新編號，-1 是請玩家重選），`Growth` 讀舊紀錄時換一次。
 - 特殊角色的技能樹完全獨立（`Arts.CAST`，目前只有 `src/data/arts/ryohaku.gd`），檔案格式和武器一樣，但是 `INFO.base` 寫手上拿哪一把武器、`INFO.innate` 寫天生就會的招。`Growth.main` 可以是武器，也可以是這種樹：要手上那把武器就用 `profile.weapon()`，要查招式就用 `Hero.tree()`。得到過哪些記在 `Growth.known`（`teach()`），沒得到就換不過去。現在主角的身體是了白，所以 `main.gd` 的 `_meet()` 一開始就教會；拜師劇情也呼叫同一個函式。
@@ -47,6 +47,7 @@
 - 轟飛（`src/combat/hurl.gd`）：`reap` 寫了 `hurl`，砍中的敵人就整隻飛出去，路上撞倒別人（`ram`）、撞牆就停、落地再痛一次（`drop`），頭目改成往後滑。敵人的位置只由放招的人或房主那一台移動，其他台只播翻滾與塵土。架式被打中時怎麼接（`stop`、`reel`、`lend`）寫在 `arts.gd` 檔頭。
 - 隱士的風（`src/combat/gusts.gd`）：會追人的風（`weasel`）、隔空裂開（`rive`）、站在裡面敵人看不見的白霧（`mist`）。藏身由 `Hero.hidden()` 判斷，出手後 `Gusts.SHY` 秒內藏不住。
 - 了白的招式留在場上的東西（`src/combat/fates.gd`，由 `ArtFx.fates` 推進）：停在空中的刀痕、遲來的一刀、爛泥與合起來的地面。預見寫在 `Hero.foretell` 與 `_foreseen`，斷因與衝過去拔短劍在 `art_events.gd`。「對方正在出手」一律問 `Hero.acting()`，和魔眼看得到的是同一件事。
+- 拳的抓投與重拳（`src/combat/grapples.gd`，由 `ArtFx.grapples` 推進；人的姿勢在 `src/anim/grips.gd`）：動作寫 `clasp` 就決定抓在手上的敵人怎麼擺（舉過頭頂、頭下腳上、抓著腿甩……），身體永遠貼著兩隻手掌，也不會低於地面。敵人每一格只會自己改左右轉，所以傾斜要在 `pre()` 先收掉、敵人都走完了再由 `post()` 擺好。放手之後 `lay()` 讓牠側躺，暈的時間快過完才翻正。招式裡用 `when` 分成 `got`（抓到了）與 `big`（頭目，或別人房間裡的敵人，搬不動）兩套動作。被抓著與剛丟出去的敵人不算擋路（`Hero._clear_of`），不然人會被牠推著走。
 - 刀鞘：動作寫 `saya` 時左手拿著鞘；丟出去之後（增益 `bare`、`wield`）不能用從鞘裡拔出來的招，走到掉落處撿回。「納刀」是增益 `sheath`，附近有敵人時也不會自動拔刀。
 - 空中重劈（動作欄位 `dive`）：揮到哪裡看離地多高，人落地的那一瞬間劍剛好砸進土裡。地勢高低不同也對得上，所以落地的事件寫在 `ev` 的 a1，連線時別人也看得到。
 - 刃口方向：打刀的劍身寬在刀背方向，雙手劍、單手劍、短劍寬在側面，所以 `HeroAnim` 揮砍時會把直劍在手裡轉四分之一圈（`Swings.CUTS`、`Swings.edge`）。新增揮法後跑 `--trial=edge` 檢查，分數低於 0.80 就是用劍面在拍。

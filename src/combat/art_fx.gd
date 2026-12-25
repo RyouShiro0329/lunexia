@@ -42,6 +42,7 @@ var relics := Relics.new(self)   ## 魔導具：留守、反轉、黑星、鎖�
 var spears := Spears.new(self)   ## 長槍：擲出去的槍、插旗、插滿地面的槍、槍影
 var knives := Knives.new(self)   ## 短劍：釘刀、黏瓶、油、埋在地上的刀、站在身後的影子
 var bows := Bows.new(self)       ## 弓：插在身上的箭、被困住的敵人、用掉的夾子、引線、白熱的路線
+var grapples := Grapples.new(self)      ## 拳：抓在手上的敵人、拋接、塌陷、墜震、舊傷
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -94,6 +95,7 @@ func clear() -> void:
 	spears.clear()
 	knives.clear()
 	bows.clear()
+	grapples.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -630,6 +632,7 @@ func step(dt: float) -> void:
 	spears.step(dt)
 	knives.step(dt)
 	bows.step(dt)
+	grapples.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)

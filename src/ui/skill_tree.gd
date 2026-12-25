@@ -1,7 +1,7 @@
 class_name SkillTree
 extends Control
 ## 可以上下捲動的技能樹：圓形節點、分岔再合流的線、每個階段一種顏色。一次畫一頁（通用，或某一個職業）。
-## 這是舊版的樣子；換成兩條路線的職業用 SkillGrid，全部換完之後這個就可以拿掉。
+## 這是舊版的樣子，2026-12-25 起已經沒有武器在用。SkillGrid 還繼承這裡的點選與捲動，舊的畫法之後整理時拿掉。
 
 signal picked(id: String)
 

@@ -902,13 +902,17 @@ func present(dt: float) -> void:
 	body.step_strands(dt, world.time, world.wind_at(self) + (Vector3(0, 7.0 * iai_c, 0) if state == "iai" and iai_p == 0 else Vector3.ZERO))
 	_step_trail(dt)
 
+## 這一隻不算擋路
+func _clear_of(_e) -> bool:
+	return false
+
 func _move(dt: float) -> void:
 	vnow = vcur + vel
 	var r: Array = world.walk(pos, pos + vnow * dt, y, radius)
 	pos = r[0]
 	if state != "roll":
 		for e in world.enemies:
-			if not e.alive() or absf(e.y - y) > 1.2 or e.flying:
+			if not e.alive() or absf(e.y - y) > 1.2 or e.flying or _clear_of(e):
 				continue
 			var dv: Vector2 = pos - e.pos
 			var d := dv.length()
