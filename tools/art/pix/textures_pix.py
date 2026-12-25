@@ -109,3 +109,37 @@ for _ in range(330):
         X,Y=int(x+i),int(y+j)
         if 0<=X<w and 0<=Y<w: A[Y,X]=np.clip(s+(.10 if q in(0,4) else 0),.05,.95); M[Y,X]=True
 save('bush',A*255,M)
+# ---- 木板：偏紅的老木頭，板與板的落差小、木紋長，邊角磨亮
+n=64; im=np.zeros((n,n,3)); W_=[0x33231f,0x4c342c,0x624339,0x785445,0x8d6853,0xa57d62]; r=np.random.default_rng(41)
+for k in range(8):
+    b=r.uniform(-.09,.09); g=noise(n,16,50+k,64)[:, :8]*.30+np.repeat(r.random(8)[None],n,0)*.26+noise(8,2,60+k,n)*.24+.16+b; im[:,k*8:k*8+8]=pal(np.clip(g,.02,.98),W_)
+    cut=int(r.integers(6,58)); im[cut,k*8:k*8+8]=hx(W_[0]); im[(cut+1)%n,k*8+1:k*8+7]=hx(W_[5]); im[:,k*8]=hx(W_[0]); im[:,k*8+1]=pal(np.clip(g[:,1]+.16,0,.99),W_)
+    for q in(2,5):
+        im[(cut-3)%n,k*8+q]=im[(cut+4)%n,k*8+q]=hx(0x1f1618)
+save('plank',im)
+# ---- 石牆：大小不一的石塊，灰紫底、少數偏暖，轉角磨圓，縫裡長一點苔
+im=np.zeros((n,n,3))+hx(0x3b3845); r=np.random.default_rng(17); mo=nm(fbm(n,6,71,3)); gr=nm(fbm(n,20,77,2))
+S_=[[0x5b5768,0x6b6677,0x7d7886,0x8f8a95,0xa39ea6],[0x64594f+0x000a10,0x776b66,0x8a7d75,0x9c8f86,0xb0a49a],[0x525466,0x616577,0x737888,0x868c9a,0x9aa1ac]]
+y=0
+for h in(8,9,7,10,8,7,8,7):
+    x=int(r.integers(0,9)); x0=x; seg=[]
+    while x<x0+n: w=min(int(r.integers(7,16)),x0+n-x); w=x0+n-x if x0+n-x-w<6 else w; seg.append((x,w)); x+=w
+    for x,w in seg:
+        P_=S_[r.choice(3,p=[.6,.16,.24])]; b=r.uniform(-.14,.14)
+        for j in range(h-1):
+            for i in range(w-1):
+                if (i in(0,w-2)) and (j in(0,h-2)): continue
+                v=.42+b+.34*(gr[(y+j)%n,(x+i)%n]-.5)+(.22 if j==0 or i==0 else 0)-(.24 if j==h-2 or i==w-2 else 0); im[(y+j)%n,(x+i)%n]=pal(np.clip(v,0,.99),P_)
+    y+=h
+ms=(mo>.80)&(gr>.35); im[ms]=im[ms]*.35+hx(0x4f5a3a)*.65; save('brick',im)
+# ---- 屋瓦：木瓦片，灰紫褐，長短不齊
+im=np.zeros((n,n,3)); R_=[0x25222c,0x34303c,0x443f4b,0x565059,0x6a636a,0x807880]; r=np.random.default_rng(23); gr=nm(fbm(n,20,88,2))
+for row in range(8,-1,-1):
+    o=4 if row%2 else 0; x=o
+    while x<n+o:
+        w=int(r.integers(5,9)); w=n+o-x if n+o-x-w<5 else w; L=8+int(r.integers(0,3)); b=r.uniform(.38,.76); y0=row*8-8
+        for i in range(w):
+            for j in range(L):
+                v=b+.26*(gr[(y0+j)%n,(x+i)%n]-.5)-.030*(L-j)+(.20 if j==L-1 else 0)-(.28 if i==w-1 else 0); im[(y0+j)%n,(x+i)%n]=pal(np.clip(v,0,.99),R_)
+        x+=w
+mo=nm(fbm(n,5,93,3)); ms=(mo>.82)&(gr>.4); im[ms]=im[ms]*.4+hx(0x4c5639)*.6; save('shingle',im)

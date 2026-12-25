@@ -203,6 +203,43 @@ func _look() -> void:
 		main.view.cam.fov = fov0
 		p.body.root.visible = true
 		_solo()
+	if only == "" or "cast" in only.split(","):      # 每個角色與魔物的近照
+		p.body.root.visible = false
+		main.view.cam.fov = 24.0
+		var at := Vector2(Forest.path_x(-6.0), -6.0)
+		for q in [["maggie", 0.98, 5.4], ["hunter", 0.98, 5.4]]:
+			var b: PlayerActor = main.world.add_buddy(q[0])
+			b.pos = at
+			b.yaw = -1.45 - 0.42
+			b.dir = Vector2(sin(b.yaw), cos(b.yaw))
+			b.warp()
+			p.pos = at + Vector2(0.0, 1.0)
+			_run(1)
+			for i in 12:
+				b.body.apply(1.0 / 30.0, "idle", 0.1)
+			var c: Vector3 = b.ground() + Vector3(0, q[1], 0)
+			_look_from(c + Vector3(sin(-1.45), 0.12, cos(-1.45)) * q[2], c)
+			await _save("cast_" + q[0])
+			main.world.remove_buddies()
+		for n in main.world.folk:
+			var c: Vector3 = n.me.ground() + Vector3(0, 0.98, 0)
+			var y: float = n.me.yaw + 0.45
+			_look_from(c + Vector3(sin(y), 0.12, cos(y)) * (3.2 if n == main.world.folk[0] else 5.4), c)
+			p.pos = Vector2(c.x + sin(y) * 2.0, c.z + cos(y) * 2.0)
+			_run(2)
+			await _save("cast_folk%d" % main.world.folk.find(n))
+		for q in [["wolf", 0.6, 4.6], ["boar", 0.75, 6.0], ["bat", 0.0, 5.4], ["bear", 1.3, 11.0]]:
+			var e = main.world.make_enemy(q[0], at, 0)
+			main.world.add_enemy(e)
+			p.pos = at + Vector2(-3.0, 1.0)
+			e.target = p
+			_run(6)
+			var c: Vector3 = e.at() + Vector3(0, q[1], 0)
+			_look_from(c + Vector3(sin(e.yaw + 0.8), 0.22, cos(e.yaw + 0.8)) * q[2], c)
+			await _save("cast_" + q[0])
+			_solo()
+		main.view.cam.fov = fov0
+		p.body.root.visible = true
 	for s in ["fight"]:
 		if only != "" and not s in only.split(","):
 			continue

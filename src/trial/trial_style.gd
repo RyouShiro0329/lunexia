@@ -19,7 +19,8 @@ func _ready() -> void:
 		bar.add_child(b)
 	bar.add_child(_btn("看村莊", _village))
 	_layout()
-	player.profile.equip("dao")
+	if Look.keep.is_empty():      # 換畫風之後沿用手上那把
+		player.profile.equip("dao")
 	world.field = Look.keep.get("field", "wolf")
 	_begin(0)
 	if Look.keep.has("pos"):
@@ -33,6 +34,7 @@ func _swap(k: int) -> void:
 	if k == Look.pick:
 		return
 	Look.pick = k
+	player.profile.changed.disconnect(player.refresh_equipment)      # 角色資料會留著，舊的主角不用再跟著換武器
 	Look.keep = {"field": world.field, "pos": player.pos, "yaw": player.yaw, "cam": cam.yaw}
 	touch.release_all()
 	view.fade(1.0)

@@ -119,6 +119,9 @@ func _init() -> void:
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.0
+	if Look.level > 0:      # 正面受光的大片臉和衣服才不會出現斜紋
+		sun.shadow_bias = 0.07
+		sun.shadow_normal_bias = 2.2
 	sun.shadow_opacity = 0.88
 	add_child(sun)
 	sun.look_at_from_position(Vector3(-0.62, 0.74, -0.30) * 50.0, Vector3.ZERO)

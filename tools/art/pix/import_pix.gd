@@ -1,16 +1,19 @@
 extends "res://tools/art/import_art.gd"
-# 像素寫實畫風的模型：把 chars_pix.json、env_pix.json 轉成 Godot 資源。用法：godot --headless -s tools/art/pix/import_pix.gd
+# 像素寫實畫風的模型：把 chars_pix.json、beasts_pix.json、env_pix.json 轉成 Godot 資源。用法：godot --headless -s tools/art/pix/import_pix.gd
 const DIR := "res://assets/pix/models/"
 const SRC := "res://tools/art/pix/"
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SRC + "chars_pix.json"))
+	var beasts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SRC + "beasts_pix.json"))      # 魔物的骨架和原本相同，只有網格不同
+	d.parts.merge(beasts.parts)
+	var bends: Dictionary = d.bend.merged(beasts.bend)
 	var rig := {}
 	for n in d.parts:
 		var pre: String = n.left(2)
-		if d.bend.has(n):
+		if bends.has(n):
 			var m := _char_mesh([d.parts[n]])
-			m.custom_aabb = AABB(Vector3(-1, -1, -1) * d.bend[n] * 1.3, Vector3(2, 2, 2) * d.bend[n] * 1.3)
+			m.custom_aabb = AABB(Vector3(-1, -1, -1) * bends[n] * 1.3, Vector3(2, 2, 2) * bends[n] * 1.3)
 			ResourceSaver.save(m, DIR + n + ".res")
 			continue
 		if not rig.has(pre):

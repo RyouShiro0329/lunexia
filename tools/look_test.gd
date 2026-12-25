@@ -16,9 +16,13 @@ func _go() -> void:
 		await _wait(8)
 		var m = get_tree().current_scene
 		if Look.pick != k:
+			m.player.profile.equip("sword")
 			m._swap(k)
 			await _wait(16)
 			m = get_tree().current_scene
+		if r > 1 and m.player.weapon_id() != "sword":
+			bad += 1
+			print("✗ 換畫風後武器變成 ", m.player.weapon_id())
 		if Look.level != k or not m.playing or m.world.enemies.is_empty() or m.player.pos.distance_to(m.world.center()) > 12.0:
 			bad += 1
 			print("✗ 切到 %d 失敗：level %d playing %s 敵人 %d" % [k, Look.level, m.playing, m.world.enemies.size()])

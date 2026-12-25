@@ -65,7 +65,7 @@ func set_zone(cave: bool) -> void:
 	cam.far = 90.0 if cave else 420.0
 	if Look.level > 0 and not cave:
 		env.background_color = Color(0.60, 0.68, 0.83)
-		env.ambient_light_color = Color(0.56, 0.62, 0.90)
+		env.ambient_light_color = Color(0.61, 0.66, 0.88)
 		env.ambient_light_energy = 0.92
 
 func fade(to: float) -> void:
