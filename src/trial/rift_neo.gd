@@ -30,7 +30,7 @@ var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃�
 var _last := false
 var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, 時間]，照先後排
 var _floor: Array = []               ## 地面上的細刀痕 [起點, 終點]
-var _field := RiftField.new()          ## 蓄力時地上往外裂開的範圍
+var _field := RiftField.new()          ## 蓄力時地上往外擴散的範圍
 var _swept := 0                        ## 貼地的刀已經出到第幾刀
 var _low := MultiMesh.new()            ## 地面上的刀痕，和空中的用同一種畫法
 var _low_n := MultiMeshInstance3D.new()
@@ -313,8 +313,7 @@ func step(dt: float) -> void:
 			_mote -= dt
 			if _mote < 0.0:
 				_mote = 0.05
-				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * maxf(0.7, far * p.iai_c * randf_range(0.85, 1.0))      # 光點從往外掃的刀弧上濺起來
-				o.y = Forest.height(o.x, o.z)
+				var o: Vector3 = p.ground() + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(0.7, 3.2)
 				world.fx.flare.spark(o + Vector3(0, 0.05, 0), Vector3(0, randf_range(1.0, 2.4), 0), randf_range(0.4, 0.8), 0.025, Flare.SILVER, 0.5)
 		1:
 			drain = move_toward(drain, 0.62, dt * 8.0)
