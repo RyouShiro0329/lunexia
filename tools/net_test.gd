@@ -34,16 +34,6 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 		g.set_off(q[1])
 		tick.call(12)
 		good = good and ra.weapon_id() == q[0] and ra.off_id() == q[1] and ra.profile.growth.job() == q[2] and ra.has_shield() == (q[1] == "shield")
-	g.main = "sword"      # 帶兩把：對方看得到背上那把和它配的盾，換了也跟著換
-	g.set_off("shield")
-	g.pair("spear")
-	g.main = "sword"
-	g.swap()
-	tick.call(12)
-	good = good and ra.weapon_id() == "spear" and ra.profile.carried() == ["spear", "sword"] and ra._wn["sword"].visible and ra._shield_back.visible
-	g.pair("")
-	g.pick("dao")
-	tick.call(12)
 	return good and ra.profile.carried() == ["dao"]
 
 func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:

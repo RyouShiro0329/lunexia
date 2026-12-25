@@ -179,7 +179,7 @@ func _state() -> Dictionary:
 	var d := {
 		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
 		"p": _pose(p),
-		"s": [g.main, g.off(), g.job(), g.second, p.profile.spare_off()],
+		"s": [g.main, g.off(), g.job()],
 	}
 	_sent = _en
 	if p.art != "":      # 招式的動作與特效兩邊都有資料，只要說是哪一招的第幾個動作
@@ -304,11 +304,9 @@ func _receive(k: String, d: Dictionary) -> void:
 		_push(o, c + o.off, d.p, d.get("a"), d.get("r"))
 	_sync_crew(o, d.get("b", []) if k == _lead else [], c + o.off)
 	var sl := JSON.stringify(d.get("s", []))
-	if sl != o.gear and d.get("s") is Array and d.s.size() >= 3 and Arts.W.has(d.s[0]) and Arts.OFFS.has(d.s[1]):
+	if sl != o.gear and d.get("s") is Array and d.s.size() == 3 and Arts.W.has(d.s[0]) and Arts.OFFS.has(d.s[1]):
 		o.gear = sl
-		var other: String = d.s[3] if d.s.size() > 3 and d.s[3] is String and Arts.W.has(d.s[3]) and Arts.base(d.s[3]) != Arts.base(d.s[0]) else ""
-		var tuck: String = d.s[4] if d.s.size() > 4 and d.s[4] is String and Arts.OFFS.has(d.s[4]) else ""
-		o.actor.profile.growth.puppet(d.s[0], d.s[1], int(d.s[2]), other, tuck)
+		o.actor.profile.growth.puppet(d.s[0], d.s[1], int(d.s[2]))
 	if d.get("v") is Array:
 		for e in d.v:
 			if e is Array and e.size() > 1 and int(e[0]) > o.ev:

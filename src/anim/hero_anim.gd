@@ -451,8 +451,8 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 		g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.4), mv))
 		g.lp = Vector3(0.9, -0.2, -0.6)
 	# 收刀、拔刀：右手伸向刀柄
-	if p.reach_k() > 0.0:
-		var w := sin(PI * p.reach_k())
+	if p.sheath_t > 0.0:
+		var w := sin(PI * clampf(p.sheath_t / PlayerActor.SHEATH_T, 0.0, 1.0))
 		var to := v(4.4, 0.2, 5.8) if p.holster_side == "hip" else v(-6.4, 9.4, -2.0)
 		g.r = g.r.lerp(to, w)
 		g.rp = Vector3(-0.8, 0.2, -0.4)

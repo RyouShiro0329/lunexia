@@ -363,12 +363,10 @@ func _place_weapons() -> void:
 		_move_to(n, hand if id == act and armed else _hol[id])
 		if id == "relic" and not (id == act and armed):
 			_rig.still()
-	var spare := profile.spare_off()      # 收著的那把配的副手，一樣掛在身上
-	for o in [spare, off]:
-		if o in ["sword", "dagger"] and (armed or profile.growth != null or profile.carried().size() == 1):      # 同伴的第二把短劍收起來就不畫了
-			var l := _lnode(o)
-			l[0].visible = true
-			_move_to(l[0], body.grip[1] if armed and o == off else l[1])
+	if off in ["sword", "dagger"] and (armed or profile.carried().size() == 1):      # 同伴的第二把短劍收起來就不畫了
+		var l := _lnode(off)
+		l[0].visible = true
+		_move_to(l[0], body.grip[1] if armed else l[1])
 	if act == "fist" and _fists.is_empty():
 		for i in 2:
 			var n := Node3D.new()
@@ -379,7 +377,7 @@ func _place_weapons() -> void:
 		n.visible = act == "fist"
 	_saya.visible = "dao" in profile.carried()
 	_shield.visible = off == "shield" and armed
-	_shield_back.visible = off == "shield" and not armed or off != "shield" and spare == "shield"
+	_shield_back.visible = off == "shield" and not armed
 	_arrow.visible = false
 
 ## 村民用：什麼都不帶
@@ -388,10 +386,6 @@ func hide_weapons() -> void:
 		n.visible = false
 	for l in _left.values():
 		l[0].visible = false
-
-## 手伸向刀柄的程度：收刀拔刀做到哪裡了，0 是沒有在收
-func reach_k() -> float:
-	return clampf(sheath_t / SHEATH_T, 0.0, 1.0)
 
 func arm(on: bool, instant: bool = false) -> void:
 	if armed == on:

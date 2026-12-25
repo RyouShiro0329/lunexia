@@ -52,23 +52,9 @@ func weapon() -> String:
 func off() -> String:
 	return growth.off() if growth != null else ("dagger" if weapon() == "dagger" else "")
 
-## 看得到帶在身上的武器：手上的在前面，收著的在後面
+## 看得到帶在身上的武器
 func carried() -> Array:
-	if growth == null:
-		return slots
-	return [weapon()] + ([Arts.base(growth.second)] if growth.second != "" else [])
-
-## 收著的那把武器配的副手
-func spare_off() -> String:
-	return growth.of(growth.second).off if growth != null and growth.second != "" else ""
-
-## 帶出門的武器與副手，每樣只算一次（兩把共用一面盾就是一面）
-func gear() -> Array:
-	var l := carried().duplicate()
-	for o in [off(), spare_off()]:
-		if o != "" and not l.has(o):
-			l.append(o)
-	return l
+	return [weapon()] if growth != null else slots
 
 func count(id: String) -> int:
 	return bag.get(id, 0)
@@ -97,11 +83,13 @@ func loot() -> Dictionary:
 			d[k] = count(k)
 	return d
 
-## 隨身兩把武器、副手、戰利品的重量（不含補給）
+## 隨身武器、副手、戰利品的重量（不含補給）
 func gear_weight() -> int:
 	var w := 0
-	for id in gear():
+	for id in carried():
 		w += Items.GEAR[id].w
+	if off() != "" and off() != weapon():
+		w += Items.GEAR[off()].w
 	for k in Items.LOOT:
 		w += count(k) * Items.LOOT[k].w
 	return w
@@ -171,11 +159,6 @@ func equip(id: String) -> void:
 	if can_equip(id):
 		growth.pick(id)
 
-## 換收著的那一把，空的是不帶
-func equip_second(id: String) -> void:
-	if id == "" or can_equip(id):
-		growth.pair(id)
-
 func can_equip(id: String) -> bool:
 	return Arts.W.has(id) and owns(Arts.base(id)) and (not Arts.CAST.has(id) or growth.known.has(id))
 
@@ -215,8 +198,6 @@ func from_dict(d: Dictionary) -> void:
 		growth.from_dict(d.growth)
 	else:
 		_adopt(d)
-	if growth.second != "" and not can_equip(growth.second):
-		growth.pair("")
 	if not owns(weapon()):
 		growth.pick(_spare())
 	if growth.off() != "" and growth.off() != weapon() and not owns(growth.off()):
@@ -226,7 +207,7 @@ func from_dict(d: Dictionary) -> void:
 func _spare() -> String:
 	return "dao" if owns("dao") else Weapons.DEFS.keys().filter(owns)[0]
 
-## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把照樣在手上，另一把收在身上
+## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把當主武器
 func _adopt(d: Dictionary) -> void:
 	old = true
 	var s := Saved.list(d, "slots")
@@ -237,9 +218,6 @@ func _adopt(d: Dictionary) -> void:
 		growth.of(k).lv = clampi(level, 1, Arts.MAX_LV)
 	var i := Saved.num(d, "active", 0)
 	growth.pick(s[i] if i >= 0 and i < s.size() and l.has(s[i]) else l[0])
-	for k in l:      # 當時本來就帶兩把
-		if k != growth.main:
-			growth.pair(k)
 	if Saved.flag(d, "shield_on") and owns("shield"):
 		growth.set_off("shield")
 		if not growth.fits(growth.slots()[0]):      # 刀一開始只會拔刀斬，拿著盾就一招都放不出來

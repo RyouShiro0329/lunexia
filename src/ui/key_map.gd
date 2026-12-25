@@ -5,7 +5,7 @@ const DEFS := {
 	"up": ["往前", KEY_W], "down": ["往後", KEY_S], "left": ["往左", KEY_A], "right": ["往右", KEY_D],
 	"attack": ["攻擊", KEY_J], "block": ["格擋", KEY_K], "roll": ["翻滾", KEY_SHIFT], "jump": ["跳躍", KEY_SPACE],
 	"s1": ["招式一", KEY_1], "s2": ["招式二", KEY_2], "s3": ["招式三", KEY_3], "s4": ["招式四", KEY_4],
-	"core": ["核心技能", KEY_R], "off": ["副手", KEY_Q], "swap": ["換武器", KEY_V], "eye": ["魔眼", KEY_E], "item": ["繃帶", KEY_H],
+	"core": ["核心技能", KEY_R], "off": ["副手", KEY_Q], "eye": ["魔眼", KEY_E], "item": ["繃帶", KEY_H],
 	"use": ["剝取", KEY_F], "follow": ["同伴跟緊", KEY_Z], "advance": ["同伴進攻", KEY_X], "hold": ["同伴守住", KEY_C], "menu": ["選單", KEY_TAB],
 }
 

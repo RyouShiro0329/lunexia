@@ -55,7 +55,7 @@ func _ready() -> void:
 		"sword": _case_sword()
 		"spear": _case_spear()
 		"dagger": _case_dagger()
-		"pair": _case_pair()
+		"one": _case_one()
 		"sets": _case_sets()
 		"gear": _case_gear()
 		"taps": await _taps(rest)
@@ -70,7 +70,6 @@ func _ready() -> void:
 			await _pages()
 			await _taps()
 		"ui": await _ui()
-		"backs": await _backs()
 	print("［試玩版］問題 %d 件" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -723,7 +722,7 @@ func _cases() -> void:
 	_case_sword()
 	_case_spear()
 	_case_dagger()
-	_case_pair()
+	_case_one()
 	_case_sets()
 	_case_gear()
 	_case_bow()
@@ -11454,8 +11453,8 @@ func _film(id: String, lv: int) -> void:
 		k += 1
 	print("拍了 %d 格" % k)
 
-## 帶兩把武器：挑哪一把、換的規則、什麼東西跟著武器走
-func _case_pair() -> void:
+## 出門只帶一把（主人 2026-12-25：帶兩把的話技能幾乎能隨便放）：放得出來的只有四招與一顆核心，在村裡才換
+func _case_one() -> void:
 	var p = main.player
 	var w = main.world
 	var g := grow()
@@ -11463,190 +11462,44 @@ func _case_pair() -> void:
 	w.sandbox.nocd = false
 	w.sandbox.core = false
 	w.sandbox.god = true
-	# 換到一半以前就停住的起點：手上 a、收著 b，敵人站在旁邊不動
-	var set_up := func(a: String, b: String) -> Variant:
-		for x in [b, a]:
-			use(x, Arts.moves(x, 0)[0], 10)
-		g.stage.clear()
-		g.second = ""
-		g.pick(a)
-		g.pair(b)
-		w.go("dummy")
-		p.respawn(p.pos, p.yaw)
-		var e = foe("boar", 3.0)
-		e.max_hp = 1e6
-		e.hp = 1e6
-		tick(2)
-		p.mp = 100.0
-		p.st = 100.0
-		p.ult = 0.0
-		return e
-	var flip := func(n: int = 16) -> void:
-		p.input.change = 0.28
-		tick(n)
-
-	# ---- 挑哪一把 ----
-	g.free = true
-	g.second = ""
-	g.pick("dao")
-	ok(g.second == "" and p.no_swap() == "只帶了一把武器", "一開始就帶了第二把：%s" % g.second)
-	ok(not g.pair("ryohaku") and g.second == "", "手上是刀，還能再收一把拿刀的")
-	ok(g.pair("spear") and g.second == "spear" and p.profile.carried() == ["dao", "spear"], "挑不到第二把：%s" % [p.profile.carried()])
-	g.pick("spear")
-	ok(g.main == "spear" and g.second == "dao", "點收著的那把沒有對調：%s、%s" % [g.main, g.second])
-	g.pick("ryohaku")
-	ok(g.main == "ryohaku" and g.second == "spear", "同時帶了兩把刀：%s、%s" % [g.main, g.second])
-	g.pick("bow")
-	ok(g.main == "bow" and g.second == "spear", "換手上那把，收著的被動到了：%s、%s" % [g.main, g.second])
-	g.pair("")
-	ok(g.second == "" and p.profile.carried() == ["bow"], "收不掉第二把")
-	# ---- 重量：兩把、兩邊的副手都算，共用的盾只算一面 ----
-	var pf: PlayerProfile = p.profile
-	for x in ["sword", "relic"]:
-		g.of(x).off = "shield"
-	g.pick("sword")
-	var one: int = pf.gear_weight()
-	g.pair("relic")
-	ok(pf.gear() == ["sword", "relic", "shield"] and pf.gear_weight() == one + Items.GEAR.relic.w, "兩把共用一面盾：%s、重 %d（一把時 %d）" % [pf.gear(), pf.gear_weight(), one])
-	g.of("relic").off = "dagger"
-	ok(pf.gear() == ["sword", "relic", "shield", "dagger"], "收著的那把，副手沒算到：%s" % [pf.gear()])
-	# ---- 收著的那把，配的副手也掛在身上 ----
-	g.of("relic").off = "shield"
-	g.of("sword").off = ""
-	g.touch()
-	ok(p._shield_back.visible and not p._shield.visible, "收著的魔導具配的盾沒有背在身上")
-	g.of("sword").off = "shield"
-	g.touch()
-	p.arm(true, true)
-	ok(p._shield.visible and not p._shield_back.visible, "共用的盾拿在手上，背上又多一面")
-	g.of("relic").off = "dagger"
-	g.touch()
-	ok(p._left.has("dagger") and p._left["dagger"][0].visible and p._left["dagger"][0].get_parent() == p._left["dagger"][1], "收著的魔導具配的短劍沒有掛在腰上")
-	# ---- 存檔 ----
+	ok(not KeyMap.DEFS.has("swap") and not main.touch.BASE.has("swap") and not main.touch.NAMES.has("swap"), "戰鬥中還有換武器的鍵")
+	# 試玩過兩把的存檔：讀回來只有手上那把，另一把的熟練度、配點都還在；看不懂的按鍵位置不能卡住
 	g.free = false
-	var back := func(change: Dictionary) -> Array:
-		var d: Dictionary = JSON.parse_string(JSON.stringify(g.to_dict()))
-		d.merge(change, true)
-		var n := Growth.new()
-		n.from_dict(d)
-		return [n.main, n.second]
-	g.known = ["ryohaku"]
-	g.pick("dao")
-	g.pair("bow")
-	ok(back.call({}) == ["dao", "bow"], "存檔讀回來兩把不對：%s" % [back.call({})])
-	ok(back.call({"second": "ryohaku"}) == ["dao", ""] and back.call({"second": "dao"}) == ["dao", ""], "壞掉的存檔會帶兩把刀")
-	ok(back.call({"second": 7}) == ["dao", ""] and back.call({"second": "gun"}) == ["dao", ""], "看不懂的第二把沒有丟掉")
-	ok(back.call({"main": "bow", "second": "ryohaku", "known": []}) == ["bow", ""], "還沒學會的特殊角色被帶在身上")
+	g.pick("sword")
+	g.of("spear").lv = 77
+	var d: Dictionary = JSON.parse_string(JSON.stringify(p.profile.to_dict()))
+	d.growth.second = "spear"
+	d.bag = {"sword": 1, "spear": 1, "dao": 1}
 	var q := PlayerProfile.new()
 	q.growth = Growth.new()
+	q.from_dict(d)
+	ok(q.weapon() == "sword" and q.carried() == ["sword"] and q.growth.lv("spear") == 77 and q.growth.slots().size() == 4, "帶過兩把的存檔：手上 %s、帶著 %s、長槍熟練度 %d" % [q.weapon(), q.carried(), q.growth.lv("spear")])
+	ok(not q.to_dict().growth.has("second"), "存檔又把第二把寫回去")
 	q.from_dict({"level": 9, "bag": {"dao": 1, "bow": 1}, "slots": ["bow", "dao"], "active": 0})      # 0.10 以前本來就帶兩把
-	ok([q.growth.main, q.growth.second] == ["bow", "dao"], "舊存檔的兩把沒有照樣帶著：%s、%s" % [q.growth.main, q.growth.second])
-	q.from_dict({"bag": {"dao": 1, "bow": 0}, "growth": {"main": "dao", "second": "bow", "data": {}}})
-	ok(q.growth.second == "", "沒有的武器還收在身上")
+	ok(q.weapon() == "bow" and q.carried() == ["bow"] and q.growth.lv("dao") == 9, "0.10 的存檔：手上 %s、帶著 %s" % [q.weapon(), q.carried()])
+	var kept: Array = [Game.settings.layout.duplicate(true), Game.settings.keys.duplicate(true)]
+	Game.settings.layout = {"swap": [0.5, 0.5, 1.2]}
+	Game.settings.keys = {"swap": KEY_G}
+	main._layout()
+	ok(main.touch.BASE.keys().all(func(k): return main.touch.NAMES.has(k)) and KeyMap.find(KEY_G) != "swap", "以前調過換武器鍵的設定，讀進來有問題")
+	Game.settings.layout = kept[0]
+	Game.settings.keys = kept[1]
+	main._layout()
 	g.free = true
-
-	# ---- 換一次半秒，之後五秒不能再換 ----
-	var e = set_up.call("dao", "spear")
-	p.input.change = 0.28
-	tick(5)
-	ok(g.main == "dao" and p.swap_t > 0.0, "一按就換好了：%s" % g.main)
-	tick(5)
-	ok(g.main == "spear" and p.swap_t > 0.0, "過了一半還沒換：%s" % g.main)
-	tick(6)
-	ok(p.swap_t == 0.0 and p.swap_cd > 4.8 and p.swap_cd < 5.1, "換完之後還要等 %.2f 秒" % p.swap_cd)
-	tick(30)
-	p.input.change = 0.28
-	tick(8)
-	ok(g.main == "spear" and p.swap_t == 0.0 and p.no_swap() == "再等 4 秒才能換", "還沒過五秒又換了：%s" % p.no_swap())
-	tick(roundi(p.swap_cd * 30.0) + 1)
-	flip.call()
-	ok(g.main == "dao" and g.second == "spear", "過了五秒換不回來")
-	# 換的時候不能打、不能擋、不能放招，可以走、可以滾
-	for k in ["attack", "block"]:
-		set_up.call("dao", "spear")
-		p.input.change = 0.28
-		tick(1)
-		p.input.set(k, true)
-		var did := false
-		for i in 13:
-			tick()
-			did = did or p.state != "idle"
-			ok(p.input.get(k), "換武器時把按鍵放掉了")
-		ok(not did and not p.can_guard() == (p.swap_t > 0.0), "換武器的半秒裡還能%s" % {"attack": "打", "block": "擋"}[k])
-		tick(14)
-		ok(p.state == {"attack": "ready", "block": "block"}[k], "按著%s，換好沒有接下去（%s）" % [{"attack": "攻擊", "block": "格擋"}[k], p.state])
-		p.input.set(k, false)
-		tick(30)
-	set_up.call("dao", "spear")
-	p.input.change = 0.28
-	tick(1)
-	p.input.move = Vector2(0, 1)
-	var at0: Vector2 = p.pos
-	tick(10)
-	p.input.move = Vector2.ZERO
-	ok(p.pos.distance_to(at0) > 0.5, "換武器的時候走不動")
-	p.input.roll = 0.2
+	# 重量只算手上那把和副手
+	g.pick("sword")
+	g.set_off("shield")
+	var loot := 0
+	for k in Items.LOOT:
+		loot += p.profile.count(k) * Items.LOOT[k].w
+	ok(p.profile.gear_weight() - loot == Items.GEAR.sword.w + Items.GEAR.shield.w, "重量不是一把武器加一面盾：%d" % (p.profile.gear_weight() - loot))
+	# 在村裡換一把：附在武器上的散掉，身上的留著；上一把的冷卻不留
+	use("greatsword", Arts.moves("greatsword", 0)[0], 10)
+	w.go("dummy")
+	p.respawn(p.pos, p.yaw)
 	tick(2)
-	ok(p.state == "roll", "換武器的時候不能滾（%s）" % p.state)
-	tick(20)
-	ok(g.main == "spear", "滾一下就沒換成")
-	# ---- 換到一半按的鍵，換好馬上做，而且是新武器的 ----
-	for c in [["第二格", func(): p.press_slot(1), func(): return p.art == g.slots()[1] and p.art != ""],
-			["副手", func(): p.input.swap = 0.2, func(): return p.art == "off:"],
-			["核心", func(): p.ult = 100.0; main.input.ult = true, func(): return p.art == g.core() and p.art != ""],
-			["輕擊", func(): p.input.attack = true, func(): return p.state == "atk"]]:
-		set_up.call("dao", "spear")
-		p.input.change = 0.28
-		tick(3)
-		c[1].call()
-		tick(3)
-		main.input.ult = false
-		p.input.attack = false
-		var got := false
-		for i in 16:
-			tick()
-			got = got or c[2].call()
-		ok(got and g.main == "spear", "換到一半按%s，換好沒有做（%s %s）" % [c[0], p.state, p.art])
-	# ---- 出招打到之後可以接換武器，還沒打到不行；空中也能換 ----
-	set_up.call("sword", "spear")
-	p.input.attack = true
-	tick(2)
-	p.input.attack = false
-	tick(1)
-	p.input.change = 0.28
-	tick(2)
-	ok(p.state == "atk" and p.swap_t == 0.0, "還沒砍下去就能換武器（%s）" % p.state)
-	for i in 12:
-		p.input.change = 0.28
-		tick()
-	ok(p.swap_t > 0.0, "砍完接不到換武器（%s）" % p.state)
-	set_up.call("sword", "spear")
-	p.input.jump = 0.2
-	tick(5)
-	flip.call(10)
-	ok(g.main == "spear", "跳在空中不能換（%s）" % p.state)
-	# ---- 冷卻：收著的照樣在跑，換回來接著算 ----
-	set_up.call("dao", "spear")
 	var id: String = g.slots()[0]
-	p.press(id)
-	tick(2)
-	ok(p.cds.has(id), "招式沒有放出來：%s" % id)
-	var cd0: float = p.cds[id][0]
-	while p.art != "":
-		tick()
 	p.cds[id] = [9.0, 9.0]
-	flip.call(15)
-	ok(p.cds.has(id) and absf(p.cds[id][0] - 8.5) < 0.05, "%s 收起來之後冷卻 %s（原本 9 秒，招式 %.1f）" % [id, p.cds.get(id, []), cd0])
-	ok(p.def_of(id).get("cd", 0.0) > 0.0, "收著的那把，查不到「%s」是什麼招" % id)
-	p.killed(e)      # 打倒敵人會動到所有冷卻，收著的那把也查得到是什麼招
-	tick(160)
-	flip.call()
-	ok(g.main == "dao" and absf(p.cds.get(id, [0.0])[0] - 2.63) < 0.1, "換回來冷卻剩 %s" % [p.cds.get(id, [])])
-	g.pair("")
-	g.pick("bow")
-	ok(not p.cds.has(id), "武器都放回村裡了，冷卻還留著")
-	# ---- 核心共用；附在武器上的散掉，身上的留著 ----
-	set_up.call("greatsword", "spear")
 	p.ult = 63.0
 	for k in Arts.BUFF:
 		p.buffs[k] = 30.0
@@ -11655,82 +11508,36 @@ func _case_pair() -> void:
 	p.bank = 40.0
 	p.loan = 50.0
 	p._streak = 12
-	flip.call()
+	g.pick("spear")
 	var gone := Arts.BUFF.keys().filter(func(k): return not p.buffs.has(k))
 	gone.sort()
 	ok(gone == ["edge", "flame", "focus", "focus2", "fury", "grit", "gust", "hunt", "loan", "lying", "onebreath", "primed", "quick", "sheath", "stroll", "stroll2", "ward", "wield"], "換武器散掉的是 %s" % [gone])
-	ok(p.edge.is_empty() and p.moons.is_empty() and p.bank == 0.0 and is_equal_approx(p.ult, 63.0), "附刃 %s、殘輪 %s、蓄盾 %.0f、核心 %.0f" % [p.edge, p.moons, p.bank, p.ult])
-	ok(p.loan == 0.0 and p._streak == 0, "拳的借勁 %.0f、加速 %d 換武器還留著" % [p.loan, p._streak])
-	# ---- 魔石收著也在充 ----
-	set_up.call("relic", "dao")
-	p.gems = 1.0
-	flip.call(150)
-	ok(g.main == "dao" and p.gems > 2.5, "魔導具收著的時候沒有充魔石：%.1f" % p.gems)
-	# ---- 槍插在外面：換掉就能打，換回來還是要等它 ----
-	set_up.call("spear", "dao")
+	ok(p.edge.is_empty() and p.moons.is_empty() and p.bank == 0.0 and p.loan == 0.0 and p._streak == 0 and is_equal_approx(p.ult, 63.0), "附刃 %s、殘輪 %s、蓄盾 %.0f、借勁 %.0f、加速 %d、核心 %.0f" % [p.edge, p.moons, p.bank, p.loan, p._streak, p.ult])
+	ok(not p.cds.has(id), "上一把的冷卻還留著")
+	p.press(id)
+	tick(2)
+	ok(p.art != id, "換掉的那把，招式還放得出來")
+	p.buffs.clear()
+	# 槍還插在外面就換掉：槍收回來，換上的那把馬上能打
 	w.fxs.spears.javs = [{"by": p, "h": {"T": 30.0}, "back": -1.0, "t": 0.0, "T": 0.1, "a": Vector3.ZERO, "b": Vector3.ZERO, "p": p.ground(), "f": Vector3.FORWARD, "down": true, "e": null, "off": Vector3.ZERO}]
 	tick(2)
 	ok(not p.can_guard() and p.blocked("off:") == "槍還沒回來", "槍不在手上還能擋、還能打：%s" % p.blocked("off:"))
-	flip.call()
-	ok(g.main == "dao" and p.can_guard() and p.blocked("off:") == "" and not p._wn["spear"].visible, "換成刀還是不能打（%s），或背上憑空多一把槍（%s）" % [p.blocked("off:"), p._wn["spear"].visible])
-	w.fxs.spears.clear()
+	g.pick("dao")
 	tick(2)
-	ok(p._wn["spear"].visible, "槍回來了，背上卻看不到")
-
-	# ---- 每兩把都換得過去：手上那把在手裡，收著的看得到、不在手裡 ----
+	ok(p.can_guard() and p.blocked("off:") == "" and w.fxs.spears.javs.is_empty(), "換成刀還是不能打（%s），或槍還插在那裡" % p.blocked("off:"))
+	# 每一把換上去：手上是它，別把都不在身上，第一招放得出來
 	for a in Arts.ORDER:
-		for b in Arts.ORDER:
-			if a == b:
-				continue
-			set_up.call(a, b)
-			p.arm(true, true)
-			flip.call()
-			ok(g.main == b and g.second == a and p.armed, "%s 換 %s：手上 %s" % [a, b, g.main])
-			var hands: Array = [p.body.grip[0], p.body.grip[1], p.body.root]
-			for x in [a, b]:
-				if x != "fist":
-					var n: Node3D = p._wn[x]
-					ok(n.visible and (n.get_parent() in hands) == (x == b), "%s 換 %s：%s 看得到 %s、在手裡 %s" % [a, b, x, n.visible, n.get_parent() in hands])
-			ok(p._fists.is_empty() or p._fists[0].visible == (b == "fist"), "%s 換 %s：拳套沒有跟著收" % [a, b])
-			var art: String = g.slots()[0]
-			p.mp = 100.0
-			p.st = 100.0
-			p.press(art)
-			tick(3)
-			ok(p.art == art or p.blocked(art) in ["要在潛影中", "冷卻中"], "%s 換 %s：第一招放不出來（%s，%s）" % [a, b, art, p.blocked(art)])
-			tick(20)
-
-	# ---- 經驗給手上那把；按鍵與武器頁 ----
-	set_up.call("dao", "spear")
-	g.free = false
-	var xp := [g.of("dao").xp, g.of("spear").xp]
-	w.on_enemy_killed(w.enemies[0], p)
-	ok(g.of("dao").xp + g.of("dao").lv > xp[0] and g.of("spear").xp == xp[1], "經驗沒有給手上那把：%s → %s、%s" % [xp, g.of("dao").xp, g.of("spear").xp])
-	g.free = true
-	ok(main.touch._shown("swap"), "帶了兩把，換武器鍵沒有出現")
-	main.touch._press("swap")
-	tick(16)
-	ok(g.main == "spear", "按了換武器鍵沒有換")
-	g.pair("")
-	ok(not main.touch._shown("swap"), "只帶一把，換武器鍵還在")
-	ok(KeyMap.find(KeyMap.DEFS.swap[1]) == "swap", "鍵盤的換武器鍵和別的動作撞了")
+		use(a, Arts.moves(a, 0)[0], 10)
+		w.go("dummy")
+		p.respawn(p.pos, p.yaw)
+		p.arm(true, true)
+		tick(2)
+		ok(p._wn.keys().filter(func(k): return p._wn[k].visible) == ([] if a == "fist" else [a]), "換成%s，看得到的武器是 %s" % [Arts.W[a].name, p._wn.keys().filter(func(k): return p._wn[k].visible)])
 	var page := WeaponPage.new()
 	main.add_child(page)
 	page.setup(p.profile, 12, 700.0, true)
-	var tap := func(t: String) -> bool:
-		for b in page.find_children("*", "Button", true, false):
-			if b.text.begins_with(t) and not b.disabled and b.is_visible_in_tree():      # 重畫之後舊的按鈕要到下一格才消失
-				b.pressed.emit()
-				return true
-		return false
-	g.pick("dao")
-	page.refresh()
-	ok(not tap.call("對調") and tap.call("多帶一把") and tap.call("弓"), "武器頁挑不了第二把")
-	ok(g.main == "dao" and g.second == "bow", "武器頁挑完：%s、%s" % [g.main, g.second])
-	var way := [tap.call("換一把收著"), tap.call("刀"), tap.call("了白"), tap.call("取消")]
-	ok(way == [true, false, false, true] and g.second == "bow", "挑第二把時還能挑到同一把刀：%s，收著 %s" % [way, g.second])
-	ok(tap.call("對調") and g.main == "bow" and g.second == "dao", "武器頁對調不了：%s、%s" % [g.main, g.second])
-	ok(tap.call("只帶一把") and g.second == "", "武器頁收不掉第二把")
+	var words: Array = page.find_children("*", "Button", true, false).map(func(b): return b.text)
+	ok(not words.any(func(t): return t.begins_with("多帶一把") or t.begins_with("對調") or "收著" in t), "武器頁還能多帶一把：%s" % [words])
 	page.queue_free()
 	w.sandbox.merge(box, true)
 	g.pick("dao")
@@ -11860,7 +11667,6 @@ func _taps(only: String = "") -> void:
 		g.pick("sword")
 		g.choose(1)
 		g.plan(0)
-		g.pair("dao")
 		main._open_tab("skill")
 		for t in ["job", "common"]:
 			sk.tab = t
@@ -12022,46 +11828,6 @@ func profile_free(w: String, j: int) -> void:
 	main.player.profile.equip(w)
 	grow().choose(j)
 
-## 每兩把收在身上的樣子，從背後斜斜看，拼成一張
-func _backs() -> void:
-	main.touch.visible = false
-	main.hud.visible = false
-	main.quick.visible = false
-	var g := grow()
-	var p = main.player
-	g.free = true
-	main.world.go("dummy")
-	for e in main.world.enemies:
-		e.root().visible = false
-	var sheet := Image.create(9 * 200, 9 * 200, false, Image.FORMAT_RGB8)
-	for i in Arts.ORDER.size():
-		for j in Arts.ORDER.size():
-			var a: String = Arts.ORDER[i]
-			var b: String = Arts.ORDER[j]
-			g.second = ""
-			g.pick(a)
-			if a != b:
-				g.pair(b)
-			for k in [a, b]:
-				g.of(k).off = "shield" if k in ["sword", "spear"] else ("dagger" if k == "dagger" else "")
-			g.touch()
-			p.arm(j > i, true)      # 右上半是手上那把拿出來、左下半是兩把都收著
-			tick(14)
-			var f: Vector2 = p.facing()
-			var c: Vector3 = p.ground() + Vector3(0, 1.0, 0)
-			main.view.cam.position = c + Vector3(-f.x, 0.25, -f.y).rotated(Vector3.UP, 0.45) * 3.4
-			main.view.cam.look_at(c)
-			RenderingServer.global_shader_parameter_set("player_pos", p.ground())
-			await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			var im := get_viewport().get_texture().get_image()
-			var s := im.get_height()
-			im = im.get_region(Rect2i((im.get_width() - s) / 2, 0, s, s))
-			im.resize(200, 200)
-			im.convert(Image.FORMAT_RGB8)
-			sheet.blit_rect(im, Rect2i(0, 0, 200, 200), Vector2i(j * 200, i * 200))
-	sheet.save_png(out + "/backs.png")
-
 func _ui() -> void:
 	main.set_process(true)
 	await wait(1.2)
@@ -12131,23 +11897,7 @@ func _ui() -> void:
 	await wait(0.4)
 	await _shot("ui_relic_play")
 	main.menu._rule(0)
-	main.player.profile.equip("dao")      # 帶兩把：武器頁最上面、挑第二把的時候、戰鬥中的換武器鍵
-	main.player.profile.equip_second("spear")
-	main._open_tab("weapon")
-	await wait(0.3)
-	await _shot("ui_two")
-	var wp: WeaponPage = main.menu._body.get_child(-1)
-	wp._pair = true
-	wp.refresh()
-	await wait(0.3)
-	await _shot("ui_two_pick")
-	main.menu.close()
-	await wait(0.4)
-	await _shot("ui_two_play")
-	main.touch._press("swap")
-	await wait(1.0)
-	await _shot("ui_two_wait")
-	main.player.profile.equip_second("")
+	main.player.profile.equip("dao")
 	main.menu.close()
 	main._go("dummy")
 	await wait(0.5)

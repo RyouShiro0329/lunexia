@@ -198,7 +198,7 @@ const BUTT := {
 }
 ## 增益：name 顯示的名稱、dmg 傷害 +%、spd 速度 +%、draw 拉弓速度 +%、cut 受傷 -%、tough 這段時間抵抗幾級、numb 這段時間耐力不會自己回來、
 ##   airy 身體變輕（跳得高、挨打飛得遠）、blade 武器附上的屬性（連段最後一下放出劍氣）、el 身上冒什麼顏色的粒子、
-##   held 附在武器上，換武器就散
+##   held 附在武器上，在村裡換武器就散
 const BUFF := {
 	"hard": {"name": "強體", "cut": 50, "tough": 2, "el": "gold"},
 	"flow": {"name": "借勢：拔刀免蓄勢"},
