@@ -3,7 +3,7 @@ extends RefCounted
 ## 重劍砸地：劍尖犁過草地、砸進土裡、把地面砸裂，還有砸下去往外炸開的光。給雙手劍有重量的招式用（主人 2026-12-24：招式要有雙手劍的重量感）。
 ## 規則：劍起步慢、收不住、砸進土裡，地面要跟著壞掉。人不連續轉圈、敵人不繞圈、不慢慢飄上天。
 ## 事件都叫 rubble，用 k 分種類：
-##   tug    一把將敵人往面前拉一步 {r 多遠拉得到, m 拉幾公尺, f 拉到前方多遠, side 順著劍的方向再帶多遠}。頭目太重拉不動，別人房間裡的由房主拉
+##   tug    一把將敵人往面前拉一步 {r 多遠拉得到, arc 只拉正面半張角這麼大的, m 拉幾公尺, f 拉到前方多遠, side 順著劍的方向再帶多遠}。頭目太重拉不動，別人房間裡的由房主拉
 ##   plow   接下來 T 秒，劍尖碰到地面就犁出一道溝、翻起土塊
 ##   skid   接下來 T 秒，人被推著走，兩隻腳各犁出一道溝
 ##   bite   劍尖砸進土裡：裂痕、土塊、塵土 {w 多重, n 幾塊石頭；有 dmg 就炸到 r 公尺內的敵人}
@@ -97,7 +97,7 @@ func add(by, c: Dictionary, h: Dictionary, base: Dictionary = {}) -> void:
 	if h.k == "tug":
 		var to: Vector2 = by.pos + by.dir * h.get("f", 1.8)
 		for e in fx.world.enemies:
-			if e.alive() and not e.boss and not e.ghost and e.pos.distance_to(by.pos) - e.radius < h.r:
+			if e.alive() and not e.boss and not e.ghost and e.pos.distance_to(by.pos) - e.radius < h.r and (not h.has("arc") or absf(by.dir.angle_to(e.pos - by.pos)) < h.arc):
 				var v: Vector2 = to - e.pos
 				v = v.limit_length(minf(h.get("m", 1.0), maxf(0.0, v.length() - e.radius * 0.6))) + Vector2(by.dir.y, -by.dir.x) * h.get("side", 0.0)
 				pulls.append({"e": e, "v": v, "t": 0.0, "T": 0.20})
@@ -120,7 +120,7 @@ func step(dt: float) -> void:
 	for i in range(carry.size() - 1, -1, -1):
 		var q: Dictionary = carry[i]
 		q.T -= dt
-		if q.T <= 0.0 or not q.e.alive() or not fx.world.players.has(q.by):
+		if q.T <= 0.0 or not q.e.alive() or not fx.world.players.has(q.by) or q.by.art == "":      # 被打斷就放開
 			carry.remove_at(i)
 			continue
 		var to: Vector2 = q.by.pos + q.by.dir * 1.35      # 掛在劍上帶到面前，落地時剛好在劍刃底下

@@ -46,7 +46,7 @@ func magic_mul() -> float:
 	return 1.0 + 0.06 * attrs.spi
 
 func weapon() -> String:
-	return growth.main if growth != null else slots[active]
+	return Arts.base(growth.main) if growth != null else slots[active]
 
 ## 左手拿的東西。同伴拿短劍時兩手各一把
 func off() -> String:
@@ -54,7 +54,7 @@ func off() -> String:
 
 ## 看得到帶在身上的武器
 func carried() -> Array:
-	return [growth.main] if growth != null else slots
+	return [weapon()] if growth != null else slots
 
 func count(id: String) -> int:
 	return bag.get(id, 0)
@@ -154,10 +154,13 @@ func spend_attr(id: String) -> bool:
 func owns(id: String) -> bool:
 	return count(id) > 0
 
-## 換主武器
+## 換主武器，或換成特殊角色的技能樹（要會，也要有那把武器）
 func equip(id: String) -> void:
-	if owns(id) and Weapons.DEFS.has(id):
+	if can_equip(id):
 		growth.pick(id)
+
+func can_equip(id: String) -> bool:
+	return Arts.W.has(id) and owns(Arts.base(id)) and (not Arts.CAST.has(id) or growth.known.has(id))
 
 ## 換副手。空的是不拿；短劍配短劍是本來就有的一對
 func equip_off(id: String) -> void:
@@ -195,9 +198,9 @@ func from_dict(d: Dictionary) -> void:
 		growth.from_dict(d.growth)
 	else:
 		_adopt(d)
-	if not owns(growth.main):
+	if not owns(weapon()):
 		growth.pick(_spare())
-	if growth.off() != "" and growth.off() != growth.main and not owns(growth.off()):
+	if growth.off() != "" and growth.off() != weapon() and not owns(growth.off()):
 		growth.set_off("")
 
 ## 手邊隨便一把有的武器，先挑刀

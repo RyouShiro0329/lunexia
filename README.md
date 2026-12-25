@@ -38,7 +38,7 @@
 | `godot --headless --fixed-fps 30 -- --dev=climb` | 爬上森林與礦坑的藤蔓牆，檢查爬得上去、鏡頭沒有被牆擋住 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、spear、dagger、bow、fist、staff） |
-| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 八種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
+| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 九種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
 | `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |

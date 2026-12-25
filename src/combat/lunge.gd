@@ -52,7 +52,7 @@ func step(dt: float) -> void:
 func _run(o: Dictionary, dt: float) -> bool:
 	var by = o.by
 	o.t += dt
-	if o.on and (o.t > o.h.T or not fx.world.players.has(by) or by.serial != o.n):
+	if o.on and (o.t > o.h.T or not fx.world.players.has(by) or not by.doing(o.n)):
 		o.on = false
 	if o.on:
 		var x: Transform3D = by.blade()

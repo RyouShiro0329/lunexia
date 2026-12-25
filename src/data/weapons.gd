@@ -1,7 +1,7 @@
 class_name Weapons
 ## 武器資料表。要加新武器只要在這裡加一筆，再在 tools/art/weapons.py 做模型、src/anim/swings.gd 排動作。
 ## 近戰招式欄位：anim 動作、dur 全長、a0~a1 判定時間、dmg 傷害、st 耗耐力、reach 距離、arc 半角（弧度）、lunge 前衝速度
-## left 是左右對調（左拳、左手劍），cast 是揮出去的同時射出的東西（法杖）
+## left 是左右對調（左拳、左手劍），cast 是揮出去的同時射出的東西（法杖、魔導具）
 ## heavy 是蓄力段數表，由短到長排列：hold 是按住幾秒到達這一段，name 是這一段的招式名。
 ## 每把武器的段數與效果都不同，放開時出目前蓄到的那一段。
 
@@ -107,16 +107,24 @@ const DEFS := {
 		],
 		"block": 1.05, "parry": 0.18, "riposte": 0.0, "back": 1.25, "charge_speed": 1.8,
 	},
+	"relic": {
+		"name": "魔導具", "type": "melee", "model": "relic", "hand": "r", "magic": true,
+		"trait": "浮在身邊，兩手空著。輕擊用手一指，魔導具就射出魔力彈，打中會幫魔石回充一點。按住蓄力，放開射出貫穿一直線的大彈。威力跟著魔力走。",
+		"light": [
+			{"anim": "point", "dur": 0.40, "a0": 0.12, "a1": 0.2, "dmg": 4, "st": 4, "reach": 1.4, "arc": 0.7, "lunge": 0.6, "blunt": true, "cast": {"proj": "orb", "el": "moon", "dmg": 14, "speed": 28.0, "home": 3.5, "y": 1.3}},
+			{"anim": "l2", "dur": 0.42, "a0": 0.12, "a1": 0.22, "dmg": 4, "st": 4, "reach": 1.4, "arc": 1.0, "lunge": 0.6, "blunt": true, "cast": {"proj": "orb", "el": "moon", "dmg": 14, "speed": 28.0, "home": 3.5, "y": 1.3}},
+			{"anim": "point", "dur": 0.54, "a0": 0.18, "a1": 0.28, "dmg": 6, "st": 6, "reach": 1.4, "arc": 0.7, "lunge": 0.6, "blunt": true, "cast": {"proj": "orb", "el": "moon", "dmg": 17, "speed": 28.0, "home": 3.5, "n": 2, "fan": 0.16, "y": 1.3}},
+		],
+		"heavy": [
+			{"hold": 0.5, "name": "貫光", "anim": "point", "dur": 0.62, "a0": 0.18, "a1": 0.28, "dmg": 8, "st": 14, "reach": 1.4, "arc": 0.7, "lunge": 0.0, "heavy": true, "blunt": true,
+				"cast": {"proj": "orb", "el": "moon", "dmg": 52, "speed": 34.0, "size": 1.7, "heavy": true, "pierce": 5, "y": 1.3}},
+		],
+		"block": 1.15, "parry": 0.18, "riposte": 0.0, "back": 1.25, "charge_speed": 2.6,
+	},
 }
 
 ## 空中按攻擊：往下斬，落地有小範圍震波
 const PLUNGE := {"anim": "plunge", "dur": 0.62, "a0": 0.12, "a1": 0.30, "dmg": 46, "st": 20, "reach": 2.1, "arc": 3.2, "lunge": 0.0, "heavy": true}
-## 戰法師的杖法：輕擊改成拿杖打人，最後一下才放魔力彈
-const STAFF_ARTS := [
-	{"anim": "l1", "dur": 0.44, "a0": 0.14, "a1": 0.26, "dmg": 18, "st": 9, "reach": 2.1, "arc": 1.2, "lunge": 3.2, "blunt": true},
-	{"anim": "l2", "dur": 0.44, "a0": 0.14, "a1": 0.26, "dmg": 18, "st": 9, "reach": 2.1, "arc": 1.2, "lunge": 3.0, "blunt": true},
-	{"anim": "l3", "dur": 0.64, "a0": 0.2, "a1": 0.36, "dmg": 26, "st": 12, "reach": 2.3, "arc": 2.6, "lunge": 2.6, "blunt": true, "cast": {"proj": "orb", "el": "moon", "dmg": 16, "speed": 26.0, "home": 3.0}},
-]
 ## 完美格擋後的自動反擊
 const RIPOSTE := {"anim": "l2", "dur": 0.5, "a0": 0.1, "a1": 0.24, "dmg": 20, "st": 0, "reach": 2.5, "arc": 1.5, "lunge": 3.0, "auto": true}
 const BASH := {"anim": "bash", "dur": 0.52, "a0": 0.1, "a1": 0.24, "dmg": 10, "st": 0, "reach": 1.9, "arc": 1.3, "lunge": 2.6, "auto": true, "stun": 2.6, "blunt": true}

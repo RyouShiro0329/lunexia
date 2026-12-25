@@ -3,6 +3,7 @@ extends RefCounted
 ## 借月：先把對方的力道扛下來，再連人帶劍還回去。飛出去的是敵人，不是劍氣。
 ## 被重劍轟飛的敵人順著劍的方向整隻飛出去，撞到岩壁就摔下來，落地再往前犁出一道溝。頭目太重飛不起來，被推得往後滑，停下來的時候一樣再痛一次。
 ## 由 Reap 的 hurl 放出來：{v 飛多快（公尺／秒）, ram 一路撞到別的敵人的命中欄位, drop 摔回地上那一下的命中欄位（有 r 就砸出一個坑，r 公尺內都打得到）}
+## slide 是貼著地面推出去，不會飛起來；wall 是推到岩壁上的命中欄位；lie 是摔下來之後躺幾秒
 ## 事件 pool：腳下的一輪月光，看得出四面八方都擋得下 {r, T 撐幾秒}。擋下的那一刻整輪被吸進劍裡，劍就一直亮到砍出去；沒等到人就散掉
 
 const FLY := 0.50                ## 沒辦法量離地多高的（會飛的、別人房間裡的）幾秒後算落地
@@ -32,7 +33,7 @@ func add(by, c: Dictionary, h: Dictionary, e, d: Vector2) -> void:
 			return
 	var off: Vector2 = (e.pos - by.pos).normalized()
 	var way: Vector2 = (d + off * 0.45).normalized()      # 站偏一點的往旁邊飛一點，不會全部疊在同一條線上
-	l.append({"by": by, "c": c, "h": h, "e": e, "d": way, "v": HEAVE if e.boss else h.v, "t": 0.0, "met": [e], "down": false, "mine": not by.remote and not e.ghost, "dead": not e.alive(), "rest": 0.0, "plow": [Vector3.ZERO, Vector3.ZERO]})
+	l.append({"by": by, "c": c, "h": h, "e": e, "d": way, "v": HEAVE if e.boss else h.v, "t": 0.0, "met": [e], "down": h.get("slide", false), "mine": not by.remote and not e.ghost, "dead": not e.alive(), "rest": 0.0, "plow": [Vector3.ZERO, Vector3.ZERO]})
 	fx.gust(e.pos, way, 1.6, 0.5)
 
 func step(dt: float) -> void:
@@ -58,6 +59,12 @@ func _fly(o: Dictionary, dt: float) -> bool:
 	if o.down or e.boss:      # 在地上滑：愈滑愈慢，腳下的土往前堆
 		o.v = maxf(0.0, o.v - (22.0 if o.down else 17.0) * dt)
 		_drag_feet(o)
+		if o.down and o.h.has("ram") and e.alive():
+			_ram(o)
+		if stuck and o.h.has("wall") and e.alive():
+			_land(o, true)
+			o.by.hurt(e, o.h.wall, o.d, o.c, true)
+			return false
 		if e.boss and not o.down and (o.v <= 0.6 or stuck):
 			_land(o, false)
 			return false
@@ -74,6 +81,8 @@ func _fly(o: Dictionary, dt: float) -> bool:
 	var high: bool = fx.world.ails.lifted(e) if o.mine and not o.dead and not e.flying else (e.hover > 0.0 if o.dead and not e.flying else o.t < FLY)
 	if stuck or o.t > 0.08 and not high:
 		_land(o, stuck)
+		if stuck and o.h.has("wall") and e.alive():      # 整隻拍在岩壁上
+			o.by.hurt(e, o.h.wall, o.d, o.c, true)
 		o.down = true
 		o.v = 0.0 if stuck else o.v * 0.55
 	return true
@@ -118,6 +127,8 @@ func _land(o: Dictionary, wall: bool) -> void:
 		by.quake(0.5)
 		if not h.is_empty() and e.alive():
 			by.hurt(e, h.merged({"gash": Vector3(0, 1, 0)}), o.d, o.c, true)
+	if o.h.has("lie") and e.alive() and not e.boss and not e.ghost:
+		e.topple(o.h.lie)
 	if wall:      # 撞上岩壁：碎石噴回來
 		for i in 14:
 			fx.world.fx.add(e.at() + Vector3(o.d.x * e.radius, randf_range(0.3, 1.3), o.d.y * e.radius), Vector3(-o.d.x * randf_range(1, 5) + randf_range(-2, 2), randf_range(1, 5), -o.d.y * randf_range(1, 5) + randf_range(-2, 2)), randf_range(0.06, 0.16), randf_range(0.5, 1.0), Color("6b6259"), -14.0, 0.2, 0.0, false)
@@ -169,7 +180,7 @@ func _charged(o: Dictionary, k: float) -> void:
 func _still(o: Dictionary, dt: float) -> bool:
 	var by = o.by
 	o.t += dt
-	if o.gone < 0.0 and (not fx.world.players.has(by) or by.serial != o.n or o.t > o.h.T):
+	if o.gone < 0.0 and (not fx.world.players.has(by) or not by.doing(o.n) or o.t > o.h.T):
 		o.gone = 0.0
 		o.in = fx.world.players.has(by) and by.serial != o.n and by.cur.has("shove")      # 被打中了：整輪吸進劍裡
 		if o.in:

@@ -17,10 +17,7 @@ var note := ""                   ## 分頁列中間的一句話
 var _body: Control
 var _tabs: HBoxContainer
 var _late := false               ## 已經排好等一下要補畫
-var _sc: ScrollContainer         ## 背包、能力、設定頁的捲動框
-var _sc_tab := ""                ## 上面那個框是哪一頁的
-var _at := {}                    ## 每一頁捲到哪裡，重畫之後停在原來的地方
-var _back := 0                   ## 還要幾格把捲動位置放回去
+var _at := {}                    ## 背包、武器、能力、設定頁捲到哪裡，重畫之後停在原來的地方
 var _fs := 12
 var _keys_open := false          ## 設定頁正在看鍵盤按鍵
 var _wait_key := ""              ## 正在等新按鍵的動作
@@ -35,7 +32,6 @@ func _notification(what: int) -> void:
 
 func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 	if not visible:
-		_sc = null
 		_at.clear()
 		_keys_open = false
 		_wait_key = ""
@@ -62,6 +58,7 @@ func tall() -> bool:
 	return size.x < size.y
 
 func _build() -> void:
+	HoldScroll.note(self, _at)      # 改設定、轉方向會整個重建，先記下來
 	if skill.get_parent() != null:
 		skill.get_parent().remove_child(skill)
 	for c in get_children():
@@ -125,19 +122,10 @@ func _catch_up() -> void:
 	elif _body.get_child_count() > 0:
 		_body.get_child(-1).catch_up()
 
-## 重畫之後捲回原來的地方。排版完才知道有多長，所以在排版之後、畫出來之前放回去
-func _process(_dt: float) -> void:
-	if _back > 0:
-		_back -= 1
-		if is_instance_valid(_sc):
-			_sc.scroll_vertical = _at.get(_sc_tab, 0)
-
 func _refresh() -> void:
 	if not visible or _body == null:
 		return
-	if _back == 0 and is_instance_valid(_sc):
-		_at[_sc_tab] = _sc.scroll_vertical
-	_sc = null
+	HoldScroll.note(_body, _at)
 	for b in _tabs.get_children():
 		if b.has_meta("tab"):
 			b.button_pressed = b.get_meta("tab") == tab
@@ -150,6 +138,7 @@ func _refresh() -> void:
 			w.to_skills.connect(_open_tab.bind("skill"))
 			_body.add_child(w)
 			w.vertical = tall()
+			w.at = _at
 			w.setup(profile, _fs, wide(), home)
 		"skill":
 			_body.add_child(skill)
@@ -158,9 +147,7 @@ func _refresh() -> void:
 			skill.setup(profile, _fs, wide())
 		_:
 			var v := UiTheme.column(_body)
-			_sc = v.get_parent()
-			_sc_tab = tab
-			_back = 2
+			v.get_parent().back("keys" if _keys_open and tab == "set" else tab, _at)
 			_page(v)
 
 func _page(v: VBoxContainer) -> void:
@@ -270,7 +257,7 @@ func _settings(v: VBoxContainer) -> void:
 		"戰鬥：攻擊鍵點一下是輕擊，按住蓄力、放開砍下重擊，空中按是下劈。格擋鍵在敵人打到的瞬間按下是完美格擋，翻滾閃過攻擊會放慢時間。橘色血條代表敵人正要出手。",
 		"招式：1 到 4 號鍵和核心鍵點一下就出招。招式打到之後可以直接接下一招、翻滾或跳躍，不用等動作做完。副手鍵做一個動作就回到主武器，不佔招式格。",
 		"核心技能：靠命中、完美格擋、看破與討伐集氣，滿了才能放。次元斬要按住蓄力 1.5 秒，蓄滿再放開才會出手；沒蓄滿就放開、翻滾或被打斷都算施放失敗，會扣一半。",
-		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。"] + _more_help() + [
+		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。每把武器可以存三組配點，在村裡的技能頁上方一點就整套換掉。"] + _more_help() + [
 		"版本 v%s" % Game.VERSION]:
 		v.add_child(_label(l, UiTheme.DIM))
 	v.add_child(_button("設定改回預設（進度、按鍵的位置與鍵盤按鍵不變）", func(): Game.reset_settings(); _refresh()))
@@ -280,9 +267,10 @@ func _settings(v: VBoxContainer) -> void:
 func _show_keys(on: bool) -> void:
 	_keys_open = on
 	_wait_key = ""
-	_at["set"] = 0
-	_back = 2
 	_refresh()
+	for k in ["set", "keys"]:      # 兩頁來回切換都從頭看起
+		_at.erase(k)
+	_body.get_child(-1).hold(0)
 
 func _key_page(v: VBoxContainer) -> void:
 	_row(v, [_button("返回設定", func(): _show_keys(false)), _button("全部改回預設", func(): _wait_key = ""; Game.set_setting("keys", {}); _refresh())])

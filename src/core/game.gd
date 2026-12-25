@@ -2,7 +2,7 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.18.0"
+const VERSION := "0.19.0"
 const MAX_PLAYERS := 4
 
 signal settings_changed

@@ -268,6 +268,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     'w-bow': (x) => thing(x, 'bow', { s: 475 }),
     'w-fist': (x) => thing(x, 'fist', { s: 440 }),
     'w-staff': (x) => thing(x, 'staff', { s: 495 }),
+    'w-relic': (x) => thing(x, 'relic', { s: 480 }),
     'w-shield': (x) => thing(x, 'shield', { s: 440 }),
     't-core': (x) => thing(x, 'core', { s: 440, halo: '#e0263a' }),
     bag: (x) => thing(x, 'bag', { s: 450 }),
@@ -295,9 +296,9 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   };
   for (const k of ['arrow', 'bandage', 'salve', 'tusk', 'fang', 'wing', 'claw', 'pelt', 'bearskin', 'hide']) BARE['t-' + k] = (x) => thing(x, k, { s: 440 });
   // 攻擊鍵：手上那把武器加一道刀光
-  for (const [k, s] of [['dao', 380], ['sword', 375], ['greatsword', 385], ['spear', 400], ['dagger', 345], ['fist', 300], ['staff', 385]]) {
+  for (const [k, s] of [['dao', 380], ['sword', 375], ['greatsword', 385], ['spear', 400], ['dagger', 345], ['fist', 300], ['staff', 385], ['relic', 330]]) {
     BARE['atk-' + k] = (x) => {
-      slash(x, 222, 292, 200, -100, 28, 62, k === 'staff' ? '#7cc4ff' : '#ffb45a');
+      slash(x, 222, 292, 200, -100, 28, 62, k === 'staff' ? '#7cc4ff' : k === 'relic' ? '#b48cff' : '#ffb45a');
       thing(x, k, { s });
     };
   }
@@ -435,6 +436,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   FULL['butt-greatsword'] = strike('greatsword', { s: 540, cx: 345, cy: 165 }, 140, 372);
   FULL['butt-spear'] = strike('spear', { s: 540, cx: 345, cy: 165 }, 130, 385);
   FULL['butt-staff'] = strike('staff', { s: 540, cx: 345, cy: 165 }, 130, 385);
+  FULL['butt-relic'] = strike('fist', { s: 330, cx: 300, cy: 290, rot: -70 }, 140, 235);
   FULL['butt-dagger'] = strike('fist', { s: 290, cx: 290, cy: 285, rot: -70 }, 135, 245);
   FULL['butt-bow'] = FULL['butt-fist'] = strike('boot', { s: 330, cx: 215, cy: 265, rot: -38 }, 385, 230);
 

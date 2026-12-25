@@ -38,20 +38,20 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [m, "顱骨" if m < 1.0 else "", "d"]
 	return super(info, front)
 
-func on_hurt(heavy: bool, info: Dictionary) -> void:
-	if state == "stun":
-		return
-	if heavy or state == "tele" or state == "gore":
-		set_state("flinch")
-	elif state == "roam" or state == "stalk":
+func resist() -> int:      # 皮厚，普攻打不斷；刨地準備衝、甩頭的那一刻最脆弱
+	return 1 if state == "tele" or state == "gore" else 2
+
+func on_hurt(lv: int, info: Dictionary) -> void:
+	super(lv, info)
+	if state == "roam" or state == "stalk":
 		set_state("stalk")
 		cd = minf(cd, 0.5)
 
 func blow() -> Array:
 	if state == "charge" and t > 0.12:
-		return [36.0, 0.75, 0.1, true, 0.9, false]
+		return [36.0, 0.75, 0.1, 3, 0.9, false]
 	if state == "gore" and t > 0.44 and t < 0.58:
-		return [18.0, 1.5, 0.35, false, 1.1, false]
+		return [18.0, 1.5, 0.35, 1, 1.1, false]
 	return []
 
 func react(what: String) -> void:
@@ -105,9 +105,9 @@ func think(dt: float) -> void:
 				ty += side * 1.25
 			elif d > 9.0:
 				sp = 2.8
-			elif d < 4.8 and d > 2.1:      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
+			elif d < 4.8 and d > 2.1 and not maimed():      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
 				sp = -1.3 if pinned <= 0.0 else 1.9
-			elif cd > 0.7:
+			elif cd > 0.7 and not maimed():
 				sp = 1.7
 				ty += side * 1.2
 			elif d > 2.2:
@@ -122,7 +122,7 @@ func think(dt: float) -> void:
 			if d < 2.3 and fc > 0.6 and cd < 0.6:
 				set_state("gore")
 				Sfx.at("grunt", at())
-			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and world.token(self, 2):
+			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and not maimed() and world.token(self, 2):
 				if crashed and not lane(dv / d, d - 1.2):
 					flank = 1.4
 				else:

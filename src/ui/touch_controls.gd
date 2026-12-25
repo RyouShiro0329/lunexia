@@ -11,6 +11,7 @@ const MOUSE_ID := 1000           ## 把真正的滑鼠當成一根手指
 const ORDERS := {"follow": ["跟緊", "follow"], "attack": ["進攻", "attack"], "hold": ["守住", "hold"]}      ## 指令 -> 名稱、圖示
 const DARK := Color(0.04, 0.038, 0.034)
 ## 按鍵：離右下角（負的是離左下角）多遠、離底邊多遠、半徑、固定的圖示、固定的名稱。單位是短邊的 1/420
+const HOLD := 0.35                ## 副手鍵按住幾秒算換架式
 const BASE := {
 	"attack": [74, 74, 46, "atk", ""], "block": [172, 48, 31, "block", ""], "roll": [160, 128, 32, "roll", ""], "jump": [82, 172, 31, "jump", ""],
 	"s1": [248, 54, 31, "", ""], "s2": [238, 132, 31, "", ""], "s3": [208, 213, 31, "", ""], "s4": [134, 246, 31, "", ""],
@@ -18,7 +19,7 @@ const BASE := {
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
-const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff"}      ## 沒拿副手時那顆鍵的圖
+const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff", "relic": "butt-relic"}      ## 沒拿副手時那顆鍵的圖
 
 var input: PlayerInput
 var cam: FollowCamera
@@ -33,6 +34,7 @@ var _btn := {}                   ## 名稱 -> {c 圓心, r 半徑}
 var _stick_c := Vector2.ZERO
 var _stick_r := 60.0
 var _stick_v := Vector2.ZERO
+var _off_t := -1.0               ## 副手鍵按住幾秒了，負的是沒按
 var _touch := {}                 ## 觸控編號 -> 用途
 var _fs := 12
 var _area := Vector2.ZERO
@@ -385,7 +387,11 @@ func _press(k: String) -> void:
 		"eye": input.eye = 0.28
 		"item": input.item = 0.28
 		"use": input.use = 0.28
-		"off": input.swap = 0.28
+		"off":
+			if player != null and not player.poses().is_empty():      # 學了架式：放開才出副手，按久一點是換架式
+				_off_t = 0.0
+			else:
+				input.swap = 0.28
 		"order": _open = 0.0 if _open > 0.0 else 4.0
 		_: input.art = int(k[1]) - 1
 
@@ -394,6 +400,10 @@ func _let_go(k: String) -> void:
 		"attack": input.attack = false
 		"block": input.block = false
 		"core": input.ult = false
+		"off":
+			if _off_t >= 0.0:
+				input.swap = 0.28
+			_off_t = -1.0
 
 ## 一根手指按下或放開。每根手指從按下到放開只做一件事
 func _pointer(id: int, pressed: bool, p: Vector2) -> void:
@@ -440,6 +450,7 @@ func _set_stick(p: Vector2) -> void:
 
 func release_all() -> void:
 	_touch.clear()
+	_off_t = -1.0
 	_open = 0.0
 	_stick_v = Vector2.ZERO
 	if input != null:
@@ -452,6 +463,11 @@ func _process(dt: float) -> void:
 	if input == null:
 		return
 	_open = maxf(0.0, _open - dt) if _crew() else 0.0
+	if _off_t >= 0.0:
+		_off_t += dt
+		if _off_t > HOLD:
+			_off_t = -1.0
+			input.pose = 0.28
 	var held := func(id: String) -> float: return float(Input.is_key_pressed(KeyMap.code(id)))
 	var kb := Vector2(held.call("right") - held.call("left"), held.call("up") - held.call("down"))
 	var v := Vector2(_stick_v.x, -_stick_v.y)
@@ -539,7 +555,7 @@ func _button(k: String, wave: float) -> void:
 	var fill := -1.0
 	match k:
 		"attack":
-			pic = "atk-" + p.profile.growth.main
+			pic = "atk-" + p.weapon_id()
 			if not melee:
 				name = "%d 支" % p.ammo()
 				weak = p.ammo() <= 0
@@ -561,8 +577,8 @@ func _button(k: String, wave: float) -> void:
 				pic = ORDERS[p.world.buddies[0].order][1]
 				name = ORDERS[p.world.buddies[0].order][0]
 		"off":
-			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.profile.growth.main]
-			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.profile.growth.main][0]
+			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.weapon_id()]
+			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.weapon_id()][0]
 			weak = p.blocked(id) != ""
 		"core":
 			pic = id

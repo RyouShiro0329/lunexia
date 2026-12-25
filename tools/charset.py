@@ -21,7 +21,7 @@ def lines(key, paths=('src/**/*.gd',)):
     return [x for g in paths for f in glob.glob(g, recursive=True) if not skip(f) for l in open(f, encoding='utf8') if re.search(key, l) for x in re.findall(r'"((?:[^"\\\n]|\\.)*)"', l)]
 # 會彈出來的字：武器與招式名稱、受擊說明、角色身上的提示
 pop = cjk(lits(['src/data/weapons.gd'], r'"name": "([^"]+)"') + [s for s in lits(['src/actors/*.gd']) if len(s) <= 8] + lines(r'say\('))
-names = lits(['src/data/arts/*.gd'], r'"name": "([^"]+)"') + [x for l in lits(['src/data/arts/*.gd'], r'"names": \[([^\]]+)\]') for x in re.findall(r'"([^"]+)"', l)]      # 武器與職業
+names = lits(['src/data/arts/*.gd'], r'"name": "([^"]+)"')      # 武器與職業
 big = cjk(lines(r'banner\(|message\.emit') + names + lines(r'const STAGE') + ['！等待同伴扶起連'])
 title = cjk(lines(r'hud\.zone\('))
 open('src/ui/charset.gd', 'w', encoding='utf8').write(f'''class_name Charset

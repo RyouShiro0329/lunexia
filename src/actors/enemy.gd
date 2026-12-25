@@ -31,8 +31,11 @@ var wander := Vector2.ZERO
 var wander_t := 0.0
 var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
+var heard := 0.0                 ## 聽到動靜：到這個時間為止會朝聲音走過去
 var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
 var last_at := -9.0
+var _held_at := -9.0
+var firm := false                ## 這次被打斷只是停下動作，沒有露出破綻
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
@@ -49,6 +52,7 @@ func at() -> Vector3:
 
 func set_state(s: String) -> void:
 	state = s
+	firm = false
 	t = 0.0
 	hit_done = false
 
@@ -63,6 +67,10 @@ func velocity() -> Vector2:
 
 func warning() -> bool:
 	return false
+
+## 正在預備或出手：這時候被撞個正著就是借力
+func striking() -> bool:
+	return warning() or not blow().is_empty()
 
 func head_pos() -> Vector3:
 	return at() + Vector3(0, height + 0.25, 0)
@@ -85,6 +93,14 @@ func reel() -> void:
 	elif alive() and state != "stun":
 		set_state("stun")
 
+## 整隻倒下 secs 秒：掃腿、掀甲
+func topple(secs: float) -> void:
+	set_state("stun")
+	t = Ailments.NAT.get(kind, 2.0) - secs
+	world.say(at() + Vector3(0, height + 0.8, 0), "倒地", "y")
+	world.fx.dust(pos.x, pos.y, 10, 0.6)
+	Sfx.at("thud", at())
+
 ## 魔眼看到的軌跡：回傳 [{at, yaw, k}]，k 是時間先後 0~1。沒有預備動作時回傳空陣列
 func foresee() -> Array:
 	return []
@@ -103,11 +119,29 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [b, "背刺" if b >= 2.0 else "", "y" if b >= 2.0 else ""]
 	return [1.0, "", ""]
 
-func on_hurt(heavy: bool, _info: Dictionary) -> void:
-	if state == "stun":
+## lv 是這一擊的打斷等級
+func on_hurt(lv: int, info: Dictionary) -> void:
+	_flinch(lv, info)
+
+## 打得斷就停下動作。抵抗二級的要重擊才會露出破綻（接下來挨打更痛），一般招式只是讓牠停一下
+func _flinch(lv: int, info: Dictionary) -> void:
+	if state == "stun" or not Grit.breaks(lv, resist()):
 		return
-	if heavy:
-		set_state("flinch")
+	var f: bool = resist() == 2 and not info.get("heavy", false) and not info.get("open", false)
+	if f and state == "flinch" and not firm:      # 破綻已經開著，不能靠連打一直延長
+		return
+	set_state("flinch")
+	firm = f
+
+## 現在的抵抗是幾級（見 Grit）
+func resist() -> int:
+	return 1
+
+## 二級以上的攻擊也沒打斷牠：頭上跳「撐住」，連打時不要一直跳
+func _held(lv: int) -> void:
+	if lv >= 2 and state != "stun" and not Grit.breaks(lv, resist()) and warning() and world.time - _held_at > 1.5:
+		_held_at = world.time
+		world.say(at() + Vector3(0, height + 0.5, 0), "撐住", "d")
 
 func cry() -> void:
 	pass
@@ -118,9 +152,16 @@ func step(dt: float) -> void:
 	cd -= dt
 	flash = maxf(0.0, flash - dt * 5.0)
 	var old := pos
-	if state != "dead" and not ghost:
+	if alive() and (world.ails.has(self, "ice") or world.ails.has(self, "bind")):      # 整隻凍住、武器被纏住：連正要咬下去的動作也停在半路
+		t -= dt
+	elif state != "dead" and not ghost:
 		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
+		var lure = world.ails.lure(self)
+		if lure != null:      # 有人在敲盾叫陣，只看得見那個人
+			target = lure
+		if world.ails.has(self, "blind"):      # 沙子還在眼睛裡，看不見人
+			target = null
 		think(dt)
 	elif ghost and alive():
 		if try_blow() == "block":
@@ -212,10 +253,18 @@ func roam(dt: float, sp: float, turn: float, sight: float) -> bool:
 	if wv.length() > 0.6:
 		face(atan2(wv.x, wv.y), turn, dt)
 		go(facing(), sp, dt)
-	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp)
+	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp or world.ails.has(self, "taunt") or heard > world.time)
 
-## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度
-func strike(dmg: float, r: float, cone: float, down: bool, top: float = 1.1, area: bool = false) -> String:
+## 還沒發現人
+func unaware() -> bool:
+	return state == "roam"
+
+## 爪子（翅膀、蹄）被釘住了：撲、衝、震地這些都做不出來
+func maimed() -> bool:
+	return world.ails.has(self, "maim")
+
+## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度；lv 打斷幾級
+func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: bool = false) -> String:
 	var res := "miss"
 	for p in world.players:
 		if not p.alive() or not world.is_local(p):
@@ -226,7 +275,7 @@ func strike(dmg: float, r: float, cone: float, down: bool, top: float = 1.1, are
 			continue
 		if cone > -1.0 and d > 0.5 and dv.dot(facing()) / d < cone:
 			continue
-		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "down": down, "src": self, "kind": state, "area": area})
+		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "area": area})
 		if k != "miss":
 			res = k
 	return res
@@ -237,7 +286,11 @@ func take_hit(info: Dictionary) -> void:
 		return
 	var m := measure(info)
 	var dmg: int = m[0]
-	world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
+	if info.get("src") != null:
+		world.fxs.fates.tally(info.src, self, dmg)
+		world.fxs.relics.share(self, dmg, info)
+	if dmg > 0:
+		world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
 	if ghost:      # 連線：數字先顯示，實際扣血交給房主
 		var i := info.duplicate()
 		i.dmg = dmg
@@ -247,6 +300,7 @@ func take_hit(info: Dictionary) -> void:
 		if last_by != null and not info.get("rift", false):
 			last_by.gain_ult(minf(dmg, hp) * 0.09)
 		impact(info)
+		_held(Grit.of(info))
 		if info.has("ail"):
 			world.ails.afflict(self, info.ail, info.dir, info.get("src"))
 		return
@@ -254,24 +308,30 @@ func take_hit(info: Dictionary) -> void:
 
 ## 算出這一擊實際多少傷害：回傳 [傷害, 說明文字, 顏色代號]
 func measure(info: Dictionary) -> Array:
+	if info.dmg <= 0.0:      # 只上狀態、不傷人
+		return [0, "", ""]
 	var d: Vector2 = info.dir
-	var w := weak(info, -d.dot(facing()))
+	var w := weak(info, -1.0 if info.get("behind", false) else -d.dot(facing()))
 	var mul: float = w[0]
 	var txt: String = w[1]
 	var col: String = w[2]
 	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
 		mul = maxf(mul, 1.0) * 1.25
-	if stun_state() or state == "skid" or state == "flinch":
+	if world.ails.has(self, "jail"):      # 隔著一層水打不痛
+		mul = maxf(mul, 1.0) * (1.0 if world.ails.of[self].get("thin", false) or info.get("inside", false) else 0.5)
+	elif stun_state() or state == "skid" or state == "flinch" and not firm:
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"
+	if info.get("flat", false):      # 倍率早就算過了
+		mul = 1.0
 	if info.get("crit", false):
 		txt = "會心"
 		col = "y"
 	if info.get("counter", false):
 		txt = "反擊"
 		col = "y"
-	return [maxi(1, roundi(info.dmg * mul * randf_range(0.92, 1.08))), txt, col]
+	return [maxi(1, roundi(info.dmg * mul * (1.0 if world.sandbox.get("even", false) else randf_range(0.92, 1.08)))), txt, col]
 
 ## 連斬中途的一刀：扣血但不會倒下，身體往刀的方向抖一下。side 是左右交替的 1、-1
 func nick(dmg: int, d: Vector2, side: float) -> void:
@@ -287,13 +347,15 @@ func jerk(side: float) -> void:
 ## 真正扣血與反應（單人、房主）
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	var by = info.get("src")
+	var was := state
+	var t0 := t
 	if info.get("spare", false):      # 還抓在手上、後面還要再摔：留一口氣，最後一摔才會倒
 		dmg = mini(dmg, ceili(hp) - 1)
 	if by != null and not info.get("rift", false):
 		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
-	var heavy: bool = info.get("heavy", false)
 	hp -= dmg
 	impact(info)
+	_held(Grit.of(info))
 	if randf() < 0.6 and not _hushed(info):
 		cry()
 	if hp <= 0.0:
@@ -304,9 +366,11 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		set_state("stun")
 		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
 	else:
-		on_hurt(heavy, info)
+		on_hurt(Grit.of(info), info)
 	if alive() and info.has("ail"):
-		world.ails.afflict(self, info.ail, info.dir, by)
+		world.ails.afflict(self, info.ail, info.dir, by, was)
+	if was == "stun" and state == "stun":      # 本來就暈得比較久，不會被短的蓋掉
+		t = minf(t, t0)
 
 ## 燃燒、流血慢慢扣血：不會打斷動作
 func drain(dmg: int, by, col: String) -> void:
@@ -327,7 +391,7 @@ func react(what: String) -> void:
 	elif what == "reel":
 		reel()
 
-## 這一刻有沒有殺傷力：回傳 strike() 的參數，沒有就回空陣列。房主與其他玩家都用這個判斷
+## 這一刻有沒有殺傷力：回傳 strike() 的參數 [傷害, 距離, 夾角餘弦, 打斷幾級, 可跳過的高度, 是不是整片]，沒有就回空陣列。房主與其他玩家都用這個判斷
 func blow() -> Array:
 	return []
 

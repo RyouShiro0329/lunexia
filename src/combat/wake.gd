@@ -19,7 +19,7 @@ func step(dt: float) -> void:
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		o.t += dt
-		if o.on and (o.t > o.h.T or not fx.world.players.has(o.by) or o.by.serial != o.n):
+		if o.on and (o.t > o.h.T or not fx.world.players.has(o.by) or not o.by.doing(o.n)):
 			o.on = false
 		if o.on:
 			var x: Transform3D = o.by.blade()

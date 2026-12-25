@@ -10,6 +10,7 @@ const DEFS := {
 	"spear": {"name": "長槍", "kind": "weapon"},
 	"fist": {"name": "拳套", "kind": "weapon"},
 	"staff": {"name": "法杖", "kind": "weapon"},
+	"relic": {"name": "魔導具", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
 	"bandage": {"name": "繃帶", "kind": "consumable", "desc": "蹲下包紮，回復生命。"},
 	"salve": {"name": "礦工藥膏", "kind": "material", "desc": "礦工留在箱子裡的藥膏。帶在身上，繃帶每次多回復 10 點生命。"},
@@ -38,6 +39,7 @@ const GEAR := {
 	"fist": {"w": 2, "price": 80},
 	"spear": {"w": 6, "price": 160},
 	"staff": {"w": 4, "price": 200},
+	"relic": {"w": 3, "price": 260},
 	"greatsword": {"w": 8, "price": 280},
 }
 ## 已經從遊戲拿掉的東西，舊存檔裡有的就照這個價錢退錢

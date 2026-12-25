@@ -1,6 +1,6 @@
 extends "res://src/core/main.gd"
 ## 招式試玩版的進入點。地圖、戰鬥、介面都是正式版的，只換掉流程：沒有委託，武器全給，直接進試招場。
-## 這一輪的主角是雙手劍・魔劍士的新技能樹，第一次開就拿好、配好。
+## 九種武器都換成新技能樹了：標題選「全部學會」直接試，或照正式規則自己配點。
 
 const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
@@ -10,10 +10,12 @@ var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
 
 func _ready() -> void:
 	var p := Game.local_profile()
+	for w in Arts.CAST:
+		p.growth.teach(w)
 	for k in Items.GEAR:
 		p.bag[k] = 1
 	if Game.first_run or p.old:
-		for w in Arts.ORDER:
+		for w in Arts.ORDER + Arts.CAST:
 			p.growth.data[w] = Growth.fresh(w).merged({"lv": Arts.MAX_LV}, true)
 	p.growth.touch()
 	quick.alignment = BoxContainer.ALIGNMENT_END
@@ -53,33 +55,24 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["這一輪試刀的次元斬：劍勢集滿後按住核心鍵，蓄滿再放開就會出手。\n沒蓄滿就放開或被打斷，會扣一半劍勢。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["九種武器都換了新的技能樹：\n每個職業兩條路線，滿級只走得完一條。\n上場帶一把：四招加一顆核心技能。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	return 2 if _area.x > _area.y else 1
 
 func _title_buttons() -> Array:
-	var l := [["試刀・次元斬", _rift], ["試魔劍士・月牙", _moon.bind(0)]]
+	var l := [["全部學會，直接試", _begin.bind(0)], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
 
-## 熟練度 150，照一條路線配好點數就開打
-func _moon(side: int) -> void:
+## n 是 0 就全部學會；不然每把武器都是這個熟練度，從選職業開始自己配，所以直接打開技能頁
+func _begin(n: int) -> void:
 	menu.profile = player.profile
-	menu.moon(side, Arts.MAX_LV)
+	menu._rule(n)
 	_start(false)
-
-## 拿刀、選好會次元斬的職業就開打
-func _rift() -> void:
-	var g: Growth = player.profile.growth
-	player.profile.equip("dao")
-	g.free = true
-	g.of("dao").job = maxi(0, Arts.node("dao", "rift").job)
-	g.of("dao").off = ""
-	g.touch()
-	g.set_core("rift")
-	_start(false)
+	if n > 0:
+		_open_tab("skill")
 
 func _show_title() -> void:
 	quick.visible = false

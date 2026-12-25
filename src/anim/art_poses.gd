@@ -285,12 +285,120 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.fr = v(-2.0, 2.4, -8.0)
 			o.pr = 0.9
 			o.blend = 0.035
+		"drag":      # 壓低身子跑，重劍拖在身後犁地
+			var n := smoothstep(0.0, 0.25, t)
+			g.hp = v(0, -2.4 + 0.5 * absf(sin(time * 12.0)), 0.8)
+			g.hr = IK.eul(20, -12 * n, 0)
+			g.tr = IK.eul(20, -22 * n, 0)
+			g.ne = IK.eul(-30, 26 * n, 0)
+			g.r = v(-6.0, -1.6, -3.4)
+			g.rq = IK.aim(Vector3(-0.30, -0.42, -0.86), Vector3(-0.9, 0.2, 0.3))
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.8 * U
+			o.cycle = true
+			o.blend = 0.06
+		"ram":       # 側過身，左肩頂在最前面，劍收在身後
+			g.hp = v(0.4, -3.0, 2.2)
+			g.hr = IK.eul(16, -58, 0)
+			g.tr = IK.eul(18, -30, -6)
+			g.ne = IK.eul(-10, 78, 0)
+			g.r = v(-7.0, 1.0, -3.0)
+			g.rq = IK.aim(Vector3(-0.35, 0.10, -0.92), Vector3.UP)
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.4 * U
+			o.fl = v(1.4, 1.2, 7.4)
+			o.fr = v(-1.8, 1.8, -7.6)
+			o.pr = 0.7
+			o.blend = 0.05
+		"reel":      # 撞不動，被彈得往後仰
+			var k := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 0.7, t))
+			g.hp = v(0, -1.4 * k, -2.4 * k)
+			g.hr = IK.eul(-18 * k, 0, 0)
+			g.tr = IK.eul(-24 * k, 14 * k, 0)
+			g.ne = IK.eul(16 * k, 0, 0)
+			g.r = v(-5.0, 3.0 + 4.0 * k, 4.0)
+			g.rq = IK.aim(Vector3(-0.3, 0.6, 0.7), Vector3.UP)
+			g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 4.4 * U
+			o.blend = 0.05
+		"ride":      # 跪在牠背上，兩手把劍往下壓，身體跟著晃
+			var w := sin(time * 7.0)
+			g.hp = v(0.6 * w, -4.6, 0)
+			g.hr = IK.eul(14, 0, 5 * w)
+			g.tr = IK.eul(22 + 5 * sin(time * 16.0), 0, -7 * w)
+			g.ne = IK.eul(-14, 0, 0)
+			g.r = v(-1.4, 3.0 + 0.7 * sin(time * 16.0), 6.2)
+			g.rq = IK.aim(Vector3(0.04, -0.96, 0.26), Vector3(0, 0.26, 0.96))
+			_two(g, -4.4)
+			o.fl = v(3.4, 0.6, 3.6)
+			o.fr = v(-3.4, 0.6, -3.0)
+			o.wl = Vector2(3.4, 3.0) * U
+			o.wr = Vector2(-3.4, -3.0) * U
+			o.blend = 0.10
 		"stance":
 			p.iai_d = 0.03 * smoothstep(0.4, 1.0, u)
 			HeroAnim._iai_stance(p, b, g, clampf(t * 4.0, 0.0, 1.0), time)
 			o.wl = Vector2(3.4, -5.4) * U
 			o.wr = Vector2(-2.6, 4.8) * U
 			o.blend = 0.05
+		"seiza":     # 跪坐下來，左手扶鞘、右手搭在柄上；等得愈久，拇指把刀推出愈多
+			var w := smoothstep(0.0, 0.24, t)
+			var k: float = p.ctx.get("stock", 0.0)
+			p.iai_d = 0.035 * k
+			g.hp = v(0.2, -7.6 * w, -0.6 * w)
+			g.hr = IK.eul(3.0 + 5.0 * k, 6.0, 0)
+			g.tr = IK.eul(4.0 + 9.0 * k, 10.0 + 8.0 * k, 0)
+			g.ne = IK.eul(6.0 - 14.0 * k, -14.0 - 8.0 * k, 0)
+			b.frame(g)
+			var h: Transform3D = b.H * p._hol["dao"].transform
+			var j := v(sin(time * 71.0), cos(time * 67.0), 0) * 0.10 * smoothstep(0.7, 1.0, k)
+			g.r = b.chest(h * Vector3(0, 0, -0.03 - p.iai_d)) + j
+			g.l = b.chest(h * Vector3(0.0, 0, 0.17))
+			g.rp = Vector3(-0.9, 0.2, 0.0)
+			g.lp = Vector3(0.9, 0.2, -0.6)
+			b.shut = maxf(b.shut, 0.05)
+			o.fl = v(2.4, lerpf(0.0, 1.0, w), lerpf(1.0, -4.6, w))
+			o.fr = v(-2.4, lerpf(0.0, 1.0, w), lerpf(-1.0, -4.6, w))
+			o.pl = 1.1 * w
+			o.pr = 1.1 * w
+			o.blend = 0.10
+		"prone":     # 整個人往後倒在地上，貼著地面滑過去；刀橫在身側
+			var w := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(c.dur - 0.16, c.dur, t) * (1.0 if c.get("rise", false) else 0.0))
+			g.hr = IK.eul(-78 * w, 0, 10 * w)
+			g.hp = Vector3(0, -0.345 * w, -0.06 * w)
+			g.tr = IK.eul(6 * w, 10 * w, 0)
+			g.ne = IK.eul(26 * w, 0, 0)
+			g.r = v(-7.6, 1.4, 4.4)
+			g.rq = IK.aim(Vector3(-0.75, 0.55, 0.35), Vector3(0, 0, 1))
+			g.l = v(6.6, 1.0, 3.0)
+			o.fl = v(2.6, 1.0, lerpf(1.0, 9.0, w))
+			o.fr = v(-2.6, 1.0 + 2.4 * w, lerpf(-1.0, 6.4, w))
+			o.pl = -0.7 * w
+			o.pr = -0.4 * w
+			o.blend = 0.06
+		"belly":     # 趴在地上瞄準，弓打橫。lain 是本來就趴著，end 是射完要爬起來
+			var w := 1.0 if c.get("lain", false) else smoothstep(0.0, 0.22, t)
+			if c.get("end", false):
+				w *= 1.0 - smoothstep(c.dur - 0.34, c.dur - 0.02, t)
+			var dr: float = maxf(0.01, c.get("draw", 0.5))
+			var full: float = clampf(t / dr, 0.0, 1.0) if p.since_fire > 1.0 else 0.0
+			p.draw_t = full
+			g.hr = IK.eul(82.0 * w, 0, 0)
+			g.hp = Vector3(0, -0.36 * w, -0.10 * w)
+			g.tr = IK.eul(-20.0 * w, 0, 0)
+			g.ne = IK.eul(-56.0 * w, 0, 0)
+			b.frame(g)
+			var to := Vector3(0, sin(p.aim_pitch) + 0.06, cos(p.aim_pitch)).normalized()
+			var hand: Vector3 = b.T * b.sh[1] + to * 9.2 * U
+			var tb := b.T.basis.get_rotation_quaternion().inverse()
+			g.l = b.chest(hand)
+			g.lq = tb * IK.aim(Vector3(0.98, 0.16, 0), -to)
+			g.r = b.chest(hand - to * (2.2 + 8.4 * full) * U + Vector3(0, 0.4, 0) * U)
+			g.rq = tb * IK.aim(to, Vector3.UP)
+			g.lp = Vector3(0.8, 0.3, 0.2)
+			g.rp = Vector3(-0.9, 0.5, -0.3)
+			o.fl = v(3.6, 0.6, lerpf(1.0, -11.0, w))
+			o.fr = v(-3.2, 0.6, lerpf(-1.0, -11.6, w))
+			o.pl = 1.3 * w
+			o.pr = 1.3 * w
+			o.blend = 0.08
 		"noto":
 			var k: float = c.get("click", 0.3)
 			var tt := lerpf(0.42, PlayerActor.IAI_SEAT, t / k) if t < k else PlayerActor.IAI_SEAT + (t - k) * 1.9
@@ -344,6 +452,42 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.wl = f[0]
 			o.wr = f[1]
 			o.blend = 0.05
+		"lock":      # 纏劍：劍壓在對方的武器上，整個人往前頂著，手一直在抖
+			var a := smoothstep(0.0, 0.14, t)
+			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
+			var j := Vector3(sin(time * 57.0), cos(time * 49.0), 0) * 0.14 * U
+			g.hp = g.hp.lerp(v(0, -2.6, 2.2), a)
+			g.hr = IK.eul(12 * a, -12 * a, 0)
+			g.tr = IK.eul(16 * a, -20 * a, 0)
+			g.ne = IK.eul(-14 * a, 26 * a, 0)
+			g.r = g.r.lerp(v(-1.2, 4.6, 9.4) + j, a)
+			g.rq = IK.aim(Vector3(0.42, 0.46, 0.78), Vector3(-0.3, 0.8, -0.4))
+			if p.has_shield():
+				g.l = g.l.lerp(v(4.4, 3.6, 7.6), a)
+				g.lq = HeroAnim._shield(Vector3(0.3, 0.1, 1))
+			else:
+				g.l = g.l.lerp(v(1.6, 5.4, 8.6) + j, a)      # 左手也頂上去壓著
+			o.wl = Vector2(2.4, 5.0) * U
+			o.wr = Vector2(-2.6, -4.2) * U
+			o.blend = 0.08
+			o.cycle = true
+		"clang":     # 叫陣：盾立起來，用劍身敲三下
+			var beat := 0.0
+			for at in [0.18, 0.40, 0.62]:
+				beat = maxf(beat, 1.0 - clampf(absf(t - at) / 0.11, 0.0, 1.0))
+			beat = smoothstep(0.0, 1.0, beat)
+			var a := smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.82, 1.0, u))
+			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
+			g.hp = g.hp.lerp(v(0, -1.6, 0.6), a)
+			g.tr = IK.eul((4 - 6 * beat) * a, (-10 + 16 * beat) * a, 0)
+			g.ne = IK.eul(-10 * a, (6 - 10 * beat) * a, 0)
+			g.l = g.l.lerp(v(2.6, 5.6, 7.8 - 0.8 * beat), a)
+			g.lq = HeroAnim._shield(Vector3(0.12, 0.06, 1))
+			g.r = g.r.lerp(v(-7.6, 7.4, 5.0).lerp(v(-2.6, 6.6, 9.6), beat), a)
+			g.rq = IK.aim(Vector3(0.1, 0.75, 0.65).lerp(Vector3(0.86, 0.42, 0.28), beat), Vector3(0, -0.4, 0.9))
+			o.wl = Vector2(3.0, 2.6) * U
+			o.wr = Vector2(-3.0, -2.6) * U
+			o.blend = 0.08
 		"wall", "guard":
 			HeroAnim._loco(p, b, g, sty, spd, vf, vs, time, dt)
 			HeroAnim._block(p, g, sty)
@@ -402,6 +546,32 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.fr = v(-2.0, 2.0, -8.0)
 			o.pr = 0.9
 			o.blend = 0.05
+		"gaff":      # 穿挑：人在槍尖上，後手往下壓、前手往上抬，整根槍從身前甩過頭頂
+			var a: float = p.gaff_at() if p.has_method("gaff_at") else 0.3
+			var k := smoothstep(0.2, 1.7, a)
+			g.hp = v(0, lerpf(-3.4, -1.2, k), lerpf(1.2, -1.6, k))
+			g.hr = IK.eul(lerpf(18, -16, k), -8, 0)
+			g.tr = IK.eul(lerpf(16, -24, k), -8, 0)
+			g.ne = IK.eul(lerpf(-14, 30, k), 12, 0)
+			g.r = v(-4.0, 0.6, 2.6).lerp(v(-2.6, 11.4, 1.2), k)
+			g.rq = IK.aim(Vector3(0.04, sin(a), cos(a)), Vector3(0, cos(a), -sin(a)))
+			_two(g, 7.0)
+			o.wl = Vector2(2.6, 5.2) * U
+			o.wr = Vector2(-2.8, -5.0) * U
+			o.blend = 0.05
+		"press":     # 壓槍：槍桿橫著壓下去，整個人的重量都在上面
+			var s := smoothstep(0.0, 0.12, t)
+			var j := Vector3(sin(time * 43.0), cos(time * 37.0), 0) * 0.10 * U
+			g.hp = v(0, -5.4 * s, 1.8 * s)
+			g.hr = IK.eul(24 * s, -14 * s, 0)
+			g.tr = IK.eul(26 * s, -12 * s, 0)
+			g.ne = IK.eul(-22 * s, 18 * s, 0)
+			g.r = v(-4.0, 9.0, 4.0).lerp(v(-3.2, 8.4, 4.6), s) + j
+			g.rq = IK.aim(Vector3(lerpf(0.0, 0.30, s), 0.62, 0.72), Vector3.UP)      # 上半身往前壓了五十度，槍要抬回來才是平的
+			_two(g, 9.0)
+			o.wl = Vector2(2.6, 6.0) * U
+			o.wr = Vector2(-3.0, -4.6) * U
+			o.blend = 0.06
 		"throw":
 			var w := smoothstep(0.0, 0.14, t)
 			var s := smoothstep(0.14, 0.24, t)
@@ -481,6 +651,8 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			o.pl = 0.6
 			o.pr = 0.8
 			o.blend = 0.16
+		_:      # 拳的架式與抓投
+			Grips.pose(p, b, g, c, t, u, time, o)
 	if c.get("left", false) and c.pose != "wind":      # 左手出招：整個姿勢左右對調
 		Swings.mirror(g)
 		var wl: Vector2 = o.wl

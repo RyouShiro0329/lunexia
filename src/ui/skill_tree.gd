@@ -1,7 +1,7 @@
 class_name SkillTree
 extends Control
 ## 可以上下捲動的技能樹：圓形節點、分岔再合流的線、每個階段一種顏色。一次畫一頁（通用，或某一個職業）。
-## 這是舊版的樣子；換成兩條路線的職業用 SkillGrid，全部換完之後這個就可以拿掉。
+## 這是舊版的樣子，2026-12-25 起已經沒有武器在用。SkillGrid 還繼承這裡的點選與捲動，舊的畫法之後整理時拿掉。
 
 signal picked(id: String)
 
@@ -81,7 +81,7 @@ func _draw() -> void:
 		var open: bool = growth.lv(weapon) >= Arts.GATE[s]
 		draw_rect(Rect2(0, y, size.x, h), Color(col, 0.075 if open else 0.03))
 		draw_rect(Rect2(0, y, 2 * u, h), Color(col, 0.75 if open else 0.3))
-		var name: String = Arts.STAGE[s] if job < 0 else "%s　%s" % [Arts.STAGE[s], Arts.W[weapon].jobs[job].names[s - 1]]
+		var name: String = Arts.STAGE[s]
 		draw_string(font, Vector2(9 * u, y + 15 * u), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.25 if open else 0.0))
 		if not open:
 			var t := "熟練度 %d 開放" % Arts.GATE[s]

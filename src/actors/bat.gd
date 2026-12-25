@@ -110,11 +110,8 @@ func rig_mesh() -> RigMesh:
 func warning() -> bool:
 	return state == "screech" or state == "dive"
 
-func on_hurt(_heavy: bool, _info: Dictionary) -> void:
-	set_state("flinch")
-
 func blow() -> Array:
-	return [11.0, 0.55, -1.0, false, 1.7, false] if state == "dive" and t > 0.13 else []
+	return [11.0, 0.55, -1.0, 1, 1.7, false] if state == "dive" and t > 0.13 else []
 
 func on_ghost_state() -> void:
 	if state == "screech":
@@ -144,7 +141,7 @@ func think(dt: float) -> void:
 			var w := home + Vector2.from_angle(a) * 2.0
 			face(atan2(w.x - pos.x, w.y - pos.y), 5.0, dt)
 			go(facing(), 2.0, dt)
-			if has and d < 12.0 and absf(target.y - y) < 4.0:
+			if has and (d < 12.0 and absf(target.y - y) < 4.0 or heard > world.time):
 				set_state("stalk")
 				Sfx.at("squeak", at())
 		"stalk":
@@ -157,7 +154,7 @@ func think(dt: float) -> void:
 			var mv := w - pos
 			go(mv.normalized(), minf(5.0, mv.length() * 2.0), dt)
 			face(atan2(dv.x, dv.y), 6.0, dt)
-			if cd < 0.0 and d < 7.0 and world.token(self, 2):
+			if cd < 0.0 and d < 7.0 and not maimed() and world.token(self, 2):
 				set_state("screech")
 				Sfx.at("screech", at())
 		"screech":

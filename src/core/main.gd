@@ -52,6 +52,7 @@ func _ready() -> void:
 	world = _make_world()
 	view.world.add_child(world)
 	player = world.add_player(Game.local_profile(), input)
+	_meet(player.who)
 	hud = _make_hud()
 	hud.view = view
 	hud.world = world
@@ -517,6 +518,11 @@ func _show_net(note: String = "") -> void:
 		b.custom_minimum_size = Vector2(_fs * 4.2, _fs * 2.5)
 		g.add_child(b)
 
+## 得到一個隱藏角色，就會他的技能樹。另一個方法是拜他為師，劇情還沒做
+func _meet(who: String) -> void:
+	if player.profile.growth != null:
+		player.profile.growth.teach(who)
+
 ## 換主角（多人時可以選麥琪）
 func _set_hero(who: String) -> void:
 	if player.who == who:
@@ -527,6 +533,7 @@ func _set_hero(who: String) -> void:
 	world.players.push_front(player)
 	hud.player = player
 	touch.player = player
+	_meet(who)
 
 func _start(multi: bool, saved: Dictionary = {}) -> void:
 	_clear_page()
@@ -765,7 +772,7 @@ func _on_player_event(p, what: String) -> void:
 		if g.job() < 0:
 			hud.news(what, "%s熟練度 %d，可以選職業了" % [Arts.W[g.main].name, g.lv()], 4.0)
 		else:
-			hud.news(what, "%s：%s" % [Arts.STAGE[Arts.stage_at(g.lv())], g.title()], 4.0)
+			hud.news(what, "%s：%s" % [Arts.stage_name(g.main, Arts.stage_at(g.lv())), g.title()], 4.0)
 		Sfx.play("level")
 
 ## 依狀況換配樂

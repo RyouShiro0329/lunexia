@@ -16,9 +16,8 @@ func warning() -> bool:
 func cry() -> void:
 	pass
 
-func on_hurt(heavy: bool, _info: Dictionary) -> void:
-	if heavy and state != "stun":
-		set_state("flinch")
+func on_hurt(lv: int, info: Dictionary) -> void:
+	_flinch(lv, info)
 
 func apply_hit(dmg: int, info: Dictionary) -> void:
 	if hp - dmg < 1.0:

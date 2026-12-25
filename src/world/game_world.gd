@@ -24,7 +24,7 @@ var combo: IaiCombo              ## 次元斬收刀後的 12 下
 var projectiles: Projectiles
 var fxs: ArtFx                   ## 招式放出來的東西
 var ails: Ailments               ## 敵人身上的異常狀態
-var sandbox := {"nocd": false, "god": false, "core": false}      ## 試招場的開關，正式遊戲全關
+var sandbox := {"nocd": false, "god": false, "core": false}      ## 試招場的開關，正式遊戲全關。測試另外有 even：傷害取平均，不擲會心
 var quest: Quest
 var net = null                   ## 連線物件，單人時是 null
 var players: Array = []          ## PlayerActor，最多 Game.MAX_PLAYERS
@@ -497,7 +497,7 @@ func on_enemy_killed(e, killer) -> void:
 		var ups: int = p.profile.gain_xp(e.xp)
 		if ups > 0:
 			player_event.emit(p, "level")
-		var w: String = p.weapon_id()
+		var w: String = p.profile.growth.main
 		var was: int = p.profile.growth.lv(w)
 		if p.profile.growth.gain(w, e.xp) > 0:
 			player_event.emit(p, "skill")

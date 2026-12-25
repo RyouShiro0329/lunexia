@@ -11,6 +11,31 @@ static func bad(root: Control, area: Vector2) -> Array:
 	_walk(root, Rect2(Vector2.ZERO, area), false, l)
 	return l
 
+## 做了 act 之後，每一塊能捲的都要停在原來的地方：接下來每一格畫出來的位置都看，一格都不准閃。回傳捲走的。
+## 內容變短、捲不到那麼下面的不算；only 是只看名字開頭是這個的
+static func steady(root: Node, act: Callable, only: String = "") -> Array:
+	var spots := func() -> Dictionary:
+		var d := {}
+		for c in root.find_children("*", "ScrollContainer", true, false):
+			if c is HoldScroll and c.key.begins_with(only) and c.is_visible_in_tree():
+				var bar: VScrollBar = c.get_v_scroll_bar()
+				d[c.key] = [c.scroll_vertical, maxi(0, int(bar.max_value - bar.page))]
+		return d
+	var was: Dictionary = spots.call()
+	var no: Array = []
+	var see := func() -> void:      # 每一格開頭看到的，就是上一格畫出來的
+		var now: Dictionary = spots.call()
+		for k in now:
+			if was.has(k) and absi(now[k][0] - mini(was[k][0], now[k][1])) > 1:
+				no.append("%s %d → %d" % [k, was[k][0], now[k][0]])
+	var tree := root.get_tree()
+	act.call()
+	tree.process_frame.connect(see)
+	for i in 5:
+		await tree.process_frame
+	tree.process_frame.disconnect(see)
+	return no
+
 ## 戰鬥畫面上的字：把最長的提示、台詞、公告、地名和頭目血條一起放上去，不能超出畫面、互相蓋住、壓到按鍵
 static func words(main) -> Array:
 	var hud: Hud = main.hud

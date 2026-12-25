@@ -27,14 +27,14 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 	var g: Growth = b.p.profile.growth
 	var ra = a.n.peers.values()[0].actor
 	var good := true
-	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["greatsword", "", 0], ["dao", "", -1]]:
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["dao", "", -1]]:
 		g.main = q[0]
 		g.of().lv = 40
 		g.of().job = q[2]
 		g.set_off(q[1])
 		tick.call(12)
 		good = good and ra.weapon_id() == q[0] and ra.off_id() == q[1] and ra.profile.growth.job() == q[2] and ra.has_shield() == (q[1] == "shield")
-	return good
+	return good and ra.profile.carried() == ["dao"]
 
 func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	check("主武器、副手與職業同步", _gear(a, b, tick))
@@ -65,18 +65,19 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	var told := [0, 0]      # 乙畫面上跳出的傷害、甲那邊燃燒與流血跳的
 	var num := func(t: String, i: int) -> void:
 		var s := t.get_slice(" ", t.get_slice_count(" ") - 1)
-		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收"):
+		if s.is_valid_int() and not t.begins_with("+") and not t.begins_with("吸收") and not ["氣勢", "閃過", "吃下", "加速"].any(t.begins_with):      # 長槍的氣勢層數、拳的搖閃與加速也會跳字，不是傷害
 			told[i] += int(s)
 	b.w.float_text.connect(func(_p, t, _k): num.call(t, 0))
 	a.w.float_text.connect(func(q, t, _k):      # 只算靶子身上的：老獵人在別處打別隻，不能算進來
 		if Vector2(q.x, q.z).distance_to(prey.pos) < 6.0:
 			num.call(t, 1))
-	for w in Arts.ORDER:
-		for j in 3:
+	for w in Arts.ORDER + Arts.CAST:
+		for j in [0, 8] if Arts.W[w].has("seats") else range(Arts.W[w].jobs.size()):      # 兩兩搭配的挑兩種，四個屬性剛好各一次
 			g.main = w
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")
 			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
+			l.erase("rift")      # 次元斬要按住再放開，不是按一下的招
 			if "m-half" in l and Arts.is_grid(w, j):      # 弦月、爪月的三種打法都要對得起來（平常是第一種變化）
 				l = l + ["m-half:-1", "m-half:1", "m-claw:-1", "m-claw:1"]
 			for e in l:
@@ -94,6 +95,10 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 				a.w.ails.clear()
 				b.w.ails.clear()
 				tick.call(6)
+				for i in 200:      # 盾還嵌在敵人身上、槍還沒回到手上的時候放不出招式，等它回來
+					if not b.p._out and not b.p._bare:
+						break
+					tick.call(1)
 				b.p.press(id)
 				var saw := false
 				all += 1
@@ -138,6 +143,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	b.w.sandbox.nocd = true
 	g.main = "dagger"
 	g.choose(Arts.node("dagger", "k-hide").job)
+	g.choose_alt("k-hidex", -1)      # 原本的打法，不是長夜
 	prey.pos = Vector2(60, -60)      # 移走，不然會衝過來打斷潛影
 	prey.home = prey.pos
 	for how in ["時間到", "一出手"]:
@@ -151,7 +157,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 			b.p.input.attack = true
 			tick.call(2)
 			b.p.input.attack = false
-		tick.call(16 if how == "一出手" else 330)
+		tick.call(16 if how == "一出手" else 400)      # 十級以上藏十秒，屏息滿級再多兩成五
 		check("乙潛影，甲那邊也藏起來，%s就解除" % how, on and not b.p.hidden() and not ra.hidden() and ra.buffs.is_empty() == b.p.buffs.is_empty(), "藏 %s、之後乙 %s 甲 %s" % [on, b.p.hidden(), ra.hidden()])
 	_stall(a, b, tick, at)
 	prey.hp = 0.0
@@ -363,6 +369,33 @@ func _ready() -> void:
 	eb.take_hit({"dmg": 30.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0})
 	tick.call(20)
 	check("乙的攻擊由房主扣血", ea.hp < hp0, "%d → %d，乙看到 %d" % [hp0, ea.hp, eb.hp])
+	# 打斷等級也要送到房主那邊：平常的野豬普攻打不斷，招式才行。併成一筆時取大的
+	var seen := []
+	var cut := func(l: Array) -> bool:
+		ea.hp = 900.0
+		ea.set_state("stalk")
+		for q in a.w.buddies:
+			q.follow_warp(ea.pos + Vector2(40, 0), 0.0)
+		tick.call(20)      # 前一輪的先送完
+		ea.set_state("stalk")
+		for lv in l:
+			eb.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": b.p, "skull": 1.0, "back": 1.0, "lv": lv, "soft": true})
+		var sent: int = b.n._ev[-1][8]
+		check("送出去的打斷等級", sent == l.max(), "%s → %d" % [l, sent])
+		var was := false
+		for i in 20:
+			ea.cd = 5.0
+			for q in a.w.buddies:      # 老獵人走遠一點，不然他剛好砍中這一頭也會打出破綻
+				q.follow_warp(ea.pos + Vector2(40, 0), 0.0)
+			tick.call(1)
+			was = was or ea.state == "flinch"
+			if ea.state == "flinch" and ea.t > 0.25:      # 播放晚 0.13 秒，這時候乙一定看到了
+				seen.append([ea.firm, eb.state == "flinch" and eb.firm])
+		return was
+	check("乙的普攻打不斷野豬", not cut.call([1]))
+	check("乙的招式打得斷野豬", cut.call([2]))
+	check("併成一筆的打斷等級取大的", cut.call([1, 2, 1]))
+	check("乙也知道野豬沒有露出破綻", not seen.is_empty() and seen.all(func(o): return o[0] and o[1]), str(seen))
 	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
 	for i in 16:
 		var way := Vector2.from_angle(TAU * i / 16.0)
@@ -405,6 +438,8 @@ func _ready() -> void:
 		a.p.hp = 100.0
 		b.p.hp = 100.0
 		haz = maxi(haz, b.w.hazards._l.size())
+		if a.w.boss != null and i > 150 and haz == 0:      # 貼身時常常連揮好幾爪，不等牠自己想到要放地刺
+			a.w.boss.next = "spikes"
 		if b.w.boss != null and haz > 0 and i > 300:
 			break
 	check("乙的頭目戰有開始", b.w.boss != null)

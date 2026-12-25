@@ -90,7 +90,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			elif a.has("spin"):      # 整個人跟著轉幾圈
 				b.spin = TAU * a.spin * smoothstep(0.8, 2.1, k)
 			var hold: float = a.get("keep", 2.45)      # 大招斬完停在那個姿勢久一點
-			if k > hold and not nm in ["bash", "edge"]:      # 收招時融回備戰姿勢
+			if k > hold and not nm in ["bash", "edge", "poke", "scoop"]:      # 收招時融回備戰姿勢
 				var r := Pose.new()
 				_loco(p, b, r, style, spd, vf, vs, time, 0.0)
 				g.mix(r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
@@ -323,6 +323,12 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			_bash(g, k)
 		elif nm == "edge":
 			_edge(g, k)
+		elif nm == "scoop":
+			_scoop(g, k)
+		elif nm == "poke":      # 人躲在盾後面，劍從盾的上緣送出去
+			g.l = v(2.2, 3.8, 8.8)
+			g.lq = _shield(Vector3(0.10, 0.08, 1))
+			g.lp = Vector3(0.8, -0.5, -0.4)
 		else:
 			_left(g, style, p)
 	if a.get("left", false):
@@ -432,6 +438,11 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 			elif not p.has_shield():
 				g.l = v(6.6, 0.2 + 0.1 * br, 3.0).lerp(g.l, mv)
 			g.hp.y -= 0.01 * (1.0 - mv)
+		"rl":      # 魔導具：右手空著，半舉在腰前引著它；左手垂著或拿副手
+			g.r = v(-5.2, 1.6 + 0.35 * br, 5.6 + 0.3 * sin(time * 0.9)).lerp(v(-7.6, 0.2, 1.6 + 3.0 * c), mv)
+			g.rq = IK.aim(Vector3(0.20, 0.35, 0.92), Vector3(0.1, 0.92, -0.35)).slerp(IK.aim(Vector3(0.10, 0.10, 0.98), Vector3.UP), mv)
+			if p.dual():
+				_other(g, br, c, mv)
 		"bow":
 			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c), mv)
 			g.lq = IK.aim(Vector3(-0.35, 0.72, 0.60), Vector3(0, 0.5, -0.8))
@@ -557,6 +568,10 @@ static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 		g.r = v(-4.4, 6.0, 7.6 - rc)
 		g.rq = IK.aim(Vector3(0.95, 0.28, 0.06), Vector3(0.1, -0.2, -1))
 		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * 8.6 * U
+	elif style == "rl":      # 魔導具自己擋在前面，兩手撐著
+		g.r = v(-3.6, 5.2, 8.6 - rc)
+		g.rq = IK.aim(Vector3(0.10, 0.80, 0.55), Vector3(0, -0.5, 0.85))
+		g.l = v(3.6, 5.2, 8.6 - rc)
 	elif style == "gs":
 		g.r = v(-4.2, 8.4, 6.8 - rc)
 		g.rq = IK.aim(Vector3(0.36, -0.92, 0.1), Vector3(0, 0, 1))
@@ -591,6 +606,17 @@ static func _edge(g: Pose, k: float) -> void:
 	g.l = v(5.4, 1.9, 6.6).lerp(v(3.4, 12.0, 3.6), w).lerp(v(1.4, -2.4, 9.4), sw).lerp(v(5.4, 1.9, 6.6), rc)
 	g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.15), maxf(w - rc, 0.0)))
 	g.lp = Vector3(0.9, 0.2, -0.4)
+	g.r = v(-7.8, 0.4, -0.6)
+	g.rq = IK.aim(Vector3(-0.2, 0.4, 0.9), Vector3.UP)
+
+## 掀盾：盾緣插到對方腳下，整個人站起來往上掀
+static func _scoop(g: Pose, k: float) -> void:
+	var w := smoothstep(0.0, 0.85, k)
+	var sw := smoothstep(0.95, 1.8, k)
+	var rc := smoothstep(2.4, 3.0, k)
+	g.l = v(5.4, 1.9, 6.6).lerp(v(3.0, -4.4, 6.4), w).lerp(v(1.6, 11.6, 7.4), sw).lerp(v(5.4, 1.9, 6.6), rc)
+	g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(0.1, 0.75, 0.75), w).lerp(Vector3(0.0, 0.5, 0.86), sw).lerp(Vector3(0.45, 0.05, 1.0), rc))
+	g.lp = Vector3(0.9, 0.0, -0.4)
 	g.r = v(-7.8, 0.4, -0.6)
 	g.rq = IK.aim(Vector3(-0.2, 0.4, 0.9), Vector3.UP)
 

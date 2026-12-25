@@ -284,7 +284,7 @@ func _anim() -> void:
 		["plunge", 18, 1, func(i): inp.jump = 0.2 if i == 0 else 0.0; inp.attack = i == 9, 4],
 		["block", 6, 3, func(i): inp.block = true, 4],
 		["heal", 6, 5, func(i): p.hp = 40.0; inp.item = 0.2 if i == 0 else 0.0, 4],
-		["down", 12, 3, func(i): if i == 0: p.take_hit({"dmg": 5, "dir": Vector2(0, -1), "down": true, "src": p}), 4],
+		["down", 12, 3, func(i): if i == 0: p.take_hit({"dmg": 5, "dir": Vector2(0, -1), "lv": 3, "src": p}), 4],
 	]
 	for e in L:
 		if only != "" and only != e[0]:
@@ -449,7 +449,7 @@ func _hud() -> void:
 ## 換上一把武器，沒有就送一把。off 是 null 就不動副手；job 有給就把熟練度拉到能選職業
 func _wear(id: String, off = null, job: int = -1) -> void:
 	var pf: PlayerProfile = main.player.profile
-	for k in [id, off]:
+	for k in [Arts.base(id), off]:
 		if k != null and k != "" and not pf.owns(k):
 			pf.bag[k] = 1
 	pf.equip(id)
@@ -544,6 +544,13 @@ func _kit(mode: String) -> void:
 	main.player.profile.set_supplies({"bandage": 4, "arrow": 60 if mode == "bow" else 0})
 	main.world.quest.on_packed(main.player)
 
+## 換成了白自己的技能樹：核心是次元斬
+func _own(off: String = "") -> void:
+	var g: Growth = main.player.profile.growth
+	g.teach("ryohaku")
+	_wear("ryohaku", off)
+	g.set_core("rift")
+
 ## 有招式好了就放：先看核心，再從第一格找起。回傳有沒有按
 func _cast() -> bool:
 	var p: Hero = main.player
@@ -599,7 +606,7 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 	var d := dv.length()
 	main.cam.yaw = atan2(dv.x, dv.y)
 	inp.cam_yaw = main.cam.yaw
-	var reach: float = 9.0 if mode == "staff" else e.radius + (2.2 if mode == "spear" else 1.25)
+	var reach: float = 9.0 if mode in ["staff", "relic"] else e.radius + (2.2 if mode == "spear" else 1.25)
 	# 像一般玩家那樣看地面預警：震波用跳的，紅圈往外閃
 	for h in w.hazards._l:
 		var hv := p.pos - Vector2(h.c.x, h.c.z)
@@ -1398,7 +1405,7 @@ func _sound() -> void:
 	var a := NativeAudio.new()
 	add_child(a)
 	var ms := Time.get_ticks_msec() - t0
-	var rx := RegEx.create_from_string("Sfx\\.(play|at|stop|mood)\\(\"([a-z_0-9]+)\"")
+	var rx := RegEx.create_from_string("(?:Sfx\\.(play|at|stop|mood)\\(|\"sfx\", \\[)\"([a-z_0-9]+)\"")
 	var lack: Array = []
 	var used := 0
 	var dirs := ["res://src"]
@@ -1593,8 +1600,9 @@ func _loop() -> void:
 	pf.add("hide", -pf.count("hide"))
 	# 存檔接續
 	var coin := pf.coin
-	pf.growth.gain("dao", 1680)      # 剛好 15 級
+	pf.growth.gain("dao", 6090)      # 剛好 30 級，核心這時候才開放
 	pf.growth.choose(1)
+	pf.growth.plan(0)
 	pf.equip_off("dagger" if pf.owns("dagger") else "sword")
 	var kept: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots().duplicate(), pf.growth.left()]
 	q.save()
@@ -1608,7 +1616,7 @@ func _loop() -> void:
 	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("bandage") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
 	ck.call("讀檔後打倒的不會復活", alive.call("boar") == 4 and w.dead_ids.size() == 1, alive.call("boar"))
 	var back: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots(), pf.growth.left()]
-	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 15 and kept[1] == 1 and kept[3] != "" and back == kept, back)
+	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 30 and kept[1] == 1 and kept[3] == "triple" and back == kept, back)
 	# 倒下
 	pf.add("tusk", 4)
 	_stand(w.forest.camp + Vector2(1.5, 0), 0.0)
@@ -1732,6 +1740,8 @@ func _pages() -> void:
 	g.of().lv = 40
 	g.choose(1)
 	pf.equip_off("shield")
+	for k in [1, 2, 0]:      # 三組配點都用過，按鈕上才都有職業名稱
+		g.use_set(k)
 	Game.settings.landscape = false
 	var show := {
 		"標題": func(): main._show_title(),
@@ -1749,7 +1759,7 @@ func _pages() -> void:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
 	show["選單 鍵盤"] = func(): main._open_menu(); main.menu._open_tab("set"); main.menu._show_keys(true)
 	show["調整按鍵"] = func(): main._start(false); main.touch.start_edit()
-	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 2], ["確認換職業", "job", true, -2]]:
+	for q in [["通用", "common", false, -1], ["職業", "job", false, -1], ["職業卡", "job", true, -1], ["先看看", "job", false, 0], ["確認換職業", "job", true, -2]]:
 		show["技能 " + q[0]] = func():
 			main._open_menu()
 			main.menu._open_tab("skill")
@@ -2060,12 +2070,23 @@ func _flow(ck: Callable) -> void:
 			push.call("重置進度")
 		await get_tree().process_frame
 		var at: int = main.menu._body.get_child(-1).scroll_vertical
-		pf.changed.emit()
-		for i in 3:
-			await get_tree().process_frame
+		var fly: Array = await FitCheck.steady(main.menu, pf.changed.emit)
+		ck.call("%s頁重畫時一格都沒有閃到最上面" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], fly.is_empty(), "%s" % [fly])
 		var now: int = main.menu._body.get_child(-1).scroll_vertical
 		ck.call("%s頁重畫之後停在原來的地方" % {"bag": "背包", "attr": "能力", "set": "設定"}[t], at == now and (t == "attr" or at > 0) and (t != "set" or push.call("不要")), "%d → %d" % [at, now])
 	main.menu.close()
+	# 補給處買賣之後重畫，也要停在原來的地方
+	main.pack_page.open(pf, main._fs)
+	for t in ["pack", "gear", "sell"]:
+		main.pack_page.tab = t
+		main.pack_page._build()
+		for i in 3:
+			await get_tree().process_frame
+		main.pack_page.body.get_parent().scroll_vertical = 50
+		await get_tree().process_frame
+		var fly: Array = await FitCheck.steady(main.pack_page, func(): main.pack_page._build(); main.pack_page._build())
+		ck.call("補給處 %s 重畫時停在原來的地方" % t, fly.is_empty(), "%s" % [fly])
+	main.pack_page.visible = false
 	# 帶著魔眼、剛受重擊就回標題
 	p.eye_on = true
 	p.rig_flash = 1.0
@@ -2214,6 +2235,7 @@ func _rift() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
 	var boss: bool = arg.ends_with("boss")
+	_own()
 	_listen()
 	Game.settings.px = 444
 	main.view.short_px = 444
@@ -2276,16 +2298,16 @@ func _iai_rules() -> void:
 	ok.call("核心跟著武器走：拿弓、沒選職業時放不出次元斬，劍勢不扣", p.state != "iai" and p.weapon_id() == "bow" and p.ult >= 100.0)
 	main.input.ult = false
 	go.call(12)
-	_wear("dao", "shield")
+	_own("shield")
 	main.input.ult = true
 	go.call(12)
 	ok.call("拿著盾扶不了刀鞘，不能拔刀", p.state != "iai" and p.ult >= 100.0)
 	main.input.ult = false
 	go.call(12)
-	_wear("dao", "")
+	_own()
 	main.input.ult = true
 	go.call(12)
-	ok.call("換成打刀就能蓄力", p.state == "iai")
+	ok.call("把盾放下就能蓄力", p.state == "iai")
 	boar.pos = p.pos + Vector2(0, 6)
 	main.input.roll = 0.2
 	go.call(2)
@@ -2316,18 +2338,20 @@ func _iai_rules() -> void:
 	go.call(40)
 	p.ult = 100.0
 	_wear("bow", null, 0)
+	p.profile.growth.of().got["b-sun"] = 1
+	p.profile.growth.set_core("b-sun")
 	p.profile.set_supplies({"arrow": 40})
 	main.input.attack = true
 	go.call(8)
 	st0 = p.state
 	main.input.ult = true
 	go.call(2)
-	ok.call("拉弓中按核心會立刻放下弓弦出招（%s → %s）" % [st0, p.art], st0 == "draw" and p.art == Growth.gift("bow", 0) and p.ult < 100.0)
+	ok.call("拉弓中按核心會立刻放下弓弦出招（%s → %s）" % [st0, p.art], st0 == "draw" and p.art == "b-sun" and p.ult < 100.0)
 	main.input.attack = false
 	main.input.ult = false
 	go.call(150)
 	p.ult = 100.0
-	_wear("dao", "")
+	_own()
 	main.input.attack = true
 	go.call(12)
 	st0 = p.state
@@ -2474,7 +2498,7 @@ func _spam() -> void:
 		main.input.swap = 0.2
 		await _wait(0.12)
 	main.world.sandbox.nocd = true
-	for id in Arts.ORDER:
+	for id in Arts.ORDER:      # 了白的樹在後面看次元斬時用
 		_wear(id, null, 0)
 		p.profile.growth.free = true
 		p.profile.growth.touch()
@@ -2499,8 +2523,8 @@ func _spam() -> void:
 		await _wait(0.1)
 	main.input.attack = false
 	_wear("dao", "")
-	p.profile.growth.free = true      # 前面選過職業，核心換成一閃了，這裡要看的是次元斬
-	p.profile.growth.set_core("rift")
+	p.profile.growth.free = true
+	_own()
 	await _wait(0.8)
 	var i := 0
 	for e in main.world.enemies:
