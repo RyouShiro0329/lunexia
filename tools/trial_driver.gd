@@ -402,7 +402,6 @@ func _tags_of(m: String, n: Dictionary) -> Array:
 ## 新版的點數：兩條路線、覺醒、二選一、一鍵配點、存檔
 func _rule_plan() -> void:
 	var g := grow()
-	var icons: Array = preload("res://src/ui/icon_ids.gd").IDS
 	var bank: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/bank.json"))
 	var rx := RegEx.create_from_string("(?:Sfx\\.(?:play|at)\\(|\"sfx\", \\[)\"([a-z_0-9]+)\"")
 	var heard := 0
@@ -415,8 +414,11 @@ func _rule_plan() -> void:
 	ok(heard > 300, "只查到 %d 個聲音" % heard)
 	for m in TREES:
 		for k in Arts.W[m].order:
-			ok(Arts.icon_of(m, k) in icons, "%s 的 %s 缺圖示 %s" % [m, k, Arts.icon_of(m, k)])
 			var n := Arts.node(m, k)
+			var pic := Arts.icon_of(m, k)
+			ok(UiTheme.has_pic(pic), "%s 的 %s 缺寫實圖示 %s" % [m, k, pic])
+			if n.kind in ["a", "c"] and UiTheme.has_pic(pic):      # 選單關掉後只留這把武器的圖集，按鍵上的圖示要在裡面
+				ok(UiTheme._pics[pic][0] in ["", m], "%s 的 %s 圖示放在 %s 的圖集" % [m, k, UiTheme._pics[pic][0]])
 			if n.has("grid") and n.kind in ["a", "c"]:      # 每 5 級都要有看得到的變化，說明也要寫
 				for i in range(2, n.top / 5 + 2):
 					ok(Arts.art(m, k).has("t%d" % i), "%s 第 %d 級沒寫多了什麼" % [k, (i - 1) * 5])

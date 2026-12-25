@@ -1,6 +1,6 @@
 class_name UiTheme
 ## 介面外觀：近黑半透明底、暗金細線、明體、直角，照《往日餘暉》《零號病例》。
-## 圖示有兩張圖集：彩色的由 tools/art/pics.sh 產生，還沒畫彩色版的用線條的（tools/art/icons.js）；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
+## 圖示：彩色的由 tools/art/pics.sh 產生，按鍵與物品一張、每把武器的招式各一張；還沒畫彩色版的用線條的（tools/art/icons.js）；字型由 tools/art/serif_font.py 裁出遊戲用到的字。
 
 const BG := Color(0.040, 0.038, 0.034)
 const GLASS := Color(0.040, 0.038, 0.034, 0.76)      ## 整頁與視窗的底：半透明，看得到後面的場景（主人 2026-12-24）
@@ -48,22 +48,37 @@ static func font_size(area: Vector2) -> int:
 	return 12 * maxi(1, mini(k, floori(maxf(area.x, area.y) / 630.0)))
 
 # ---------- 圖示 ----------
-static var _pics := {}           ## 彩色圖示的名稱 -> 在圖集裡的範圍
+static var _pics := {}           ## 彩色圖示的名稱 -> [哪張圖集, 在圖集裡的範圍]
+static var _sheets := {}         ## 招式的圖集一把武器一張，用到才載入：全部一起放在記憶體裡，手機負擔太重
 
 ## 有沒有彩色版
 static func has_pic(id: String) -> bool:
 	if _pics.is_empty():
-		for i in Pic.IDS.size():
-			_pics[Pic.IDS[i]] = Rect2(i % Pic.COLS * Pic.CELL, i / Pic.COLS * Pic.CELL, Pic.CELL, Pic.CELL).grow(-Pic.PAD)
+		for k in Pic.SHEETS:
+			for i in Pic.SHEETS[k].size():
+				_pics[Pic.SHEETS[k][i]] = [k, Rect2(i % Pic.COLS * Pic.CELL, i / Pic.COLS * Pic.CELL, Pic.CELL, Pic.CELL).grow(-Pic.PAD)]
 	return _pics.has(id)
 
 ## 圖示在哪一張圖集
 static func sheet(id: String) -> Texture2D:
-	return PICS if has_pic(id) else ICONS
+	if not has_pic(id):
+		return ICONS
+	var k: String = _pics[id][0]
+	if k == "":
+		return PICS
+	if not _sheets.has(k):
+		_sheets[k] = load("res://assets/ui/pics_%s.png" % k)
+	return _sheets[k]
+
+## 選單關掉之後只留手上這把武器的圖集，其他的還給記憶體
+static func keep_sheet(weapon: String) -> void:
+	for k in _sheets.keys():
+		if k != weapon:
+			_sheets.erase(k)
 
 static func region(id: String) -> Rect2:
 	if has_pic(id):
-		return _pics[id]
+		return _pics[id][1]
 	var i := maxi(0, IDS.find(id))
 	return Rect2(i % COLS * CELL, i / COLS * CELL, CELL, CELL)
 

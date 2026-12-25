@@ -10,9 +10,10 @@ const ROOT = path.join(__dirname, '../..');
 const SHOTS = path.join(__dirname, 'pics');
 const COLS = 8;
 const PX = 192;      // 一格的大小
+const ONLY = process.argv[2] ? process.argv[2].split(',') : null;      // 試畫：pics.js 名稱,名稱 資料夾，只畫這幾個，寫到那個資料夾
 const PAD = 4;       // 四周留空，縮小時才不會沾到隔壁格
 
-const page = ({ shots, COLS, PX, PAD }) => (async () => {
+const page = ({ shots, COLS, PX, PAD, only }) => (async () => {
   const S = 512;      // 每個圖示先畫在 512×512，最後才縮小
   const TAU = Math.PI * 2;
   const RAD = Math.PI / 180;
@@ -193,7 +194,7 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     const g = x.createRadialGradient(cx, cy, 0, cx, cy, l);
     g.addColorStop(0, '#fff');
     g.addColorStop(0.18, col);
-    g.addColorStop(1, 'transparent');
+    g.addColorStop(1, col + '00');
     x.globalAlpha = 0.75;
     x.fillStyle = g;
     x.fillRect(cx - l, cy - l, l * 2, l * 2);
@@ -336,15 +337,6 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
       thing(x, 'dao', { s: 390, cx: 275, cy: 240, rot: -14 });
       sparks(x, 16, '#9fe6ff', 300, 200);
     },
-    rift: (x) => {
-      backdrop(x, VOID);
-      streak(x, 30, 470, 480, 45, 17, '#c48bff');
-      streak(x, 20, 150, 495, 360, 13, '#c48bff');
-      streak(x, 150, 15, 335, 500, 13, '#ff8fd8');
-      streak(x, 18, 300, 490, 190, 9, '#c48bff');
-      flare(x, 258, 258, 72, '#d9a8ff');
-      sparks(x, 22, '#d9a8ff');
-    },
     'm-half': (x) => {      // 弦月：一刀橫掃，斬過的地方炸起一排光刃
       backdrop(x, MOON);
       for (let i = 0; i < 9; i++) {
@@ -442,19 +434,31 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
 
   const FRAME = { _plate: plate, _ring: (x) => x.drawImage(img.ring, 8, 8, 496, 496), _ringc: (x) => x.drawImage(img.ringc, 0, 0, S, S) };
 
+  // ---------- 招式與被動：每把武器一張圖集 ----------
+  const brush = { S, TAU, RAD, img, paper, rnd: () => rnd(), filled, thing, backdrop, crescent, slash, streak, shine, sparks, flare, soil, moon, STEEL, MOON, WARM, RED, VOID, NIGHT };
+  const skills = window.picsSkills(brush, window.picsFx(brush));
+  Object.assign(FULL, skills['']);
+  delete skills[''];
+  // 最早畫在這個檔的招式也搬到各自的圖集
+  for (const [k, l] of Object.entries({ dao: ['iai', 'lift'], greatsword: ['g-wheel', ...Object.keys(FULL).filter((id) => id.startsWith('m-'))] })) for (const id of l) {
+    skills[k][id] = FULL[id];
+    delete FULL[id];
+  }
+
   // ---------- 拼成圖集 ----------
-  const ids = [...Object.keys(FRAME), ...Object.keys(BARE), ...Object.keys(FULL)];
+  const pack = (ids, pen) => {
   const atlas = Object.assign(document.createElement('canvas'), { width: COLS * PX, height: Math.ceil(ids.length / COLS) * PX });
   const out = atlas.getContext('2d');
   out.imageSmoothingQuality = 'high';
   ids.forEach((id, i) => {
+    if (only && !only.includes(id)) return;
     seed = 7 + [...id].reduce((n, c) => n * 31 + c.charCodeAt(0) & 0xffffff, 1);
     const c = paper(), x = c.getContext('2d');
-    (FRAME[id] || BARE[id] || FULL[id])(x);
-    if (FULL[id]) {      // 四周壓暗，裁成圓的
-      const g = x.createRadialGradient(256, 256, 150, 256, 256, 262);
+    (pen[id] || FRAME[id] || BARE[id])(x);
+    if (pen[id]) {      // 四周壓暗，裁成圓的
+      const g = x.createRadialGradient(256, 256, 178, 256, 256, 262);
       g.addColorStop(0, 'transparent');
-      g.addColorStop(1, 'rgba(4,3,6,.8)');
+      g.addColorStop(1, 'rgba(4,3,6,.72)');
       x.fillStyle = g;
       x.fillRect(0, 0, S, S);
       x.globalCompositeOperation = 'destination-in';
@@ -466,6 +470,10 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
     out.drawImage(c, i % COLS * PX + PAD, Math.floor(i / COLS) * PX + PAD, PX - PAD * 2, PX - PAD * 2);
   });
   return { ids, url: atlas.toDataURL('image/png') };
+  };
+  const sheets = { '': pack([...Object.keys(FRAME), ...Object.keys(BARE), ...Object.keys(FULL)], FULL) };
+  for (const k in skills) sheets[k] = pack(Object.keys(skills[k]), skills[k]);
+  return sheets;
 })();
 
 (async () => {
@@ -473,16 +481,24 @@ const page = ({ shots, COLS, PX, PAD }) => (async () => {
   for (const f of fs.readdirSync(SHOTS)) if (f.endsWith('.png')) shots[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(SHOTS, f)).toString('base64');
   const b = await chromium.launch();
   const p = await b.newPage();
-  const { ids, url } = await p.evaluate(page, { shots, COLS, PX, PAD });
+  p.on('pageerror', (e) => console.error(e));
+  for (const f of ['pics_fx.js', 'pics_skills.js']) await p.addScriptTag({ path: path.join(__dirname, f) });
+  const sheets = await p.evaluate(page, { shots, COLS, PX, PAD, only: ONLY });
   await b.close();
-  fs.writeFileSync(ROOT + '/assets/ui/pics.png', Buffer.from(url.split(',')[1], 'base64'));
+  const out = ONLY ? process.argv[3] : ROOT + '/assets/ui';
+  for (const k in sheets) fs.writeFileSync(`${out}/pics${k && '_' + k}.png`, Buffer.from(sheets[k].url.split(',')[1], 'base64'));
+  const table = Object.entries(sheets).map(([k, v]) => `\t${JSON.stringify(k)}: ${JSON.stringify(v.ids).replace(/,/g, ', ')},`).join('\n');
+  if (ONLY) return fs.writeFileSync(`${out}/ids.json`, JSON.stringify(Object.fromEntries(Object.entries(sheets).map(([k, v]) => [k, v.ids]))));
   fs.writeFileSync(ROOT + '/src/ui/pic_ids.gd', `extends RefCounted
-## 由 tools/art/pics.js 產生：pics.png 裡每一格是哪個彩色圖示，一列 ${COLS} 個，每格 ${PX} 像素、四周留 ${PAD} 像素
+## 由 tools/art/pics.js 產生：每張彩色圖集裡依序是哪些圖示，一列 ${COLS} 個，每格 ${PX} 像素、四周留 ${PAD} 像素。
+## 空字串是 pics.png，按鍵、物品用的；其他是 pics_<名稱>.png：一把武器一張，share 是各武器共用的被動
 
 const COLS := ${COLS}
 const CELL := ${PX}
 const PAD := ${PAD}
-const IDS := ${JSON.stringify(ids).replace(/,/g, ', ')}
+const SHEETS := {
+${table}
+}
 `);
-  console.log(ids.length, '個彩色圖示');
+  console.log(Object.values(sheets).reduce((n, v) => n + v.ids.length, 0), '個彩色圖示');
 })();

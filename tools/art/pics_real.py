@@ -4,6 +4,7 @@
 長兵器沿 z 排，尖端朝上、握把在 z<0；其他東西正面朝 -y。加新的東西：寫一個函式，再登記到最後面的 JOB。"""
 
 import bpy, math, os, sys, random
+import pics_props
 from mathutils import Vector, Matrix
 from math import sin, cos, pi, radians as rad
 
@@ -1417,7 +1418,9 @@ JOB = {
     'tumble': (tumble, (4, 0, -16)),
     'ring': (ring, (0, 0, 0)),
     'ringc': (lambda: ring(True), (0, 0, 0)),
+    **pics_props.JOB,
 }
+pics_props.use(globals())
 os.makedirs(OUT, exist_ok=True)
 for n in sys.argv[1].split(',') if len(sys.argv) > 1 else JOB:
     s, cam = reset()

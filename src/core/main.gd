@@ -638,6 +638,7 @@ func _on_packed(ok: bool) -> void:
 
 func _close_menu() -> void:
 	touch.enabled = true
+	UiTheme.keep_sheet(player.profile.growth.main)
 
 ## 手機的返回鍵：一層一層往回退，在標題畫面才關掉遊戲
 func go_back() -> void:
