@@ -48,6 +48,8 @@ jobs:
         run: godot --headless --import >/dev/null 2>&1 || true
       - name: 腳本檢查
         run: tools/check.sh
+      - name: 彩色圖集與招式圖示
+        run: timeout 60 godot --headless res://tools/icon_test.tscn
       - name: 遊戲內更新
         run: tools/update_test.sh
       - name: Android 版的聲音
