@@ -29,8 +29,8 @@ G5=[0x143a2f,0x1c4d38,0x276241,0x357848,0x4a8f50,0x68a85c]
 def leafpx(im,al,x,y,s):
     h,w=al.shape
     if 0<=x<w and 0<=y<h: im[y,x]=hx(G5[int(np.clip(s,0,.99)*6)]); al[y,x]=1
-# 草叢
-def tuft(seed,w=48,h=32,cols=(0x24542d,0x357038,0x4b8a3e,0x6aa34a,0x93c062),nb=34,flower=None):
+# 草叢（礦坑的根草用；地面上的草在 textures_land.py）
+def tuft(seed,w=48,h=32,cols=(0x24542d,0x357038,0x4b8a3e,0x6aa34a,0x93c062),nb=34):
     im=np.zeros((h,w,3)); al=np.zeros((h,w)); rr=np.random.default_rng(seed)
     for b in range(nb):
         x0=rr.uniform(6,w-6); L=rr.uniform(.4,.97)*h*(1-.5*abs(x0/w-.5)); bend=rr.uniform(-.38,.38)+(x0/w-.5)*.5; d=rr.uniform(-.12,.12)
@@ -38,8 +38,6 @@ def tuft(seed,w=48,h=32,cols=(0x24542d,0x357038,0x4b8a3e,0x6aa34a,0x93c062),nb=3
             u=t/L; x=int(x0+bend*t*u*1.0); y=h-1-t
             for k in range(2 if u<.55 else 1):
                 if 0<=x+k<w: im[y,x+k]=hx(cols[int(np.clip(u*.9+d+(.1 if k==0 else -.08),0,.99)*5)]); al[y,x+k]=1
-        if flower and b%5==0 and 1<=x<w-2 and 2<=y:
-            for a_,b_,c in((0,0,flower[1]),(1,0,flower[0]),(-1,0,flower[0]),(0,1,flower[0]),(0,-1,flower[0])): im[y+b_-0,x+a_]=hx(c); al[y+b_,x+a_]=1
     return im,al
 # 闊葉叢與藤蔓
 def leaves(seed,w=64,h=64,nl=150,shape='disc'):

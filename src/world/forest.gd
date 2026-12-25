@@ -114,7 +114,7 @@ func _init() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
-	sun.shadow_bias = 0.07      # 再小的話，正面受光的臉和衣物會出現一條條斜的陰影
+	sun.shadow_bias = 0.07      # 再小的話，正面受光的臉和衣物會出現一條條黑線
 	sun.shadow_normal_bias = 2.2
 	sun.shadow_opacity = 0.88
 	add_child(sun)
