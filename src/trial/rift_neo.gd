@@ -6,6 +6,7 @@ extends Rift
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
 const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空中的刀之間
+const HUSH := 0.18               ## 碎開的那一響留多久，之後 0.24 秒內收掉
 const SWIPE := 0.09              ## 一刀劃完要多久
 const R_TAP := 2.5               ## 點一下的範圍
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
@@ -31,6 +32,7 @@ var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, �
 var _swept := 0                        ## 貼地的刀已經出到第幾刀
 var _low := MultiMesh.new()            ## 地面上的刀痕，和空中的用同一種畫法
 var _low_n := MultiMeshInstance3D.new()
+var _mute := false                     ## 碎裂聲的尾音收掉了沒
 var _drawn := 0                        ## 拍照時畫到第幾格，照片要下一格才拍好
 
 func _init(w) -> void:
@@ -80,6 +82,8 @@ func begin(p) -> void:
 
 func clear() -> void:
 	super()
+	if world.combo != null:
+		world.combo.soft = 0.0
 	drain = 0.0
 	_low_n.visible = false
 	_drop()
@@ -232,6 +236,8 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 
 func shatter(p) -> void:
 	_brk = 0.0
+	_mute = false
+	world.combo.soft = 8.0
 	_low_n.visible = false
 	cut = 0.0
 	seams = 0.0
@@ -306,6 +312,9 @@ func step(dt: float) -> void:
 				_photo(p)
 		_:
 			drain = move_toward(drain, 0.0, dt * 3.0)
+	if _brk * 0.7 >= HUSH and not _mute:      # 只留下碎開的那一響，後面的玻璃碎屑聲收乾淨
+		_mute = true
+		Sfx.stop("iai_break", 0.24)
 	if _brk >= 0.0:
 		drain = move_toward(drain, 0.0, dt * 8.0)
 		if world.combo.count >= IaiCombo.HITS and not _last:
