@@ -4,10 +4,12 @@ extends RefCounted
 ##   weasel 鐮鼬：會自己找人的風 {T 幾秒, v 每秒幾公尺, gap 同一隻隔幾秒才再割, n 幾陣, 命中欄位, first／second 前兩陣換掉的命中欄位, heal 最後一陣回到身邊補幾成生命}
 ##   rive   隔空裂開：看準 d 公尺內的一隻，delay 秒後那個位置整塊裂開 {d, r 多大, delay, a 切口斜幾弧度, 命中欄位, suck 裂口把附近的吸過去 {r, m}}
 ##   mist   白霧 {r, T, slow 走進來的慢幾秒, hide 自己站在裡面敵人就看不見（剛出手的那一下除外）, at, f}
+##          短劍的煙也用它：murky 是灰的、blind 裡面的敵人看不見（頭目只有前半段）、dim 自己在裡面也看不遠、cover 自己在裡面時身上有哪個增益
 
 const TURN := 9.0                ## 鐮鼬每秒轉幾弧度
 const SHY := 1.6                 ## 出手之後幾秒內，霧藏不住人
 const FOG := Color(0.88, 0.92, 0.95, 0.55)
+const SMOKE := Color(0.40, 0.38, 0.40, 0.62)
 
 var fx: ArtFx
 var l: Array = []
@@ -136,11 +138,11 @@ func _crack(o: Dictionary, dt: float) -> bool:
 
 # ---------- 白霧 ----------
 func mist(by, p: Vector2, h: Dictionary) -> void:
-	fogs.append({"by": by, "h": h, "t": 0.0, "p": p, "puff": 0.0})
+	fogs.append({"by": by, "c": by.ctx, "h": h, "t": 0.0, "p": p, "puff": 0.0})
 	if h.get("hide", false):
 		by.shown = SHY * 2.0
 	for i in int(h.r * 5.0):
-		_puff(p, h.r, 1.4)
+		_puff(p, h.r, 1.4, h.get("murky", false))
 
 func _fog(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -148,16 +150,28 @@ func _fog(o: Dictionary, dt: float) -> bool:
 	o.puff += dt * h.r * 7.0
 	while o.puff > 0.0 and o.t < h.T - 0.6:
 		o.puff -= 1.0
-		_puff(o.p, h.r, 0.4)
+		_puff(o.p, h.r, 0.4, h.get("murky", false))
 	if h.get("hide", false) and not by.remote and by.alive() and by.pos.distance_to(o.p) < h.r and by.shown > SHY:
 		by.buffs.hide = maxf(by.buffs.get("hide", 0.0), 0.25)
 	if h.has("slow"):
 		for e in fx.world.enemies:
 			if e.alive() and not e.flying and e.pos.distance_to(o.p) < h.r and not fx.world.ails.has(e, "slow"):
 				fx.world.ails.afflict(e, {"slow": h.slow}, Vector2.ZERO, by)
+	if h.has("blind"):
+		o.beat = o.get("beat", 0.0) - dt
+		if o.beat <= 0.0:
+			o.beat = 0.25
+			for e in fx.world.enemies:
+				if e.alive() and e.pos.distance_to(o.p) < h.r + e.radius * 0.5 and (not e.boss or o.t < h.T * 0.5):
+					by.hurt(e, {"dmg": 0.0, "blind": h.blind}, by.dir, o.c, true, true)
+	if by.pos.distance_to(o.p) < h.r and not by.remote:
+		if h.get("dim", false):
+			by.dim = 0.15
+		if h.get("cover", "") != "":
+			by.buffs[h.cover] = maxf(by.buffs.get(h.cover, 0.0), 0.2)
 	return o.t < h.T
 
-func _puff(p: Vector2, r: float, v: float) -> void:
+func _puff(p: Vector2, r: float, v: float, dark: bool = false) -> void:
 	var an := randf() * TAU
 	var q := p + Vector2.from_angle(an) * r * sqrt(randf())
-	fx.world.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + randf_range(0.2, 1.3), q.y), Vector3(cos(an) * v, randf_range(0.05, 0.35), sin(an) * v), randf_range(0.35, 0.75), randf_range(1.0, 1.9), FOG, 0.0, 1.0, 0.8)
+	fx.world.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + randf_range(0.2, 1.3), q.y), Vector3(cos(an) * v, randf_range(0.05, 0.35), sin(an) * v), randf_range(0.35, 0.75) * (1.25 if dark else 1.0), randf_range(1.0, 1.9), SMOKE if dark else FOG, 0.0, 1.0, 0.8)

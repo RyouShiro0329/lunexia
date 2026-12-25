@@ -15,7 +15,7 @@ const PST := ["idle", "run", "air", "atk", "ready", "block", "draw", "reload", "
 const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch", "dead", "howl", "circle", "crouch", "leap", "bite", "back", "screech", "dive", "sleep", "roar", "walk", "swipe", "slam", "spikes", "rain", "rest", "stagger"]
 const KINDS := ["boar", "wolf", "bat", "bear"]
 const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0, "slam": 30.0, "fell": 5.0, "leg": 5.0, "trip": 5.0, "pry": 5.0, "pryboss": 5.0, "solo": 1.0, "wet": 20.0, "shock": 20.0, "ice": 8.0, "jail": 6.0, "thin": 1.0, "dry": 1.0, "unshock": 1.0, "deep": 15.0,
-	"blind": 8.0, "bind": 1.0, "taunt": 12.0, "rile": 12.0, "daze": 8.0, "floor": 5.0, "press": 1.0}      ## 收得下的異常狀態與上限
+	"blind": 8.0, "bind": 1.0, "taunt": 12.0, "rile": 12.0, "daze": 8.0, "floor": 5.0, "press": 1.0, "maim": 10.0}      ## 收得下的異常狀態與上限
 
 var main
 var world

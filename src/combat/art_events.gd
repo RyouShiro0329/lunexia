@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim", "hound", "nail", "usher", "lend", "taunt", "refund", "skewer", "balm", "gaff", "fling", "flail", "hop", "alight", "part", "encore", "clatter", "relight"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -45,6 +45,9 @@ static func run(p: Hero, what: String, a) -> void:
 					if Arts.BUFF[b].has("blade"):
 						p.buffs.erase(b)
 				p.edge = {"each": o.get("each", false), "big": o.get("big", false), "thick": o.get("thick", 1.0)}
+			if o.get("raw", false):      # 不是好處的，不吃增益時間
+				p.buffs[o.k] = o.T
+				return
 			p.buff(o.k, o.T)
 			p.snd("eye", 1.3, -8.0)
 		"unbuff":
@@ -136,7 +139,7 @@ static func run(p: Hero, what: String, a) -> void:
 				w.fx.smoke(g + Vector3(0, 0.5, 0), Vector3(cos(an), 0.2, sin(an)), 7)
 			p.snd("thud", 0.7)
 		"trap":
-			w.fxs.trap(p, p.ctx, p.pos + d * o.f, d, o)
+			w.fxs.trap(p, p.ctx, p.pos + d * o.f, d, stay(p, o))
 			p.snd("thud", 1.2, -4.0)
 		"mines":
 			var c := spot(p, "foe", o.get("f", 4.0))
@@ -211,7 +214,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"peak":      # 地面抬起來變成一座山
 			w.fxs.spells.peak(p, p.ctx, o)
 		"field":
-			w.fxs.field(p, p.ctx, spot(p, o.get("at", "front"), o.get("f", 0.0)), o)
+			w.fxs.field(p, p.ctx, spot(p, o.get("at", "front"), o.get("f", 0.0)), stay(p, o) if p.ctx.tags.has("trap") else o)
 		"wall":
 			var from: Vector2 = p.pos + d * o.get("f", 1.8)
 			if o.get("at", "") == "behind":      # 插到敵人背後，斷牠的退路
@@ -233,6 +236,11 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.circle(p, o.r, o.get("el", "moon"), o.T, o.get("stay", false))
 		"clone":      # 殘影輪流出手，沒有別的敵人就打同一個
 			var l := near(p, o.get("r", 5.0))
+			if o.get("lead", false) and not l.is_empty():      # 先撲自己正盯著的那一隻
+				var e = p.foe(o.get("r", 5.0))
+				if e != null:
+					l.erase(e)
+					l.push_front(e)
 			for i in o.n if not l.is_empty() else 0:
 				w.fxs.strike(p, p.ctx, l[i % l.size()], o, 0.06 + i * o.get("gap", 0.1), "clone")
 		"detonate":      # 引爆身上有標記的敵人
@@ -283,7 +291,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"rive":      # 看準一隻，隔空裂開
 			w.fxs.gusts.rive(p, p.ctx, o)
 		"mist":      # 蓋住身形的白霧
-			w.fxs.gusts.mist(p, p.pos + d * o.get("f", 0.0), o)
+			w.fxs.gusts.mist(p, p.pos + d * o.get("f", 0.0), stay(p, o) if p.ctx.tags.has("trap") else o)
 		"pop":       # 自己放出去、正在跑的風立刻炸開
 			for q in w.fxs._l.gale:
 				if q.by == p and q.h.has("boom"):
@@ -490,6 +498,31 @@ static func run(p: Hero, what: String, a) -> void:
 				p.buffs.hop = o.T
 			else:
 				p.buffs.erase("hop")
+		# 短劍，見 src/combat/knives.gd
+		"bury":      # 把刀藏在地上（或讓落下來的短劍插著）
+			w.fxs.knives.bury(p, p.ctx, stay(p, o))
+		"rouse":     # 全部彈起來。沒有埋著的就只有一聲
+			if w.fxs.knives.rouse(p, o.call) == 0:
+				p.snd("tick", 0.7)
+		"spark":     # 把自己灑的油點著
+			w.fxs.knives.spark(p)
+			p.snd("tick", 1.4)
+		"relight":   # 灑了油，才可以再按一次點火
+			p.buffs.oiled = o.T * (1.0 + p.perk("stay") / 100.0)
+		"legion":    # 每隻敵人身後都站著一個影子
+			for e in near(p, o.range).slice(0, 12):
+				w.fxs.knives.haunt(p, p.ctx, e, o)
+			p.snd("iai_charge", 1.5, -2.0)
+		"encore":    # 還可以再按：most 是總共幾次
+			if p.ctx.turn + 1 < o.most:
+				p.buffs[o.k] = o.T
+			else:
+				p.buffs.erase(o.k)
+		"clatter":   # 落地有聲音，附近還沒發現人的都會過來看
+			for e in near(p, o.r):
+				if not e.ghost and e.unaware():
+					e.heard = w.time + 2.0
+					w.say(e.at() + Vector3(0, e.height + 0.8, 0), "！", "r")
 		"part":      # 壓槍放開的那一下
 			var e = p.ctx.get("bound")
 			if e != null and e.alive():
@@ -601,6 +634,10 @@ static func dash(p: Hero, o: Dictionary) -> void:
 	var to: Vector2 = p.pos + d * o.d
 	var face = null
 	var e = p.foe(o.d + 4.0, p._seen.slice(0, -1) if not p._seen.is_empty() else [])
+	if o.has("cut") and p.res(o.cut).get("one", false):      # 盯著同一隻，牠倒了才換
+		if p.ctx.get("prey") != null and p.ctx.prey.alive() and p.ctx.prey.pos.distance_to(p.pos) < o.d + 6.0:
+			e = p.ctx.prey
+		p.ctx.prey = e
 	match o.get("to", "front"):
 		"stick":
 			if p.input.move.length() > 0.25:
@@ -633,6 +670,10 @@ static func dash(p: Hero, o: Dictionary) -> void:
 				to = q.pos + s * (q.radius + 1.0)
 				face = -s
 				d = (to - p.pos).normalized()
+		"home":      # 回到出招的地方
+			to = p.ctx.get("origin", p.pos)
+			face = (p.pos - to).normalized() if to.distance_to(p.pos) > 0.05 else d
+			d = -face
 		"behind":
 			if e != null and e.pos.distance_to(p.pos) > 0.05:
 				d = (e.pos - p.pos).normalized()
@@ -685,6 +726,12 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 	var w = p.world
 	var proj: String = o.get("proj", "arrow" if p.weapon_id() == "bow" else "orb")
 	var e = p._aim_target() if p.weapon_id() == "bow" else p.foe(o.get("range", 18.0))
+	var pin = w.fxs.knives.pegged(p) if proj == "dagger" else null
+	if pin != null and pin.e.pos.distance_to(p.pos) < 22.0:      # 釘著一隻的時候，每支飛刀都往那裡去
+		e = pin.e
+		o = o.merged({"prey": e, "home": 18.0, "fan": o.get("fan", 0.0) * 0.4}, true)
+	if p.ctx.get("tags", []).has("trap") and o.has("field"):
+		o = o.merged({"field": stay(p, p.res(o.field))}, true)
 	if not p.remote:
 		if e != null and e.pos.distance_to(p.pos) > 0.05:
 			p.dir = (e.pos - p.pos).normalized()
@@ -790,6 +837,7 @@ static func yank(p: Hero, o: Dictionary) -> void:
 static func swap(p: Hero, o: Dictionary) -> void:
 	var e = p.foe(o.r)
 	if e == null:
+		p._say("旁邊沒有人", "d")
 		return
 	var a := p.pos
 	var b: Vector2 = e.pos
@@ -797,9 +845,11 @@ static func swap(p: Hero, o: Dictionary) -> void:
 	if e.boss or e.ghost:
 		b = e.pos + (e.pos - a).normalized() * (e.radius + 1.0)
 	else:
-		e.pos = p.world.walk(e.pos, a, e.y, e.radius)[0] if absf(e.y - p.y) < 0.6 else e.pos
-	if absf(Forest.height(b.x, b.y) - p.y) < 1.2:
-		p.pos = p.world.walk(p.pos, b, p.y, p.radius)[0]
+		if absf(Forest.height(a.x, a.y) - p.y) < 0.6 and absf(e.y - p.y) < 2.0:      # 我踩著的地方換給牠；差太多（一個在台上一個在台下）就不換
+			e.pos = p.world.walk(e.pos, a, p.y, e.radius)[0]
+			e.y = Forest.height(e.pos.x, e.pos.y)
+	if absf(Forest.height(b.x, b.y) - p.y) < 2.0:
+		p.pos = p.world.walk(p.pos, b, maxf(p.y, Forest.height(b.x, b.y)), p.radius)[0]
 		p.y = Forest.height(p.pos.x, p.pos.y)
 	p.dir = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
 	p.yaw = atan2(p.dir.x, p.dir.y)

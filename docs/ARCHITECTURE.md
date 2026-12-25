@@ -28,7 +28,7 @@
 
 - 武器九種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖、魔導具。基本數值與普攻在 `src/data/weapons.gd`。
 - 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
-- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有單手劍、雙手劍、刀、長槍、法杖、魔導具與了白。
+- 技能樹有兩種格式：舊版通用頁 7 格、職業頁 13 格，畫面是 `src/ui/skill_tree.gd`；新版四欄兩路線，畫面是 `src/ui/skill_grid.gd`。`Arts.is_grid` 分辨是哪一種，目前新版有單手劍、雙手劍、刀、長槍、短劍、法杖、魔導具與了白。
 - 法杖是兩兩搭配的樹：`staff.gd` 的四個職業各只寫一條路線（`half`），`Arts._pairs` 展開成十二種搭配，編號是「主屬性 × 3＋第幾個第二屬性」。同一格在不同搭配裡可能在左邊或右邊，所以查位置要用 `Growth.node()`（照目前職業）或 `Arts.node(武器, 格子, 職業編號)`。
 - 職業編號改過的武器，`INFO` 寫 `rev`（第幾版）與 `was`（舊編號對新編號，-1 是請玩家重選），`Growth` 讀舊紀錄時換一次。
 - 特殊角色的技能樹完全獨立（`Arts.CAST`，目前只有 `src/data/arts/ryohaku.gd`），檔案格式和武器一樣，但是 `INFO.base` 寫手上拿哪一把武器、`INFO.innate` 寫天生就會的招。`Growth.main` 可以是武器，也可以是這種樹：要手上那把武器就用 `profile.weapon()`，要查招式就用 `Hero.tree()`。得到過哪些記在 `Growth.known`（`teach()`），沒得到就換不過去。現在主角的身體是了白，所以 `main.gd` 的 `_meet()` 一開始就教會；拜師劇情也呼叫同一個函式。
@@ -59,6 +59,9 @@
 - 魔導具：招式欄位 `gem` 是花幾顆魔石，`drain` 是全部用光；存量與回充在 `Hero`（`gems`、`_recharge`、`charge_gem`）。`src/actors/relic_rig.gd` 只管它浮在哪裡、魔石亮幾顆，招式從 `blade()` 出去，留守時就是從留守的位置出去。
 - 魔導具的招式留在場上的東西（`src/combat/relics.gd`，由 `ArtFx.relics` 推進）：留守、折光、反轉、黑星、鎖印、逆咒、護符、結界、合盾、隕石坑。別人放的只畫出來；結界、護符、合盾由每個人在自己的畫面上算自己的，`Hero.take_hit` 挨打前先問 `relics.guards()`。
 - 長槍的招式留在場上的東西（`src/combat/spears.gd`，由 `ArtFx.spears` 推進）：擲出去的槍、插旗、插滿地面的槍、架槍時背後的槍影。槍陣本身是 `ArtFx` 的 `wall`（`what` 是 `spear`），自己插的槍陣自己也走不過去，離地 0.9 公尺以上才越得過。旗子的增益由每個人在自己的畫面上替自己加；不是玩家操作的同伴用 `shelter` 減傷。「領地」就是自己的槍陣、旗子、插滿的槍旁邊，判斷在 `spears.turf()`。
+- 短劍的招式留在場上的東西（`src/combat/knives.gd`，由 `ArtFx.knives` 推進）：釘刀的記號、黏瓶、埋在地上或插在地上的刀、站在敵人身後的影子、地上的油。飛出去的短劍本身仍是 `ArtFx` 的 `shot`，打中時問 `knives.bite()` 要不要加重。敵人踩中自己佈置的東西都走 `knives.tripped()`。迴刃還在外面（`knives.out()`）或剛連擲完（增益 `restock`）時，投擲招式放不出來。煙是 `src/combat/gusts.gd` 的霧加上 `murky`、`blind`、`dim`。
+- 短劍從背後打是 2 倍，其他武器是 1.25 倍；佈置的東西、火、毒煙與影子不算背後（`Hero._reckon`、`Hero.hurt`）。
+- 敵人還沒發現人的時候聽得到動靜：`Enemy.heard` 是聽到什麼時候為止，這段時間會朝聲音走過去。被釘住爪子（異常狀態 `maim`）的敵人，`maimed()` 是真的，撲、衝、俯衝、震地都做不出來。
 - 被舉起來的敵人離地多高由 `Ailments` 記在 `held_y`：敵人自己每一格會把 `hover` 歸零，不能直接從 `hover` 往上加。
 - 岩石模型共用一個池子（`ArtFx._rock`，最多 18 個）：滿了先換掉閒著的別種石頭，再搶最舊的。
 

@@ -180,7 +180,7 @@ func think(dt: float) -> void:
 			var fc := dv.dot(facing()) / d
 			if d > 2.6:
 				go(facing(), (2.4 if d < 8.0 else 3.6) * fast, dt)
-			if cd < 0.0 and (fc > 0.8 or next == "rain"):
+			if cd < 0.0 and (fc > 0.8 or next == "rain") and (not maimed() or d < 3.9):
 				_choose(d)
 		"swipe":
 			var w := _wind()
@@ -300,6 +300,8 @@ func _choose(d: float) -> void:
 			pick = "spikes" if r < 0.42 else ("slam" if r < 0.6 else "tele")
 		else:
 			pick = "tele" if r < 0.55 else ("rain" if phase == 2 and r < 0.8 else "spikes")
+	if maimed():      # 只剩沒被釘住的那隻爪子能揮
+		pick = "swipe"
 	far = clampf(d + 7.0, 9.0, 20.0)
 	set_state(pick)
 	if pick == "slam" or pick == "swipe":

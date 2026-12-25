@@ -5,7 +5,7 @@ class_name Arts
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
 ##   被動的「其他」是效果清單 [[鍵, 標籤, 每級數值], ...]，說明裡的 {0}、{1} 會換成目前等級的數值
 ##   進階的「其他」是要改的那一招的 id，改了什麼寫在那一招的 xx 裡
-## 舊版（短劍、弓、拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
+## 舊版（弓、拳還沒換）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
 ## 新版（主人 2026-12-24 同意的骨架，一把一把換過去）：一排四格，空格寫 null，一直欄由上往下接。
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
@@ -83,6 +83,12 @@ class_name Arts
 ##   climb 每再跳一次多痛幾成（寫在 leap 裡就是跳得更高）、sated 架槍吸收了多少算滿（換成 stock，後面用 most）、swoop 往下掉的初速、free 擋下攻擊不耗耐力、once 撞上一次就接下一個動作。
 ##   架式 spear 撞上槍尖的那一下寫 tip；clinch 寫 press 就是把人壓在地上。
 ##   命中欄位 hollow 貼身這麼近的打不到（公尺）、ground 會飛的與浮在半空的打不到、floor 一次就倒地幾秒（頭目不吃）、press 壓在地上起不來
+## 短劍（留在場上的東西見 src/combat/knives.gd）：fire 的 peg 是釘住這一隻，之後的飛刀都打牠；fuse 黏在敵人身上過幾秒才炸；hang [停幾秒, 每隔幾秒割一次, 傷害幾成] 是迴刃停在盡頭轉；
+##   backk 回程多痛幾倍、catch 接回來時回復幾點耐力。field 的 oil 是碰到火之後換成的欄位、scald 自己踩進去每一跳扣幾點血。trap 的 uses 可以絆幾次、cry 踩到時跳的字。
+##   bury 把刀藏在地上、rouse 全部彈起來、spark 把自己灑的油點著、relight 灑了油才可以再按、legion 每隻敵人身後站一個影子、encore 還可以再按（most 總共幾次）、clatter 落地的聲音引來敵人。
+##   mist 的 murky 是灰煙、blind 裡面的敵人看不見、dim 自己在裡面也看不遠。clone 的 lead 是先撲自己盯著的那隻。dash 的 to "home" 是回到出招的地方。
+##   動作欄位：steep 每重複一次多痛幾成、hasten [每次剩下幾成時間, 最快到幾成]。命中欄位：aback 一定算打在背後、rearonly 不是背後時傷害剩下幾成而且沒有附帶效果、
+##   gush 流血多痛幾倍、cull 生命低於幾成必定會心、maim 不能撲、不能衝、不能震地（秒，頭目減半）
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
 ##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
@@ -116,6 +122,8 @@ class_name Arts
 ##   bank 自己的盾擋掉的傷害存幾成給下一次核心技能（bankmax 上限加倍）、wardheal 盾、護符、結界每擋下一次回復幾 % 生命
 ##   長槍：surge 四秒內接著突進每一次多痛多少（最多五次；surgen 再多幾次）、tread 跳躍招式刺中後，五秒內下一次跳躍招式不耗耐力、傷害加多少（treadcd 那一次冷卻縮短）、
 ##   impale 敵人衝得愈快撞上槍尖愈痛，最快時多多少（impalew 槍陣也算，有就算）、turf 自己佈置的範圍裡敵人受傷多多少（turfslow 踩進來還會變慢，有就算）、stay 佈置的東西多撐多少時間、
+##   短劍：backst 從背後打中一下回復耐力（點）、unseen 從背後打倒敵人潛影幾秒、shadecore 影子打中時核心多集多少、fifth 連續丟中同一隻，每第五支多丟一支（傷害是那一支的幾 %；fifthn 再多幾支）、
+##   snare 敵人踩中自己佈置的東西累積幾 % 核心（snarecrack 踩中就破甲，有就算）、
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -226,6 +234,15 @@ const BUFF := {
 	"warflag": {"name": "戰旗", "dmg": 20, "el": "red"},
 	"march": {"name": "軍陣", "cut": 18},
 	"myriad": {"name": "萬槍插著：再按一次全部刺起來", "el": "gold"},
+	"night": {"name": "長夜", "spd": -25, "cut": -30},
+	"prowl": {"name": "輕步", "spd": 25},
+	"fleet": {"name": "脫身", "spd": 30},
+	"oiled": {"name": "一地的油：再按一次點火"},
+	"buried": {"name": "刀藏在地下：再按一次彈起來"},
+	"rained": {"name": "短劍插著：再按一次彈起來"},
+	"volley": {"name": "千刃：再按一次再射一波"},
+	"restock": {"name": "正在補短劍"},
+	"flying": {"name": "刀還沒飛回來"},
 }
 
 const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "surge": "p-surge", "tread": "p-tread", "impale": "p-impale", "turf": "p-turf", "stay": "i-time", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
@@ -233,11 +250,11 @@ const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": 
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
 	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising",
-	"thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye"}
+	"unseen": "k-unseen", "shadecore": "i-core", "fifth": "k-five", "snare": "k-snare", "thrice": "t-thrust", "readcrit": "i-crit", "rear": "w-shield", "bashfell": "i-stun", "seer": "eye"}
 const TAG_ICON := {"plant": "t-plant", "grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
-	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
+	"dash": "t-dash", "off": "off-none", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "t-shade", "veil": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
 
-const ICON_FOR := {"g-mass": "i-rage"}   ## 照效果挑會和旁邊撞圖的，直接指定
+const ICON_FOR := {"g-mass": "i-rage", "k-stab": "i-back", "k-dark": "i-back", "k-breath": "i-still", "k-gap": "i-crit"}   ## 照效果挑會和旁邊撞圖的，直接指定
 
 static var W := {}                       ## 武器 -> {name, icon, say, jobs, nodes{id}, order[], arts{id}}
 

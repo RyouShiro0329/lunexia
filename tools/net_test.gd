@@ -143,6 +143,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	b.w.sandbox.nocd = true
 	g.main = "dagger"
 	g.choose(Arts.node("dagger", "k-hide").job)
+	g.choose_alt("k-hidex", -1)      # 原本的打法，不是長夜
 	prey.pos = Vector2(60, -60)      # 移走，不然會衝過來打斷潛影
 	prey.home = prey.pos
 	for how in ["時間到", "一出手"]:
@@ -156,7 +157,7 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 			b.p.input.attack = true
 			tick.call(2)
 			b.p.input.attack = false
-		tick.call(16 if how == "一出手" else 330)
+		tick.call(16 if how == "一出手" else 400)      # 十級以上藏十秒，屏息滿級再多兩成五
 		check("乙潛影，甲那邊也藏起來，%s就解除" % how, on and not b.p.hidden() and not ra.hidden() and ra.buffs.is_empty() == b.p.buffs.is_empty(), "藏 %s、之後乙 %s 甲 %s" % [on, b.p.hidden(), ra.hidden()])
 	_stall(a, b, tick, at)
 	prey.hp = 0.0

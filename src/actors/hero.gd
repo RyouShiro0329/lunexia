@@ -118,6 +118,10 @@ var _hopped := false             ## 浮步：這次離地已經在空中多跳�
 var _surge := 0                  ## 氣勢：連續突進了幾次，下一次突進照這個加成
 var _surge_t := 0.0
 var _bare := false               ## 槍擲出去了，還沒回到手上
+var dim := 0.0                   ## 站在自己的煙裡看不遠，還剩幾秒
+var _flick = null                ## 連中：正在連續丟哪一隻、丟中幾支
+var _flicks := 0
+var _rear_hit := false           ## 剛才那一下是不是從背後打中的
 
 # ---------- 查詢 ----------
 func perk(key: String, tag: String = "") -> float:
@@ -313,6 +317,13 @@ func blocked(id: String) -> String:
 		return no
 	if a.get("need", "") == "arrow" and ammo() <= 0:
 		return "沒有箭"
+	if a.get("need", "") == "hide" and not hidden():
+		return "要在潛影中"
+	if a.get("tag", []).has("throw") and not is_core(id) and not again and weapon_id() == "dagger":
+		if world.fxs.knives.out(self):
+			return "刀還沒飛回來"
+		if buffs.has("restock"):
+			return "短劍還沒補好"
 	if _bare and not again:
 		return "槍還沒回來"
 	if is_core(id) and ult < core_cost() and not again:
@@ -438,7 +449,7 @@ func start(id: String) -> bool:
 	elif flow:      # 刀本來就收在鞘裡
 		plus += perk("sheath")
 	buffs.erase("sheath")
-	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags) + sure, "hid": hidden(), "gems": stock_gems, "turn": _turn}
+	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags) + sure, "hid": hidden(), "gems": stock_gems, "turn": _turn, "origin": pos}
 	if ctx.core and bank > 0.0 and not again:      # 蓄盾：擋下來的一次還回去
 		ctx.soak = bank
 		_say("蓄盾 +%d" % roundi(bank), "y")
@@ -591,8 +602,14 @@ func _enter() -> void:
 	if not remote:
 		_aim(cur.get("aim", ""))
 		ctx.dull = cur.stale if cur.has("stale") and _seen.size() > 1 and is_same(_seen[-1], _seen[-2]) else 1.0      # 找不到別人，又刺回同一隻
+		if cur.has("steep"):      # 愈做愈重
+			ctx.dull *= 1.0 + cur.steep * _rep
 		if cur.has("dmg"):
 			cur.dmg *= ctx.dull
+	if cur.has("hasten") and _rep > 0:      # 愈做愈快：每一次剩下幾成時間，最快到幾成
+		var q: float = maxf(cur.hasten[1], pow(cur.hasten[0], _rep))
+		cur.dur *= q
+		cur.ev = cur.ev.map(func(e): return [e[0] * q] + e.slice(1))
 	if cur.has("chant"):
 		cur.dur = cur.dur / (1.0 + cast_speed(ctx.tags) / 100.0)
 		world.fxs.circle(self, cur.get("r", 1.1), cur.get("el", "moon"), cur.dur)
@@ -716,6 +733,8 @@ func set_state(s: String) -> void:
 
 ## 半徑 r 內最想打的敵人：近的、推桿方向的優先
 func foe(r: float, skip: Array = []):
+	if dim > 0.0:      # 煙裡看不遠
+		r = minf(r, 3.5)
 	var to := input.world_move().normalized() if input.move.length() > 0.25 else dir
 	var best = null
 	var bd := 1e9
@@ -943,8 +962,9 @@ func _clinch(now: float, dt: float) -> bool:
 			Sfx.play("thud", 0.6, 3.0)
 			quake(0.3)
 		else:
-			e.stagger()
-			_say("纏住", "y")
+			if not c.get("soft", false):      # 倒鉤拖行只是勾著走，不算破防
+				e.stagger()
+			_say(c.get("cry", "纏住"), "y")
 			Sfx.play("parry", 0.85)
 	var to: Vector2 = e.pos - pos
 	if not e.alive() or now > c.T * (0.5 if e.boss else 1.0) or to.length() > c.r + e.radius + 1.0:
@@ -980,7 +1000,8 @@ func step(dt: float) -> void:
 	if remote:
 		_fade_buffs(dt)
 		if not sneak:
-			buffs.erase("hide")
+			for k in ["hide", "night", "prowl"]:
+				buffs.erase(k)
 		super(dt)
 		_aura(dt)
 		return
@@ -1062,6 +1083,10 @@ func _count_down(dt: float) -> void:
 	if world.sandbox.nocd:
 		mp = 100.0
 	bog -= dt
+	dim -= dt
+	if not buffs.has("hide"):      # 現身了，潛影帶來的也跟著散
+		buffs.erase("night")
+		buffs.erase("prowl")
 	_recharge(dt)
 
 func _fade_buffs(dt: float) -> void:
@@ -1236,6 +1261,8 @@ func _aura(dt: float) -> void:
 		_place_weapons()
 	if _bare:
 		buffs.unspear = 0.2
+	if weapon_id() == "dagger" and world.fxs.knives.out(self):
+		buffs.flying = 0.2
 	if rear() > 0 and shielding():      # 後盾：罩住身後的隊友
 		for q in world.players:
 			var v: Vector2 = q.pos - pos
@@ -1484,13 +1511,27 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	if mine and e.striking():
 		ctx.clash = true
 	var bare: bool = world.ails.has(e, "crack")
+	if h.has("aback"):      # 影子從背後、人從頭頂上落下來：都算打在背後
+		d = e.facing()
+	_rear_hit = d.dot(e.facing()) > 0.2 and not h.get("umbra", false)      # 影子從哪一邊穿過去是隨機的，不算
+	if h.has("rearonly"):      # 倒鉤：不是背後就只劃破一層皮
+		if _rear_hit:
+			c.barbed = true
+		else:
+			_say("不是背後", "d")
+			h = h.merged({"dmg": h.dmg * h.rearonly, "bleed": 0.0, "slow": 0.0, "leg": 0.0, "crack": 0.0}, true)
+	var core0 := ult
 	e.take_hit(_reckon(e, h, d, c, ranged, soft))
+	if h.get("umbra", false) and perk("shadecore") > 0.0:      # 影隨：影子打中的，再多算一份
+		super.gain_ult((ult - core0) * perk("shadecore") / 100.0)
 	if soft and h.get("dmg", 0.0) <= 0.0:      # 只是補狀態，不算打中
 		return
 	if perk("thrice") > 0.0 and c.tags.has("thrust") and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:
 		_beads(e, h, c)
 	rage = mini(10, rage + 1)
 	_rage_t = 3.0 + perk("ragehold")
+	if _rear_hit and not soft:
+		st = minf(profile.max_st(), st + perk("backst"))
 	if mine:
 		ctx.hit = true
 		if perk("tread") > 0.0 and c.tags.has("air") and not soft and h.get("dmg", 0.0) > 0.0:
@@ -1546,6 +1587,30 @@ func _beads(e, h: Dictionary, c: Dictionary) -> void:
 	for i in 1 + int(perk("thricen")):
 		world.fxs.strike(self, c2, e, {"dmg": h.dmg * perk("thrice") / 100.0, "skull": h.get("skull", 0.6), "el": "gold"}, 0.10 + 0.08 * i, "late")
 
+## 連中：短劍連續丟中同一隻，每第五支就多丟一支。多丟的那支不算數
+func flicked(e, h: Dictionary, c: Dictionary) -> void:
+	if remote or perk("fifth") <= 0.0 or c.get("echo", false):
+		return
+	_flicks = _flicks + 1 if is_same(_flick, e) else 1
+	_flick = e
+	if _flicks % 5 != 0 or not e.alive():
+		return
+	var c2 := c.duplicate()
+	c2.echo = true
+	var from := ground() + Vector3(0, 1.35, 0)
+	for i in 1 + int(perk("fifthn")):
+		var to: Vector3 = (e.at() + Vector3(0, e.height * (0.5 + 0.2 * i), 0) - from).normalized()
+		world.fxs.shot(self, c2, "dagger", from, to.rotated(Vector3.UP, 0.25 * (i * 2 - 1) * perk("fifthn")) * 38.0, {"dmg": h.dmg * perk("fifth") / 100.0, "home": 16.0, "prey": e, "lv": 1}, 0.0)
+	snd("swing", 1.7, -6.0)
+
+## 踩進自己放的火裡：會燙，但是不會被打斷，也燙不死人
+func scald(v: float) -> void:
+	if world.sandbox.god or inv > 0.0:
+		return
+	hp = maxf(1.0, hp - v)
+	rig_flash = 0.5
+	_say("燙 %d" % roundi(v), "r")
+
 ## 算出打在 e 身上的這一擊：招式倍率、被動、增益、會心與附帶的異常狀態
 func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, soft: bool = false) -> Dictionary:
 	var blunt: bool = h.get("blunt", false)
@@ -1589,7 +1654,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		dmg *= 1.0 + h.brink * (1.0 - hp / profile.max_hp())
 	var luck: float = c.crit + (perk("highcrit") if high else 0.0)
 	var even: bool = world.sandbox.get("even", false)
-	var crit: bool = dmg > 0.0 and (h.get("sure", false) or not even and randf() * 100.0 < luck)
+	var crit: bool = dmg > 0.0 and (h.get("sure", false) or e.hp < e.max_hp * h.get("cull", 0.0) or not even and randf() * 100.0 < luck)
 	var bare: bool = world.ails.has(e, "crack")
 	if crit:
 		dmg *= 1.5 + perks("critd", tags) / 100.0
@@ -1597,17 +1662,17 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		dmg *= 1.0 + clampf(luck, 0.0, 100.0) / 100.0 * (0.5 + perks("critd", tags) / 100.0)
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, (perk("skull") + (perk("seam") if bare else 0.0)) / 100.0),
-		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
+		"back": h.get("back", 2.0 if weapon_id() == "dagger" and not soft and not tags.has("trap") else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
 		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "lv": mini(3, _force(h, c, soft) + int(bare and perk("breakin") > 0.0)), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
 	for k in ["stop", "gash", "poise", "inside"]:
 		if h.has(k):
 			info[k] = h[k]
 	if perks("open", tags) > 0.0:
 		info.open = true
-	if perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
+	if h.has("aback") or perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
 		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze", "floor", "press"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep", "bind", "taunt", "rile", "daze", "floor", "press", "maim"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	if tags.has("shield") and e.stun_state() and not ail.has("fell") and dmg > 0.0 and randf() * 100.0 < perk("bashfell"):      # 追撞：暈著再挨一下盾就倒
@@ -1617,6 +1682,8 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 			ail[k] = 3.0
 	if ail.has("burn"):
 		ail.dot *= 1.0 + perk("scorch") / 100.0
+	if h.has("gush"):      # 傷口拖得長，流血更痛
+		ail.dot *= h.gush
 	if ail.has("wet"):
 		ail.wet += perk("soakt")
 	if ail.has("mark"):
@@ -1727,6 +1794,9 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 
 func killed(e) -> void:
+	if perk("unseen") > 0.0 and _rear_hit:      # 無蹤：從背後解決的，沒有人看見
+		buffs.hide = maxf(buffs.get("hide", 0.0), perk("unseen"))
+		_say("無蹤", "g")
 	if perk("spread") > 0.0 and world.ails.has(e, "burn"):      # 延燒：火傳給旁邊的
 		world.fxs.boom(self, moonlight(["fire"]), e.at() + Vector3(0, 0.2, 0), {"r": 3.0, "dmg": 12.0, "burn": 4.0, "soft": true, "el": "fire"})
 	if world.ails.has(e, "mark") and randf() * 100.0 < perk("markjump"):      # 跳印：倒下的那隻身上的印換到旁邊

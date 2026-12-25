@@ -105,9 +105,9 @@ func think(dt: float) -> void:
 				ty += side * 1.25
 			elif d > 9.0:
 				sp = 2.8
-			elif d < 4.8 and d > 2.1:      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
+			elif d < 4.8 and d > 2.1 and not maimed():      # 退到超過起衝距離（4.5）才停，否則會在界線上來回抖動、永遠不出手
 				sp = -1.3 if pinned <= 0.0 else 1.9
-			elif cd > 0.7:
+			elif cd > 0.7 and not maimed():
 				sp = 1.7
 				ty += side * 1.2
 			elif d > 2.2:
@@ -122,7 +122,7 @@ func think(dt: float) -> void:
 			if d < 2.3 and fc > 0.6 and cd < 0.6:
 				set_state("gore")
 				Sfx.at("grunt", at())
-			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and world.token(self, 2):
+			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and not maimed() and world.token(self, 2):
 				if crashed and not lane(dv / d, d - 1.2):
 					flank = 1.4
 				else:

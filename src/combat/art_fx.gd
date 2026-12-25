@@ -40,6 +40,7 @@ var fates := Fates.new(self)     ## 了白：停在空中的刀痕、遲來的�
 var spells := Spells.new(self)   ## 法杖：雷、冰、水牢、石林
 var relics := Relics.new(self)   ## 魔導具：留守、反轉、黑星、鎖印、結界、護符、隕石坑
 var spears := Spears.new(self)   ## 長槍：擲出去的槍、插旗、插滿地面的槍、槍影
+var knives := Knives.new(self)   ## 短劍：釘刀、黏瓶、油、埋在地上的刀、站在身後的影子
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -90,6 +91,7 @@ func clear() -> void:
 	spells.clear()
 	relics.clear()
 	spears.clear()
+	knives.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -539,6 +541,7 @@ func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 		if deep > 1.0:
 			h = h.merged({"dmg": h.dmg * deep}, true)
 	if h.get("el", "") == "fire":
+		knives.kindle(Vector2(p.x, p.z), h.r)
 		world.fx.flare.explode(p, h.r)
 	else:
 		world.fx.shock(p, h.r, vec(col[0]))
@@ -622,6 +625,7 @@ func step(dt: float) -> void:
 	spells.step(dt)
 	relics.step(dt)
 	spears.step(dt)
+	knives.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -912,7 +916,12 @@ func _shots(dt: float) -> void:
 			if to.length() < 0.9:
 				done = true
 				Sfx.play("grab", 1.2, -6.0)
+				if h.has("catch") and not o.by.remote:      # 接回刀，喘一口氣
+					o.by.st = minf(o.by.profile.max_st(), o.by.st + h.catch)
 		elif h.get("back", false) and o.t > h.get("life", 0.7):
+			if h.has("hang") and knives.spin(o, dt):      # 懸刃：停在盡頭轉一陣子再回來
+				_draw_shot(o, 0.0)
+				continue
 			o.back = true
 			o.hit.clear()
 			o.left = 99
@@ -929,7 +938,21 @@ func _shots(dt: float) -> void:
 				var gy: float = e.y + e.hover - 0.1
 				if p2.distance_to(e.pos) < e.radius + 0.25 + h.get("wide", 0.0) and o.p.y > gy - h.get("wide", 0.0) and o.p.y < gy + e.height + 0.25 + h.get("wide", 0.0):
 					o.hit.append(e)
-					_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
+					if o.proj == "dagger":
+						_hurt(o, e, Vector2(o.v.x, o.v.z).normalized(), knives.bite(o, e, home))
+						o.by.flicked(e, h, o.c)
+						if h.has("peg"):
+							knives.peg(o.by, o.c, e, h.peg)
+					else:
+						_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
+					if h.has("fuse"):      # 黏瓶
+						knives.stick(o, e)
+						done = true
+						break
+					if h.has("hang") and not home:      # 懸刃：碰到人就停在那裡轉
+						o.t = 99.0
+						done = false
+						break
 					if h.has("pin") and not home:      # 往回飛的時候不會再卡住
 						_pin(o, e)
 						break
@@ -964,6 +987,18 @@ func _shots(dt: float) -> void:
 			if done or o.back != home:
 				break
 			if not home and (o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y)):
+				if h.has("fuse"):
+					knives.stick(o, null)
+					done = true
+					break
+				if h.get("back", false) and o.proj == "dagger" and not world.forest.blocked(p2, o.p.y + 0.6):      # 迴刃擦到地，貼著地繼續飛，不會插進土裡
+					o.p.y = Forest.height(o.p.x, o.p.z) + 0.5
+					o.v.y = 0.0
+					continue
+				if h.has("hang") and not o.has("hung"):      # 撞到東西就停在那裡轉
+					o.p.y = maxf(o.p.y, Forest.height(o.p.x, o.p.z) + 0.6)
+					o.t = 99.0
+					break
 				if h.has("field"):
 					field(o.by, o.c, p2, h.field)
 				if h.has("boom"):
@@ -983,7 +1018,7 @@ func _shots(dt: float) -> void:
 		_draw_shot(o, dt)
 		if h.has("fetch") and (done or o.t > 1.2) and o.stuck <= 0.0:      # 刀鞘掉在地上，等人來撿
 			_lay(o)
-		elif done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
+		elif done or not h.has("hang") and o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0 or o.t > 110.0:
 			l.remove_at(i)
 	_draw_packs()
 
@@ -1061,6 +1096,8 @@ func _new_pack(kind: String) -> Dictionary:
 	return {"mm": mm, "n": l, "mats": mats}
 
 func _chase(o: Dictionary):
+	if o.h.has("prey"):      # 釘住的那一隻
+		return o.h.prey if o.h.prey.alive() and not o.hit.has(o.h.prey) else null
 	var best = null
 	var bd := 12.0
 	var f := Vector2(o.v.x, o.v.z).normalized()
@@ -1099,6 +1136,9 @@ func _draw_shot(o: Dictionary, dt: float) -> void:
 			"fireball":
 				world.fx.flare.fireball(o, r)
 				return
+			"flask":      # 一瓶火藥（或油）：陶瓶，瓶口的火引一閃一閃
+				gm.orb(o.p, 0.15, Color(0.34, 0.20, 0.10), Color(0.62, 0.40, 0.22), 1.0)
+				gm.orb(o.p + Vector3(0, 0.18, 0), 0.05 + 0.02 * sin(o.t * 40.0), EL.fire[0], EL.fire[1], 1.0)
 			"water", "air", "needle":      # 細長的矛
 				var f: Vector3 = o.v.normalized()
 				var ln := (0.75 if o.proj != "needle" else 0.42) * s
@@ -1130,10 +1170,15 @@ func _traps() -> void:
 				gm.line(q, q + Vector3(0, 0.45, 0), 0.05, Color(0.62, 0.46, 0.28), 1.0)
 			gm.line(a + Vector3(0, 0.32, 0), b + Vector3(0, 0.32, 0), 0.022, Color(0.95, 0.86, 0.62), 1.0)
 			for e in world.enemies:
-				if e.alive() and not e.flying and absf(e.y - g.y) < 1.5 and Geometry2D.get_closest_point_to_segment(e.pos, o.p - s, o.p + s).distance_to(e.pos) < e.radius + 0.3:
+				if e.alive() and not e.flying and absf(e.y - g.y) < 1.5 and not e in o.get("done", []) and Geometry2D.get_closest_point_to_segment(e.pos, o.p - s, o.p + s).distance_to(e.pos) < e.radius + 0.3:
 					hit = true
+					o.get_or_add("done", []).append(e)
 					_hurt(o, e, -o.d, h, false)
-					world.say(e.at() + Vector3(0, e.height + 0.8, 0), "絆倒", "y")
+					knives.tripped(o.by, e, o)
+					world.say(e.at() + Vector3(0, e.height + 0.8, 0), h.get("cry", "絆倒"), "y")
+			if hit and h.get("uses", 1) > o.get("used", 0) + 1:      # 還綁得住，可以再絆下一批
+				o.used = o.get("used", 0) + 1
+				hit = false
 		else:      # 捕獸夾：張開的兩排鐵齒，踩到就合起來
 			for k in 8:
 				var an := k * TAU / 8.0 + 0.2
@@ -1153,7 +1198,7 @@ func _traps() -> void:
 						_hurt(o, e, (e.pos - o.p).normalized(), h, false)
 				if h.has("boom"):
 					boom(o.by, o.c, g, h.boom)
-		if hit or o.t > 25.0:
+		if hit or o.t > h.get("T", 25.0):
 			world.fx.dust(o.p.x, o.p.y, 8, 0.5)
 			l.remove_at(i)
 	l = _l.mine
@@ -1458,8 +1503,12 @@ func _fields(dt: float) -> void:
 				o.seen.append(e)
 			if hit or new:
 				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h.merged(h.first, true) if new else h, true, true)
+			if o.c.tags.has("trap"):
+				knives.tripped(o.by, e, o)
 		if h.get("bog", false) and not o.by.remote and o.by.pos.distance_to(o.p) < h.r:      # 重壓：自己走進去也一樣走不動
 			o.by.bog = 0.15
+		if h.has("scald") and not o.by.remote and o.by.alive() and o.by.on_ground and o.by.pos.distance_to(o.p) < h.r and o.tick == h.get("tick", 0.5):      # 自己放的火，自己踩進去也燙
+			o.by.scald(h.scald)
 		_draw_field(o, dt)
 
 func _draw_field(o: Dictionary, dt: float) -> void:
@@ -1471,6 +1520,11 @@ func _draw_field(o: Dictionary, dt: float) -> void:
 		for k in range(0, o.pts.size(), 3):
 			gm.flat(g, o.pts[k], 0.03, col[1], a)
 		gm.hoop(o.pts, g, 0.05, col[1], a)
+		return
+	if h.has("oil"):      # 一地的油：黑亮黑亮的
+		gm.floor_disc(o.pts, g, Knives.MUD[0], 0.55 * a, 0.9 * a)
+		for s in o.seed:
+			gm.disc(s[0] + Vector3(0, 0.09, 0), 0.10 + 0.10 * s[1], Knives.MUD[1], (0.35 + 0.2 * sin(o.t * 2.0 + s[1] * 20.0)) * a)
 		return
 	match h.get("el", "fire"):
 		"fire":
@@ -1704,7 +1758,7 @@ func _strikes() -> void:
 			_:
 				glint(c, 1.3, col[0])
 				glint(c, 1.0, col[1])
-		_hurt(o, e, d, o.h, false)
+		_hurt(o, e, d, o.h.merged({"umbra": true, "back": 1.0}) if o.how == "clone" else o.h, false)
 		if o.how == "burst" and o.h.has("r"):      # 波及旁邊的只有四成，不然大家身上都有標記時會互相炸好幾次
 			var spill: Dictionary = o.h.duplicate()
 			spill.dmg *= 0.4

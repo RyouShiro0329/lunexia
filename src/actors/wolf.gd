@@ -96,7 +96,7 @@ func think(dt: float) -> void:
 			if not has or d > 34.0:
 				set_state("roam")
 				return
-			var want := 5.2
+			var want := 5.2 if not maimed() else 1.7      # 撲不出去，只好走到跟前咬
 			var tang := Vector2(dv.y, -dv.x) / d * orbit
 			var mv := tang + dv / d * clampf((d - want) * 0.6, -1.2, 1.6)
 			var sp := 3.4 if d < 9.0 else 6.2
@@ -106,7 +106,7 @@ func think(dt: float) -> void:
 				orbit = -orbit
 			if randf() < dt * 0.25:
 				orbit = -orbit
-			if cd < 0.0 and d < 7.5 and world.token(self, 2):
+			if cd < 0.0 and d < (7.5 if not maimed() else 2.6) and world.token(self, 2):
 				set_state("bite" if d < 2.6 else "crouch")
 				if state == "crouch":
 					Sfx.at("growl", at())

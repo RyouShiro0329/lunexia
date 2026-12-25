@@ -31,6 +31,7 @@ var wander := Vector2.ZERO
 var wander_t := 0.0
 var gone := false                ## 屍體消失後可以移除
 var ghost := false               ## 連線時由房主控制，本機只播放
+var heard := 0.0                 ## 聽到動靜：到這個時間為止會朝聲音走過去
 var last_by = null               ## 連線時自己畫面上最後打到牠的人、那是什麼時候
 var last_at := -9.0
 var _held_at := -9.0
@@ -252,7 +253,15 @@ func roam(dt: float, sp: float, turn: float, sight: float) -> bool:
 	if wv.length() > 0.6:
 		face(atan2(wv.x, wv.y), turn, dt)
 		go(facing(), sp, dt)
-	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp or world.ails.has(self, "taunt"))
+	return target != null and (pos.distance_to(target.pos) < sight and absf(target.y - y) < 3.5 or hp < max_hp or world.ails.has(self, "taunt") or heard > world.time)
+
+## 還沒發現人
+func unaware() -> bool:
+	return state == "roam"
+
+## 爪子（翅膀、蹄）被釘住了：撲、衝、震地這些都做不出來
+func maimed() -> bool:
+	return world.ails.has(self, "maim")
 
 ## 對玩家判定命中。shape：r 距離、cone 夾角餘弦、top 可跳過的高度；lv 打斷幾級
 func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: bool = false) -> String:

@@ -5,7 +5,7 @@ class_name Ailments
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
 const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"], "deep": ["重印", "y"],
-	"bind": ["", ""], "press": ["", ""], "taunt": ["叫陣", "r"], "rile": ["激怒", "r"]}
+	"bind": ["", ""], "press": ["", ""], "maim": ["釘爪", "y"], "taunt": ["叫陣", "r"], "rile": ["激怒", "r"]}
 const STOP := ["root", "ice", "jail"]      ## 頭目不吃的
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
@@ -77,7 +77,7 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 		var v: float = h.get(k, 0.0)
 		if v <= 0.0 or k in STOP and e.boss:
 			continue
-		if k == "blind" and e.boss:
+		if k in ["blind", "maim"] and e.boss:
 			v *= 0.5
 		if k == "taunt":
 			s.lure = by
@@ -281,7 +281,7 @@ func step(dt: float) -> void:
 			e.t += dt * 0.25
 			e.cd -= dt * 0.25
 			_puff(e, dt * 7.0, Color(1.0, 0.35, 0.25), 1.2)
-		for k in ["crack", "mark", "blind", "wet", "shock", "deep", "bind", "press", "taunt", "rile"]:
+		for k in ["crack", "mark", "blind", "wet", "shock", "deep", "bind", "press", "maim", "taunt", "rile"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
 		if s.get("blind", 0.0) > 0.0:
