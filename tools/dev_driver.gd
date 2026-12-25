@@ -1740,6 +1740,8 @@ func _pages() -> void:
 	g.of().lv = 40
 	g.choose(1)
 	pf.equip_off("shield")
+	for k in [1, 2, 0]:      # 三組配點都用過，按鈕上才都有職業名稱
+		g.use_set(k)
 	g.pair("greatsword")      # 帶兩把，換武器鍵才會出現，一起檢查會不會擠到
 	Game.settings.landscape = false
 	var show := {

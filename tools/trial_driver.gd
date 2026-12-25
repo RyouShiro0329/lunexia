@@ -54,6 +54,7 @@ func _ready() -> void:
 		"spear": _case_spear()
 		"dagger": _case_dagger()
 		"pair": _case_pair()
+		"sets": _case_sets()
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -711,6 +712,7 @@ func _cases() -> void:
 	_case_spear()
 	_case_dagger()
 	_case_pair()
+	_case_sets()
 	_case_half()
 	_case_claw()
 	_case_wheel()
@@ -9211,6 +9213,93 @@ func _case_pair() -> void:
 	page.queue_free()
 	w.sandbox.merge(box, true)
 	g.pick("dao")
+
+## 每把武器三組配點：整套一起換，等級共用、點數各算各的
+func _case_sets() -> void:
+	var g := Growth.new()
+	g.free = false
+	g.pick("sword")
+	g.of().lv = 60
+	g.choose(0)
+	g.plan(0)
+	g.set_off("shield")
+	var one := JSON.stringify(Growth._pack(g.of()))
+	var paid := g.spent()
+	ok(g.left() == 59 - paid and paid > 30, "第一組只花了 %d 點" % paid)
+	ok([g.set_title(0), g.set_title(1)] == [Arts.job_name("sword", 0), ""], "還沒用過的那組不是空的：%s" % g.set_title(1))
+	g.use_set(1)
+	ok(g.job() == 0 and g.off() == "shield" and g.left() == 59 and g.level(Growth.gifts("sword", 0)[0]) == 1, "新的一組：職業 %d、副手 %s、剩 %d 點" % [g.job(), g.off(), g.left()])
+	g.choose(1)
+	g.plan(1)
+	g.set_off("")
+	var alt: String = Arts.page("sword", 1).filter(func(id): return g.node(id).kind == "s")[0]
+	g.choose_alt(alt, 1)
+	var two := JSON.stringify(Growth._pack(g.of()))
+	g.use_set(0)
+	ok(JSON.stringify(Growth._pack(g.of())) == one and g.of().pick.is_empty(), "換回第一組，內容不一樣了")
+	ok([g.set_title(0), g.set_title(1), g.set_title(2)] == [Arts.job_name("sword", 0), Arts.job_name("sword", 1), ""], "三組的名稱：%s、%s、%s" % [g.set_title(0), g.set_title(1), g.set_title(2)])
+	g.use_set(0)
+	g.use_set(-1)
+	g.use_set(3)
+	ok(g.of().set == 0 and JSON.stringify(Growth._pack(g.of())) == one, "點現在這一組、或不存在的組，內容變了")
+	# 改這一組不會動到另一組；升級三組都多一點
+	g.wipe_page(true)
+	g.gain("sword", Growth.need(60))
+	g.use_set(1)
+	ok(JSON.stringify(Growth._pack(g.of())) == two and g.points() == 60 and g.of().pick == {alt: 1}, "改了第一組，第二組跟著變")
+	# 存檔讀回來三組都在；每一組壞掉、改版都各自處理
+	var back := func(change: Callable) -> Growth:
+		var d: Dictionary = JSON.parse_string(JSON.stringify(g.to_dict()))
+		change.call(d.data.sword)
+		var n := Growth.new()
+		n.from_dict(d)
+		return n
+	var n: Growth = back.call(func(_s): pass)
+	ok(n.of().set == 1 and JSON.stringify(Growth._pack(n.of())) == two and JSON.stringify(n.of().sets) == JSON.stringify(g.of().sets), "存檔讀回來，三組配點不一樣")
+	n = back.call(func(s): s.sets = "壞掉"; s.set = 99)
+	ok(n.of().set == 2 and n.lv() == 61 and n.of().sets == [{}, {}, {}], "三組配點壞掉時：第 %d 組、熟練度 %d" % [n.of().set, n.lv()])
+	n = back.call(func(s): s.sets[0] = {"job": 0, "got": {"沒有這招": 3, Growth.first("sword"): 99}, "slots": [1, null], "off": "gun"})
+	n.use_set(0)
+	ok(n.job() == 0 and n.off() == "" and n.level(Growth.first("sword")) == n.top(Growth.first("sword")) and n.left() >= 0, "其中一組看不懂的內容沒有丟掉")
+	n = back.call(func(s):
+		s.sets[0] = {"job": 0, "got": {}}
+		for id in Arts.page("sword", 0) + Arts.page("sword", -1):
+			s.sets[0].got[id] = 99)
+	n.use_set(0)
+	ok(n.left() >= 0 and n.job() == 0, "其中一組點數超過，沒有退回：剩 %d" % n.left())
+	n = back.call(func(s): s.rev = 0; s.sets[0] = {"job": 2, "got": {}})
+	n.use_set(0)
+	ok(n.job() == clampi(Arts.W.sword.was[2], -1, 1), "改版前存的那一組，職業沒有換成新的：%d" % n.job())
+	n = back.call(func(s): s.erase("sets"); s.erase("set"))
+	ok(n.of().set == 0 and JSON.stringify(Growth._pack(n.of())) == two, "以前的存檔沒有三組，現在這組不見了")
+	# 特殊角色沒有職業可選，也能存三組；短劍本來就是一對
+	g.teach("ryohaku")
+	g.pick("ryohaku")
+	g.of().lv = 40
+	g.plan(0)
+	g.use_set(2)
+	ok(g.job() == 0 and g.left() == 39 and g.core() != "" and g.set_title(2) == Arts.W.ryohaku.name, "特殊角色的新一組：職業 %d、剩 %d 點、核心 %s" % [g.job(), g.left(), g.core()])
+	# 技能頁的按鈕：15 級才出現，不在村裡不能換
+	var pf := PlayerProfile.hero()
+	pf.growth.free = false
+	pf.growth.pick("dao")
+	pf.growth.of().lv = 14
+	var page := SkillPage.new()
+	main.add_child(page)
+	page.setup(pf, 12, 700.0)
+	var find := func(t: String) -> Array:
+		return page.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text.begins_with(t))
+	ok(find.call("二　").is_empty(), "還不能選職業就出現三組配點")
+	pf.growth.of().lv = 40
+	pf.growth.choose(0)
+	page.refresh()
+	ok(find.call("一　" + Arts.job_name("dao", 0)).size() == 1 and find.call("二　空的").size() == 1, "技能頁沒有三組配點的按鈕")
+	find.call("二　")[0].pressed.emit()
+	ok(pf.growth.of().set == 1 and pf.growth.left() == 39 and find.call("二　" + Arts.job_name("dao", 0)).size() == 1, "按了第二組沒有換")
+	page.home = false
+	page.refresh()
+	ok(find.call("一　")[0].disabled and not find.call("二　")[0].disabled, "不在村裡還能換一組")
+	page.queue_free()
 
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout

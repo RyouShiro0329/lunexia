@@ -66,7 +66,7 @@ func _page_key() -> String:
 
 ## 熟練度、點數、武器、職業有沒有被別處改掉
 func _facts() -> Array:
-	return [growth.main, growth.off(), growth.lv(), growth.left(), growth.job()]
+	return [growth.main, growth.of().set, growth.off(), growth.lv(), growth.left(), growth.job()]
 
 func catch_up() -> void:
 	if _shown != _facts():
@@ -141,6 +141,20 @@ func _head(to: Control, picking: bool) -> void:
 			row.add_child(UiTheme.button("換職業", _fs, func(): _go(func(): cards = true; ask = ""), true, 4.0))
 	elif picking and growth.job() >= 0:
 		row.add_child(UiTheme.button("返回", _fs, func(): _go(func(): cards = false; ask = "")))
+	if not growth.free and peek < 0 and growth.lv() >= Arts.GATE[1]:
+		_sets(to)
+
+## 三組配點：一點就整套換掉（職業、點數、變化、四招、核心、副手）。跟武器一樣，在村裡才能換
+func _sets(to: Control) -> void:
+	var row := HFlowContainer.new()
+	to.add_child(row)
+	row.add_child(UiTheme.label("配點", UiTheme.DIM, false))
+	for i in Growth.SETS:
+		var t := growth.set_title(i)
+		var on: bool = growth.of().set == i
+		var b := UiTheme.choice("%s　%s" % ["一二三"[i], t if t != "" else "空的"], _fs, on, func(): _go(func(): cards = false; ask = ""; growth.use_set(i)))
+		b.disabled = not home and not on
+		row.add_child(b)
 
 ## 跳到各階段的按鈕
 func _jumps(row: Control, tree: SkillTree) -> void:
