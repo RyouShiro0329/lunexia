@@ -1498,6 +1498,7 @@ func _case_rift() -> void:
 	ok(marked > bare * 1.1, "次元斬沒吃到標記")
 	ok(flow > quick * 1.3, "借勢沒有讓次元斬直接滿蓄")
 	var reach: Array = []      # 範圍由按住多久決定，點一下只有身邊一圈
+	var seen: Array = []
 	for hold in [2, 18, 45]:
 		use("dao", "rift", 10)
 		go()
@@ -1518,7 +1519,11 @@ func _case_rift() -> void:
 					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
 					var gap: float = q.y - Forest.height(q.x, q.z)
 					ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
-			ok(w.rift._laid.size() >= 8, "次元斬的地面刀痕只有 %d 條" % w.rift._laid.size())
+			ok(w.rift._laid.size() >= 6, "次元斬貼地的刀只有 %d 刀" % w.rift._laid.size())
+			for k in range(1, w.rift._laid.size()):      # 一刀接一刀，不能同時整批出現
+				ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
+			ok(not seen.has(w.rift._laid[0]), "次元斬每次放都一樣")
+			seen.append(w.rift._laid[0])
 		var late := 0      # 招式結束後，碎掉的玻璃不能又冒出來
 		for k in 200:
 			tick()

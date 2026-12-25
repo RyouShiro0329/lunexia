@@ -20,10 +20,10 @@ void vertex() {
 		w *= 1.0 - 0.6 * k;
 	}
 	if (cu.w > 1.5) w *= mix(1.0, length(c - INV_VIEW_MATRIX[3].xyz) / 8.0, 0.8);      // 離鏡頭近的不會變粗擋住畫面
-	vec3 p = c + ax * x + side * VERTEX.y * w;
-	if (cu.w < 0.0) p += side * (0.25 - x * x) * length(ax) * -cu.w;
+	vec3 p = c + ax * x + side * VERTEX.y * w;      // 弧光的寬度是負的：往另一邊彎
+	if (cu.w < 0.0) p += side * sign(w) * (0.25 - x * x) * length(ax) * -cu.w;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
-	if (cu.w > 2.5) VERTEX *= 1.0 - min(cu.w > 3.5 ? 1.3 : 0.8, length(VERTEX) * 0.2) * (cu.w > 3.5 ? 1.0 : smoothstep(0.55, 1.0, UV.x)) / length(VERTEX);      // 靠近地面的一段不被草擋住
+	if (cu.w > 2.5) VERTEX *= 1.0 - (cu.w > 3.5 ? min(2.0, length(VERTEX) * 0.26) : min(0.8, length(VERTEX) * 0.2)) * (cu.w > 3.5 ? 1.0 : smoothstep(0.55, 1.0, UV.x)) / length(VERTEX);      // 靠近地面的一段不被草擋住
 	dist = -VERTEX.z;
 	ln = length(ax);
 }
@@ -39,14 +39,12 @@ void fragment() {
 	} else if (age < 0.0) {
 		discard;
 	} else if (cu.w > 1.5) {                  // 裂口：先是一道白光劈過去，再往兩邊張開，露出後面的黑
-		float run = smoothstep(0.0, 0.055, age);
-		if (cu.w > 3.5) {                     // 地面的從中間一小段往兩頭竄開
-			if (abs(u - 0.4) > 0.04 + 0.6 * smoothstep(0.0, 0.10, age)) discard;
-		} else if (u > run) discard;
+		float run = clamp(age / 0.09, 0.0, 1.0);      // 刀尖走到哪裡，刀痕就只到哪裡
+		if (u > run) discard;
 		float n = texture(grain, vec2(u * ln * 0.014 + cu.y * 7.0, cu.y * 3.0)).r - 0.5;
 		float lens = pow(max(0.0, 1.0 - pow(abs((cu.w > 2.5 && cu.w < 3.5 ? u * 0.8 : u) * 2.0 - 1.0), 1.35)), 1.1);      // 劈到地面的那一端收得鈍一點
 		float open = smoothstep(0.03, 0.26, age);
-		float hot = exp(-age * 11.0) + hush;
+		float hot = exp(-max(0.0, age - u * 0.09) * 14.0) + hush;      // 剛劃過的地方最亮，愈早劃過的愈暗
 		float half_w = lens * (0.05 + 0.21 * open) * (1.0 + n * 0.45 * open);
 		float d = y - half_w;                 // 小於 0 在裂口裡面
 		float line = exp(-abs(d) / max(0.06, fwidth(v) * 0.8)) * smoothstep(0.0, 0.45, lens) * 1.25;
@@ -64,7 +62,7 @@ void fragment() {
 		c = mix(c, vec3(1.0), clamp(hot * 1.1 - 0.15, 0.0, 1.0) * in_);
 		a = max(in_ * 0.42, light * 0.95);      // 裡面半透明，看得到後面的敵人
 	} else if (cu.w < 0.0) {                  // 弧光：外緣銳、裡面是刷痕，劈完就散
-		float run = smoothstep(0.0, 0.07, age);
+		float run = clamp(age / 0.09, 0.0, 1.0);
 		if (u > run) discard;
 		float s = 1.0 - UV.y;                 // 1 在外緣
 		float tip = pow(max(0.0, 1.0 - pow(abs(u * 2.0 - 1.0), 2.2)), 0.8);
