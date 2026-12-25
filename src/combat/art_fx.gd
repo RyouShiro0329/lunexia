@@ -38,6 +38,7 @@ var lunges := Lunge.new(self)    ## 平舉重劍往前衝、捅穿
 var gusts := Gusts.new(self)     ## 刀的風與霧：鐮鼬、隔空裂開、白霧
 var fates := Fates.new(self)     ## 了白：停在空中的刀痕、遲來的一刀、爛泥
 var spells := Spells.new(self)   ## 法杖：雷、冰、水牢、石林
+var relics := Relics.new(self)   ## 魔導具：留守、反轉、黑星、鎖印、結界、護符、隕石坑
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -48,6 +49,7 @@ var _l := {}                     ## 種類 -> 正在飛的東西
 var _moon := {}
 var _gust := {}                  ## 正在掃過草地的風壓：{p 原點, d 方向, t, k 力道, c 半張角的餘弦}
 var _rocks: Array = []           ## 岩石模型池：{n 節點, kind, mats, t}
+var _round: Array[Transform3D] = []      ## 這一格繞著人轉的石頭在哪裡
 var _packs := {}                 ## 有形體的飛行物：種類 -> {mm 一整批的位置, n 本體與外框, mats}
 var _ghost := Node3D.new()       ## 岩石被別的招式搶走時，原本的主人改拿這個看不見的空節點
 
@@ -84,6 +86,7 @@ func clear() -> void:
 	gusts.clear()
 	fates.clear()
 	spells.clear()
+	relics.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -163,7 +166,8 @@ func moonrise(by, secs: float, col: String = "moon") -> void:
 
 ## 從天上陸續落下 n 個東西。at 決定落在哪裡：foe 敵人身上、front 前方、self 自己四周
 func rain(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
-	_add("rain", {"by": by, "c": c, "p": p, "h": h, "left": h.get("n", 8), "all": h.get("n", 8), "next": 0.0})
+	var n: int = h.get("n", 8) + int(h.get("per", 0) * floorf(c.get("gems", 6.0)))
+	_add("rain", {"by": by, "c": c, "p": p, "h": h, "left": n, "all": n, "next": 0.0})
 
 ## extra：陪襯用的，大小與時間錯開，不算傷害
 func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> void:
@@ -174,7 +178,7 @@ func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> 
 		v = by.pos + (by.pos.direction_to(p) if p.distance_to(by.pos) > 0.1 else by.dir) * room
 	var a: float = by.dir.angle() + randf_range(-0.6, 0.6) if h.get("what", "") == "meteor" else randf() * TAU      # 隕石從遠方斜斜飛來，才看得到它掉下來
 	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(v.x, v.y), "rock": null, "near": rock and _by_cam(v), "show": extra or h.get("show", false),
-		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else 0.0})
+		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else -h.get("wait", 0.0)})
 
 func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
 	_add("shot", {"by": by, "c": c, "x": Transform3D(Basis(), from), "proj": proj, "p": from, "v": v, "h": h, "g": grav, "stuck": 0.0, "hit": [], "left": int(h.get("pierce", 0)), "hop": int(h.get("bounce", 0)), "tail": [from], "back": false})
@@ -188,7 +192,7 @@ func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 
 func pillars(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 	for q in l:
-		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false, "d": by.dir})
+		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false, "d": q[2] if q.size() > 2 else by.dir})
 
 func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 	var s: Array = []
@@ -506,6 +510,10 @@ func spray(c: Vector3, n: int, v: float, col: Array, grav: float = -6.0) -> void
 
 func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 	var col := el(h, "gold")
+	if h.get("el", "") == "earth" and c.tags.has("star"):
+		var deep: float = relics.crater(by, c, Vector2(p.x, p.z), h.r)
+		if deep > 1.0:
+			h = h.merged({"dmg": h.dmg * deep}, true)
 	if h.get("el", "") == "fire":
 		world.fx.flare.explode(p, h.r)
 	else:
@@ -525,6 +533,13 @@ func _rock(kind: String, tint: Vector3 = Vector3.ONE) -> Dictionary:
 	for r in _rocks:
 		if r.kind == kind and r.t < 0.0:
 			best = r
+	if best == null and _rocks.size() >= ROCKS:      # 滿了：先把閒著的別種石頭換掉，不然會去搶還立著的牆
+		for i in _rocks.size():
+			if _rocks[i].t < 0.0:
+				_rocks[i].n.queue_free()
+				_rocks[i].n = _ghost      # 可能還有人記著它
+				_rocks.remove_at(i)
+				break
 	if best == null and _rocks.size() >= ROCKS:
 		var at := -1
 		for i in _rocks.size():
@@ -581,6 +596,7 @@ func step(dt: float) -> void:
 	gusts.step(dt)
 	fates.step(dt)
 	spells.step(dt)
+	relics.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -769,6 +785,8 @@ func _gales(dt: float) -> void:
 				_drag(e, e.pos + v.normalized() * h.get("pull", 3.6) * dt)
 			if hit and h.get("dmg", 0) > 0 and v.length() < h.r + e.radius:
 				_hurt(o, e, o.d, h, true, true)
+			if h.get("pop", false) and v.length() < 0.7 + e.radius:      # 碰到第一隻就炸
+				o.t = h.T + 1.0
 		var g := Forest.height(o.p.x, o.p.y)
 		var a := clampf(o.t / 0.25, 0.0, 1.0) * clampf((h.T - o.t) / 0.4, 0.0, 1.0)
 		var col := el(h)
@@ -779,6 +797,9 @@ func _gales(dt: float) -> void:
 				field(o.by, o.c, o.p, h.drop)
 		if h.get("snake", false):
 			_snake(o, g, a, col)
+			continue
+		if h.get("what", "") == "well":
+			relics.ball(Vector3(o.p.x, g + 1.1, o.p.y), h.get("ball", 0.42) * a, o.t, a, h.r)
 			continue
 		_twister(Vector3(o.p.x, g, o.p.y), h.r, h.get("tall", 1.0), o.t, a, col)
 		if randf() < dt * 30.0:
@@ -855,6 +876,8 @@ func _shots(dt: float) -> void:
 			if e != null:
 				var to: Vector3 = (e.at() + Vector3(0, e.height * 0.55, 0) - o.p).normalized()
 				o.v = o.v.normalized().slerp(to, 1.0 - exp(-h.home * dt)) * sp if o.v.normalized().dot(to) > -0.98 else o.v
+		if h.has("fly") and sp * o.t > h.fly:      # 石頭飛到這麼遠就往下掉
+			o.g = 90.0
 		var home: bool = o.back      # 已經在往回飛
 		if home:
 			var to: Vector3 = o.by.ground() + Vector3(0, 1.0, 0) - o.p
@@ -963,6 +986,9 @@ func _draw_packs() -> void:
 	for o in _l.shot:
 		if o.proj in SOLID:
 			at.get_or_add(o.proj, []).append(o.x)
+	if not _round.is_empty():      # 繞著人轉的石頭也用同一批模型
+		at.get_or_add("rock", []).append_array(_round)
+		_round.clear()
 	for k in at:
 		if not _packs.has(k):
 			_packs[k] = _new_pack(k)
@@ -1135,6 +1161,8 @@ func _falls() -> void:
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
 		if o.t < 0.0:
+			if o.h.has("warn") and o.h.has("wait"):
+				_omen(o)
 			continue
 		var h: Dictionary = o.h
 		var what: String = h.get("what", "moon")
@@ -1147,7 +1175,9 @@ func _falls() -> void:
 		var high := 7.0 + 3.0 * s
 		var top := g + Vector3(cos(o.a) * high * lean, high, sin(o.a) * high * lean)
 		if h.has("warn"):      # 先在地上畫圈，大招才看得出會落在哪裡
-			gm.hoop(_pts(o.p, h.warn, 20), g, 0.10, col[0], 0.9 * u)
+			gm.hoop(_pts(o.p, h.warn, 20), g, 0.10, col[0], 0.9 * u if not h.has("wait") else 1.0)
+			if h.get("shadow", false):
+				_omen(o)
 		if u < 1.0:
 			var c := top.lerp(g, lerpf(u, u * u, 0.4) if what == "meteor" or s > 3.0 else u * u)      # 大的掉慢一點才看得清楚
 			var f := (g - top).normalized()
@@ -1204,9 +1234,12 @@ func _falls() -> void:
 			else:
 				_land(o, g, what, s, col)
 			var r: float = h.get("hit_r", 1.0)
+			var deep: float = relics.crater(o.by, o.c, o.p, r) if not o.show and what == "meteor" else 1.0
+			if deep > 1.0:
+				h = h.merged({"dmg": h.dmg * deep}, true)
 			for e in world.enemies:
 				if not o.show and e.alive() and e.pos.distance_to(o.p) < r + e.radius and absf(e.y - g.y) < 3.5 and not (h.has("most") and _shared(o, e, "fall")):
-					_hurt(o, e, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else Vector2(cos(o.a), sin(o.a)))
+					_hurt(o, e, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.1 else (o.by.dir if what == "meteor" else Vector2(cos(o.a), sin(o.a))), h)
 			if h.has("field") and not o.show:
 				field(o.by, o.c, o.p, h.field)
 		var rest: float = {"blade": 0.55, "rock": 0.5 + 0.12 * s}.get(what, 0.2)      # 落地後還看得到多久
@@ -1224,6 +1257,16 @@ func _falls() -> void:
 				gm.spindle(g, g + (top - g).normalized() * 1.6 * s, 0.06 * s, col[1], a * 1.2)
 			elif what == "arrow":
 				gm.spindle(g, g + Vector3(cos(o.a) * 0.5, 2.4 * a + 0.4, sin(o.a) * 0.5) * maxf(1.0, s), 0.12 * a * s, col[1], a)
+
+## 還沒落下來：地上先有一圈，愈接近收得愈緊。shadow 是整片地先暗下來
+func _omen(o: Dictionary) -> void:
+	var h: Dictionary = o.h
+	var u := clampf(1.0 + o.t / h.wait, 0.0, 1.0)
+	var col := el(h)
+	if h.get("shadow", false):
+		gm.floor_disc(_pts(o.p, h.warn, 28), o.g + Vector3(0, 0.06, 0), Color(0.04, 0.02, 0.05), 0.85 * u, 0.55 * u)
+	gm.hoop(_pts(o.p, h.warn, 24), o.g, 0.10, col[0], 0.4 + 0.6 * u)
+	gm.hoop(_pts(o.p, h.warn * (1.0 - 0.92 * u) + 0.1, 20), o.g, 0.07, col[1], 0.9)
 
 func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> void:
 	match what:
@@ -1330,17 +1373,18 @@ func _pillars(dt: float) -> void:
 				if e.alive() and e.pos.distance_to(o.p) < h.r + e.radius and absf(e.y - o.g.y) < 4.0:
 					_hurt(o, e, (e.pos - o.p).normalized(), h, true, not h.get("heavy", false))
 		var a := smoothstep(0.0, 0.08, o.t) * (1.0 - smoothstep(h.T - 0.22, h.T, o.t))
+		var fat: float = h.r * h.get("slim", 1.0)      # 圍在身邊的光柱畫細一點，才不會把畫面蓋滿；範圍看地上那一圈
 		var tall: float = h.get("tall", 4.2) * a
 		if h.get("el", "fire") in ["wind", "water"]:
 			_twister(o.g, h.r * 1.3, h.get("tall", 4.2) / 2.6, o.t * 1.3, a, col)
 			if h.el == "water":
 				gm.tongue(o.g, o.g + Vector3(0, tall, 0), h.r * 0.75, col[1], col[0], a)
 		else:
-			gm.tongue(o.g - Vector3(0, 0.2, 0), o.g + Vector3(0, tall, 0), h.r * 0.95, col[1], col[0], 1.1 * a)
+			gm.tongue(o.g - Vector3(0, 0.2, 0), o.g + Vector3(0, tall, 0), fat * 0.95, col[1], col[0], 1.1 * a)
 			for k in 2 if many else 5:
 				var an: float = k * TAU / (2.0 if many else 5.0) + o.t * 6.0
-				var q: Vector3 = o.g + Vector3(cos(an), 0, sin(an)) * h.r * 0.62
-				gm.tongue(q, q + Vector3(cos(an) * 0.2, tall * (0.55 + 0.25 * sin(o.t * 21.0 + k * 2.0)), sin(an) * 0.2), h.r * 0.42, col[1], col[0], a)
+				var q: Vector3 = o.g + Vector3(cos(an), 0, sin(an)) * fat * 0.62
+				gm.tongue(q, q + Vector3(cos(an) * 0.2, tall * (0.55 + 0.25 * sin(o.t * 21.0 + k * 2.0)), sin(an) * 0.2), fat * 0.42, col[1], col[0], a)
 		gm.hoop(o.pts, o.g, 0.14, col[0], a)
 		for k in int(randf() < 0.3) if many else 2:
 			var an := randf() * TAU
@@ -1380,6 +1424,8 @@ func _fields(dt: float) -> void:
 				o.seen.append(e)
 			if hit or new:
 				_hurt(o, e, -v.normalized() if v.length() > 0.1 else Vector2.DOWN, h.merged(h.first, true) if new else h, true, true)
+		if h.get("bog", false) and not o.by.remote and o.by.pos.distance_to(o.p) < h.r:      # 重壓：自己走進去也一樣走不動
+			o.by.bog = 0.15
 		_draw_field(o, dt)
 
 func _draw_field(o: Dictionary, dt: float) -> void:
@@ -1497,6 +1543,8 @@ func _orbits(dt: float) -> void:
 						out = o.by.dir.rotated(lerpf(-h.out.fan, h.out.fan, k / maxf(1.0, h.get("n", 4) - 1.0)))
 					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
 				Sfx.at("swing", c, 0.6)
+			if h.has("sling") and o.by.alive():
+				relics.sling(o.by, o.c, h.sling, h.get("n", 4), h.r, o.t * h.get("v", 5.5))
 			if h.has("boom") and o.by.alive():
 				boom(o.by, o.c, o.by.ground(), h.boom)
 			l.remove_at(i)
@@ -1524,6 +1572,15 @@ func _orbits(dt: float) -> void:
 				var q: Vector3 = p + Vector3(0, 0.35 * sin(k * 2.4), 0)
 				gm.flat(q - go * 0.2, q + go * 0.2, 0.34, Color(0.36, 0.31, 0.26), a)
 				gm.flat(q - go * 0.16 + out * 0.02, q + go * 0.1 + out * 0.02, 0.16, Color(0.56, 0.49, 0.40), a)
+			elif h.get("what", "blade") == "boulder":      # 一整塊石頭繞著飛，後面拖著火星
+				_round.append(Transform3D(Basis(Vector3.UP, -an) * Basis(Vector3.RIGHT, o.t * 5.0 + k * 1.7).scaled(Vector3.ONE * maxf(0.05, 0.75 * a)), p))
+				gm.tongue(p, p - go * 1.3, 0.20, col[0], col[1], a * 0.7)
+			elif h.get("what", "blade") == "plate":      # 六片光盾圍成一圈
+				var q: Vector3 = c + out * h.r
+				var w: Vector3 = go * h.r * 0.46
+				for m in [[-w, -0.55, w, -0.55], [w, -0.55, w, 0.55], [w, 0.55, -w, 0.55], [-w, 0.55, -w, -0.55]]:
+					gm.line(q + m[0] + Vector3(0, m[1], 0), q + m[2] + Vector3(0, m[3], 0), 0.035, col[1], a)
+				gm.quad(q - w - Vector3(0, 0.5, 0), q + w - Vector3(0, 0.5, 0), q + w + Vector3(0, 0.5, 0), q - w + Vector3(0, 0.5, 0), Color(col[0], 0.10 * a), Color(col[0], 0.28 * a))
 			elif h.get("what", "blade") == "sword":
 				gm.spindle(p - go * 0.75, p + go * 0.75, 0.10, col[0], a)
 				gm.spindle(p - go * 0.6, p + go * 0.65, 0.045, col[1], a * 1.2)

@@ -2,7 +2,7 @@ class_name PlayerActor
 ## 一名角色。只讀自己的 PlayerInput 與 PlayerProfile，所以本機、連線玩家、同伴都用同一套。
 ## 真人玩家用繼承它的 Hero（多了招式、核心技能、副手與被動）；同伴與村民直接用這個。
 
-const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0}
+const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0, "relic": 0.4}
 const RUN_SPEED := 4.8
 const ROLL_T := 0.55
 const MANTLE_T := 0.55
@@ -113,6 +113,8 @@ var _shield_back: Node3D
 var _saya: Node3D
 var _arrow: Node3D
 var _str: Array = []             ## 弓弦上下兩段
+var _rig: RelicRig               ## 浮在身邊的魔導具
+var cover := 0.0                 ## 被隊友的盾罩著，還剩幾秒
 var veil := 0.0                  ## 擋住鏡頭而變淡的程度
 var _str_k := -1.0
 var _push_t := 0.0
@@ -126,6 +128,7 @@ const HOLSTER := {      # 收納位置：母節、握把位置（格）、刃尖
 	"bow": ["torso", [0.6, 1.6, -5.6], [0.62, -0.78, 0], [0, 0.0, -1]],
 	"spear": ["torso", [-3.0, -12.0, -5.4], [0.24, 0.97, 0.0], [0, 0, -1]],
 	"staff": ["torso", [-1.0, 2.6, -5.4], [0.30, 0.95, 0.0], [0, 0, -1]],
+	"relic": ["hips", [-3.4, 1.8, -5.6], [0.0, 0.0, -1.0], [0, 1, 0]],
 }
 
 func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_who: String = "ryohaku") -> void:
@@ -193,6 +196,8 @@ func _wnode(id: String) -> Node3D:
 		_saya.position = Vector3(0, 0, 5 * 0.036)
 		hn.add_child(_saya)
 		ModelLib.add_part(_saya, "h_saya", body.mats)
+	elif id == "relic":
+		_rig = RelicRig.new(self, holder)
 	return holder
 
 func _lnode(id: String) -> Array:
@@ -308,6 +313,8 @@ func style() -> String:
 			return "fs"
 		"staff":
 			return "st"
+		"relic":
+			return "rl"
 	return "bow"
 
 func busy() -> bool:
@@ -338,7 +345,10 @@ func _place_weapons() -> void:
 		var n := _wnode(id)
 		n.visible = true
 		n.transform = Transform3D.IDENTITY
-		_move_to(n, body.grip[1 if Weapons.DEFS[id].hand == "l" else 0] if id == act and armed else _hol[id])
+		var hand: Node3D = body.root if id == "relic" else body.grip[1 if Weapons.DEFS[id].hand == "l" else 0]      # 魔導具不用手拿
+		_move_to(n, hand if id == act and armed else _hol[id])
+		if id == "relic" and not (id == act and armed):
+			_rig.still()
 	if off in ["sword", "dagger"] and (armed or profile.carried().size() == 1):      # 同伴的第二把短劍收起來就不畫了
 		var l := _lnode(off)
 		l[0].visible = true
@@ -572,6 +582,7 @@ func step(dt: float) -> void:
 	inv = maxf(0.0, inv - dt)
 	dodge_t = maxf(0.0, dodge_t - dt)
 	lead = maxf(0.0, lead - dt)
+	cover = maxf(0.0, cover - dt)
 	if remote:
 		t -= dt
 		world.net.puppet(self, dt)
@@ -866,6 +877,8 @@ func present(dt: float) -> void:
 	world.light_actor(mts, pos)
 	_arrow.visible = armed and weapon_id() == "bow" and state == "draw"
 	_step_string()
+	if armed and _rig != null and weapon_id() == "relic":
+		_rig.step(dt)
 	body.step_strands(dt, world.time, world.wind_at(self) + (Vector3(0, 7.0 * iai_c, 0) if state == "iai" and iai_p == 0 else Vector3.ZERO))
 	_step_trail(dt)
 
@@ -1038,10 +1051,14 @@ func _step_arm(dt: float) -> void:
 			_place_weapons()
 
 # ---------- 跳躍與攀爬 ----------
+## 起跳的力道是平常的幾倍
+func spring() -> float:
+	return 1.0
+
 func _jump() -> void:
 	input.jump = 0.0
 	on_ground = false
-	vy = JUMP_V
+	vy = JUMP_V * spring()
 	st = maxf(0.0, st - 6.0)
 	st_t = maxf(st_t, 0.4)
 	set_state("air")
@@ -1293,6 +1310,11 @@ func take_hit(info: Dictionary) -> String:
 		if state == "roll" and t < 0.26 + seer() and not info.get("area", false):
 			world.on_dodge(self)
 		return "miss"
+	var ward: String = world.fxs.relics.guards(self, info)      # 結界與護符
+	if ward != "":
+		return ward
+	if cover > 0.0:
+		info = info.merged({"dmg": info.dmg * (1.0 - Relics.COVER)}, true)
 	var d: Vector2 = info.dir
 	var src = info.src
 	var lv := Grit.of(info)

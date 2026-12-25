@@ -432,6 +432,11 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 			elif not p.has_shield():
 				g.l = v(6.6, 0.2 + 0.1 * br, 3.0).lerp(g.l, mv)
 			g.hp.y -= 0.01 * (1.0 - mv)
+		"rl":      # 魔導具：右手空著，半舉在腰前引著它；左手垂著或拿副手
+			g.r = v(-5.2, 1.6 + 0.35 * br, 5.6 + 0.3 * sin(time * 0.9)).lerp(v(-7.6, 0.2, 1.6 + 3.0 * c), mv)
+			g.rq = IK.aim(Vector3(0.20, 0.35, 0.92), Vector3(0.1, 0.92, -0.35)).slerp(IK.aim(Vector3(0.10, 0.10, 0.98), Vector3.UP), mv)
+			if p.dual():
+				_other(g, br, c, mv)
 		"bow":
 			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c), mv)
 			g.lq = IK.aim(Vector3(-0.35, 0.72, 0.60), Vector3(0, 0.5, -0.8))
@@ -557,6 +562,10 @@ static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 		g.r = v(-4.4, 6.0, 7.6 - rc)
 		g.rq = IK.aim(Vector3(0.95, 0.28, 0.06), Vector3(0.1, -0.2, -1))
 		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * 8.6 * U
+	elif style == "rl":      # 魔導具自己擋在前面，兩手撐著
+		g.r = v(-3.6, 5.2, 8.6 - rc)
+		g.rq = IK.aim(Vector3(0.10, 0.80, 0.55), Vector3(0, -0.5, 0.85))
+		g.l = v(3.6, 5.2, 8.6 - rc)
 	elif style == "gs":
 		g.r = v(-4.2, 8.4, 6.8 - rc)
 		g.rq = IK.aim(Vector3(0.36, -0.92, 0.1), Vector3(0, 0, 1))

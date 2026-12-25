@@ -276,6 +276,7 @@ func take_hit(info: Dictionary) -> void:
 	var dmg: int = m[0]
 	if info.get("src") != null:
 		world.fxs.fates.tally(info.src, self, dmg)
+		world.fxs.relics.share(self, dmg, info)
 	world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
 	if ghost:      # 連線：數字先顯示，實際扣血交給房主
 		var i := info.duplicate()

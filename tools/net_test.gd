@@ -27,7 +27,7 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 	var g: Growth = b.p.profile.growth
 	var ra = a.n.peers.values()[0].actor
 	var good := true
-	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["greatsword", "", 0], ["dao", "", -1]]:
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["dao", "", -1]]:
 		g.main = q[0]
 		g.of().lv = 40
 		g.of().job = q[2]

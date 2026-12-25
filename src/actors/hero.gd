@@ -17,7 +17,14 @@ const BUTT := {      # 沒有副手時的動作
 	"bow": {"anim": "fkick", "dur": 0.46, "a0": 0.13, "a1": 0.26, "dmg": 16, "blunt": true, "knock": 8.0, "reach": 1.8, "arc": 0.9, "lunge": 2.0},
 	"fist": {"anim": "fkick", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 24, "blunt": true, "knock": 8.0, "reach": 1.9, "arc": 0.9, "lunge": 3.0},
 	"staff": {"anim": "stab", "flip": true, "dur": 0.44, "a0": 0.13, "a1": 0.25, "dmg": 16, "blunt": true, "knock": 6.0, "reach": 2.0, "arc": 0.7, "lunge": 3.0},
+	"relic": {"anim": "point", "dur": 0.42, "a0": 0.1, "a1": 0.2, "dmg": 14, "blunt": true, "knock": 9.0, "reach": 1.9, "arc": 1.0, "lunge": 1.0},
 }
+const GEMS := 6                  ## 魔導具有幾顆魔石：放招式花存量，不用唸也不花魔力
+const GEM_T := 1.8               ## 幾秒充好一顆
+const GEM_WAIT := 1.0            ## 放完招式要隔幾秒才開始回充
+const GEM_HIT := 0.12            ## 普攻打中一下充多少顆
+const POUR := [30.0, 3.0]        ## 灌注：花多少魔力、充好幾顆
+const BANK := 100.0              ## 蓄盾：最多存多少傷害
 const STANCES := ["grit", "ward", "fury"]      ## 長按副手鍵輪流換的架式：忍痛、守勢、攻勢
 const OWN_CAST := 10.0           ## 法杖：主屬性的咒唸得快幾 %
 const PAUSE := 4.0               ## 續詠：幾秒內接得回去
@@ -93,6 +100,12 @@ var dart = null                  ## 插在外面的短劍（ArtFx 的飛行物�
 var _saw := false                ## 次元斬蓄勢時眼睛會閉上，但是出手之前已經看清楚了：張著眼睛的加成照算
 var omen := {}                   ## 預見：躲開之後要做什麼，left 還能躲幾次。還剩幾秒看 buffs.omen
 var _pose_w := ""                ## 架式是拿哪把武器擺的，換武器就散掉
+var gems := float(GEMS)          ## 魔石還有幾顆存量，正在充的那一顆算小數
+var gem_wait := 0.0              ## 再幾秒才開始回充
+var bank := 0.0                  ## 蓄盾：自己的盾擋掉的傷害存了多少，下一次核心技能用掉
+var bog := 0.0                   ## 踩在自己放的重壓裡，還剩幾秒
+var curse := {}                  ## 逆咒：{h 命中欄位, c 倍率, left 還能炸幾次}
+var _hopped := false             ## 浮步：這次離地已經在空中多跳過了
 
 # ---------- 查詢 ----------
 func perk(key: String, tag: String = "") -> float:
@@ -115,7 +128,14 @@ func style() -> String:
 	return "half" if armed and _half else super()
 
 func run_speed() -> float:
-	return super() * (1.0 + _buff("spd") / 100.0)
+	return super() * (1.0 + _buff("spd") / 100.0) * (0.55 if bog > 0.0 else 1.0)
+
+## 輕身：起跳高四成
+func spring() -> float:
+	return 1.4 if airy() else 1.0
+
+func airy() -> bool:
+	return buffs.keys().any(func(b): return Arts.BUFF[b].has("airy"))
 
 func draw_rate() -> float:
 	return super() * (1.0 + _buff("draw") / 100.0)
@@ -163,7 +183,7 @@ func _grip() -> float:
 
 ## 屬性倍率：法術看精神，箭與投擲看技巧，其他看力量
 func _attr(tags: Array) -> float:
-	if weapon_id() == "staff" or tags.any(func(k): return k in MAGIC):
+	if weapon_id() in ["staff", "relic"] or tags.any(func(k): return k in MAGIC):
 		return profile.magic_mul()
 	return profile.ranged_mul() if weapon_id() == "bow" or tags.has("throw") or tags.has("trap") else profile.melee_mul()
 
@@ -197,6 +217,11 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	_easy = false
 	heart = 0
 	breath = 0
+	gems = gem_max()
+	gem_wait = 0.0
+	bank = 0.0
+	bog = 0.0
+	curse = {}
 	dart = null
 	omen = {}
 	shown = 9.0
@@ -263,9 +288,48 @@ func blocked(id: String) -> String:
 		return "刀鞘不在身上"
 	if mp < a.get("mp", 0) * _thrift(a) and not again:
 		return "魔力不足"
+	if gems + 0.001 < gem_cost(a) and not again:
+		return "魔石還沒充好"
+	if again and a.get("air", false) and on_ground:
+		return "要在空中再按"
 	if st <= 0.0 and a.get("st", 0) > 0 and not _easy:
 		return "耐力不足"
 	return ""
+
+# ---------- 魔石 ----------
+func gem_max() -> float:
+	return GEMS + perk("gemmax")
+
+func gem_cost(a: Dictionary) -> float:
+	return 0.0 if buffs.has("gemfree") else a.get("gem", 0)
+
+## 充好 n 顆。say 是要不要告訴玩家
+func charge_gem(n: float, say: bool = false) -> void:
+	if weapon_id() != "relic" or gems >= gem_max():
+		return
+	gems = minf(gem_max(), gems + n)
+	if say:
+		_say("魔石 +%s" % Arts.num(n), "g")
+		snd("iai_click", 1.5, -6.0)
+
+## 自己慢慢回充。魔導具留守在外面的時候充不了
+func _recharge(dt: float) -> void:
+	gem_wait -= dt
+	if world.sandbox.nocd:
+		gems = maxf(gems, gem_max())
+	elif gem_wait <= 0.0 and gems < gem_max() and world.fxs.relics.post_of(self) == null:
+		var full := int(gems)
+		gems = minf(gem_max(), gems + dt / GEM_T * (1.0 + perk("gem") / 100.0))
+		if int(gems) > full and weapon_id() == "relic":
+			snd("iai_click", 1.9, -16.0)
+
+## 盾與護符擋掉了多少：存起來留給下一次核心技能
+func shielded(v: float) -> void:
+	if v <= 0.0 or remote:
+		return
+	bank = minf(BANK * (2.0 if perk("bankmax") > 0.0 else 1.0), bank + v * perk("bank") / 100.0)
+	if perk("wardheal") > 0.0:
+		mend(perk("wardheal") / 100.0)
 
 ## 續詠：剛才滾到一半的那個咒還接得回去
 func _resumes(id: String) -> bool:
@@ -306,6 +370,11 @@ func start(id: String) -> bool:
 			st_t = 0.75
 		_easy = false
 		mp -= a.get("mp", 0) * _thrift(a)
+	var stock_gems := gems
+	if (a.has("gem") or a.get("drain", false)) and not again:
+		gems = 0.0 if a.get("drain", false) else gems - gem_cost(a)
+		gem_wait = GEM_WAIT
+		buffs.erase("gemfree")
 	var plus := perks("dmg", tags) + (0.0 if a.has("split") or a.has("wake") else 5.0 * adv) + gift + spite
 	gift = 0.0
 	spite = 0.0
@@ -325,7 +394,11 @@ func start(id: String) -> bool:
 	elif flow:      # 刀本來就收在鞘裡
 		plus += perk("sheath")
 	buffs.erase("sheath")
-	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
+	ctx = {"pw": pw * (1.0 + plus / 100.0), "tags": tags, "core": is_core(id), "id": id, "soak": 0.0, "crit": perks("crit", tags), "hid": hidden(), "gems": stock_gems}
+	if ctx.core and bank > 0.0 and not again:      # 蓄盾：擋下來的一次還回去
+		ctx.soak = bank
+		_say("蓄盾 +%d" % roundi(bank), "y")
+		bank = 0.0
 	if again:      # 剩得愈久，收尾愈痛
 		ctx.stock = clampf(buffs[a.recast.buff] / a.recast.T, 0.0, 1.0)
 	if not a.get("quiet", false):
@@ -680,6 +753,13 @@ func _tick_art(dt: float) -> void:
 		if cur.has("meet") and now > cur.meet[0] and foe(cur.meet[1]) != null:
 			_next()
 			return
+	if cur.has("pan"):      # 站著慢慢轉：推桿往哪裡就往哪裡轉，沒推就跟著最近的敵人
+		var to := dir
+		if input.move.length() > 0.25:
+			to = input.world_move()
+		elif foe(14.0) != null:
+			to = foe(14.0).pos - pos
+		dir = dir.rotated(clampf(dir.angle_to(to), -cur.pan * dt, cur.pan * dt))
 	if cur.has("walk") and input.move.length() > 0.15:
 		var mv := input.world_move().normalized()
 		_drive(mv * cur.walk * minf(1.0, input.move.length()), dt)
@@ -780,9 +860,17 @@ func step(dt: float) -> void:
 	if world.sandbox.core:
 		ult = 100.0
 	_basics(dt)
+	if on_ground:
+		_hopped = false
+	elif state == "air" and input.jump > 0.0 and buffs.has("floaty") and not _hopped:      # 浮步：在半空中再跳一次
+		_hopped = true
+		input.jump = 0.0
+		vy = JUMP_V * 1.15
+		snd("jump", 1.4, -4.0)
+		world.fxs.spray(ground() + Vector3(0, 0.1, 0), 10, 2.0, ArtFx.EL.dark, 1.0)
 	if art != "":
 		_tick_art(dt)
-	elif want != "" and state in ["idle", "run", "block", "ready", "draw", "shot"] and on_ground:
+	elif want != "" and (state in ["idle", "run", "block", "ready", "draw", "shot"] and on_ground or state == "air" and spec(want).get("air", false) and renew(spec(want))):
 		start(want)
 	elif state == "atk" and t > atk.a1 + 0.02 and on_ground:      # 普攻打到之後就能接招
 		if want != "":
@@ -830,6 +918,8 @@ func _count_down(dt: float) -> void:
 	_calm = _calm + dt if vnow.length() < 0.4 else 0.0
 	if world.sandbox.nocd:
 		mp = 100.0
+	bog -= dt
+	_recharge(dt)
 
 func _fade_buffs(dt: float) -> void:
 	for k in buffs.keys():
@@ -874,6 +964,8 @@ func poses() -> Array:
 		return ["sheath"]
 	if perk("prime") > 0.0:      # 法杖是先把咒唸好
 		return ["prime"]
+	if perk("pour") > 0.0:       # 魔導具是把魔力灌進魔石
+		return ["pour"]
 	return STANCES.filter(func(k): return perk(k) > 0.0)
 
 ## 換下一種架式：撐兩分鐘，同時只有一種，換武器就散掉
@@ -887,6 +979,9 @@ func next_pose() -> void:
 	if l[0] == "prime":
 		if on_ground:
 			start("w-prime")
+		return
+	if l[0] == "pour":
+		_pour()
 		return
 	if st < POSE_ST:
 		_say("耐力不足", "d")
@@ -919,6 +1014,17 @@ func _seat() -> void:
 func _kept() -> bool:
 	return buffs.has("sheath")
 
+## 灌注：花自己的魔力，魔石馬上充好三顆
+func _pour() -> void:
+	if gems >= gem_max():
+		_say("魔石是滿的", "d")
+	elif mp < POUR[0]:
+		_say("魔力不足", "d")
+	else:
+		mp -= POUR[0]
+		charge_gem(POUR[1], true)
+		world.fxs.spray(ground() + Vector3(0, 1.2, 0), 16, 2.4, ArtFx.EL.moon, 0.0)
+
 ## 撿回丟出去的刀鞘：那一招馬上可以再用
 func fetch(id: String) -> void:
 	buffs.erase("bare")
@@ -949,8 +1055,22 @@ func mp_rate() -> float:
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
 
+## 敵人從半空摔到地上（見 Ailments）：墜落再補一下
+func fell(e) -> void:
+	if perk("drop") <= 0.0 or remote:
+		return
+	var c := moonlight(["grav"])
+	hurt(e, {"dmg": perk("drop"), "blunt": true, "el": "dark"}, dir, c, true)
+	if perk("dropwave") > 0.0:
+		world.fx.shock(e.at(), 3.0, ArtFx.vec(ArtFx.EL.dark[0]))
+		for q in world.enemies:
+			if q != e and q.alive() and q.pos.distance_to(e.pos) < 3.0 + q.radius:
+				hurt(q, {"dmg": perk("drop") * 0.5, "blunt": true, "knock": 5.0, "el": "dark"}, (q.pos - e.pos).normalized(), c, true)
+
 ## 手上武器的位置：原點是握把，+z 是刃尖的方向
 func blade() -> Transform3D:
+	if weapon_id() == "relic" and _rig != null and _rig.at != Vector3.INF:
+		return Transform3D(Basis(Vector3.UP, yaw), _rig.at)
 	return body.root.transform * body.T * body.grip[0].transform
 
 ## 身上與武器上的光點
@@ -1216,6 +1336,11 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 	st = minf(profile.max_st(), st + perks("hitst", c.tags))
 	if not soft and not c.get("echo", false):
 		mp = minf(100.0, mp + perks("hitmp", c.tags))
+		if c.get("id", "") == "":      # 普攻打中，魔石跟著回充一點
+			charge_gem(GEM_HIT + perk("gemhit") / 100.0)
+	if perks("hitgem", c.tags) > 0.0 and not c.get("echo", false) and not c.get("gemmed", false):      # 每次出招只算一次
+		c.gemmed = true
+		charge_gem(perks("hitgem", c.tags) / 100.0)
 	var late := perks("late", c.tags)
 	if late > 0.0 and not ranged and not soft and not c.get("echo", false) and h.get("dmg", 0.0) > 0.0:      # 傷口過半秒又裂開
 		var c3 := c.duplicate()
@@ -1294,7 +1419,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	if perk("behind") > 0.0 and (world.ails.has(e, "slow") or world.ails.stuck(e) or e.stun_state()):
 		info.behind = true
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
-	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock"]:
+	for k in ["slow", "root", "burn", "bleed", "crack", "mark", "knock", "lift", "slam", "fell", "leg", "trip", "pry", "pryboss", "solo", "blind", "wet", "shock", "jail", "thin", "unshock", "deep"]:
 		if h.get(k, 0.0) != 0.0:
 			ail[k] = h[k]
 	for k in ["bleed", "burn"]:
@@ -1304,6 +1429,8 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		ail.dot *= 1.0 + perk("scorch") / 100.0
 	if ail.has("wet"):
 		ail.wet += perk("soakt")
+	if ail.has("mark"):
+		ail.mark += perk("markt")
 	if ail.has("shock"):
 		ail.shock += perk("shockt")
 	if h.get("freeze", 0.0) > 0.0:      # 濕透的整隻凍住，沒濕的和頭目只變慢
@@ -1325,7 +1452,7 @@ func _force(h: Dictionary, c: Dictionary, soft: bool) -> int:
 
 ## 對手現在的狀態讓傷害加多少 %。"slow|root" 是緩慢或定身，兩種都中也只加一次
 func _on(e, d: Vector2) -> float:
-	var v := 20.0 if world.ails.has(e, "mark") else 0.0
+	var v := (40.0 if world.ails.has(e, "deep") else 20.0) if world.ails.has(e, "mark") else 0.0
 	for k in profile.growth.tags("vs"):
 		for s in k.split("|"):
 			if _seems(e, s, d):
@@ -1387,8 +1514,11 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 func killed(e) -> void:
 	if perk("spread") > 0.0 and world.ails.has(e, "burn"):      # 延燒：火傳給旁邊的
 		world.fxs.boom(self, moonlight(["fire"]), e.at() + Vector3(0, 0.2, 0), {"r": 3.0, "dmg": 12.0, "burn": 4.0, "soft": true, "el": "fire"})
+	if world.ails.has(e, "mark") and randf() * 100.0 < perk("markjump"):      # 跳印：倒下的那隻身上的印換到旁邊
+		world.fxs.relics.jump(self, e, 1 + int(perk("markjumpn")))
 	st = minf(profile.max_st(), st + perk("kill"))
 	mp = minf(100.0, mp + perk("killmp"))
+	charge_gem(perk("gemkill") / 100.0)
 	for k in cds:
 		if not k.begins_with("off:"):
 			cds[k][0] -= perks("killcd", def_of(k).get("tag", []))
@@ -1429,9 +1559,16 @@ func take_hit(info: Dictionary) -> String:
 	var tags := _doing()
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("crowdcut") if perk("crowdcut") > 0.0 and _crowd() >= 3 else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
+	var full: float = info.dmg
 	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
 	var was := hp
 	var r := super(info)
+	if r in ["hit", "block"] and buffs.has("aegis"):
+		shielded(full * Arts.BUFF.aegis.cut / 100.0)
+	if r in ["hit", "block"] and buffs.has("curse") and info.get("src") != null:
+		world.fxs.relics.retort(self, info.src)
+	if r == "hit" and airy() and Arts.tier(profile.growth.level("r-light")) < 4:      # 身體變輕，挨打就飛得遠
+		vel *= 2.2
 	if hp < was and heart > 0:      # 受傷掉一層
 		heart -= 1
 	if r in ["parry", "block"]:
@@ -1442,6 +1579,7 @@ func take_hit(info: Dictionary) -> String:
 	if r == "parry":
 		_halo()
 		_poised()
+		charge_gem(perk("gemguard"), true)
 	return r
 
 ## 完美格擋、看破、反擊得手：借勢與不動心
@@ -1486,6 +1624,9 @@ func dodged() -> void:
 		buff("read", 5.0)
 	if perk("castprime") > 0.0:
 		prime(5.0)
+	charge_gem(perk("gemdodge"), true)
+	if perk("gemfree") > 0.0:
+		buffs.gemfree = 5.0
 	_sharp = 3.0
 
 ## 預見：看準接下來的一擊

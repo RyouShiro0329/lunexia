@@ -4,7 +4,7 @@ class_name Ailments
 ## 連線時只有房主的這一份會影響敵人，其他人把效果跟著傷害一起送過去。
 
 const NAT := {"boar": 2.7, "wolf": 2.2, "bat": 2.0}      ## 各種敵人原本暈幾秒，拿來換算招式指定的秒數
-const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"]}
+const NAMES := {"slow": ["緩慢", "d"], "root": ["定身", "g"], "burn": ["燃燒", "y"], "bleed": ["流血", "r"], "crack": ["破甲", "y"], "mark": ["標記", "y"], "blind": ["看不見", "y"], "wet": ["濕透", "d"], "shock": ["麻痺", "y"], "ice": ["結冰", "d"], "jail": ["水牢", "d"], "deep": ["重印", "y"]}
 const STOP := ["root", "ice", "jail"]      ## 頭目不吃的
 const GRAV := 17.0
 const DOT := 0.5                 ## 燃燒與流血幾秒扣一次
@@ -95,6 +95,7 @@ func afflict(e, h: Dictionary, d: Vector2, by = null, was: String = "") -> void:
 		else:
 			s.lift = 0.02
 			s.lv = h.lift
+			s.toss = by
 			world.say(e.at() + Vector3(0, e.height + 0.8, 0), "浮空", "y")
 
 ## 會不會倒地：fell 直接倒；leg 掃腿，八秒內中第二次才倒；trip 正在往前衝的一次就倒；pry 掀甲，只對破甲中的有用，頭目還要先被破甲 pryboss 次
@@ -183,6 +184,9 @@ func step(dt: float) -> void:
 				e.t = NAT.get(e.kind, 2.0) - 1.1
 				world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
 				Sfx.at("thud", e.at())
+				if s.get("toss") != null and s.toss.has_method("fell"):
+					s.toss.fell(e)
+				s.toss = null
 		if s.get("jail", 0.0) > 0.0:
 			s.jail -= dt
 			s.lift = 0.0
@@ -218,7 +222,7 @@ func step(dt: float) -> void:
 				world.fxs.bolt(c, c + Vector3(randf_range(-0.5, 0.5), randf_range(-0.4, 0.4), randf_range(-0.5, 0.5)))
 		if s.get("wet", 0.0) > 0.0:
 			_puff(e, dt * 12.0, Color(0.45, 0.75, 1.0), -1.6)
-		for k in ["crack", "mark", "blind", "wet", "shock"]:
+		for k in ["crack", "mark", "blind", "wet", "shock", "deep"]:
 			if s.get(k, 0.0) > 0.0:
 				s[k] -= dt
 		if s.get("blind", 0.0) > 0.0:

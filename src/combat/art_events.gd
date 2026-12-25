@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen", "prime", "reclaim"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -147,21 +147,28 @@ static func run(p: Hero, what: String, a) -> void:
 			shoot(p, o)
 		"beam":      # 一直線貫穿
 			w.rift.flash = maxf(w.rift.flash, o.get("flash", 0.4))
-			p.quake(0.6)
+			p.quake(o.get("shake", 0.6))
 			p.since_fire = 0.0
-			p.snd("gun", 0.6, -2.0)
+			p.snd("gun", o.get("pitch", 0.6), o.get("db", -2.0))
 			var ate := []      # 分成好幾股時，同一隻只中一股
 			for i in o.get("n", 1):
 				var dd := d.rotated((i - (o.get("n", 1) - 1) / 2.0) * o.get("fan", 0.0))
 				var df := Vector3(dd.x, 0, dd.y)
 				var from := g + df * 0.8 + Vector3(0, 1.05, 0)
-				w.fxs.beam(from, from + df * o.d, o.w, col[0])
+				if p.weapon_id() == "relic":
+					from = Vector3(p.blade().origin.x, minf(p.blade().origin.y, g.y + 1.12), p.blade().origin.z)
+				var to: Vector3 = from + df * o.d
+				if p.weapon_id() == "relic":      # 從浮著的高度往下壓，才會打在敵人身上而不是從頭上過去
+					to.y = Forest.height(to.x, to.z) + 0.7 if absf(Forest.height(to.x, to.z) - p.y) < 2.0 else from.y
+				w.fxs.beam(from, to, o.w, col[0])
 				if o.get("bolt", false):
 					for k in 3:
 						w.fxs.bolt(from, from + df * o.d, col[k % 2])
 				for e in w.enemies:
 					if e.alive() and not ate.has(e) and absf(e.y + e.hover * 0.5 - p.y) < 3.0 and Geometry2D.get_closest_point_to_segment(e.pos, p.pos, p.pos + dd * o.d).distance_to(e.pos) < o.w + e.radius:
 						ate.append(e)
+						if o.has("rune"):      # 照到的咒印立刻發動
+							w.fxs.relics.flare(p, p.ctx, e, o.rune)
 						p.hurt(e, o, dd, {}, true)
 		"wave":
 			var n: int = o.get("n", 1)
@@ -180,8 +187,9 @@ static func run(p: Hero, what: String, a) -> void:
 			p.snd("swing", 0.5)
 		"moon":
 			w.fxs.moonrise(p, o.T, o.get("el", "moon"))
-		"fall":      # 只落一個
-			w.fxs.fall(p, p.ctx, spot(p, o.get("at", "foe"), o.get("f", 4.0)), o)
+		"fall":      # 只落一個（寫 n 就接連落幾個，每個重新看準）
+			for i in o.get("n", 1):
+				w.fxs.fall(p, p.ctx, spot(p, o.get("at", "foe"), o.get("f", 4.0)) + d.orthogonal() * i * o.get("apart", 0.0), o if i == 0 else o.merged({"wait": o.wait + i * o.gap}, true))
 		"rain":
 			w.fxs.rain(p, p.ctx, spot(p, o.get("at", "foe"), o.get("f", 5.0)), o)
 		"spike":
@@ -224,11 +232,9 @@ static func run(p: Hero, what: String, a) -> void:
 				w.fxs.strike(p, p.ctx, l[i % l.size()], o, 0.06 + i * o.get("gap", 0.1), "clone")
 		"detonate":      # 引爆身上有標記的敵人
 			for e in near(p, o.get("range", 9.0)):
-				if w.ails.has(e, "mark"):
-					w.ails.of[e].mark = 0.0
-					w.fxs.strike(p, p.ctx, e, o, 0.0, "burst")
-		"tag":      # 替附近的敵人刻上標記
-			for e in near(p, o.r):
+				w.fxs.relics.flare(p, p.ctx, e, o)
+		"tag":      # 替附近的敵人刻上標記。n 是最多幾隻
+			for e in near(p, o.r).slice(0, o.get("n", 99)):
 				p.hurt(e, o, d)
 				w.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, col[0])
 		"wreck":      # 這一招打中過的敵人，身上的甲從裡面炸開，連旁邊的一起震到
@@ -337,6 +343,32 @@ static func run(p: Hero, what: String, a) -> void:
 				p.dart.stuck = 0.001
 			p.dart = null
 			p.buffs.erase("dart")
+		"post":      # 魔導具留在原地自己射擊
+			w.fxs.relics.post(p, p.ctx, o)
+		"prism":     # 光一隻一隻彈過去
+			w.fxs.relics.prism(p, p.ctx, o)
+		"invert":    # 浮起來再摔下去
+			w.fxs.relics.flip(p, p.ctx, o)
+		"hole":
+			w.fxs.relics.hole(p, p.ctx, o)
+		"tether":
+			w.fxs.relics.tie(p, p.ctx, o)
+		"pass":
+			w.fxs.relics.pass_on(p, p.ctx, o)
+		"reclaim":
+			w.fxs.relics.reclaim(p, p.ctx, o)
+		"dome":
+			w.fxs.relics.dome(p, p.ctx, o)
+		"charm":
+			w.fxs.relics.charm(p, p.ctx, o)
+		"cover":
+			w.fxs.relics.cover(p, p.ctx, o)
+		"hex":       # 逆咒：on 是貼在敵人身上，不然帶在自己身上
+			if o.get("on", false):
+				w.fxs.relics.hex(p, p.ctx, o)
+			else:
+				p.buff("curse", o.T)
+				p.curse = {"h": o, "c": p.ctx, "left": o.get("left", 0)}
 		"repay":     # 明鏡收刀：剛才出過手的，不管多遠都裂開
 			for e in p.ctx.get("foes", []):
 				if e.alive() and e.pos.distance_to(p.pos) < o.r:
@@ -406,8 +438,9 @@ static func _pillars(p: Hero, o: Dictionary) -> Array:
 			var c := spot(p, o.get("c", "self"), o.get("f", 5.0))
 			for k in o.get("rings", 1):
 				var m: int = n + k * o.get("more", 3)
-				for i in m:
-					l.append([c + p.dir.rotated((i + 0.5 * k) * TAU / m) * (o.ring + k * o.get("step", 2.2)), first + k * gap])
+				for i in m:      # turn 是一根一根輪流冒
+					var s := p.dir.rotated((i + 0.5 * k) * TAU / m)
+					l.append([c + s * (o.ring + k * o.get("step", 2.2)), first + k * gap + i * o.get("turn", 0.0), s])
 		"row":      # 橫著一排
 			for i in n:
 				l.append([p.pos + p.dir * o.f + Vector2(-p.dir.y, p.dir.x) * (i - (n - 1) / 2.0) * o.get("step", 1.3), first + absf(i - (n - 1) / 2.0) * gap])
@@ -497,7 +530,7 @@ static func leap(p: Hero, o: Dictionary) -> void:
 static func shoot(p: Hero, o: Dictionary) -> void:
 	var w = p.world
 	var proj: String = o.get("proj", "arrow" if p.weapon_id() == "bow" else "orb")
-	var e = p._aim_target() if p.weapon_id() == "bow" else p.foe(18.0)
+	var e = p._aim_target() if p.weapon_id() == "bow" else p.foe(o.get("range", 18.0))
 	if not p.remote:
 		if e != null and e.pos.distance_to(p.pos) > 0.05:
 			p.dir = (e.pos - p.pos).normalized()
@@ -506,6 +539,9 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 	p.since_fire = 0.0
 	var d := p.dir
 	var from := p.ground() + Vector3(d.x * 0.7, o.get("y", 1.05), d.y * 0.7)
+	var post = w.fxs.relics.post_of(p) if p.weapon_id() == "relic" else null
+	if post != null:      # 魔導具留守在外面，就從那裡射出去
+		from = post.p
 	var aim := from + Vector3(d.x, 0, d.y) * 20.0
 	if e != null:
 		var tt: float = p.pos.distance_to(e.pos) / o.speed

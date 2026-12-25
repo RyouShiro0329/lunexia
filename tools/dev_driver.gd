@@ -606,7 +606,7 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 	var d := dv.length()
 	main.cam.yaw = atan2(dv.x, dv.y)
 	inp.cam_yaw = main.cam.yaw
-	var reach: float = 9.0 if mode == "staff" else e.radius + (2.2 if mode == "spear" else 1.25)
+	var reach: float = 9.0 if mode in ["staff", "relic"] else e.radius + (2.2 if mode == "spear" else 1.25)
 	# 像一般玩家那樣看地面預警：震波用跳的，紅圈往外閃
 	for h in w.hazards._l:
 		var hv := p.pos - Vector2(h.c.x, h.c.z)

@@ -1,5 +1,5 @@
 class_name Arts
-## 八種武器的技能樹與招式。資料在 src/data/arts/，一種武器一個檔；這裡讀進來、排位置、回答查詢。
+## 九種武器的技能樹與招式。資料在 src/data/arts/，一種武器一個檔；這裡讀進來、排位置、回答查詢。
 ## 名稱、效果、數值都是提案，主人可以改。
 ##
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
@@ -60,6 +60,11 @@ class_name Arts
 ##
 ## 法杖的雷、冰、水牢、石林見 src/combat/spells.gd。beam 可以寫 n、fan 分成幾股。pillar 可以寫 drift 每秒往前推幾公尺、field 熄了之後留下的地面。
 ##   field 的 first 是每隻敵人第一次踏進去時多中的欄位。orbit 不寫 dmg 就只是繞著，結束時 boom 炸開
+## 魔導具（見 src/combat/relics.gd）：招式最外層的 gem 花幾顆魔石、drain 全部用掉（ctx.gems 記下用掉幾顆，rain 的 per 是每顆多落幾個）、air 接著收尾要在空中才能按。
+##   post 留守、prism 折光、invert 反轉、hole 黑星、tether 鎖印、pass 傳印、reclaim 收印、hex 逆咒、charm 護符、dome 結界、cover 合盾。
+##   fall 可以寫 wait 先畫圈幾秒再落（shadow 是整片先暗下來）、n 接連落幾個；beam 的 rune 是照到標記時引爆的命中欄位；detonate 的 keep 是引爆後標記還在；tag 的 n 最多刻幾隻；
+##   pillar 的 ring 可以寫 turn 一根一根輪流冒；orbit 的 sling 是轉完朝敵人射出去；field 的 bog 是自己踩進去也走不快；gale 的 what "well" 是引力球、pop 碰到人就炸。動作的 pan 是站著每秒最多轉幾弧度。
+##   命中欄位 deep：標記的加傷從兩成變四成。fire 的 range 是找多遠的敵人、fly 是飛幾公尺就往下掉（石頭）
 ## 特殊角色的樹（CAST）：INFO 多寫 base 手上拿的是什麼武器、innate 天生就會的。了白的招式留在場上的東西見 src/combat/fates.gd
 ## 次元斬 rift 的動作在 PlayerActor，資料只有 hit 命中欄位、full 幾秒蓄滿、far 蓄滿斬得到多遠、left 斬完留下的裂口
 ## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
@@ -87,6 +92,10 @@ class_name Arts
 ##   hitmp 打中一下回復魔力（點，連續的小傷害不算）、scorch 燃燒每一跳多痛幾成、heat 敵人連續燃燒每秒，火屬性傷害加多少（最多算五秒；heatcrack 燒滿五秒就破甲）、
 ##   spread 燃燒的敵人倒下時把火傳出去（有就算）、soakt 濕透多撐幾秒、shockt 麻痺多撐幾秒、shocksure 打麻痺的敵人有多少機率必定會心（會用掉麻痺；shockjump 用掉時再跳到旁邊幾隻）、
 ##   conduct 打濕透的敵人時，有幾成傷害導到旁邊一隻（每次出招每隻一次；conductn 多導幾隻）、open 打斷時一定露出破綻（有就算）、behind 打定身、緩慢或暈眩的敵人都算打背後（有就算）、
+##   魔導具：gem 魔石回充加快、gemmax 多幾顆魔石、gemhit 普攻打中多回充（百分之幾顆）、gemkill 打倒敵人回充（百分之幾顆）、hitgem 這類招式打中時回充（百分之幾顆，每次出招算一次）、
+##   gemdodge 與 gemguard 看破、完美格擋時充好幾顆、gemfree 看破後五秒內下一招不花魔石、pour 長按副手鍵花魔力充魔石（以上兩個有就算）、
+##   drop 敵人從半空摔到地上時的傷害（點；dropwave 波及旁邊）、pit 隕石砸進同一個坑多痛多少（pitbig 坑大一號、留得久）、markt 標記多撐幾秒、markjump 有標記的敵人倒下時跳到旁邊的機率（markjumpn 多跳幾隻）、
+##   bank 自己的盾擋掉的傷害存幾成給下一次核心技能（bankmax 上限加倍）、wardheal 盾、護符、結界每擋下一次回復幾 % 生命
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -98,10 +107,11 @@ const FILES := {
 	"bow": preload("res://src/data/arts/bow.gd"),
 	"fist": preload("res://src/data/arts/fist.gd"),
 	"staff": preload("res://src/data/arts/staff.gd"),
+	"relic": preload("res://src/data/arts/relic.gd"),
 	"ryohaku": preload("res://src/data/arts/ryohaku.gd"),
 }
 const Mage := preload("res://src/data/arts/mage.gd")
-const ORDER := ["dao", "sword", "greatsword", "spear", "dagger", "bow", "fist", "staff"]
+const ORDER := ["dao", "sword", "greatsword", "spear", "dagger", "bow", "fist", "staff", "relic"]
 const CAST := ["ryohaku"]                ## 特殊角色的技能樹：完全獨立，不跟著武器走。要得到那個角色，或拜他為師才有（主人 2026-12-24）
 const GATE := [1, 15, 30, 70, 120]       ## 每個階段要多少熟練度（主人 2026-12-23 暫定）
 const STAGE := ["通用", "選職業", "一轉", "二轉", "三轉"]
@@ -126,7 +136,7 @@ const JOB_AT := [[1, 2, 0, []], [1, 1, 1, [0]], [1, 3, 1, [0]], [1, 2, 2, [1, 2]
 
 ## 副手。拿在左手，按副手鍵做一個動作就回到主武器
 const OFFS := {
-	"": {"name": "不拿", "icon": "off-none", "cd": 5.0, "say": "兩手握同一把武器，傷害 +10%。"},
+	"": {"name": "不拿", "icon": "off-none", "cd": 5.0, "say": "雙手專心用主武器，傷害 +10%。"},
 	"shield": {"name": "盾", "icon": "w-shield", "cd": 5.0, "say": "撞暈眼前的敵人。格擋最省力。"},
 	"sword": {"name": "單手劍", "icon": "w-sword", "cd": 3.0, "say": "左手補一劍，傷害最高。"},
 	"dagger": {"name": "短劍", "icon": "w-dagger", "cd": 4.0, "say": "擲出去，打得到天上的敵人。完美格擋的時間也長一點。"},
@@ -136,9 +146,10 @@ const BUTT := {
 	"dao": ["柄擊", "用刀柄尾端撞開眼前的敵人。"], "sword": ["柄擊", "用劍柄尾端撞開眼前的敵人。"], "greatsword": ["柄擊", "用劍柄尾端撞開眼前的敵人。"],
 	"spear": ["槍尾掃", "倒轉槍桿，掃開貼上來的敵人。"], "dagger": ["肘擊", "貼上去補一肘。"], "bow": ["踢開", "一腳踢開貼上來的敵人。"],
 	"fist": ["蹬腿", "一腳蹬開眼前的敵人。"], "staff": ["杖尾戳", "用杖尾戳開貼上來的敵人。"],
+	"relic": ["掌推", "手掌往前一推，把貼上來的敵人震開。"],
 }
 ## 增益：name 顯示的名稱、dmg 傷害 +%、spd 速度 +%、draw 拉弓速度 +%、cut 受傷 -%、tough 這段時間抵抗幾級、numb 這段時間耐力不會自己回來、
-##   blade 武器附上的屬性（連段最後一下放出劍氣）、el 身上冒什麼顏色的粒子
+##   airy 身體變輕（跳得高、挨打飛得遠）、blade 武器附上的屬性（連段最後一下放出劍氣）、el 身上冒什麼顏色的粒子
 const BUFF := {
 	"hard": {"name": "強體", "cut": 50, "tough": 2, "el": "gold"},
 	"flow": {"name": "借勢：拔刀免蓄勢"},
@@ -177,14 +188,20 @@ const BUFF := {
 	"spring": {"name": "淨水：魔力恢復加快", "cut": 35, "mpr": 100, "el": "water"},
 	"crust": {"name": "岩鎧", "cut": 45, "tough": 2, "spd": -15, "el": "earth"},
 	"shell": {"name": "輕鎧", "cut": 25, "tough": 2, "el": "earth"},
+	"gemfree": {"name": "下一招不花魔石"},
+	"airy": {"name": "輕身", "spd": 25, "airy": true, "el": "dark"},
+	"floaty": {"name": "輕身：空中再跳一次", "spd": 25, "airy": true, "el": "dark"},
+	"plummet": {"name": "輕身：空中再按一次砸下", "spd": 25, "airy": true, "el": "dark"},
+	"curse": {"name": "逆咒：誰打你就炸誰", "el": "gold"},
+	"aegis": {"name": "魔盾", "cut": 30, "dmg": -10, "tough": 2, "el": "gold"},
 }
 
-const PERK_ICON := {"dmg": "atk", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
+const PERK_ICON := {"dmg": "atk", "gem": "i-gem", "pour": "r-pour", "gemdodge": "i-dodge", "drop": "i-drop", "pit": "i-pit", "markjump": "i-hop", "bank": "i-bank", "prime": "w-prime", "resume": "w-resume", "castprime": "w-prime", "hitmp": "i-mp", "scorch": "i-burn", "heat": "i-burn", "shocksure": "w-bolt", "conduct": "w-lance", "spread": "i-burn", "heatcrack": "i-skull", "behind": "i-stun", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
 	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising"}
-const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
+const TAG_ICON := {"grav": "t-grav", "star": "t-star", "rune": "t-rune", "ward": "t-ward", "iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
 	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
 
 const ICON_FOR := {"g-mass": "i-rage"}   ## 照效果挑會和旁邊撞圖的，直接指定

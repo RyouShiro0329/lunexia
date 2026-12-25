@@ -64,6 +64,32 @@ for z in range(24,32):
         for y in range(-2,3):
             if abs(x)+abs(y)<=r+.3: v.set(x,y,z,c(0xbfe6ff if abs(x)+abs(y)<1 else 0x7fc0f0,1))
 mesh('staff',v,W,(0,0,0),(-.5,-.5,0))
+v=V()                         # 魔導具：黃銅刻度環套著鋼環，中間架著一塊主魔石。中心在原點，正面朝 +z
+def hoop(r0,r1,ax,col,skip=lambda a:False):      # 一圈體素，ax 是圓環的軸
+    R=int(r1)+1
+    for a in range(-R,R+1):
+        for b in range(-R,R+1):
+            q=math.hypot(a,b); an=math.degrees(math.atan2(b,a))%360
+            if r0<=q<=r1 and not skip(an): v.set(*[(a,b,0),(0,a,b),(a,0,b)][ax],col(a,b))
+hoop(6.4,7.5,0,lambda a,b:c(0xf0dca0) if round(math.degrees(math.atan2(b,a)))%45 in(0,1,44) else BR(0,0,0))
+hoop(4.6,5.5,1,lambda a,b:SD(0,0,0),lambda an:75<an<105)
+hoop(4.6,5.5,2,lambda a,b:ST(0,0,0),lambda an:255<an<285)
+for s in (-1,1): v.box(-1,2,s*8 if s>0 else -9,s*8+2 if s>0 else -7,-1,2,BR,1); v.box(s*8 if s>0 else -8,s*8+1 if s>0 else -7,0,1,0,1,SD)
+v.box(0,1,-12,-9,0,1,SD); v.set(0,-13,0,c(0x8d2033)); v.set(0,-14,0,c(0x8d2033))
+for x in range(-3,4):
+    for y in range(-4,5):
+        for z in range(-3,4):
+            k=abs(x)+abs(z)+abs(y)*.72
+            if k<=3.1: v.set(x,y,z,c(0xe6d9ff if k<1.2 else (0xb89cf0 if y>0 else 0x8f74d8),1))
+mesh('relic',v,.029,(0,0,0),(-.5,-.5,-.5))
+for name,a,b in (('gemon',0xf2ecff,0xb59af2),('gemoff',0x55506a,0x3a3648)):      # 繞著轉的小魔石：亮的有存量，暗的還沒充好
+    v=V()
+    for x in range(-1,2):
+        for y in range(-3,4):
+            for z in range(-1,2):
+                k=abs(x)+abs(z)+abs(y)*.55
+                if k<=1.75: v.set(x,y,z,c(a if k<.8 or y>1 else b,1 if name=='gemon' else 0))
+    mesh(name,v,.027,(0,0,0),(-.5,-.5,-.5))
 RK=shade([0x8a7a66,0x786a58,0x9a8a74,0x6a5d4e]); RT=shade([0xb9a88c,0xcabb9f]); RD=shade([0x5a4c3e,0x4e4236])
 def spike(v,x0,z0,h,r,lean):  # 一根歪歪的石筍
     for y in range(-4,h):

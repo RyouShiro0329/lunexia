@@ -313,7 +313,12 @@ func _pull(o: Dictionary, dt: float) -> bool:
 			if not e.boss and not e.ghost and v.length() > h.to:
 				fx._drag(e, e.pos + v.normalized() * minf(v.length() - h.to, h.r * dt / LONG))
 		return true
-	fx.world.fx.flare.explode(g, h.r * 0.7)
+	if h.get("el", "fire") == "fire":
+		fx.world.fx.flare.explode(g, h.r * 0.7)
+	else:
+		fx.world.fx.shock(g, h.r * 0.6, ArtFx.vec(col[1]))
+		fx.spray(g + Vector3(0, 1.0, 0), 34, 8.0, col, -4.0)
+		Sfx.at("crash", g, 0.5, 4.0)
 	_hit(o, o.p, h, true, true)
 	return false
 

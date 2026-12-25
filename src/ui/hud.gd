@@ -37,6 +37,7 @@ var _folds := {}                 ## 換行的結果，同一句話只算一次
 const GOLD := UiTheme.GOLD
 const FRAME := Color(0.030, 0.028, 0.025)
 const BLUE := Color("6ba3c4")
+const GEM := Color("b89cf0")
 const CREAM := UiTheme.INK
 const BLOOD := Color("b5473a")
 const HOT := Color("ff8a2a")
@@ -279,6 +280,12 @@ func _draw_status() -> void:
 	var w := minf(160 * u, S.x * 0.24)
 	_bar(Rect2(x, y, w, 7 * u), player.hp / pf.max_hp(), _hp_lag / pf.max_hp(), BLOOD)
 	_bar(Rect2(x, y + 13 * u, w * 0.66, 3.5 * u), player.mp / 100.0, 0.0, BLUE)
+	if player.weapon_id() == "relic":      # 魔石：滿的亮，正在充的那一格慢慢填滿
+		var most := int(player.gem_max())
+		var step := w * 0.66 / most
+		for i in most:
+			var fill := clampf(player.gems - i, 0.0, 1.0)
+			_bar(Rect2(x + i * step, y + 19 * u, step - 2.5 * u, 4 * u), fill, 0.0, GEM if fill >= 1.0 else GEM.darkened(0.45))
 	y += (33 if S.x > 560 * u else 57) * u      # 直拿時往下讓一行，才不會碰到上面的目標與頭目血條
 	_wide = x + w
 	for l in _status_lines():

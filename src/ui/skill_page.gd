@@ -308,6 +308,10 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 		cost.append("耐力 %d" % a.st)
 	if a.get("mp", 0) > 0:
 		cost.append("魔力 %d" % a.mp)
+	if a.get("gem", 0) > 0:
+		cost.append("魔石 %d 顆" % a.gem)
+	if a.get("drain", false):
+		cost.append("魔石全部用掉")
 	if n.kind == "c":
 		cost.append("核心量表 %d%%" % (85 if lv >= 5 and not own else 100))
 	var hold := Arts.hold(growth.main, id)
