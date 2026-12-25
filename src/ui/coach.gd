@@ -72,7 +72,7 @@ func _pick(p: Hero) -> String:
 			return "art"
 		if not _done("ult") and p.core_id() != "" and p.blocked(p.core_id()) == "":
 			return "ult"
-		if not _done("eye") and p.who == "ryohaku" and p.mp > 40.0:
+		if not _done("eye") and p.can_eye() and p.mp > 40.0:
 			return "eye"
 	elif near > 20.0 and not _done("point") and p.profile.growth.left() > 0:
 		return "point"

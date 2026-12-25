@@ -136,7 +136,7 @@ func _head(to: Control, picking: bool) -> void:
 	if tab == "job" and not picking:
 		if peek >= 0:
 			row.add_child(UiTheme.button("回職業卡", _fs, func(): _go(func(): peek = -1; cards = true), true, 6.0))
-		else:
+		elif Arts.W[growth.main].jobs.size() > 1:      # 特殊角色只有自己這一種
 			row.add_child(UiTheme.button("換職業", _fs, func(): _go(func(): cards = true; ask = ""), true, 4.0))
 	elif picking and growth.job() >= 0:
 		row.add_child(UiTheme.button("返回", _fs, func(): _go(func(): cards = false; ask = "")))
@@ -250,7 +250,7 @@ func _info(v: VBoxContainer, id: String) -> void:
 		var side: String = Arts.W[w].jobs[n.job].paths[n.side][0] if n.side >= 0 else "通用"
 		h.add_child(UiTheme.label("%s　%s　%s" % [side, Arts.KIND[n.kind], "%d／%d 級" % [lv, top] if top > 1 else ("已學會" if lv > 0 else "還沒學")], Arts.SIDE[n.side] if n.side >= 0 else UiTheme.GOLD, false))
 	else:
-		h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.STAGE[n.stage], Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
+		h.add_child(UiTheme.label("%s　%s　%d／%d 級" % [Arts.stage_name(w, n.stage), Arts.KIND[n.kind], lv, top], Arts.COL[n.stage].lightened(0.2), false))
 	v.add_child(UiTheme.label(Arts.say_at(n, maxi(1, lv)), UiTheme.BODY))
 	match n.kind:
 		"p":

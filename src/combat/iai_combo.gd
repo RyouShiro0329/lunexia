@@ -23,6 +23,7 @@ func release(p, r: float) -> void:
 	for e in within(world, p, r):
 		var f: Dictionary = p.iai_info(e)
 		_all.append([e, e.measure(f)[0], f, 0])
+		world.fxs.fates.tally(p, e, _all[-1][1])
 		if not e.boss:
 			e.set_state("stun")
 

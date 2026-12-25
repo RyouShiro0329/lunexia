@@ -135,8 +135,8 @@ func _draw() -> void:
 		var open: bool = lv >= Arts.GATE[s]
 		_box(_left, y, _right - _left, 21.0, Color(0.078, 0.075, 0.059, 0.96))
 		_box(_left, y, _right - _left, 21.0, Color(UiTheme.LINE, 0.7 if open else 0.35), 1.0)
-		_word(Arts.STAGE[s], _left + 8.0, y + 15.0, UiTheme.LIT if open else WARM)
-		_word(OPENS[s] if job >= 0 else "哪個職業都用得到", _left + 16.0 + _wide(Arts.STAGE[s]), y + 15.0, UiTheme.INK if open else WARM)
+		_word(Arts.stage_name(weapon, s), _left + 8.0, y + 15.0, UiTheme.LIT if open else WARM)
+		_word(OPENS[s] if job >= 0 else ("兩條路線都用得到" if Arts.CAST.has(weapon) else "哪個職業都用得到"), _left + 16.0 + _wide(Arts.stage_name(weapon, s)), y + 15.0, UiTheme.INK if open else WARM)
 		_word("熟練度 %d%s" % [Arts.GATE[s], "" if open else " 開放"], _right - 8.0, y + 15.0, UiTheme.DIM, 1)
 	for id in _at:
 		_node(id, mine)

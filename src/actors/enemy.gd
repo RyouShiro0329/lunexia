@@ -272,6 +272,8 @@ func take_hit(info: Dictionary) -> void:
 		return
 	var m := measure(info)
 	var dmg: int = m[0]
+	if info.get("src") != null:
+		world.fxs.fates.tally(info.src, self, dmg)
 	world.say(at() + Vector3(0, height + 0.1, 0), ("%s %d" % [m[1], dmg]) if m[1] != "" else str(dmg), m[2])
 	if ghost:      # 連線：數字先顯示，實際扣血交給房主
 		var i := info.duplicate()
@@ -301,6 +303,8 @@ func measure(info: Dictionary) -> Array:
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"
+	if info.get("flat", false):      # 倍率早就算過了
+		mul = 1.0
 	if info.get("crit", false):
 		txt = "會心"
 		col = "y"

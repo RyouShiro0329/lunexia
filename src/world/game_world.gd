@@ -497,7 +497,7 @@ func on_enemy_killed(e, killer) -> void:
 		var ups: int = p.profile.gain_xp(e.xp)
 		if ups > 0:
 			player_event.emit(p, "level")
-		var w: String = p.weapon_id()
+		var w: String = p.profile.growth.main
 		var was: int = p.profile.growth.lv(w)
 		if p.profile.growth.gain(w, e.xp) > 0:
 			player_event.emit(p, "skill")

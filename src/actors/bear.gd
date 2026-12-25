@@ -95,7 +95,7 @@ func on_hurt(lv: int, info: Dictionary) -> void:
 		cd = 0.9
 		q.kick(1, Vector3(-3, 0, 2))
 		world.say(head_pos(), "打斷", "y")
-	_poise(info.dmg * (1.6 if info.get("heavy", false) else 1.0))
+	_poise(info.dmg * (1.6 if info.get("heavy", false) else 1.0) * info.get("poise", 1.0))
 	if hp < max_hp * 0.5 and phase == 1:
 		phase = 2
 		next = "rain"

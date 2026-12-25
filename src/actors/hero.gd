@@ -23,7 +23,7 @@ const POSE_ST := 10.0            ## 換一次架式耗多少耐力
 const BIG := 0.6                 ## 身體半徑多少以上算大型敵人，爬得上去
 const RUSH := {"name": "衝刺斬", "anim": "dash", "dur": 0.74, "a0": 0.14, "a1": 0.30, "dmg": 62, "reach": 3.0, "arc": 1.6, "lunge": 11.0, "st": 14, "heavy": true, "knock": 7.0}
 const DRAW := {"name": "拔刀", "saya": true, "anim": "dash", "dur": 0.66, "a0": 0.09, "a1": 0.22, "dmg": 74, "reach": 3.7, "arc": 1.6, "lunge": 11.0, "st": 10, "heavy": true}
-const RIFT := {"tag": ["iai"], "seq": []}      ## 了白的次元斬：動作在 PlayerActor，這裡只有標籤
+const IAI_GROW := 0.21           ## 次元斬每練一級重多少
 const CALM := 5                  ## 不動心最多疊幾層
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
 static var _brawl := Weapons.DEFS.staff.merged({"light": Weapons.STAFF_ARTS}, true)
@@ -87,6 +87,9 @@ var shown := 9.0                 ## 出手之後過了幾秒（白霧要隔一�
 var heart := 0                   ## 不動心疊了幾層，剩幾秒看 buffs.heart
 var breath := 0                  ## 三疊：放過幾次風屬性招式
 var _no_saya := false            ## 刀鞘丟出去了，腰上不畫
+var dart = null                  ## 插在外面的短劍（ArtFx 的飛行物），再按一次就衝過去拔
+var _saw := false                ## 次元斬蓄勢時眼睛會閉上，但是出手之前已經看清楚了：張著眼睛的加成照算
+var omen := {}                   ## 預見：躲開之後要做什麼，left 還能躲幾次。還剩幾秒看 buffs.omen
 var _pose_w := ""                ## 架式是拿哪把武器擺的，換武器就散掉
 
 # ---------- 查詢 ----------
@@ -128,12 +131,32 @@ func _buff(k: String) -> float:
 func gain_ult(v: float) -> void:
 	super(v * (1.0 + perk("core") / 100.0))
 
+## 現在用的是哪一棵技能樹：一般的就是手上的武器，特殊角色的樹自成一棵（了白拿的是刀）
+func tree() -> String:
+	return profile.growth.main
+
+## 張得開魔眼嗎：了白自己，或是拜他為師、正在用他的招式的人
+func can_eye() -> bool:
+	return super() or tree() == "ryohaku"
+
+func eye_cost() -> float:
+	return maxf(0.3, 1.0 - perk("eye") / 100.0)
+
+func dry_eye() -> bool:
+	return perk("tear") > 0.0
+
+func seer() -> float:
+	return perk("seer") / 1000.0
+
+## 魔眼看得出來 e 正要做什麼嗎：已經起手，或正在出手
+func acting(e) -> bool:
+	return e.striking() or not e.foresee().is_empty()
+
 func core_cost() -> float:
 	return 85.0 if Arts.tier(profile.growth.level(core_id())) >= 2 and not def_of(core_id()).has("t2") else 100.0
 
 func iai_mul() -> float:
-	var lv: int = profile.growth.level("rift")
-	return profile.melee_mul() * (Arts.power(lv) * 4.6 if lv > 0 else 1.0) * _grip()      # 三轉學會的是完整版；隱藏人物一開始就會的維持原來的威力
+	return profile.melee_mul() * (1.0 + IAI_GROW * (maxi(1, profile.growth.level("rift")) - 1)) * _grip()
 
 ## 沒拿副手＝兩手握同一把
 func _grip() -> float:
@@ -154,10 +177,10 @@ func _place_weapons() -> void:
 
 func refresh_equipment() -> void:
 	super()
-	if art != "" and not Arts.has_art(weapon_id(), art) and not art.begins_with("off:"):      # 換了武器，招式就停
+	if art != "" and not Arts.has_art(tree(), art) and not art.begins_with("off:"):      # 換了武器，招式就停
 		set_state("idle")
 	for id in cds.keys():
-		if not id.begins_with("off:") and not Arts.has_art(weapon_id(), id):
+		if not id.begins_with("off:") and not Arts.has_art(tree(), id):
 			cds.erase(id)
 	if _pose_w != weapon_id():
 		for k in STANCES:
@@ -175,6 +198,8 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	_easy = false
 	heart = 0
 	breath = 0
+	dart = null
+	omen = {}
 	shown = 9.0
 
 # ---------- 出招 ----------
@@ -193,10 +218,8 @@ func press_off() -> void:
 	press("off:" + off_id())
 
 func def_of(id: String) -> Dictionary:
-	if id == "rift":
-		return RIFT
 	if not id.begins_with("off:"):
-		return Arts.art(weapon_id(), id)
+		return Arts.art(tree(), id)
 	var o := id.substr(4)
 	return OFF[o] if o != "" and not (o == "dagger" and weapon_id() == "dagger") else {"seq": [BUTT.get(weapon_id(), BUTT.dao)]}
 
@@ -220,7 +243,7 @@ func renew(a: Dictionary) -> bool:
 	return a.has("recast") and buffs.has(a.recast.buff)
 
 func is_core(id: String) -> bool:
-	return id == "rift" or Arts.node(weapon_id(), id).get("kind", "") == "c"
+	return Arts.node(tree(), id).get("kind", "") == "c"
 
 ## 現在為什麼不能用這一招，空的是可以用
 func blocked(id: String) -> String:
@@ -922,10 +945,9 @@ func _aura(dt: float) -> void:
 			var a := randf() * TAU
 			world.fx.add(ground() + Vector3(cos(a) * 0.5, randf_range(0.1, 1.4), sin(a) * 0.5), Vector3(0, 1.0, 0), 0.06, 0.4, ArtFx.EL[Arts.BUFF[k].el][0].lightened(randf() * 0.4), 0.0, 0.5)
 
-## 目前的核心技能。了白天生就會次元斬，還沒選別的核心時拿刀就能用
+## 目前的核心技能
 func core_id() -> String:
-	var c: String = profile.growth.core()
-	return "rift" if c == "" and who == "ryohaku" and weapon_id() == "dao" and off_id() != "shield" else c
+	return profile.growth.core()
 
 ## 次元斬放開的那一刻：和其他招式一樣算被動、看穿、借勢
 func _step_iai() -> void:
@@ -939,11 +961,30 @@ func _step_iai() -> void:
 		if buffs.has(k):
 			plus += perk(k)
 			buffs.erase(k)
-	ctx = {"pw": iai_mul() * (1.0 + plus / 100.0), "tags": tags, "core": true, "id": "rift", "soak": 0.0, "crit": perks("crit", tags), "hid": hidden()}
+	ctx = {"pw": iai_mul() * (1.0 + plus / 100.0), "tags": tags, "core": true, "id": "rift", "soak": 0.0, "crit": perks("crit", tags), "hid": hidden(), "eye": _saw}
 	buffs.erase("hide")
 
 func iai_info(e) -> Dictionary:
-	return _reckon(e, {"dmg": lerpf(95.0, 180.0, iai_c), "heavy": true, "back": 1.0, "stun": 2.2}, (e.pos - pos).normalized(), ctx)
+	return _reckon(e, res(def_of("rift").hit).merged({"dmg": lerpf(95.0, 180.0, iai_c)}), (e.pos - pos).normalized(), ctx)
+
+func iai_time() -> float:
+	return res(def_of("rift")).get("full", IAI_CHARGE)
+
+func iai_max() -> float:
+	return res(def_of("rift")).get("far", IAI_R1)
+
+## 覺醒：斬完之後裂口不會闔上，停在原地等人碰
+func _iai_left() -> void:
+	var o: Dictionary = res(def_of("rift")).get("left", {})
+	if o.is_empty():
+		return
+	var l := IaiCombo.within(world, self, iai_range()).slice(0, 6)
+	for i in o.n:
+		var a := randf() * TAU
+		var p := pos + Vector2.from_angle(a) * iai_range() * randf_range(0.2, 0.85)
+		if i < l.size() * 3:
+			p = l[i % l.size()].pos + Vector2.from_angle(a) * 0.4
+		world.fxs.fates.put(self, ctx, o, p, Vector2.from_angle(randf() * TAU))
 
 func use_core() -> void:
 	var c := core_id()
@@ -955,9 +996,13 @@ func use_core() -> void:
 		_say(blocked(c), "d")
 	else:
 		world.used("rift")
+		lv = maxi(1, profile.growth.level(c))
+		tier = Arts.tier(lv)
+		adv = profile.growth.extra(c)
+		_saw = eye_on
 		begin_iai()
 		if buffs.has("flow"):      # 借勢：免蓄勢，放開就是滿的
-			t = IAI_CHARGE
+			t = iai_time()
 
 # ---------- 普攻 ----------
 func _basic(a: Dictionary) -> void:
@@ -1166,6 +1211,8 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 		add += perk("still")
 	if _sharp > 0.0:
 		add += perk("dodge")
+	if eye_on or c.get("eye", false):
+		add += perk("eyed")
 	if c.hid:
 		add += 50.0 + perk("vs", "hide")
 	if perk("brink") > 0.0:
@@ -1191,7 +1238,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, (perk("skull") + (perk("seam") if bare else 0.0)) / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
 		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "lv": mini(3, _force(h, c, soft) + int(bare and perk("breakin") > 0.0)), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
-	for k in ["stop", "gash"]:
+	for k in ["stop", "gash", "poise"]:
 		if h.has(k):
 			info[k] = h[k]
 	var ail := {"stun": info.stun, "dot": 8.0 * c.pw}
@@ -1227,6 +1274,7 @@ func _seems(e, k: String, d: Vector2) -> bool:
 	match k:
 		"stun": return e.stun_state()
 		"boss": return e.boss
+		"act": return acting(e)
 		"fresh": return e.hp >= e.max_hp * 0.95
 		"back": return d.dot(e.facing()) > 0.2
 	return world.ails.has(e, k)
@@ -1307,6 +1355,8 @@ func take_hit(info: Dictionary) -> String:
 		ctx.stock = 1.0
 		world.on_dodge(self)
 		return "miss"
+	if state != "dead" and inv <= 0.0 and buffs.has("omen") and info.get("src") != null and not info.get("area", false):
+		return _foreseen(info.src)
 	if state != "dead" and inv <= 0.0 and art != "" and cur.has("guard"):
 		if cur.get("round", false) or facing().dot((info.src.pos - pos).normalized()) > 0.0:
 			return _guarded(info)
@@ -1358,14 +1408,51 @@ func _sum(key: String, tags: Array) -> float:
 
 ## 帶著的招式裡有沒有「格擋後變強」的
 func _has_read() -> bool:
-	return profile.growth.slots().any(func(id): return Arts.art(weapon_id(), id).has("read") and profile.growth.fits(id))
+	return profile.growth.slots().any(func(id): return Arts.art(tree(), id).has("read") and profile.growth.fits(id))
 
 func dodged() -> void:
+	for k in cds:
+		if not k.begins_with("off:"):
+			cds[k][0] -= perks("slipcd", def_of(k).get("tag", []))
 	_halo()
 	_poised()
 	if perk("read") > 0.0:
 		buff("read", 5.0)
 	_sharp = 3.0
+
+## 預見：看準接下來的一擊
+func foretell(o: Dictionary) -> void:
+	omen = o.merged({"left": o.get("times", 1), "ctx": ctx})
+	buffs.omen = o.T
+
+## 剛才就看到他會打過來：人已經繞到背後，照原路斬回去。震波、落石那種整片的躲不掉
+func _foreseen(src) -> String:
+	omen.left -= 1
+	if omen.left <= 0:
+		buffs.erase("omen")
+	world.fx.after_image(self, ArtFx.EL.red[0])
+	if art != "" or state != "idle":      # 手上的事先放掉
+		set_state("idle" if on_ground else "air")
+	var to: Vector2 = (src.pos - pos).normalized() if src.pos.distance_to(pos) > 0.05 else dir
+	var p: Vector2 = world.walk(pos, src.pos + to * (src.radius + 1.1), y, radius)[0]
+	if absf(Forest.height(p.x, p.y) - y) < 1.2:
+		pos = p
+		y = Forest.height(p.x, p.y)
+	dir = (src.pos - pos).normalized() if src.pos.distance_to(pos) > 0.05 else -to
+	yaw = atan2(dir.x, dir.y)
+	inv = 0.6
+	_say("預見", "y")
+	snd("iai_go", 1.3, -4.0)
+	world.hitstop(0.06)
+	hurt(src, omen, dir, omen.ctx)
+	world.fxs.slash(ground() + Vector3(0, 1.0, 0), dir, 2.4, 0.3, ArtFx.tone(ArtFx.EL.red[0]))
+	if omen.has("haze"):
+		for e in world.enemies:
+			if e.alive() and e.pos.distance_to(pos) < 6.0 + e.radius:
+				world.ails.afflict(e, {"slow": omen.haze}, Vector2.ZERO, self)
+	mp = minf(100.0, mp + omen.get("mp", 0.0))
+	world.on_dodge(self)
+	return "miss"
 
 ## 架式中被打：反擊、槍尖、吸收，或單純擋下
 func _guarded(info: Dictionary) -> String:

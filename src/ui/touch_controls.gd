@@ -555,7 +555,7 @@ func _button(k: String, wave: float) -> void:
 	var fill := -1.0
 	match k:
 		"attack":
-			pic = "atk-" + p.profile.growth.main
+			pic = "atk-" + p.weapon_id()
 			if not melee:
 				name = "%d 支" % p.ammo()
 				weak = p.ammo() <= 0
@@ -577,8 +577,8 @@ func _button(k: String, wave: float) -> void:
 				pic = ORDERS[p.world.buddies[0].order][1]
 				name = ORDERS[p.world.buddies[0].order][0]
 		"off":
-			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.profile.growth.main]
-			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.profile.growth.main][0]
+			pic = Arts.OFFS[p.off_id()].icon if p.off_id() != "" else BUTT_ICON[p.weapon_id()]
+			name = Arts.OFFS[p.off_id()].name if p.off_id() != "" else Arts.BUTT[p.weapon_id()][0]
 			weak = p.blocked(id) != ""
 		"core":
 			pic = id

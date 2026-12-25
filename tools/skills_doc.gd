@@ -10,12 +10,15 @@ func _init() -> void:
 		"- 上面三條是舊版技能樹。雙手劍已經換成新版：每個職業兩條路線，照熟練度一排一排開；招式最高 %d 級（通用頁 10 級），每 5 級多一個變化；被動 5 級，點滿再多一項；上一格練到 %d 級才能學下一格；二選一要原本那一招 %d 級；核心左右兩欄都要練到；核心覺醒要在同一條路線投 %d 點，滿級只有 %d 點，所以只拿得到一個。" % [Arts.GRID_TOP.a, Arts.LINK, Arts.SPLIT, Arts.ESSENCE, Arts.MAX_LV - 1],
 		"- 消耗：耐＝耐力，魔＝魔力。核心技能不看冷卻，要靠命中、格擋、看破集滿。",
 		"- 硬直分三級：攻擊的「打斷」比得上對方的「抵抗」就打斷動作，抵抗三級什麼都打不斷。招式的打斷是二級、核心技能三級、普攻一級；抵抗沒寫的是一級。", ""]
-	for w in Arts.ORDER:
+	for w in Arts.ORDER + Arts.CAST:
 		var d: Dictionary = Arts.W[w]
-		l += ["## " + d.name, "", d.say, "", "### 通用", ""]
+		l += ["## " + (d.name if w in Arts.ORDER else "特殊角色：" + d.name), "", d.say, ""]
+		if w in Arts.CAST:
+			l += ["技能樹完全獨立，得到這個角色或拜師才有。手上拿%s，沒有職業可以選，天生就會「%s」。" % [Arts.W[d.base].name, "」「".join(d.innate.map(func(k): return Arts.name_of(w, k)))], ""]
+		l += ["### 通用", ""]
 		l += _table(w, -1)
 		for j in d.jobs.size():
-			l += ["### " + d.jobs[j].name, "", d.jobs[j].say, ""]
+			l += ["### " + (d.jobs[j].name if w in Arts.ORDER else "兩條路線"), "", d.jobs[j].say, ""]
 			l += _table(w, j)
 	var f := FileAccess.open("res://docs/SKILLS.md", FileAccess.WRITE)
 	f.store_string("\n".join(l).strip_edges() + "\n")

@@ -409,12 +409,12 @@ func begin_iai() -> void:
 func _step_iai() -> void:
 	match iai_p:
 		0:
-			iai_c = clampf(t / IAI_CHARGE, 0.0, 1.0)
+			iai_c = clampf(t / iai_time(), 0.0, 1.0)
 			iai_d = 0.03 * smoothstep(0.75, 1.0, iai_c)      # 蓄滿時拇指把刀推出一點
 			charge = iai_c
 			var c := Vector2.ZERO
 			for e in world.enemies:      # 面向敵人最多的方向
-				if e.alive() and e.pos.distance_to(pos) < IAI_R1 and absf(e.y - y) < 6.0:
+				if e.alive() and e.pos.distance_to(pos) < iai_max() and absf(e.y - y) < 6.0:
 					c += (e.pos - pos) / maxf(1.0, e.pos.distance_to(pos))
 			if c.length() > 0.2:
 				dir = c.normalized()
@@ -457,6 +457,7 @@ func _step_iai() -> void:
 			if t >= IAI_CLICK and not _clicked:
 				_clicked = true
 				_iai_hit()
+				_iai_left()
 			if t >= IAI_END:
 				set_state("idle")
 	_wn["dao"].position = Vector3(0, 0, -iai_d if not armed else 0.0)
@@ -473,7 +474,14 @@ func hilt() -> Vector3:
 	return _hol["dao"].global_position
 
 func iai_range() -> float:
-	return lerpf(IAI_R0, IAI_R1, iai_c)
+	return lerpf(IAI_R0, iai_max(), iai_c)
+
+## 次元斬蓄滿要幾秒、蓄滿時斬得到多遠
+func iai_time() -> float:
+	return IAI_CHARGE
+
+func iai_max() -> float:
+	return IAI_R1
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
@@ -492,6 +500,10 @@ func _iai_hit() -> void:
 		for e in IaiCombo.within(world, self, r):
 			e.take_hit(iai_info(e))
 	world.slow(0.55, 0.30)
+
+## 次元斬斬完還留下什麼。Hero 覺醒後才有
+func _iai_left() -> void:
+	pass
 
 ## 斬擊途中留在各處的殘影
 func echo(at: Vector2) -> void:
@@ -909,14 +921,26 @@ func _land(gy: float) -> void:
 		world.fx.shock(ground(), 2.4)
 		world.add_shake(0.5)
 
+## 張得開魔眼嗎
+func can_eye() -> bool:
+	return who == "ryohaku"
+
+## 張著魔眼要花幾成魔力
+func eye_cost() -> float:
+	return 1.0
+
+## 魔眼用到見底也不會流血
+func dry_eye() -> bool:
+	return false
+
 ## 魔眼：右眼發亮。開著的時候耗魔力，用到見底會流血淚並暫時張不開
 func mats_glow(mts: Array) -> void:
-	if who == "ryohaku":
+	if can_eye():
 		mts[0].set_shader_parameter("glow", 2.2 if eye_on or state == "iai" else 1.0)
 
 func _step_eye(dt: float) -> void:
 	eye_lock = maxf(0.0, eye_lock - dt)
-	if input.eye > 0.0 and state != "iai" and alive() and who == "ryohaku":
+	if input.eye > 0.0 and state != "iai" and alive() and can_eye():
 		input.eye = 0.0
 		if eye_on:
 			eye_on = false
@@ -927,12 +951,13 @@ func _step_eye(dt: float) -> void:
 			eye_on = true
 			Sfx.play("eye")
 	if eye_on:
-		mp -= 13.0 * dt
+		mp -= 13.0 * eye_cost() * dt
 		if mp <= 0.0:
 			mp = 0.0
 			eye_on = false
-			eye_lock = 6.0
-			hp = maxf(1.0, hp - 12.0)
+			eye_lock = 6.0 if not dry_eye() else 3.0
+			if not dry_eye():
+				hp = maxf(1.0, hp - 12.0)
 			_say("右眼滲血", "d")
 			Sfx.play("eyeoff", 0.7)
 			world.fx.blood(ground() + Vector3(dir.x * 0.3, 1.25, dir.y * 0.3), 3, dir * 0.2)
@@ -1259,9 +1284,13 @@ func _endure(info: Dictionary) -> String:
 	return "hit"
 
 ## info：dmg、dir（攻擊行進方向）、lv 打斷幾級（三級會倒地）、src 攻擊者、kind。回傳 miss / hit / block / parry
+## 看破的判定時間多幾秒
+func seer() -> float:
+	return 0.0
+
 func take_hit(info: Dictionary) -> String:
 	if state == "dead" or inv > 0.0 or state == "mantle":
-		if state == "roll" and t < 0.26 and not info.get("area", false):
+		if state == "roll" and t < 0.26 + seer() and not info.get("area", false):
 			world.on_dodge(self)
 		return "miss"
 	var d: Vector2 = info.dir

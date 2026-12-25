@@ -71,12 +71,13 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	a.w.float_text.connect(func(q, t, _k):      # 只算靶子身上的：老獵人在別處打別隻，不能算進來
 		if Vector2(q.x, q.z).distance_to(prey.pos) < 6.0:
 			num.call(t, 1))
-	for w in Arts.ORDER:
-		for j in 3:
+	for w in Arts.ORDER + Arts.CAST:
+		for j in Arts.W[w].jobs.size():
 			g.main = w
 			g.choose(j)
 			g.set_off("shield" if w == "sword" and j == 1 else "")
 			var l: Array = Arts.moves(w, j) if Arts.is_grid(w, j) else Arts.moves(w, j).slice(0, 2) + [Growth.gift(w, j)]
+			l.erase("rift")      # 次元斬要按住再放開，不是按一下的招
 			if "m-half" in l and Arts.is_grid(w, j):      # 弦月、爪月的三種打法都要對得起來（平常是第一種變化）
 				l = l + ["m-half:-1", "m-half:1", "m-claw:-1", "m-claw:1"]
 			for e in l:

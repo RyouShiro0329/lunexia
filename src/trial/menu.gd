@@ -58,7 +58,7 @@ const MOON := ["greatsword", 2]      ## 這一輪試玩的主角：雙手劍的�
 func moon(side: int, n: int) -> void:
 	var g := profile.growth
 	if g.free:      # 從「全部學會」換過來，其他武器也要有熟練度可以玩
-		for w in Arts.ORDER:
+		for w in Arts.ORDER + Arts.CAST:
 			g.of(w).lv = Arts.MAX_LV
 	g.free = false
 	profile.equip(MOON[0])
@@ -75,7 +75,7 @@ func _rule(n: int) -> void:
 	var g := profile.growth
 	g.free = n == 0
 	if n > 0:
-		for w in Arts.ORDER:
+		for w in Arts.ORDER + Arts.CAST:
 			g.data[w] = Growth.fresh(w).merged({"lv": n, "off": g.of(w).off}, true)
 	g.touch()
 	_refresh()

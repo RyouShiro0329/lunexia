@@ -10,10 +10,12 @@ var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
 
 func _ready() -> void:
 	var p := Game.local_profile()
+	for w in Arts.CAST:
+		p.growth.teach(w)
 	for k in Items.GEAR:
 		p.bag[k] = 1
 	if Game.first_run or p.old:
-		for w in Arts.ORDER:
+		for w in Arts.ORDER + Arts.CAST:
 			p.growth.data[w] = Growth.fresh(w).merged({"lv": Arts.MAX_LV}, true)
 	p.growth.touch()
 	quick.alignment = BoxContainer.ALIGNMENT_END

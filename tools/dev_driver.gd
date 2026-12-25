@@ -449,7 +449,7 @@ func _hud() -> void:
 ## 換上一把武器，沒有就送一把。off 是 null 就不動副手；job 有給就把熟練度拉到能選職業
 func _wear(id: String, off = null, job: int = -1) -> void:
 	var pf: PlayerProfile = main.player.profile
-	for k in [id, off]:
+	for k in [Arts.base(id), off]:
 		if k != null and k != "" and not pf.owns(k):
 			pf.bag[k] = 1
 	pf.equip(id)
@@ -543,6 +543,13 @@ func _menu() -> void:
 func _kit(mode: String) -> void:
 	main.player.profile.set_supplies({"bandage": 4, "arrow": 60 if mode == "bow" else 0})
 	main.world.quest.on_packed(main.player)
+
+## 換成了白自己的技能樹：核心是次元斬
+func _own(off: String = "") -> void:
+	var g: Growth = main.player.profile.growth
+	g.teach("ryohaku")
+	_wear("ryohaku", off)
+	g.set_core("rift")
 
 ## 有招式好了就放：先看核心，再從第一格找起。回傳有沒有按
 func _cast() -> bool:
@@ -2215,6 +2222,7 @@ func _rift() -> void:
 	var p: PlayerActor = main.player
 	var w: GameWorld = main.world
 	var boss: bool = arg.ends_with("boss")
+	_own()
 	_listen()
 	Game.settings.px = 444
 	main.view.short_px = 444
@@ -2277,16 +2285,16 @@ func _iai_rules() -> void:
 	ok.call("核心跟著武器走：拿弓、沒選職業時放不出次元斬，劍勢不扣", p.state != "iai" and p.weapon_id() == "bow" and p.ult >= 100.0)
 	main.input.ult = false
 	go.call(12)
-	_wear("dao", "shield")
+	_own("shield")
 	main.input.ult = true
 	go.call(12)
 	ok.call("拿著盾扶不了刀鞘，不能拔刀", p.state != "iai" and p.ult >= 100.0)
 	main.input.ult = false
 	go.call(12)
-	_wear("dao", "")
+	_own()
 	main.input.ult = true
 	go.call(12)
-	ok.call("換成打刀就能蓄力", p.state == "iai")
+	ok.call("把盾放下就能蓄力", p.state == "iai")
 	boar.pos = p.pos + Vector2(0, 6)
 	main.input.roll = 0.2
 	go.call(2)
@@ -2295,12 +2303,14 @@ func _iai_rules() -> void:
 	go.call(40)
 	main.input.ult = true
 	go.call(10)
+	var was_hp: float = p.hp
 	p.take_hit({"dmg": 10.0, "dir": Vector2(0, -1), "src": boar})
 	go.call(1)
-	ok.call("蓄力中被打會中斷，劍勢不扣（%s %.0f）" % [p.state, p.ult], p.state == "hurt" and p.ult >= 100.0 and p.body.root.visible)
+	ok.call("蓄力是三級抵抗：被打不會中斷，血照扣（%s %.0f → %.0f）" % [p.state, was_hp, p.hp], p.state == "iai" and p.hp < was_hp)
 	boar.pos = p.pos + Vector2(0, 60)
-	go.call(20)
-	ok.call("被打斷後一直按著不會自己重來", p.state != "iai")
+	main.input.roll = 0.2
+	go.call(30)
+	ok.call("翻滾取消後一直按著不會自己重來", p.state != "iai" and p.ult >= 100.0)
 	main.input.ult = false
 	go.call(30)
 	p.take_hit({"dmg": 10.0, "dir": Vector2(0, -1), "src": boar})
@@ -2325,7 +2335,7 @@ func _iai_rules() -> void:
 	main.input.ult = false
 	go.call(150)
 	p.ult = 100.0
-	_wear("dao", "")
+	_own()
 	main.input.attack = true
 	go.call(12)
 	st0 = p.state
@@ -2465,7 +2475,7 @@ func _spam() -> void:
 		main.input.swap = 0.2
 		await _wait(0.12)
 	main.world.sandbox.nocd = true
-	for id in Arts.ORDER:
+	for id in Arts.ORDER:      # 了白的樹在後面看次元斬時用
 		_wear(id, null, 0)
 		p.profile.growth.free = true
 		p.profile.growth.touch()
@@ -2490,8 +2500,8 @@ func _spam() -> void:
 		await _wait(0.1)
 	main.input.attack = false
 	_wear("dao", "")
-	p.profile.growth.free = true      # 前面選過職業，核心換成一閃了，這裡要看的是次元斬
-	p.profile.growth.set_core("rift")
+	p.profile.growth.free = true
+	_own()
 	await _wait(0.8)
 	var i := 0
 	for e in main.world.enemies:

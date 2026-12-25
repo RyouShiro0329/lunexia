@@ -5,6 +5,7 @@ class_name Growth
 signal changed
 
 var main := "dao"
+var known: Array = []            ## 已經得到的特殊角色技能樹（Arts.CAST）
 var data := {}                   ## 武器 -> {lv, xp, job, got{id: 等級}, pick{二選一的 id: 選哪個}, slots[4], core, off}
 var free := false                ## 試招場用：全部學會，等級隨便調（存在 stage）
 var stage := {}
@@ -15,6 +16,16 @@ func _init() -> void:
 
 static func fresh(w: String) -> Dictionary:
 	var a: String = first(w)
+	if Arts.CAST.has(w):      # 特殊角色不用選職業，天生就會的一開始就在
+		var l := gifts(w, 0)
+		var o := {"lv": 1, "xp": 0, "job": 0, "got": {a: 1}, "pick": {}, "slots": [a, "", "", ""], "core": "", "off": ""}
+		for id in l:
+			o.got[id] = 1
+			if Arts.node(w, id).kind == "c":
+				o.core = id
+			else:
+				o.slots[o.slots.find("")] = id
+		return o
 	return {"lv": 1, "xp": 0, "job": -1, "got": {a: 1}, "pick": {}, "slots": [a, "", "", ""], "core": "", "off": "dagger" if w == "dagger" else ""}      # 短劍本來就是一對
 
 ## 剛拿到武器就會的那一招
@@ -270,13 +281,19 @@ func core() -> String:
 func off() -> String:
 	return of().off
 
+## 得到一棵特殊角色的技能樹：得到那個角色，或拜他為師
+func teach(w: String) -> void:
+	if Arts.CAST.has(w) and not known.has(w):
+		known.append(w)
+		touch()
+
 func pick(w: String) -> void:
 	main = w
 	touch()
 
 ## 雙手武器沒有副手
 func set_off(id: String) -> void:
-	of().off = id if not Weapons.DEFS[main].get("two_hand", false) else ""
+	of().off = id if not Weapons.DEFS[Arts.base(main)].get("two_hand", false) else ""
 	touch()
 
 func put(i: int, id: String) -> void:
@@ -366,12 +383,13 @@ func sums(key: String, tags: Array) -> float:
 
 # ---------- 存檔 ----------
 func to_dict() -> Dictionary:
-	var d := {"main": main, "data": data}
+	var d := {"main": main, "data": data, "known": known}
 	if free:      # 只有試招場會用到
 		d.stage = stage
 	return d
 
 func from_dict(d: Dictionary) -> void:
+	known = Saved.list(d, "known").filter(func(w): return Arts.CAST.has(w))
 	var all := Saved.map(d, "data")
 	for w in all:
 		if not Arts.W.has(w) or not all[w] is Dictionary:
@@ -380,9 +398,9 @@ func from_dict(d: Dictionary) -> void:
 		var o := fresh(w)
 		o.lv = clampi(Saved.num(s, "lv", 1), 1, Arts.MAX_LV)
 		o.xp = maxi(0, Saved.num(s, "xp", 0))
-		o.job = clampi(Saved.num(s, "job", -1), -1, Arts.W[w].jobs.size() - 1)
+		o.job = clampi(Saved.num(s, "job", -1), 0 if Arts.CAST.has(w) else -1, Arts.W[w].jobs.size() - 1)
 		var left_hand := Saved.text(s, "off")
-		o.off = left_hand if Arts.OFFS.has(left_hand) and not Weapons.DEFS[w].get("two_hand", false) else ""
+		o.off = left_hand if Arts.OFFS.has(left_hand) and not Weapons.DEFS[Arts.base(w)].get("two_hand", false) else ""
 		var got := Saved.map(s, "got")
 		for id in got:
 			var n := Arts.node(w, id)
@@ -408,6 +426,7 @@ func from_dict(d: Dictionary) -> void:
 	var at := Saved.map(d, "stage")
 	for id in at:
 		stage[id] = Saved.num(at, id, 1)
-	if Arts.W.has(Saved.text(d, "main")):
-		main = d.main
+	var m := Saved.text(d, "main")
+	if Arts.W.has(m) and (not Arts.CAST.has(m) or known.has(m)):
+		main = m
 	touch()

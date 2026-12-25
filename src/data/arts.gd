@@ -54,6 +54,10 @@ class_name Arts
 ##   fell 倒地幾秒（頭目是失衡，二十秒內不會再倒一次）、leg 掃腿：同一隻八秒內中第二次就倒地這麼多秒、trip 正在往前衝的敵人一次就倒、
 ##   pry 掀甲：只對破甲中的敵人有用，倒地這麼多秒；pryboss 頭目要先被破甲幾次才掀得倒，沒寫就掀不倒、skull 打頭骨的倍率、back 背後的倍率、vs 打暈眩或浮空敵人的倍率
 ##
+## 特殊角色的樹（CAST）：INFO 多寫 base 手上拿的是什麼武器、innate 天生就會的。了白的招式留在場上的東西見 src/combat/fates.gd
+## 次元斬 rift 的動作在 PlayerActor，資料只有 hit 命中欄位、full 幾秒蓄滿、far 蓄滿斬得到多遠、left 斬完留下的裂口
+## 斷因 sever：對方正在出手才蓋上 full 的欄位、回復 mp 魔力、冷卻剩下 again 成，ctx.cutoff 記下有沒有斷成（when 可以用）
+##
 ## 被動的鍵（標籤空白＝不限；light 普攻、heavy 重擊、其他是招式的標籤）。數值是每級加多少，除了另外註明的都是 %：
 ##   dmg 傷害、crit 會心率、vs 對某種狀態的敵人（stun lift slow root bleed crack burn mark back boss）、rage 每打中一下疊一層（最多十層，三秒沒打中就歸零；ragehold 再多留幾秒）、
 ##   far 八公尺外、near 貼身、still 站定、dodge 看破後三秒內、read 格擋或看破後的下一招、flow 完美格擋或看破後的下一次拔刀（而且免蓄勢）、
@@ -72,6 +76,7 @@ class_name Arts
 ##   flowst 借勢時同時回復耐力（點）、resheath 收刀聲之後五秒借勢（有就算）、recd 反擊得手，那一招的冷卻立刻好（有就算）、killcd 打倒敵人時同標籤招式的冷卻少幾秒、
 ##   sheath 長按副手鍵收刀，下一次輕擊變成拔刀，傷害加多少（sheathcrit 必定會心）、brink 生命每少一成傷害加多少、hitst 打中一下回復耐力（點）、
 ##   crowd 五公尺內每多一隻敵人傷害加多少（最多五隻；crowdcut 有三隻以上時受傷減少）、third 每第三次放風屬性招式不耗魔力、傷害加多少（thirdcd 那一次冷卻縮短）
+##   eye 張著魔眼少耗多少魔力、eyed 張著魔眼時傷害加多少、tear 魔眼用到見底不會流血（有就算）、seer 看破的判定時間（毫秒）、slipcd 看破時同標籤招式的冷卻少幾秒、vs 的 act 是對正在出手的敵人、
 ##   rush、chain、tech、rising 四種動作：衝刺斬、連翻、受身、起身斬（有就算）、echo 劍氣多帶一道影子（傷害是原本的幾 %）、moons 近身命中留下月刃繞身（最多三輪，傷害是原本的幾 %）
 
 const FILES := {
@@ -83,9 +88,11 @@ const FILES := {
 	"bow": preload("res://src/data/arts/bow.gd"),
 	"fist": preload("res://src/data/arts/fist.gd"),
 	"staff": preload("res://src/data/arts/staff.gd"),
+	"ryohaku": preload("res://src/data/arts/ryohaku.gd"),
 }
 const Mage := preload("res://src/data/arts/mage.gd")
 const ORDER := ["dao", "sword", "greatsword", "spear", "dagger", "bow", "fist", "staff"]
+const CAST := ["ryohaku"]                ## 特殊角色的技能樹：完全獨立，不跟著武器走。要得到那個角色，或拜他為師才有（主人 2026-12-24）
 const GATE := [1, 15, 30, 70, 120]       ## 每個階段要多少熟練度（主人 2026-12-23 暫定）
 const STAGE := ["通用", "選職業", "一轉", "二轉", "三轉"]
 const COL := [Color("9aa07a"), Color("8fa35c"), Color("6ba3c4"), Color("cf6a5d"), Color("a886cf")]
@@ -152,23 +159,26 @@ const BUFF := {
 	"cleft": {"name": "裂風：再按一次炸開", "el": "wind"},
 	"bare": {"name": "刀鞘不在身上"},
 	"wield": {"name": "雙手握刀", "dmg": 15},
+	"omen": {"name": "預見：躲開下一擊", "el": "red"},
+	"owed": {"name": "遲斬：再按一次提早結算"},
+	"dart": {"name": "短劍插著：再按一次衝過去拔"},
 	"hull": {"name": "厚鎧", "cut": 40, "spd": 10, "el": "wind"},
 }
 
 const PERK_ICON := {"dmg": "atk", "crit": "i-crit", "vs": "i-vs", "rage": "i-rage", "far": "i-far", "near": "i-near", "still": "i-still", "dodge": "i-dodge", "read": "s-half", "flow": "flow",
 	"cd": "i-cd", "st": "breath", "mpc": "i-mp", "mp": "i-mp", "regen": "breath", "core": "i-core", "cast": "i-cast", "draw": "i-draw", "run": "foot", "reach": "p-reach", "roll": "foot", "guard": "s-guard",
 	"parry": "block", "cut": "i-cut", "armor": "i-cut", "tough": "i-cut", "stun": "i-stun", "skull": "i-skull", "bleed": "i-bleed", "burn": "i-burn", "buff_t": "i-time", "combo": "chain",
-	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath",
+	"kill": "i-hp", "hp": "i-hp", "thorn": "s-guard", "affinity": "i-tri", "brawl": "atk", "range": "p-reach", "wide": "p-reach", "pierce": "i-vs", "halo": "i-cut", "chill": "i-ice", "sweep": "t-spin", "grudge": "i-rage", "seam": "i-skull", "high": "i-lift", "grit": "i-cut", "ward": "s-guard", "fury": "i-rage", "echo": "t-wave", "moons": "t-moon", "late": "i-bleed", "heart": "i-still", "brink": "i-rage", "crowd": "t-spin", "third": "t-wind", "sheath": "sheath", "eye": "eye", "eyed": "eye",
 	"rush": "g-rush", "chain": "g-chain", "tech": "g-tech", "rising": "g-rising"}
 const TAG_ICON := {"iai": "sheath", "core": "i-core", "fire": "i-burn", "water": "t-water", "earth": "t-earth", "wind": "t-wind", "moon": "t-moon", "qi": "t-qi", "grab": "t-grab", "throw": "k-throw",
-	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water"}
+	"dash": "t-dash", "spin": "t-spin", "thrust": "t-thrust", "wave": "t-wave", "chant": "i-cast", "trap": "b-trap", "air": "i-lift", "spirit": "t-spirit", "shade": "k-hide", "shield": "w-shield", "half": "s-half", "ice": "t-water", "body": "w-fist", "fate": "eye"}
 
 const ICON_FOR := {"g-mass": "i-rage"}   ## 照效果挑會和旁邊撞圖的，直接指定
 
 static var W := {}                       ## 武器 -> {name, icon, say, jobs, nodes{id}, order[], arts{id}}
 
 static func _static_init() -> void:
-	for w in ORDER:
+	for w in ORDER + CAST:
 		var src: Script = FILES[w]
 		var o := {"id": w, "jobs": [], "nodes": {}, "order": [], "arts": {}}
 		o.merge(src.INFO)
@@ -181,7 +191,7 @@ static func _static_init() -> void:
 			var d := {"name": job.name, "say": job.say, "paths": job.get("paths", [])}
 			if job.has("grid"):
 				_grid(o, job.grid, JOB_ROWS, j)
-				d.gifts = [job.grid[0][0][0], job.grid[0][3][0]]      # 兩條路線的第一招都送，試過再決定走哪邊
+				d.gifts = [job.grid[0][0][0], job.grid[0][3][0]] + o.get("innate", [])      # 兩條路線的第一招都送，試過再決定走哪邊；特殊角色天生就會的也算送的
 				d.icon = o.order.filter(func(id): return o.nodes[id].job == j and o.nodes[id].kind == "c")[0]
 			else:
 				var l: Array = (Mage.NODES + job.nodes) if job.get("mage", false) else job.nodes
@@ -272,6 +282,10 @@ static func _fold(v, w: String):
 		return l
 	return v
 
+## 這棵樹手上拿的是什麼武器：一般的就是自己，特殊角色的樹寫在 INFO 的 base
+static func base(w: String) -> String:
+	return W[w].get("base", w)
+
 static func has_art(w: String, id: String) -> bool:
 	return W[w].arts.has(id)
 
@@ -321,6 +335,10 @@ static func stage_at(lv: int) -> int:
 		if lv >= GATE[i]:
 			s = i
 	return s
+
+## 這個階段叫什麼。特殊角色不用選職業
+static func stage_name(w: String, s: int) -> String:
+	return "兩條路線" if s == 1 and CAST.has(w) else STAGE[s]
 
 ## 職業名稱，還沒選就是空的
 static func job_name(w: String, job: int) -> String:

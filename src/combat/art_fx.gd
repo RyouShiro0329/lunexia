@@ -36,6 +36,7 @@ var slabs := Slab.new(self)      ## 被劍掀起來翻過去的整塊地
 var hurls := Hurl.new(self)      ## 被重劍轟飛的敵人、借月腳下的月光
 var lunges := Lunge.new(self)    ## 平舉重劍往前衝、捅穿
 var gusts := Gusts.new(self)     ## 刀的風與霧：鐮鼬、隔空裂開、白霧
+var fates := Fates.new(self)     ## 了白：停在空中的刀痕、遲來的一刀、爛泥
 var hung: Array = []             ## 停在空中的刀痕：{by, c, h, p, d, t, go 再幾秒落下（負的是還停著）}
 var plates: Array = []           ## 掀下來的甲片：{by, p, t}
 var gloom := 0.0
@@ -80,6 +81,7 @@ func clear() -> void:
 	hurls.clear()
 	lunges.clear()
 	gusts.clear()
+	fates.clear()
 	hung.clear()
 	plates.clear()
 	for m in [gm, sm, bm, pm]:      # 標題畫面不跑 step，不擦掉的話最後一格的光會一直留著
@@ -575,6 +577,7 @@ func step(dt: float) -> void:
 	hurls.step(dt)
 	lunges.step(dt)
 	gusts.step(dt)
+	fates.step(dt)
 	_hung(dt)
 	_plates(dt)
 	_waves(dt)
@@ -815,6 +818,11 @@ func _shots(dt: float) -> void:
 		var h: Dictionary = o.h
 		if o.stuck > 0.0:
 			o.stuck -= dt
+			if o.has("on") and o.on.alive():      # 插在敵人身上，跟著牠走
+				o.p = o.on.at() + o.off
+				o.x.origin = o.p
+			if h.has("pin") and is_same(o.by.get("dart"), o) and o.stuck <= 0.0:
+				o.by.dart = null
 			if h.has("fetch") and o.by.alive() and o.by.pos.distance_to(Vector2(o.p.x, o.p.z)) < 1.3:      # 走過去撿回來
 				o.by.fetch(h.fetch)
 				l.remove_at(i)
@@ -853,6 +861,9 @@ func _shots(dt: float) -> void:
 				if p2.distance_to(e.pos) < e.radius + 0.25 + h.get("wide", 0.0) and o.p.y > gy - h.get("wide", 0.0) and o.p.y < gy + e.height + 0.25 + h.get("wide", 0.0):
 					o.hit.append(e)
 					_hurt(o, e, Vector2(o.v.x, o.v.z).normalized())
+					if h.has("pin"):
+						_pin(o, e)
+						break
 					if h.has("net"):
 						for e2 in world.enemies:
 							if e2 != e and e2.alive() and e2.pos.distance_to(e.pos) < h.net + e2.radius:
@@ -894,6 +905,8 @@ func _shots(dt: float) -> void:
 				elif o.proj not in SOLID:
 					spray(o.p, 8, 2.5, el(h))
 					done = true
+				elif h.has("pin"):
+					_pin(o, null)
 				else:
 					o.stuck = 5.0
 					Sfx.at("arrow_hit", o.p, 0.9, -6.0)
@@ -904,6 +917,17 @@ func _shots(dt: float) -> void:
 		elif done or o.t > h.get("life", 3.0) + 2.0 or not h.get("back", false) and o.t > 3.0:
 			l.remove_at(i)
 	_draw_packs()
+
+## 短劍插住了：插在敵人身上就跟著牠走。buffs.dart 還在的時候，再按一次就衝過去拔
+func _pin(o: Dictionary, e) -> void:
+	o.stuck = o.h.T
+	if e != null:
+		o.on = e
+		o.off = o.p - e.at()
+	if not o.by.remote:
+		o.by.dart = o
+		o.by.buffs.dart = o.h.T
+	Sfx.at("arrow_hit", o.p, 1.1, -3.0)
 
 ## 丟出去的刀鞘彈開，平躺在旁邊的地上
 func _lay(o: Dictionary) -> void:

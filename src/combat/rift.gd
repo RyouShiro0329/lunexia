@@ -88,7 +88,7 @@ func begin(p) -> void:
 		var o := Vector3(cos(a), randf_range(-0.05, 0.9), sin(a)).normalized() * randf_range(2.6, 6.0)
 		_mm.set_instance_transform(LINES + i, _along(hilt + o, hilt))
 		_mm.set_instance_custom_data(LINES + i, Color(0, randf(), randf_range(0.05, 0.12), 1))
-	_ring.show_at(p.ground(), PlayerActor.IAI_R1, 2, Vector3(0.78, 0.81, 0.87))
+	_ring.show_at(p.ground(), p.iai_max(), 2, Vector3(0.78, 0.81, 0.87))
 
 static func _along(a: Vector3, b: Vector3) -> Transform3D:
 	var d := b - a
@@ -178,7 +178,7 @@ func step(dt: float) -> void:
 			bars = move_toward(bars, 0.55, dt * 3.0)
 			cut = 0.0
 			seams = 0.0
-			_ring.progress(lerpf(PlayerActor.IAI_R0, PlayerActor.IAI_R1, c) / PlayerActor.IAI_R1)
+			_ring.progress(lerpf(PlayerActor.IAI_R0, p.iai_max(), c) / p.iai_max())
 			_dust -= dt
 			if _dust < 0.0:      # 塵土與光點往上飄
 				_dust = 0.03

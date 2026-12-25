@@ -2,7 +2,7 @@ class_name ArtEvents
 ## 招式資料裡寫的事件一個一個做出來：位移、命中、特效、召喚物、增益、抓投。
 ## 事件寫法是 [幾秒時, 名稱, 參數]，參數裡的 dmg、stun… 是命中欄位（見 Arts）。
 
-const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip"]      ## 連線時別人的這些不用播
+const SELF_ONLY := ["dash", "leap", "seize", "throw", "swap", "kick", "gain", "detonate", "clone", "turn", "shake", "flash", "mount", "ram", "drop", "ambush", "loose", "pop", "rip", "yank", "sever", "omen"]      ## 連線時別人的這些不用播
 const RAY := 13.0                ## 指定敵人的法術能放多遠
 
 static func run(p: Hero, what: String, a) -> void:
@@ -279,6 +279,36 @@ static func run(p: Hero, what: String, a) -> void:
 		"ambush":    # 從藏身的地方出手
 			p.ctx.hid = true
 			p.buffs.erase("hide")
+		"wound":     # 刀痕留在空中，誰碰到誰裂開
+			w.fxs.fates.wound(p, p.ctx, o)
+		"owe":       # 記在帳上：這幾秒打在他身上的，到時候再發生一次
+			var e = p.foe(o.r)
+			if e != null:
+				w.fxs.fates.owe(p, p.ctx, o, e)
+				if o.get("call", false) and not p.remote:
+					p.buffs.owed = o.T
+		"collect":
+			w.fxs.fates.collect(p)
+		"omen":      # 看準下一擊：times 是可以躲幾次
+			p.foretell(o)
+		"sever":     # 斬斷對方正在做的事
+			sever(p, o)
+		"mire":
+			w.fxs.fates.mire(p, p.ctx, o)
+		"harden":    # 沒有爛泥可以凝固，就只在腳邊冒一圈石刺
+			if w.fxs.fates.harden(p, p.ctx, o) == 0:
+				w.fxs.spikes(p, p.ctx, _spikes(p, {"shape": "ring", "n": 7, "r": 1.7, "out": true}), {"show": true, "size": 0.8, "T": 0.6, "el": "earth"})
+				w.fx.shock(g, 2.6, ArtFx.vec(col[0]))
+				p.quake(0.3)
+				p.snd("crash", 0.9, -5.0)
+				p.around(p.pos, {"r": 2.6, "dmg": o.dmg * 0.4, "heavy": true, "blunt": true, "knock": 4.0, "el": "earth"})
+		"yank":      # 衝到短劍插著的地方
+			yank(p, o)
+		"unpin":
+			if p.dart != null:
+				p.dart.stuck = 0.001
+			p.dart = null
+			p.buffs.erase("dart")
 		"repay":     # 明鏡收刀：剛才出過手的，不管多遠都裂開
 			for e in p.ctx.get("foes", []):
 				if e.alive() and e.pos.distance_to(p.pos) < o.r:
@@ -498,6 +528,41 @@ static func ram(p: Hero, o: Dictionary) -> void:
 		p._say("撞不動", "d")
 	elif o.has("push") and not e.boss:
 		p.world.fxs.hurls.add(p, p.ctx, o.push, e, to)
+
+## 斷因：對方正在出手就一定打斷。頭目不會暈，只會停下手上的動作、累積失衡
+static func sever(p: Hero, o: Dictionary) -> void:
+	var e = p.foe(o.r)
+	if e == null:
+		return
+	var to: Vector2 = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
+	var g: Vector3 = p.ground() + Vector3(0, 1.0, 0)
+	if o.r > 5.0:
+		p.world.fxs.split(g, e.at() + Vector3(0, e.height * 0.5, 0), ArtFx.EL.red[1])
+	if not p.acting(e):
+		p.hurt(e, o, to)
+		return
+	p.ctx.cutoff = true
+	p.hurt(e, o.merged(o.full, true), to)
+	p._say("斷因", "y")
+	p.world.hitstop(0.10)
+	p.snd("iai_go", 1.2)
+	p.gain_ult(6.0)
+	if e.alive() and e.boss:
+		e.stagger()
+	p.mp = minf(100.0, p.mp + o.get("mp", 0.0))
+	if o.has("again") and p.cds.has(p.art):
+		p.cds[p.art][0] *= o.again
+
+## 沿著短劍飛過的路衝過去，停在它插著的東西前面
+static func yank(p: Hero, o: Dictionary) -> void:
+	if p.dart == null:
+		dash(p, {"d": 3.0, "T": o.T, "el": o.get("el", "steel")})
+		return
+	var at := Vector2(p.dart.p.x, p.dart.p.z)
+	if at.distance_to(p.pos) > 0.05:
+		p.dir = (at - p.pos).normalized()
+	var on = p.dart.get("on")
+	dash(p, {"d": clampf(at.distance_to(p.pos) - (on.radius + 0.7 if on != null and on.alive() else 0.3), 0.0, o.d), "T": o.T, "el": o.get("el", "steel")})
 
 ## 和敵人換位置。頭目搬不動，改成自己繞到牠背後
 static func swap(p: Hero, o: Dictionary) -> void:
