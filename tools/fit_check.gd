@@ -142,7 +142,7 @@ static func floats(main) -> Array:
 static func labels(main) -> Array:
 	var t: TouchControls = main.touch
 	var fs: float = main._fs
-	var say := {"off": "槍尾掃", "order": "進攻", "item": "繃帶 8", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
+	var say := {"off": "槍尾掃", "order": "進攻", "item": "蜜鹽角 6", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
 	var l: Array = []
 	var r := {}
 	for k in t._btn:

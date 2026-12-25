@@ -112,7 +112,7 @@ class_name Arts
 ##   cd 冷卻縮短、st 耐力消耗減少、mpc 魔力消耗減少、mp 魔力回復、regen 耐力回復、core 核心集氣、cast 詠唱速度、draw 拉弓速度、run 跑速、reach 普攻距離、
 ##   roll 翻滾耗耐力減少、guard 格擋耗耐力減少、parry 完美格擋的時間（毫秒）、cut 受傷減少、armor 出這類招式時受傷減少、tough 出這類招式時抵抗升到二級（有就算）、
 ##   stun 暈眩時間、skull 打頭骨的折減減少、bleed 與 burn 命中時附加的機率、buff_t 增益時間、combo 輕擊多一下而且那一下傷害、
-##   kill 擊殺回復耐力（點）、hp 擊殺回復生命（點）、thorn 擋下時反傷（點）、
+##   kill 擊殺回復耐力（點）、hp 擊殺收回剛失去的生命（點）、thorn 擋下時反傷（點）、
 ##   critd 會心傷害再加、farat 與 nearat 把「八公尺外」「貼身」放寬幾公尺、chill 命中時變慢的機率、rise 被打倒後爬起來加快、last 生命低於三成時受傷減少、
 ##   killmp 擊殺回復魔力（點）、coremp 放核心技能回復魔力（點）、range 劍氣飛得遠、wsize 劍氣變大（原地的大範圍斬擊是範圍變大）、wide 原地的大範圍斬擊範圍變大、wavemp 劍氣打中回復魔力（點）、pierce 劍氣每貫穿一個敵人就變強（疊三次，piercen 再多幾次）、
 ##   halo 擋得漂亮時回復魔力（點）、halocut 之後三秒受傷減少、haloburst 同時爆出一圈月光（有就算）、
@@ -133,7 +133,7 @@ class_name Arts
 ##   魔導具：gem 魔石回充加快、gemmax 多幾顆魔石、gemhit 普攻打中多回充（百分之幾顆）、gemkill 打倒敵人回充（百分之幾顆）、hitgem 這類招式打中時回充（百分之幾顆，每次出招算一次）、
 ##   gemdodge 與 gemguard 看破、完美格擋時充好幾顆、gemfree 看破後五秒內下一招不花魔石、pour 長按副手鍵花魔力充魔石（以上兩個有就算）、
 ##   drop 敵人從半空摔到地上時的傷害（點；dropwave 波及旁邊）、pit 隕石砸進同一個坑多痛多少（pitbig 坑大一號、留得久）、markt 標記多撐幾秒、markjump 有標記的敵人倒下時跳到旁邊的機率（markjumpn 多跳幾隻）、
-##   bank 自己的盾擋掉的傷害存幾成給下一次核心技能（bankmax 上限加倍）、wardheal 盾、護符、結界每擋下一次回復幾 % 生命
+##   bank 自己的盾擋掉的傷害存幾成給下一次核心技能（bankmax 上限加倍）、wardheal 盾、護符、結界每擋下一次收回幾 % 剛失去的生命
 ##   長槍：surge 四秒內接著突進每一次多痛多少（最多五次；surgen 再多幾次）、tread 跳躍招式刺中後，五秒內下一次跳躍招式不耗耐力、傷害加多少（treadcd 那一次冷卻縮短）、
 ##   impale 敵人衝得愈快撞上槍尖愈痛，最快時多多少（impalew 槍陣也算，有就算）、turf 自己佈置的範圍裡敵人受傷多多少（turfslow 踩進來還會變慢，有就算）、stay 佈置的東西多撐多少時間、
 ##   短劍：backst 從背後打中一下回復耐力（點）、unseen 從背後打倒敵人潛影幾秒、shadecore 影子打中時核心多集多少、fifth 連續丟中同一隻，每第五支多丟一支（傷害是那一支的幾 %；fifthn 再多幾支）、

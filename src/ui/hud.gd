@@ -24,6 +24,7 @@ var _time := 0.0
 var _title := ""
 var _title_t := 0.0
 var _pen: UiPaint
+var wound_at := Rect2()          ## 受傷圖示畫在哪裡，點下去開傷勢頁
 var cine := 0.0                  ## 大招的電影黑邊，介面同時淡出
 var move_a := 0.0                ## 招式名稱
 var hint := ""                   ## 操作提示，由 Coach 給
@@ -42,6 +43,9 @@ const CREAM := UiTheme.INK
 const BLOOD := Color("b5473a")
 const HOT := Color("ff8a2a")
 const ALLY := Color("9fd0e8")
+const LIGHT := Color("e8c27a")   ## 輕傷
+const GRAVE := Color("ea4a3a")   ## 重傷
+const HELD := Color("a9b795")    ## 穩住的重傷
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -279,6 +283,7 @@ func _draw_status() -> void:
 	var y := 12 * u
 	var w := minf(160 * u, S.x * 0.24)
 	_bar(Rect2(x, y, w, 7 * u), player.hp / pf.max_hp(), _hp_lag / pf.max_hp(), BLOOD)
+	_draw_cap(Rect2(x, y, w, 7 * u), u)
 	_bar(Rect2(x, y + 13 * u, w * 0.66, 3.5 * u), player.mp / 100.0, 0.0, BLUE)
 	if player.weapon_id() == "relic":      # 魔石：滿的亮，正在充的那一格慢慢填滿
 		var most := int(player.gem_max())
@@ -288,12 +293,50 @@ func _draw_status() -> void:
 			_bar(Rect2(x + i * step, y + 19 * u, step - 2.5 * u, 4 * u), fill, 0.0, GEM if fill >= 1.0 else GEM.darkened(0.45))
 	y += (33 if S.x > 560 * u else 57) * u      # 直拿時往下讓一行，才不會碰到上面的目標與頭目血條
 	_wide = x + w
+	wound_at = Rect2()
+	if not player.wounds.all().is_empty():
+		_draw_wounds(x, y, u)
+		y += 51 * u
 	for l in _status_lines():
 		_wide = maxf(_wide, x + _ink(Vector2(x, y), l[0], l[1]))
 		_end = y
 		y += 15 * u
 	if Game.settings.get("fps", true) and fps_text != "":
 		_ink(Vector2(x, S.y - 5 * u), fps_text, Color(UiTheme.DIM, 0.8))
+
+## 生命條上：淡紅是還緩得回來或正在慢慢補的，斜紋是被傷吃掉的上限
+func _draw_cap(r: Rect2, u: float) -> void:
+	var most := player.profile.max_hp()
+	var hp := clampf(player.hp / most, 0.0, 1.0)
+	var top: float = player.top() / most
+	var back: float = minf(top, (player.hp + player.hot + (0.0 if player.wounds.clotted() else player.wounds.fresh)) / most)
+	if player.alive() and back > hp:
+		_pen.rect(Rect2(r.position.x + r.size.x * hp, r.position.y, r.size.x * (back - hp), r.size.y), Color("d99a86"))
+	if top < 0.999:
+		var x := r.position.x + r.size.x * top
+		_pen.rect(Rect2(x, r.position.y, r.end.x - x, r.size.y), Color("3a2f2a"))
+		for i in int((r.end.x - x) / (4.0 * u)) + 1:
+			_pen.rect(Rect2(minf(x + i * 4.0 * u, r.end.x - 1.2 * u), r.position.y, 1.2 * u, r.size.y), Color("7d6a58"))
+		_pen.rect(Rect2(x - 0.7 * u, r.position.y - 1.5 * u, 1.4 * u, r.size.y + 3 * u), UiTheme.LIT)
+
+## 受傷的圖示：黃圈是輕傷，會慢慢縮短，縮完就變重傷；紅圈是重傷；灰綠是穩住了
+func _draw_wounds(x: float, y: float, u: float) -> void:
+	var w := player.wounds
+	var i := 0
+	for k in Wounds.DEFS:
+		if w.lv(k) == 0:
+			continue
+		var c := Vector2(x + 17 * u + i * 44 * u, y + 6 * u)
+		var left := w.left(k)
+		var col := HELD if w.held(k) else (GRAVE if left < 0.0 else LIGHT)
+		var a := 1.0 if left < 0.0 or left > 10.0 else 0.55 + 0.45 * sin(_time * 9.0)      # 快要變重了，閃一下
+		_pen.icon("hud-" + Wounds.DEFS[k].icon, c, 15 * u, Color.WHITE)
+		_pen.ring(c, 16 * u, 1.4 * u, Color(col, 0.3))
+		_pen.ring(c, 16 * u, 2.4 * u, Color(col, a), 1.0 if left < 0.0 else left / Wounds.DEFS[k].T)
+		_ink(c + Vector2(0, 29 * u), w.title(k), col, 0, true)
+		i += 1
+	wound_at = Rect2(x, y - 12 * u, i * 44 * u, 50 * u)
+	_wide = maxf(_wide, wound_at.end.x)
 
 ## 左上角的幾行字：[內容, 顏色]
 func _status_lines() -> Array:
@@ -309,7 +352,7 @@ func _status_lines() -> Array:
 		l.append([world.net.label(), ALLY])
 	for k in player.buffs:
 		l.append(["%s　%d 秒" % [Arts.BUFF[k].name, ceili(player.buffs[k])], UiTheme.LIT])
-	return l.slice(0, 5)
+	return l.slice(0, 5 if player.wounds.all().is_empty() else 2)
 
 func _more_lines() -> Array:
 	var pf := player.profile

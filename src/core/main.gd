@@ -21,6 +21,7 @@ var menu: Menu
 var update_page: UpdatePage
 var loader := Preloader.new()
 var bag_btn: TextureButton
+var wound_btn := Button.new()    ## 蓋在受傷圖示上，點了看傷勢
 var page: Control                ## 標題、結算等覆蓋畫面
 var page_kind := ""
 var _redraw: Callable            ## 版面變了，用這個把現在的畫面重排一次
@@ -71,6 +72,10 @@ func _ready() -> void:
 	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
+	wound_btn.flat = true
+	wound_btn.focus_mode = Control.FOCUS_NONE
+	wound_btn.pressed.connect(_open_menu.bind("wound"))
+	ui.add_child(wound_btn)
 	menu = _make_menu()
 	menu.closed.connect(_close_menu)
 	menu.request_fullscreen.connect(_fullscreen)
@@ -578,13 +583,19 @@ func _fullscreen() -> void:
 	if Game.settings.landscape:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
-func _open_menu() -> void:
+func _open_menu(t: String = "") -> void:
 	if not playing or _travel != null or _at_stall():
 		return
 	touch.release_all()
 	touch.enabled = false
 	menu.home = Village.inside(player.pos)
-	menu.open(player.profile, _fs)
+	_brief()
+	menu.open(player.profile, _fs, t)
+
+## 告訴選單角色現在的樣子：身上的傷、附近有沒有敵人
+func _brief() -> void:
+	menu.hero = player
+	menu.calm = world.nearest_enemy(player.pos, 14.0) == null
 
 ## 正在看公告欄或補給處的面板
 func _at_stall() -> bool:
@@ -874,6 +885,9 @@ func _process(delta: float) -> void:
 	var cover: bool = menu.visible or _at_stall() or page != null      # 有面板打開時，後面只留場景，按鍵和大字都收起來
 	touch.modulate.a = 0.0 if cover else 1.0 - world.rift.bars
 	bag_btn.modulate.a = touch.modulate.a
+	wound_btn.visible = playing and not cover and not touch.editing and hud.wound_at.has_area()
+	wound_btn.position = hud.wound_at.position
+	wound_btn.size = hud.wound_at.size
 	hud.modulate.a = 0.0 if cover and world.net == null else 1.0      # 多人連線時世界不會停，留著血條
 	hud.quiet = cover
 	bag_btn.disabled = world.rift.bars > 0.3

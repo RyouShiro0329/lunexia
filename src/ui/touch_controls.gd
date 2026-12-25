@@ -11,12 +11,12 @@ const MOUSE_ID := 1000           ## 把真正的滑鼠當成一根手指
 const ORDERS := {"follow": ["跟緊", "follow"], "attack": ["進攻", "attack"], "hold": ["守住", "hold"]}      ## 指令 -> 名稱、圖示
 const DARK := Color(0.04, 0.038, 0.034)
 ## 按鍵：離右下角（負的是離左下角）多遠、離底邊多遠、半徑、固定的圖示、固定的名稱。單位是短邊的 1/420
-const HOLD := 0.35                ## 副手鍵按住幾秒算換架式
+const HOLD := 0.35                ## 按住幾秒算長按：副手鍵換架式，藥品鍵處理傷口
 const BASE := {
 	"attack": [74, 74, 46, "atk", ""], "block": [172, 48, 31, "block", ""], "roll": [160, 128, 32, "roll", ""], "jump": [82, 172, 31, "jump", ""],
 	"s1": [248, 54, 31, "", ""], "s2": [238, 132, 31, "", ""], "s3": [208, 213, 31, "", ""], "s4": [134, 246, 31, "", ""],
 	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
-	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "item", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
+	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "t-tonic", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
 const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff", "relic": "butt-relic"}      ## 沒拿副手時那顆鍵的圖
@@ -35,6 +35,7 @@ var _stick_c := Vector2.ZERO
 var _stick_r := 60.0
 var _stick_v := Vector2.ZERO
 var _off_t := -1.0               ## 副手鍵按住幾秒了，負的是沒按
+var _item_t := -1.0              ## 藥品鍵按住幾秒了，負的是沒按
 var _touch := {}                 ## 觸控編號 -> 用途
 var _fs := 12
 var _area := Vector2.ZERO
@@ -115,7 +116,7 @@ func _place() -> void:
 
 # ---------- 調整按鍵 ----------
 const NAMES := {"stick": "搖桿", "attack": "攻擊", "block": "格擋", "roll": "翻滾", "jump": "跳躍", "s1": "招式一", "s2": "招式二", "s3": "招式三", "s4": "招式四",
-	"core": "核心技能", "off": "副手", "use": "剝取", "order": "指令", "item": "繃帶", "eye": "魔眼"}
+	"core": "核心技能", "off": "副手", "use": "剝取", "order": "指令", "item": "藥品", "eye": "魔眼"}
 const SMALL := 0.6               ## 按鍵大小可以調的倍率
 const LARGE := 1.8
 
@@ -385,7 +386,7 @@ func _press(k: String) -> void:
 		"roll": input.roll = 0.28
 		"jump": input.jump = 0.22
 		"eye": input.eye = 0.28
-		"item": input.item = 0.28
+		"item": _item_t = 0.0
 		"use": input.use = 0.28
 		"off":
 			if player != null and not player.poses().is_empty():      # 學了架式：放開才出副手，按久一點是換架式
@@ -404,6 +405,11 @@ func _let_go(k: String) -> void:
 			if _off_t >= 0.0:
 				input.swap = 0.28
 			_off_t = -1.0
+		"item":
+			if _item_t >= 0.0 and not input.tend:
+				input.item = 0.28
+			_item_t = -1.0
+			input.tend = false
 
 ## 一根手指按下或放開。每根手指從按下到放開只做一件事
 func _pointer(id: int, pressed: bool, p: Vector2) -> void:
@@ -451,12 +457,14 @@ func _set_stick(p: Vector2) -> void:
 func release_all() -> void:
 	_touch.clear()
 	_off_t = -1.0
+	_item_t = -1.0
 	_open = 0.0
 	_stick_v = Vector2.ZERO
 	if input != null:
 		input.attack = false
 		input.block = false
 		input.ult = false
+		input.tend = false
 		input.move = Vector2.ZERO
 
 func _process(dt: float) -> void:
@@ -468,6 +476,10 @@ func _process(dt: float) -> void:
 		if _off_t > HOLD:
 			_off_t = -1.0
 			input.pose = 0.28
+	if _item_t >= 0.0:
+		_item_t += dt
+		if _item_t > HOLD:
+			input.tend = true
 	var held := func(id: String) -> float: return float(Input.is_key_pressed(KeyMap.code(id)))
 	var kb := Vector2(held.call("right") - held.call("left"), held.call("up") - held.call("down"))
 	var v := Vector2(_stick_v.x, -_stick_v.y)
@@ -485,7 +497,7 @@ func _refresh() -> void:
 	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
 	var ready: bool = p.ult >= p.core_cost()
 	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
-		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("bandage"), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
+		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
 	if sig != _sig:
@@ -566,8 +578,18 @@ func _button(k: String, wave: float) -> void:
 			if p.has_shield():
 				pic = "w-shield"
 		"item":
-			name = "繃帶 %d" % p.profile.count("bandage")
-			weak = p.profile.count("bandage") <= 0
+			var todo: Array = p.wounds.plan()
+			name = "蜜鹽角 %d" % p.profile.count("tonic")
+			weak = p.profile.count("tonic") <= 0
+			if p.state == "tend":
+				name = Wounds.DEFS[p.tending[0]].act + "中"
+				pic = "t-" + p.tending[1]
+				weak = false
+			elif not todo.is_empty():      # 有傷要處理：旁邊掛上要用的那一件，缺的是暗的
+				var at := c + Vector2(r, -r) * 0.86
+				pen.icon("hud-t-" + (todo[1] if todo[1] != "" else Wounds.DEFS[todo[0]].fix[0]), at, r * 0.62, Color.WHITE if todo[1] != "" else Color(0.5, 0.5, 0.5, 0.8))
+				_top.ring(at, r * 0.62, 1.6 * a, UiTheme.LIT if todo[1] != "" else UiTheme.RED)
+			fill = p.charge if p.state in ["heal", "tend"] else -1.0
 		"eye":
 			on = on or p.eye_on
 			fill = p.mp / 100.0

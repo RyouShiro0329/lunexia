@@ -27,9 +27,9 @@ func _close(ok: bool) -> void:
 	visible = false
 	done.emit(ok)
 
-## 補給要補多少差額。放回去的照原價退
+## 補給要補多少差額。放回去的，買來的照原價退，自己做的退三分之一
 func _cost() -> int:
-	return Items.price(_d) - Items.price(profile.supplies())
+	return profile.pack_cost(_d)
 
 func _load() -> int:
 	return profile.gear_weight() + Items.weight(_d)
@@ -133,7 +133,7 @@ func _buy(k: String) -> void:
 
 ## 帶得動也付得起才行
 func _fits(t: Dictionary) -> bool:
-	return profile.gear_weight() + Items.weight(t) <= Items.CAP and Items.price(t) - Items.price(profile.supplies()) <= profile.coin
+	return profile.gear_weight() + Items.weight(t) <= Items.CAP and profile.pack_cost(t) <= profile.coin
 
 ## 一次放好整套；錢或負重不夠時，照表列順序能帶多少算多少
 func _load_kit(d: Dictionary) -> void:

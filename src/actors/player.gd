@@ -7,8 +7,8 @@ const RUN_SPEED := 4.8
 const ROLL_T := 0.55
 const MANTLE_T := 0.55
 const SHEATH_T := 0.42
-const HEAL_T := 1.6              ## 包紮要幾秒
 const CARVE_T := 1.8             ## 剝取一刀要幾秒
+const SIP_SPEED := 1.8           ## 喝蜜鹽角時走多快
 const JUMP_V := 7.4
 const GRAV := 21.0
 # 次元斬（居合）
@@ -38,6 +38,7 @@ var dir := Vector2(0, 1):         ## 面向。剛好和敵人站在同一點時�
 			dir = v
 var move_dir := Vector2(0, 1)
 var hp := 100.0
+var hot := 0.0                   ## 蜜鹽角還會慢慢補回多少生命，挨打也不會停
 var st := 100.0
 var st_t := 0.0
 var hurt_lv := 1                 ## 這次是被幾級的攻擊打斷的
@@ -111,6 +112,7 @@ var _shield: Node3D
 var _shield_back: Node3D
 var _saya: Node3D
 var _arrow: Node3D
+var _horn: Node3D                ## 喝蜜鹽角時手上的角
 var _str: Array = []             ## 弓弦上下兩段
 var _rig: RelicRig               ## 浮在身邊的魔導具
 var cover := 0.0                 ## 被隊友的盾罩著，還剩幾秒
@@ -331,7 +333,7 @@ func style() -> String:
 	return "bow"
 
 func busy() -> bool:
-	return state in ["roll", "hurt", "down", "dead", "heal", "carve", "atk", "climb", "mantle"]
+	return state in ["roll", "hurt", "down", "dead", "heal", "tend", "carve", "atk", "climb", "mantle"]
 
 func refresh_equipment() -> void:
 	if state in ["draw", "shot", "block", "ready"]:
@@ -378,6 +380,25 @@ func _place_weapons() -> void:
 	_shield.visible = off == "shield" and armed
 	_shield_back.visible = off == "shield" and not armed
 	_arrow.visible = false
+
+## 喝蜜鹽角：空著的那隻手拿角，左手的盾或副手武器先放下
+func _step_horn() -> void:
+	var on := state == "heal"
+	if on and _horn == null:
+		_horn = Node3D.new()
+		body.grip[1].add_child(_horn)
+		ModelLib.add_part(_horn, "horn", body.mats)
+		_horn.visible = false
+	if _horn == null or _horn.visible == on:
+		return
+	_horn.visible = on
+	if not on:
+		_place_weapons()
+		return
+	_move_to(_horn, body.grip[0 if weapon_id() == "bow" else 1])
+	_shield.visible = false
+	if _left.has(off_id()):
+		_left[off_id()][0].visible = false
 
 ## 村民用：什麼都不帶
 func hide_weapons() -> void:
@@ -547,7 +568,8 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	y = Forest.height(p.x, p.y)
 	yaw = face
 	dir = facing()
-	hp = profile.max_hp()
+	hp = top()
+	hot = 0.0
 	st = profile.max_st()
 	mp = 100.0
 	eye_on = false
@@ -591,6 +613,7 @@ func step(dt: float) -> void:
 		return
 	_step_eye(dt)
 	_step_down(dt)
+	_step_hot(dt)
 	var w := wdef()
 	var melee: bool = w.type == "melee"
 	var pressed := input.attack and not _atk_prev
@@ -629,7 +652,7 @@ func step(dt: float) -> void:
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
 	if st_t <= 0.0 and st < profile.max_st() and alive() and not numb():
-		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0) * dt)
+		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * st_rate() * dt)
 	combo_t -= dt
 	if combo_t <= 0.0:
 		combo_i = 0
@@ -667,10 +690,9 @@ func step(dt: float) -> void:
 				_roll(mvn)
 			elif input.item > 0.0:
 				input.item = 0.0
-				if profile.count("bandage") <= 0:
-					_say("沒有繃帶", "d")
-				elif hp < profile.max_hp():
-					set_state("heal")
+				_drink()
+			elif _tends():
+				_tend()
 			elif input.use > 0.0 and world.corpse_near(self) != null:
 				input.use = 0.0
 				body_at = world.corpse_near(self)
@@ -824,14 +846,18 @@ func step(dt: float) -> void:
 			if t > 1.05:
 				set_state("idle")
 		"heal":
-			charge = clampf(t / HEAL_T, 0.0, 1.0)
-			if t > HEAL_T:
-				var amount := 45.0 + (10.0 if profile.count("salve") > 0 else 0.0)
-				profile.add("bandage", -1)
-				hp = minf(profile.max_hp(), hp + amount)
-				Sfx.play("heal")
-				_say("+%d" % int(amount), "g")
+			charge = clampf(t / Items.CARE.tonic.t, 0.0, 1.0)
+			if m > 0.15:
+				dir = mvn
+				move_dir = mvn
+				sp = SIP_SPEED * m
+			if input.roll > 0.0 and st > 0.0:
+				_roll(mvn)
+			elif t > Items.CARE.tonic.t:
+				_swallow()
 				set_state("idle")
+		"tend":
+			_step_tend(mvn)
 		"carve":      # 剝取：兩秒內不能打也不能擋，推搖桿或翻滾就放棄這一刀
 			charge = clampf(t / CARVE_T, 0.0, 1.0)
 			if input.roll > 0.0 and st > 0.0:
@@ -878,6 +904,7 @@ func present(dt: float) -> void:
 	world.light_actor(mts, pos)
 	_arrow.visible = armed and nocked()
 	_step_string()
+	_step_horn()
 	if armed and _rig != null and weapon_id() == "relic":
 		_rig.step(dt)
 	body.step_strands(dt, world.time, world.wind_at(self) + (Vector3(0, 7.0 * iai_c, 0) if state == "iai" and iai_p == 0 else Vector3.ZERO))
@@ -1005,7 +1032,7 @@ func _step_down(dt: float) -> void:
 
 func revive(k: float) -> void:
 	aid = 0.0
-	hp = profile.max_hp() * k
+	hp = minf(profile.max_hp() * k, top())
 	st = profile.max_st()
 	inv = 1.5
 	set_state("down")
@@ -1015,6 +1042,53 @@ func revive(k: float) -> void:
 	for b in world.buddies:
 		if b.me == self:
 			b.say("up")
+
+# ---------- 補生命 ----------
+## 現在的生命上限。身上有傷會被吃掉一塊，見 Wounds
+func top() -> float:
+	return profile.max_hp()
+
+## 補血物品剩幾成效果
+func drink_mul() -> float:
+	return 1.0
+
+func _drink() -> void:
+	if profile.count("tonic") <= 0:
+		_say("沒有蜜鹽角", "d")
+	elif hp + hot < top() - 0.5:
+		set_state("heal")
+		if not bot:
+			Sfx.play("step_water", 1.7, -8.0)
+	elif top() < profile.max_hp():
+		_say("先處理傷口", "d")
+
+## 喝下去了：先回一小截，剩下的慢慢補
+func _swallow() -> void:
+	profile.use("tonic")
+	var k := drink_mul()
+	hp = minf(top(), hp + Items.SIP * k)
+	hot += Items.SLOW * k
+	Sfx.play("heal")
+	_say("+%d" % roundi((Items.SIP + Items.SLOW) * k), "g")
+
+func _step_hot(dt: float) -> void:
+	if not alive():
+		hot = 0.0
+	if hot <= 0.0:
+		return
+	var v := minf(hot, Items.SLOW / Items.SLOW_T * dt)
+	hot -= v
+	hp = maxf(hp, minf(top(), hp + v))
+
+## 按住藥品鍵，要處理傷口。只有真人玩家會受傷，由 Hero 處理
+func _tends() -> bool:
+	return false
+
+func _tend() -> void:
+	pass
+
+func _step_tend(_mvn: Vector2) -> void:
+	set_state("idle")
 
 ## 腳踩下去：腳步聲與揚塵
 func on_step(p: Vector3) -> void:
@@ -1160,6 +1234,10 @@ func draw_rate() -> float:
 
 func run_speed() -> float:
 	return RUN_SPEED * (1.0 + perk("run") / 100.0)
+
+## 耐力自然恢復的倍率
+func st_rate() -> float:
+	return (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0)
 
 ## 魔力自然恢復的倍率
 func mp_rate() -> float:

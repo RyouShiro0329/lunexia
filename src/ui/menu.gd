@@ -11,6 +11,11 @@ signal request_buddy(on: bool)
 var profile: PlayerProfile
 var tabs := [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
 var tab := "bag"
+const BAG := [["item", "物品"], ["craft", "合成"], ["wound", "傷勢"]]
+var part := "item"               ## 背包分頁裡看的是哪一塊
+var hero: Hero                   ## 傷勢要看角色現在的樣子，由主程式給
+var calm := true                 ## 附近沒有敵人，可以合成
+var bench := CraftPage.clean()   ## 合成的格子裡放了什麼
 var home := true                 ## 人在村裡，可以更換武器與副手
 var skill := SkillPage.new()     ## 一直留著，才記得看到哪一頁、捲到哪裡
 var note := ""                   ## 分頁列中間的一句話
@@ -37,7 +42,10 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 		_wait_key = ""
 	profile = p
 	_fs = fs
-	if t != "":
+	if BAG.any(func(e): return e[0] == t):
+		tab = "bag"
+		part = t
+	elif t != "":
 		tab = t
 	visible = true
 	if not profile.changed.is_connected(_on_changed):
@@ -46,6 +54,7 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 
 func close() -> void:
 	_wait_key = ""
+	bench.t = -1.0
 	visible = false
 	closed.emit()
 
@@ -145,6 +154,8 @@ func _refresh() -> void:
 			skill.home = home
 			skill.vertical = tall()
 			skill.setup(profile, _fs, wide())
+		"bag":
+			_bag_page()
 		_:
 			var v := UiTheme.column(_body)
 			v.get_parent().back("keys" if _keys_open and tab == "set" else tab, _at)
@@ -152,9 +163,41 @@ func _refresh() -> void:
 
 func _page(v: VBoxContainer) -> void:
 	match tab:
-		"bag": _bag(v)
 		"attr": _attr(v)
 		"set": _settings(v)
+
+## 背包分三塊：物品、合成、傷勢
+func _bag_page() -> void:
+	var h := HBoxContainer.new()
+	_body.add_child(h)
+	for e in BAG:
+		h.add_child(UiTheme.choice(e[1], _fs, part == e[0], func(): part = e[0]; _refresh(), 5.0))
+	if part == "craft":
+		var c := CraftPage.new()
+		c.vertical = tall()
+		c.low = not tall() and size.y < _fs * 31
+		c.bench = bench
+		c.calm = calm
+		c.at = _at
+		_body.add_child(c)
+		c.setup(profile, _fs, wide())
+		return
+	var v := UiTheme.column(_body)
+	v.get_parent().back(part, _at)
+	if part == "wound":
+		var w := WoundPage.new()
+		v.add_child(w)
+		w.setup(hero, _fs)
+		_more_wound(v)
+		var g := WoundPage.new()
+		v.add_child(g)
+		g.guide(_fs)
+	else:
+		_bag(v)
+
+## 試玩版在現有的傷底下多放幾顆測試用的按鈕
+func _more_wound(_v: VBoxContainer) -> void:
+	pass
 
 func _bag(v: VBoxContainer) -> void:
 	var p := profile
@@ -165,7 +208,7 @@ func _bag(v: VBoxContainer) -> void:
 	v.add_child(_label("帶在身上：" + "、".join(gear.map(func(k): return "%s（重 %d）" % [Items.name_of(k), Items.GEAR[k].w])), UiTheme.GOLD))
 	var rest := Items.GEAR.keys().filter(func(k): return p.owns(k) and not k in gear)
 	v.add_child(_label("放在村裡：" + ("、".join(rest.map(func(k): return Items.name_of(k))) if not rest.is_empty() else "沒有"), UiTheme.DIM))
-	UiTheme.section(v, "物品（補給只能在村莊的補給處買，戰利品也在那裡賣）", _fs)
+	UiTheme.section(v, "物品（補給在村莊的補給處買，或自己合成；戰利品也在那裡賣）", _fs)
 	for id in Items.DEFS:
 		var d: Dictionary = Items.DEFS[id]
 		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:

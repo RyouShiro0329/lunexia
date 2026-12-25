@@ -25,6 +25,8 @@ const SIDE := 19                 ## 整頁左右的留白
 const CELL := 64
 const Pic := preload("res://src/ui/pic_ids.gd")
 const PICS := preload("res://assets/ui/bc_pics.webp")
+const Med := preload("res://src/ui/med_ids.gd")      ## 醫療物品、材料與傷的圖示，由 tools/art/med_icons.py 產生
+const MEDS := preload("res://assets/ui/med_pics.webp")
 static var font: Font = preload("res://assets/fonts/serif.woff2")
 
 ## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字或新字級，整張貼圖都要重傳一次，手機會卡
@@ -48,22 +50,23 @@ static func font_size(area: Vector2) -> int:
 	return 12 * maxi(1, mini(k, floori(maxf(area.x, area.y) / 630.0)))
 
 # ---------- 圖示 ----------
-static var _pics := {}           ## 彩色圖示的名稱 -> 在圖集裡的範圍
+static var _pics := {}           ## 彩色圖示的名稱 -> [哪一張圖集, 在圖集裡的範圍]
 
 ## 有沒有彩色版
 static func has_pic(id: String) -> bool:
 	if _pics.is_empty():
-		for i in Pic.IDS.size():
-			_pics[Pic.IDS[i]] = Rect2(i % Pic.COLS * Pic.CELL, i / Pic.COLS * Pic.CELL, Pic.CELL, Pic.CELL).grow(-Pic.PAD)
+		for s in [[Med, MEDS], [Pic, PICS]]:      # 兩張都有的話，用後面那張的正式美術
+			for i in s[0].IDS.size():
+				_pics[s[0].IDS[i]] = [s[1], Rect2(i % s[0].COLS * s[0].CELL, i / s[0].COLS * s[0].CELL, s[0].CELL, s[0].CELL).grow(-s[0].PAD)]
 	return _pics.has(id)
 
 ## 圖示在哪一張圖集
 static func sheet(id: String) -> Texture2D:
-	return PICS if has_pic(id) else ICONS
+	return _pics[id][0] if has_pic(id) else ICONS
 
 static func region(id: String) -> Rect2:
 	if has_pic(id):
-		return _pics[id]
+		return _pics[id][1]
 	var i := maxi(0, IDS.find(id))
 	return Rect2(i % COLS * CELL, i / COLS * CELL, CELL, CELL)
 

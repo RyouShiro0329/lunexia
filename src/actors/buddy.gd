@@ -42,7 +42,7 @@ func _init(w, actor: PlayerActor, leader: PlayerActor, id: String) -> void:
 
 ## 自己帶滿補給
 func supply() -> void:
-	me.profile.set_supplies({"arrow": 60, "bandage": 3})
+	me.profile.set_supplies({"arrow": 60, "tonic": 3})
 
 func say(id: String) -> void:
 	if def.say.has(id):
@@ -250,7 +250,7 @@ func _follow(dt: float, gap: float, dy: float) -> void:
 	if gap > 3.0 or (me.state == "run" and me.pos.distance_to(_goal) > 0.7 and gap > 1.6):
 		_walk(_goal, clampf(gap / 4.0, 0.45, 1.0))
 	else:
-		_bandage(0.55)
+		_sip(0.55)
 
 ## 守住：回到原本的位置站好
 func _guard() -> void:
@@ -258,10 +258,10 @@ func _guard() -> void:
 	if d > (0.6 if me.state == "run" else 1.4):
 		_walk(post, clampf(d / 3.0, 0.45, 1.0))
 	else:
-		_bandage(0.55)
+		_sip(0.55)
 
-func _bandage(k: float) -> bool:
-	if me.hp < me.profile.max_hp() * k and me.profile.count("bandage") > 0:
+func _sip(k: float) -> bool:
+	if me.hp + me.hot < me.profile.max_hp() * k and me.profile.count("tonic") > 0:
 		input.item = 0.1
 		return true
 	return false
@@ -318,7 +318,7 @@ func _shoot(_dt: float) -> bool:
 	input.cam_yaw = atan2(u.x, u.y)
 	if _dodge(e, u, d):
 		return true
-	if d > 6.0 and _bandage(0.35):
+	if d > 6.0 and _sip(0.35):
 		return true
 	_goal = e.pos
 	if d > SHOOT or not _clear:      # 太遠或被擋住：往前繞到看得見的地方
@@ -342,7 +342,7 @@ func _fight(_dt: float) -> void:
 	var u := dv / maxf(d, 0.01)
 	if _dodge(e, u, d):
 		return
-	if d > 5.0 and _bandage(0.35):
+	if d > 5.0 and _sip(0.35):
 		return
 	if me.wdef().type != "melee":
 		if me.state in ["idle", "run"]:

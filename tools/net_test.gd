@@ -487,7 +487,7 @@ func _ready() -> void:
 	prey.target = a.p
 	prey.set_state("stalk")
 	ha.hp = 100.0      # 前面打了很久，箭和血先補滿
-	ha.profile.set_supplies({"bandage": 3, "arrow": 60})
+	ha.profile.set_supplies({"tonic": 3, "arrow": 60})
 	ha.set_state("idle")
 	a.w.buddies[0].follow_warp(at, 0.0)
 	var drew := false

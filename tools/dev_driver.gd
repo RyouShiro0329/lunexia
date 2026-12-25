@@ -283,7 +283,8 @@ func _anim() -> void:
 		["jump", 12, 2, func(i): inp.jump = 0.2 if i == 0 else 0.0; inp.move = Vector2(0, 1), 10],
 		["plunge", 18, 1, func(i): inp.jump = 0.2 if i == 0 else 0.0; inp.attack = i == 9, 4],
 		["block", 6, 3, func(i): inp.block = true, 4],
-		["heal", 6, 5, func(i): p.hp = 40.0; inp.item = 0.2 if i == 0 else 0.0, 4],
+		["heal", 6, 5, func(i): p.hp = 40.0; p.profile.bag["tonic"] = 3; inp.item = 0.2 if i == 0 else 0.0, 4],
+		["tend", 6, 5, func(i): inp.tend = true; if i == 0: p.profile.add("splint", 1); p.wounds.worsen("bone"); p._ask_tend = true, 4],
 		["down", 12, 3, func(i): if i == 0: p.take_hit({"dmg": 5, "dir": Vector2(0, -1), "lv": 3, "src": p}), 4],
 	]
 	for e in L:
@@ -541,7 +542,7 @@ func _menu() -> void:
 
 ## 模擬在補給處整理行囊
 func _kit(mode: String) -> void:
-	main.player.profile.set_supplies({"bandage": 4, "arrow": 60 if mode == "bow" else 0})
+	main.player.profile.set_supplies({"tonic": 3, "moss": 2, "arrow": 60 if mode == "bow" else 0})
 	main.world.quest.on_packed(main.player)
 
 ## 換成了白自己的技能樹：核心是次元斬
@@ -596,7 +597,7 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 		var v := goal - p.pos
 		main.cam.yaw = atan2(v.x, v.y)
 		inp.cam_yaw = main.cam.yaw
-		if p.hp < p.profile.max_hp() * 0.6 and p.profile.count("bandage") > 0 and p.state in ["idle", "run"]:
+		if p.hp < p.profile.max_hp() * 0.6 and p.profile.count("tonic") > 0 and p.state in ["idle", "run"]:
 			inp.item = 0.2
 			return null
 		if p.state != "heal":
@@ -642,7 +643,7 @@ func _brain(mode: String, goal: Vector2) -> Variant:
 			inp.attack = false
 		elif p.st > 28.0 and p.state in ["idle", "run", "atk"]:
 			inp.attack = not inp.attack
-		if p.hp < 45.0 and p.profile.count("bandage") > 0 and d > 6.0:
+		if p.hp < 45.0 and p.profile.count("tonic") > 0 and d > 6.0:
 			inp.item = 0.2
 	else:
 		if e.warning() and d < 5.0:
@@ -1058,7 +1059,7 @@ func _stall() -> void:
 	_stand(Village.COUNTER, -PI / 2.0)
 	await _wait(2.5)
 	main._act()
-	main.pack_page._load_kit({"bandage": 4, "arrow": 30})
+	main.pack_page._load_kit({"tonic": 3, "moss": 2, "arrow": 30})
 	await _wait(0.4)
 	await _save("stall_c")
 	main.pack_page.tab = "gear"
@@ -1501,11 +1502,11 @@ func _loop() -> void:
 	_stand(Village.COUNTER, 0.0)
 	ck.call("補給處前面可以買東西", main._spot() == "pack")
 	main._act()
-	g._load_kit({"bandage": 8, "arrow": 60})
+	g._load_kit({"tonic": 8, "arrow": 60})
 	ck.call("錢不夠就買不下去", g._cost() <= pf.coin and g._d.arrow < 60 and g._load() <= Items.CAP, "花 %d 帶 %s" % [g._cost(), g._d])
-	g._load_kit({"bandage": 5, "arrow": 30})
+	g._load_kit({"tonic": 5, "arrow": 30})
 	g._close(true)
-	ck.call("付錢帶走", pf.coin == 0 and pf.count("bandage") == 5 and pf.count("arrow") == 30, "剩 %d" % pf.coin)
+	ck.call("付錢帶走", pf.coin == 0 and pf.count("tonic") == 5 and pf.count("arrow") == 30, "剩 %d" % pf.coin)
 	pf.add("arrow", -3)
 	main._act()
 	g._load_kit({})
@@ -1514,16 +1515,16 @@ func _loop() -> void:
 	pf.coin = 5000
 	pf.add("hide", 4)
 	main._act()
-	g._load_kit({"bandage": 8, "arrow": 60})
+	g._load_kit({"tonic": 8, "arrow": 60})
 	ck.call("有錢也不能超過負重", g._load() <= Items.CAP and g._d.arrow < 60, "%d／%d %s" % [g._load(), Items.CAP, g._d])
 	g._close(false)
 	pf.add("hide", -4)
-	ck.call("按離開不算數", pf.coin == 5000 and pf.count("bandage") == 0)
+	ck.call("按離開不算數", pf.coin == 5000 and pf.count("tonic") == 0)
 	ck.call("買武器", pf.buy("sword") and pf.count("sword") == 1 and pf.coin == 5000 - Items.GEAR.sword.price and not pf.buy("sword"))
 	pf.equip("greatsword")
 	ck.call("沒買的武器換不上", pf.weapon() == "dao")
 	pf.buy("greatsword")
-	pf.set_supplies({"bandage": 3, "arrow": 20})
+	pf.set_supplies({"tonic": 3, "arrow": 20})
 	var w0 := pf.weight()
 	pf.equip("greatsword")
 	ck.call("換上比較重的武器，負重跟著變", pf.weight() == w0 + Items.GEAR.greatsword.w - Items.GEAR.dao.w and p.weapon_id() == "greatsword", "%d → %d" % [w0, pf.weight()])
@@ -1613,7 +1614,7 @@ func _loop() -> void:
 	p = main.player
 	pf = p.profile
 	await _wait(0.2)
-	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("bandage") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
+	ck.call("讀檔後委託、錢、素材、補給都在", q.contract == "boar" and pf.coin == coin and pf.count("tusk") == 1 and pf.count("tonic") == 3, "%s %d %s" % [q.contract, pf.coin, pf.loot()])
 	ck.call("讀檔後打倒的不會復活", alive.call("boar") == 4 and w.dead_ids.size() == 1, alive.call("boar"))
 	var back: Array = [pf.growth.lv(), pf.growth.job(), pf.off(), pf.growth.core(), pf.growth.slots(), pf.growth.left()]
 	ck.call("讀檔後熟練度、職業、副手、核心、帶的招、剩下的點數都在", kept[0] == 30 and kept[1] == 1 and kept[3] == "triple" and back == kept, back)
@@ -1622,13 +1623,13 @@ func _loop() -> void:
 	_stand(w.forest.camp + Vector2(1.5, 0), 0.0)
 	await _wait(0.2)
 	_stand(Vector2(Forest.path_x(-9.0), -9.0), 0.0)
-	pf.add("bandage", -2)
+	pf.add("tonic", -2)
 	_fall(p)
 	await _wait(2.2)
 	ck.call("倒下掉一半素材，零頭算掉", pf.count("tusk") == 2 and q.lost.get("tusk", 0) == 3 and main.page_kind == "over", q.lost)
 	main._retry(true)
 	await _wait(1.2)
-	ck.call("回村休養：人在村裡、野獸補上、補給不補", Village.inside(p.pos) and p.alive() and alive.call("boar") == 5 and pf.count("bandage") == 1 and w.dead_ids.is_empty(), "%s 繃帶 %d" % [p.pos, pf.count("bandage")])
+	ck.call("回村休養：人在村裡、野獸補上、補給不補", Village.inside(p.pos) and p.alive() and alive.call("boar") == 5 and pf.count("tonic") == 1 and w.dead_ids.is_empty(), "%s 蜜鹽角 %d" % [p.pos, pf.count("tonic")])
 	_stand(Forest.CAMP2, 0.0)
 	await _wait(0.3)
 	ck.call("在野外點過營火", q.camped, q.checkpoint)
@@ -1706,7 +1707,7 @@ func _loop() -> void:
 	# 舊存檔
 	var old := PlayerProfile.hero()
 	old.from_dict({"level": 3, "bag": {"sword": 1, "musket": 1, "dao": 1, "bow": 1, "tusk": 5, "bandage": 2}, "slots": ["sword", "musket"]})
-	ck.call("0.8 的存檔：武器保留、戰利品換成錢、步槍照價退錢", old.count("musket") == 0 and old.owns("sword") and old.loot().is_empty() and old.coin == Items.START_COIN + 5 * Items.LOOT.tusk.sell + Items.REFUND.musket and old.weapon() == "sword" and old.growth.lv("sword") == 3 and old.growth.lv("bow") == 1, "%d 主武器 %s" % [old.coin, old.weapon()])
+	ck.call("0.8 的存檔：武器保留、戰利品換成錢、步槍與繃帶照價退錢", old.count("musket") == 0 and old.owns("sword") and old.loot().is_empty() and old.coin == Items.START_COIN + 5 * Items.LOOT.tusk.sell + Items.REFUND.musket + 2 * Items.REFUND.bandage and old.weapon() == "sword" and old.growth.lv("sword") == 3 and old.growth.lv("bow") == 1, "%d 主武器 %s" % [old.coin, old.weapon()])
 	old = PlayerProfile.hero()
 	old.from_dict({"level": 9, "xp": 40, "attr_pts": 2, "attrs": {"vit": 3, "end": 1, "str": 4, "dex": 0}, "skill_pts": 3, "skills": {"iai": 1}, "bag": {"dao": 1, "bow": 1, "crossbow": 1, "bolt": 7, "shield": 1, "arrow": 12, "pelt": 2}, "coin": 300, "slots": ["dao", "crossbow"], "active": 1, "shield_on": true})
 	ck.call("0.10 的存檔：等級、屬性、錢、背包都在，弩與弩箭退錢", old.level == 9 and old.attrs.str == 4 and old.attrs.spi == 0 and old.attr_pts == 2 and old.count("arrow") == 12 and old.count("pelt") == 2 and old.coin == 300 + Items.REFUND.crossbow + 7 * Items.REFUND.bolt, old.coin)
@@ -1735,7 +1736,7 @@ func _pages() -> void:
 	for k in Items.PACK:
 		pf.bag[k] = Items.PACK[k].max
 	pf.coin = 987654
-	Game.settings.pack = {"bandage": 5}
+	Game.settings.pack = {"tonic": 5}
 	g.pick("sword")
 	g.of().lv = 40
 	g.choose(1)
@@ -2171,7 +2172,7 @@ func _trip() -> void:
 	_listen()
 	q.accept(id)
 	main.pack_page.open(p.profile, 12)
-	main.pack_page._load_kit({"bandage": 5, "arrow": 30})
+	main.pack_page._load_kit({"tonic": 5, "arrow": 30})
 	main.pack_page._close(true)
 	var B := Forest.BR
 	var win := [false, 0]
@@ -2226,7 +2227,7 @@ func _trip() -> void:
 	for k in left:
 		got += pf.sell(k, left[k])
 	print("EVENTS ", events)
-	print("RESULT trip=%s win=%s t=%.0f deaths=%d kills=%d 報酬 %d 另外賣 %d %s 剩繃帶 %d 錢 %d" % [id, win[0], t, win[1], w.kills, q.last.get("pay", 0), got, left, pf.count("bandage"), pf.coin])
+	print("RESULT trip=%s win=%s t=%.0f deaths=%d kills=%d 報酬 %d 另外賣 %d %s 剩蜜鹽角 %d 錢 %d" % [id, win[0], t, win[1], w.kills, q.last.get("pay", 0), got, left, pf.count("tonic"), pf.coin])
 
 
 ## 次元斬演出：rift=forest 或 rift=boss，配合 --write-movie 錄影

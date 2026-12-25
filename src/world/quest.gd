@@ -342,10 +342,10 @@ func step(dt: float) -> void:
 			chest += dt
 			if chest > 0.4:
 				chest_open = true
-				p.profile.add("salve", 1 - mini(1, p.profile.count("salve")))
-				p.profile.add("bandage", 2)
+				p.profile.give("flask", 1)
+				p.profile.give("tonic", 2)
 				p.profile.gain_xp(60)
-				world.say(p.ground() + Vector3(0, 1.9, 0), "礦工藥膏　繃帶 +2", "g")
+				world.say(p.ground() + Vector3(0, 1.9, 0), "洗塵囊 +1　蜜鹽角 +2", "g")
 				Sfx.play("chest")
 				world.fx.sparks(Vector3(Cave.CHEST.x, p.y + 0.7, Cave.CHEST.y), 16)
 				save()
@@ -386,7 +386,7 @@ func _chat(dt: float) -> void:
 		world.remark("rain")
 	if stage == 4:
 		world.remark("dead")
-	if _warn_t <= 0.0 and me.alive() and me.hp < me.profile.max_hp() * 0.3 and me.profile.count("bandage") > 0:
+	if _warn_t <= 0.0 and me.alive() and me.hp < me.profile.max_hp() * 0.3 and me.profile.count("tonic") > 0:
 		_warn_t = 50.0
 		for b in world.buddies:
 			if b.me.alive() and b.def.say.has("hurt"):
