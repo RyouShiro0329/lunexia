@@ -6,8 +6,8 @@ extends Rift
 const CUTS := 14                 ## 裂口：第一道是拔刀的橫斬，後面 13 道對準聲音
 const ARCS := 13
 const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空中的刀之間
-const FILL := 56                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
-const FLOOR := 32                ## 細刀痕裡有幾條砍在地面上，其餘在空中
+const FILL := 84                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
+const FLOOR := 48                ## 細刀痕裡有幾條砍在地面上，其餘在空中
 const SWIPE := 0.09              ## 一刀劃完要多久
 const TAIL := 1.65              ## 碎開聲衰減的快慢：從碎開那一刻就平滑變小，大約 1.4 秒聽不見，沒有突然收掉的轉折
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
@@ -110,12 +110,7 @@ func slash(p, r: float) -> void:
 	flash = 0.35
 	var f := Vector3(p.dir.x, 0, p.dir.y)
 	var s := Vector3(-f.z, 0, f.x)
-	var mid: Vector3 = p.ground() + f * r * 0.42
-	var l := IaiCombo.within(world, p, r)
-	if l.size() > 0:
-		mid = Vector3.ZERO
-		for e in l:
-			mid += e.at() / l.size()
+	var mid: Vector3 = p.ground()      # 刀痕以自己為中心往四面八方散開，不看敵人在哪
 	_hits.clear()
 	_laid.clear()
 	_floor.clear()
@@ -139,18 +134,25 @@ func slash(p, r: float) -> void:
 		if i == 0 and absf(g) < 0.5:      # 起手那一刀單獨在畫面上，橫的會像一條地平線，一定要斜
 			g = 0.5 if g >= 0.0 else -0.5
 			turn = g
-		var c: Vector3 = mid + _apart(been, s * r * 0.30, f * r * 0.25) + Vector3(0, randf_range(0.95, 2.65), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(0.30, 0.58) * r
-		var wide := randf_range(0.30, 0.48)      # 裂口只比刀痕粗一點，太寬會擋住敵人
-		if i == CUTS - 1:      # 最後一刀斜斜劈下
-			c = mid + Vector3(0, 1.6, 0)
-			d = (s * 0.86 * (1.0 if randf() < 0.5 else -1.0) + Vector3.UP * -randf_range(0.45, 1.1)).normalized() * r * 0.8
-			wide = 0.50
-		var down := d if d.y < 0.0 else -d
-		var fall := _meet(c, down, 1.8 if -down.y > down.length() * 0.25 else 1.0)      # 斜的刀一路劈到地上
-		var up := _meet(c, -down, 1.0)
-		var a := c - down * (up if up > 0.0 else 1.0)
-		var b := c + down * (fall if fall > 0.0 else 1.0)
+		var c := Vector3.ZERO
+		var d := Vector3.ZERO
+		var a := Vector3.ZERO
+		var b := Vector3.ZERO
+		var fall := -1.0
+		var wide := randf_range(0.30, 0.48) if i < CUTS - 1 else 0.50      # 裂口只比刀痕粗一點，太寬會擋住敵人
+		for n in 6:
+			c = mid + _apart(been, 0.50) + Vector3(0, randf_range(0.95, 2.65), 0)
+			d = (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.75, 0.75)).normalized() * randf_range(0.30, 0.58) * r
+			if i == CUTS - 1:      # 最後一刀斜斜劈下。往前一點，收刀時才在主角身後
+				c = mid + f * 1.5 + Vector3(0, 1.6, 0)
+				d = (s * 0.86 * (1.0 if randf() < 0.5 else -1.0) + Vector3.UP * -randf_range(0.45, 1.1)).normalized() * r * 0.8
+			var down := d if d.y < 0.0 else -d
+			fall = _meet(c, down, 1.8 if -down.y > down.length() * 0.25 else 1.0)      # 斜的刀一路劈到地上
+			var up := _meet(c, -down, 1.0)
+			a = c - down * (up if up > 0.0 else 1.0)
+			b = c + down * (fall if fall > 0.0 else 1.0)
+			if not _veils(a, b, mid):
+				break
 		if fall > 0.0:
 			_hits[i] = b
 		elif a.distance_to(tip) > b.distance_to(tip):
@@ -171,9 +173,9 @@ func slash(p, r: float) -> void:
 				_mm.set_instance_custom_data(thin, Color(_at[i] + randf_range(0.01, 0.05), randf(), randf_range(0.03, 0.09), 0.0))
 				thin += 1
 		if gaps.has(i):
-			tip = _sweep(been, tip, p.ground().lerp(mid, 0.6), s, f, r, lerpf(_at[i], _at[i + 1], 0.5))
+			tip = _sweep(been, tip, mid, s, f, r, lerpf(_at[i], _at[i + 1], 0.5))
 
-	_fill(p.ground().lerp(mid, 0.6), s, f, r)
+	_fill(mid, s, f, r)
 
 ## 補滿整個範圍的細刀痕：和主要的刀同一種畫法，照順序一條接一條，愈後面愈快
 func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
@@ -189,7 +191,7 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
 			var e: Array = []
 			for n in 6:
 				var w := s * cos(turn) + f * sin(turn)
-				e = _lay(o - f * r * 0.25 + _apart(been, s * r * 0.7, f * r * 0.6), w * randf_range(1.8, 4.2))
+				e = _lay(o + _apart(been, 0.75), w * randf_range(1.8, 4.2))
 				if e.size() == 3:
 					break
 			if e.size() == 3:
@@ -198,23 +200,34 @@ func _fill(o: Vector3, s: Vector3, f: Vector3, r: float) -> void:
 				_low.set_instance_custom_data(LOW + i, Color(at, randf(), randf_range(0.20, 0.34), 4.0))
 				continue
 		var g := clampf(wrapf(turn, -PI / 2, PI / 2), -1.25, 1.25)
-		var c := o + _apart(been, s * r * 0.72, f * r * 0.55) + Vector3(0, randf_range(0.4, 4.4), 0)
-		var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.6, 9.0)
-		var down := d if d.y < 0.0 else -d
-		var fall := _meet(c, down, 1.5 if -down.y > down.length() * 0.25 else 1.0)
-		var up := _meet(c, -down, 1.0)
-		var a := c - down * (up if up > 0.0 else 1.0)
-		var b := c + down * (fall if fall > 0.0 else 1.0)
+		var a := Vector3.ZERO
+		var b := Vector3.ZERO
+		var fall := -1.0
+		for n in 6:
+			var c := o + _apart(been, 0.85) + Vector3(0, randf_range(0.4, 4.4), 0)
+			var d := (s * cos(g) + Vector3.UP * sin(g) + f * randf_range(-0.6, 0.6)).normalized() * randf_range(3.6, 9.0)
+			var down := d if d.y < 0.0 else -d
+			fall = _meet(c, down, 1.5 if -down.y > down.length() * 0.25 else 1.0)
+			var up := _meet(c, -down, 1.0)
+			a = c - down * (up if up > 0.0 else 1.0)
+			b = c + down * (fall if fall > 0.0 else 1.0)
+			if not _veils(a, b, o):
+				break
 		_low.set_instance_transform(LOW + i, _along(a, b) if fall > 0.0 or i % 2 == 0 else _along(b, a))
 		_low.set_instance_custom_data(LOW + i, Color(at, randf(), randf_range(0.18, 0.32), 3.0 if fall > 0.0 else 2.0))
 
-## 隨機挑一個位置，離前面幾刀愈遠愈好，才不會全擠在一起
-static func _apart(been: Array, s: Vector3, f: Vector3) -> Vector3:
+## 在主角四周隨機挑一個位置（離他最遠是範圍的 k 倍），離前面幾刀愈遠愈好，才不會全擠在一起。不會挑到岩壁裡面，也避開鏡頭跟前
+func _apart(been: Array, k: float) -> Vector3:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var best := Vector3.ZERO
 	var far := -1.0
 	for i in 4:
-		var c := s * randf_range(-1.0, 1.0) + f * randf_range(-1.0, 1.0)
+		var a := randf() * TAU
+		var c := Vector3(cos(a), 0, sin(a)) * sqrt(randf()) * k * _field.edge[int(a / TAU * 56.0) % 56]
 		var near := 1e6
+		if cam != null:
+			var gap := _field.position + c - cam.global_position
+			near = 0.0 if Vector2(gap.x, gap.z).length() < 3.0 else near
 		for q in been.slice(-5):
 			near = minf(near, c.distance_to(q))
 		if near > far:
@@ -223,11 +236,25 @@ static func _apart(been: Array, s: Vector3, f: Vector3) -> Vector3:
 	been.append(best)
 	return best
 
+## 這一刀會不會橫在鏡頭和主角中間。會的話收刀時就從他臉上劃過
+func _veils(a: Vector3, b: Vector3, o: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return false
+	var eye := cam.global_position
+	var way := o + Vector3(0, 0.9, 0) - eye
+	for i in 25:
+		var q := a.lerp(b, i / 24.0) - eye
+		var k := q.dot(way) / way.length_squared()
+		if k > 0.0 and k < 1.0 and (q - way * k).length() < 0.2 + 1.0 * k:
+			return true
+	return false
+
 ## 貼著地面掃過去的一刀：從上一刀停下的那一側出手，刀尖一路劃過地面。回傳停在哪裡
 func _sweep(been: Array, tip: Vector3, o: Vector3, s: Vector3, f: Vector3, r: float, at: float) -> Vector3:
 	for n in 4:
 		var a := randf_range(-1.2, 1.2)
-		var e := _lay(o + _apart(been, s * r * 0.5, f * r * 0.42), (s * cos(a) + f * sin(a)) * randf_range(1.8, 3.6))
+		var e := _lay(o + _apart(been, 0.60), (s * cos(a) + f * sin(a)) * randf_range(1.8, 3.6))
 		if e.size() < 3:
 			continue
 		if e[0].distance_to(tip) > e[1].distance_to(tip):
@@ -268,12 +295,15 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 		a.y = Forest.height(a.x, a.z)
 		b.y = Forest.height(b.x, b.z)
 		var up := 0.0
+		var sag := 0.0      # 中間凹下去（河、橋邊）線就會懸空
 		for i in range(1, 12):
 			var q := a.lerp(b, i / 12.0)
-			up = maxf(up, Forest.height(q.x, q.z) - q.y)
-		if up < 0.12 and absf(a.y - b.y) < d.length() * k * 0.7:
-			var h := Vector3(0, up + 0.08, 0)
-			return [a + h, b + h, true]
+			var h := Forest.height(q.x, q.z) - q.y
+			up = maxf(up, h)
+			sag = maxf(sag, -h)
+		if up < 0.12 and up + sag < 0.3 and absf(a.y - b.y) < d.length() * k * 0.7:
+			var lift := Vector3(0, up + 0.08, 0)
+			return [a + lift, b + lift, true]
 	return [c - d * 0.1, c + d * 0.1]
 
 func shatter(p) -> void:

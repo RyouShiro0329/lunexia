@@ -1526,6 +1526,11 @@ func _case_rift() -> void:
 					var q: Vector3 = e[0].lerp(e[1], k / 12.0)
 					var gap: float = q.y - Forest.height(q.x, q.z)
 					ok(gap > 0.0 and gap < 0.5, "次元斬的地面刀痕離地 %.2f 公尺" % gap)
+			var side := [0, 0, 0, 0]      # 刀痕以自己為中心，前後左右都要有
+			for e in w.rift._floor + w.rift._laid + w.rift._axis.map(func(q): return [q[0], q[0]]):
+				var g: Vector3 = (e[0] + e[1]) * 0.5 - w.rift._field.position
+				side[posmod(int(floorf(atan2(g.x, g.z) / (PI / 2))), 4)] += 1
+			ok(side.min() >= 5, "次元斬的刀痕偏向一邊：四個方向各 %s 條" % [side])
 			ok(w.rift._laid.size() >= 6, "次元斬貼地的刀只有 %d 刀" % w.rift._laid.size())
 			for k in range(1, w.rift._laid.size()):      # 一刀接一刀，不能同時整批出現
 				ok(w.rift._laid[k][2] > w.rift._laid[k - 1][2] + 0.02, "次元斬貼地的刀同時出現")
