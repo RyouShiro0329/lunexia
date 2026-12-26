@@ -126,6 +126,7 @@ func _ready() -> void:
 	for i in world.land.folk.size():
 		world.folk.append(Villager.new(world, world.land.folk[i], i))
 	world.reset()
+	_set_zone(false)
 	cam.step(0.0, player, view.cam, 0.0, true)
 	_layout()
 	_warm_up()
@@ -764,7 +765,8 @@ func _on_travel(p, cave: bool) -> void:
 
 func _set_zone(cave: bool) -> void:
 	Game.in_cave = cave
-	view.set_zone(cave)
+	view.set_zone(cave, world.land.reach)
+	RenderingServer.global_shader_parameter_set("haze", world.land.haze)
 	world.land.visible = not cave
 	world.cave.visible = cave
 
@@ -885,6 +887,7 @@ func _process(delta: float) -> void:
 			p.present(dt)
 		world.fx.ambient(dt, player)
 		world.fx.step(dt)
+	world.land.follow(view.cam.global_position, player.pos)
 	world.fx.cam_basis = view.cam.global_basis
 	var g := player.ground()
 	RenderingServer.global_shader_parameter_set("player_pos", g)

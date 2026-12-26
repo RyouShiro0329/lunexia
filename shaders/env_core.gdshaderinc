@@ -1,5 +1,9 @@
 #include "res://shaders/air.gdshaderinc"
-// 場景物件。plant：1 草（顏色跟著地點）、2 樹（顏色跟著每棵樹）、3 遠景樹、4 藤蔓（換成同一套綠）、5 布，0 照貼圖原色。
+#ifdef LAND
+#include "res://shaders/land.gdshaderinc"
+#endif
+// 場景物件。plant：1 草（顏色跟著地點）、2 樹（顏色跟著每棵樹）、3 遠景樹、4 藤蔓（換成同一套綠）、5 布、6 楓樹、7 竹子，0 照貼圖原色。
+// LAND：大地圖的草。只擺出平面的圖樣，高度、要不要長都由著色器問地形圖
 // cutout＝透空面片，wind＝隨風擺動，glow＝純色發光（火焰、窗），emit＝貼圖發光比例，
 // moss＝岩石用世界座標貼圖並長苔，baked＝礦坑道具，光已經算好放在 INSTANCE_CUSTOM（冷光 rgb、火光 a）
 global uniform vec3 player_pos;
@@ -36,8 +40,19 @@ void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	who = vec2(0.0);
 	vec3 base = MODEL_MATRIX[3].xyz;
+#ifdef LAND
+	vec2 land_at = land_uv(base.xz); vec4 face = textureLod(face_tex, land_at, 0.0), form = textureLod(form_tex, land_at, 0.0);
+	float dice = h1(vec3(floor(base.xz * 8.0), 2.0)), patch_ = textureLod(noise_l, base.xz / 29.0, 0.0).g, rice = step(0.2, face.a) * step(face.a, 0.7);
+	if (face.r > 0.42 + dice * 0.05 || face.g > 0.25 || face.a > 0.7 || length(form.rg - 0.5) > 0.30 || shore_of(form) < 9.0 || (patch_ < 0.46 && dice < 0.8 && rice < 0.5)) VERTEX = vec3(0.0);
+	base.y = land_y(base.xz);
+	w_pos.y += base.y;
+#endif
 	if (plant == 1) who.x = textureLod(noise_l, base.xz / 64.0, 0.0).g * 0.62 + textureLod(noise_l, base.zx / 23.0, 0.0).b * 0.38 + (h1(vec3(base.xz, 3.0)) - 0.5) * 0.10;
-	else if (plant > 1) {
+#ifdef LAND
+	who.x = mix(who.x + (face.b * 1.275 - 0.5) * 0.30, 0.61, rice);
+	tint *= mix(1.0, 1.25, rice);
+#endif
+	if (plant > 1) {
 		who.x = h1(vec3(floor(base.xz * 8.0), 5.0));
 		who.y = step(0.46, h1(vec3(floor(base.xz * 8.0), 9.0)));
 	}
@@ -56,6 +71,10 @@ void vertex() {
 	float far = distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz);
 	if (shrink > 0.0) VERTEX *= 1.0 - smoothstep(shrink * 0.72, shrink, far);
 	if (far < lod.x || (lod.y > 0.0 && far >= lod.y)) VERTEX = vec3(0.0);
+#ifdef LAND
+	VERTEX *= smoothstep(0.9, 3.4, far);      // 貼著鏡頭的草縮掉，才不會擋住半個畫面
+	VERTEX.y += base.y / length(MODEL_MATRIX[1].xyz);
+#endif
 	w_nor = normalize(mat3(MODEL_MATRIX) * NORMAL);
 #ifndef FADE
 	vec3 org = MODEL_MATRIX[3].xyz;      // 一株一株擺的小東西整株收掉；併成大塊的建物原點在零，改在片元處理
@@ -88,6 +107,8 @@ void fragment() {
 #ifdef CUTOUT
 	if (plant == 1) t.rgb = herb(t.r, who.x);
 	else if (plant == 2 && UV.x < 8.0) t.rgb = UV.y > 0.5 && who.y > 0.5 ? autumn(t.r, who.x) : leaf(t.r, who.x);
+	else if (plant == 6 && UV.x < 8.0) t.rgb = autumn(t.r, who.x * 0.7 + 0.24);
+	else if (plant == 7) t.rgb = UV.x < 8.0 ? bamboo(t.r, who.x) : vec3(0.36, 0.44, 0.20) * (0.45 + 1.1 * dot(t.rgb, vec3(0.4)));
 	else if (plant == 4) t.rgb = leaf(clamp(dot(t.rgb, vec3(0.45, 1.05, 0.35)), 0.0, 1.0), 0.75);
 	else if (plant == 3) {
 		bool red = UV.x > 0.667 && who.y > 0.5;

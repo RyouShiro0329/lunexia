@@ -27,6 +27,8 @@ var sun: DirectionalLight3D
 var _cols: Dictionary = {}       ## 格子編號 -> [{x, z, r, h, kind}]
 var _stat := {}                  ## 靜態建物：貼圖面|淡出|格子 -> SurfaceTool
 var _halos: Array = []
+var solid_far := 0.0             ## 建物多遠就不畫，0 是一直畫
+var solid_cell := 40.0           ## 建物幾公尺見方併成一批
 
 # ---------- 給全遊戲用的查詢 ----------
 ## 腳踩得到的高度：地形、橋、礦坑
@@ -114,6 +116,10 @@ func splash_at(_p: Vector2) -> float:
 func route(_from: Vector2, _y: float, to: Vector2) -> Vector2:
 	return to
 
+## p 附近看得到幾根煙囪冒煙（smokes 的前幾個）
+func hearths(_p: Vector2) -> int:
+	return 0
+
 ## 每一格呼叫一次：要跟著人載入或移動的東西
 func follow(_eye: Vector3, _p: Vector2) -> void:
 	pass
@@ -173,13 +179,13 @@ func blocked(p: Vector2, y: float) -> bool:
 # ---------- 擺東西 ----------
 ## 放一個不會動的建物。同一區、同材質的最後會併成一個網格
 func _solid(name: String, x: float, z: float, ry: float = 0.0, fade: bool = false, dy: float = 0.0, y: float = -99.0) -> void:
-	fade = fade or not name in ["ivywall", "bridge", "rail", "garden"]      # 會擋鏡頭的都用可淡出的材質
+	fade = fade or not name in ["ivywall", "bridge", "rail", "garden", "step", "pier", "honmaru", "boat"]      # 會擋鏡頭的都用可淡出的材質
 	var m := ModelLib.env(name, fade)
 	var p := Vector3(x, (_terrain(x, z) if y < -98.0 else y) + dy, z)
 	var xf := Transform3D(Basis(Vector3.UP, ry), p)
 	for i in m.get_surface_count():
 		var sn := m.surface_get_name(i)
-		var k := "%s|%s|%d|%d" % [sn, fade, floori(x / 40.0 + 0.5), floori(z / 40.0 + 0.5)]
+		var k := "%s|%s|%d|%d" % [sn, fade, floori(x / solid_cell + 0.5), floori(z / solid_cell + 0.5)]
 		if not _stat.has(k):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -194,6 +200,7 @@ func _flush_solids() -> void:
 		m.material_override = ModelLib.env_mat(e[1], e[2])
 		if e[1] in ["flame", "glow", "dark"]:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = solid_far
 		add_child(m)
 	_stat.clear()
 

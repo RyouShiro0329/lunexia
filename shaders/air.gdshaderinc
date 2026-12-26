@@ -35,3 +35,7 @@ vec3 autumn(float v, float h) {
 	vec3 b = grad(v, vec3(0.250, 0.060, 0.090), vec3(0.680, 0.160, 0.140), vec3(0.960, 0.370, 0.230));
 	return h < 0.4 ? a : b;
 }
+// 竹子：比別的樹黃、比別的樹亮
+vec3 bamboo(float v, float h) {
+	return grad(v, vec3(0.120, 0.190, 0.090), mix(vec3(0.340, 0.470, 0.150), vec3(0.440, 0.500, 0.160), h), vec3(0.740, 0.790, 0.360));
+}

@@ -1,5 +1,6 @@
 extends SceneTree
 # 把 tools/art 產生的貼圖與模型轉成 Godot 資源。用法：godot --headless -s tools/art/import_art.gd
+# 只匯入月霞的（isle.py 的輸出）：後面加 -- isle
 func _pv(a: Array) -> PackedVector3Array:
 	var o := PackedVector3Array()
 	for i in range(0, a.size(), 3):
@@ -45,15 +46,45 @@ func _char_mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return m
+func _textures(dir: String) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if not f.ends_with(".png"):
+			continue
+		var im := Image.load_from_file(dir + f)
+		im.generate_mipmaps()
+		ResourceSaver.save(ImageTexture.create_from_image(im), "res://assets/tex/%s.res" % f.get_basename())
+## 場景模型：每個貼圖一個面
+func _env(path: String) -> void:
+	var e: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for n in e:
+		var m := ArrayMesh.new()
+		for tex in e[n]:
+			var p: Dictionary = e[n][tex]
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = _pv(p.v)
+			arr[Mesh.ARRAY_NORMAL] = _pv(p.n)
+			var cs := _pc(p.c)
+			for i in cs.size():
+				cs[i] = Color(cs[i].r * 0.5, cs[i].g * 0.5, cs[i].b * 0.5, cs[i].a)      # 頂點色只能存到 1，先減半
+			arr[Mesh.ARRAY_COLOR] = cs
+			var uv := PackedVector2Array()
+			for i in range(0, p.u.size(), 2):
+				uv.append(Vector2(p.u[i], p.u[i + 1]))
+			arr[Mesh.ARRAY_TEX_UV] = uv
+			arr[Mesh.ARRAY_INDEX] = _idx(p.i)
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			m.surface_set_name(m.get_surface_count() - 1, tex)
+		ResourceSaver.save(m, "res://assets/models/env_%s.res" % n)
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/models")
 	DirAccess.make_dir_recursive_absolute("res://assets/tex")
-	for f in DirAccess.get_files_at("res://tools/art/tex"):
-		if not f.ends_with(".png"):
-			continue
-		var im := Image.load_from_file("res://tools/art/tex/" + f)
-		im.generate_mipmaps()
-		ResourceSaver.save(ImageTexture.create_from_image(im), "res://assets/tex/%s.res" % f.get_basename())
+	if "isle" in OS.get_cmdline_user_args():
+		_textures("res://tools/art/tex_isle/")
+		_env("res://tools/art/env_isle.json")
+		quit()
+		return
+	_textures("res://tools/art/tex/")
 	var piv := {}
 	var bend := {}
 	var count := 0
@@ -86,27 +117,7 @@ func _init() -> void:
 	var fp := FileAccess.open("res://assets/models/pivots.json", FileAccess.WRITE)
 	fp.store_string(JSON.stringify({"piv": piv, "bend": bend, "rig": names}))
 	fp.close()
-	var e: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/env.json"))
-	for n in e:
-		var m := ArrayMesh.new()
-		for tex in e[n]:
-			var p: Dictionary = e[n][tex]
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = _pv(p.v)
-			arr[Mesh.ARRAY_NORMAL] = _pv(p.n)
-			var cs := _pc(p.c)
-			for i in cs.size():
-				cs[i] = Color(cs[i].r * 0.5, cs[i].g * 0.5, cs[i].b * 0.5, cs[i].a)      # 頂點色只能存到 1，先減半
-			arr[Mesh.ARRAY_COLOR] = cs
-			var uv := PackedVector2Array()
-			for i in range(0, p.u.size(), 2):
-				uv.append(Vector2(p.u[i], p.u[i + 1]))
-			arr[Mesh.ARRAY_TEX_UV] = uv
-			arr[Mesh.ARRAY_INDEX] = _idx(p.i)
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-			m.surface_set_name(m.get_surface_count() - 1, tex)
-		ResourceSaver.save(m, "res://assets/models/env_%s.res" % n)
+	_env("res://tools/art/env.json")
 	var b := FileAccess.open("res://tools/art/cave_mesh.bin", FileAccess.READ)
 	var chunks := b.get_32()
 	for c in chunks:
@@ -175,5 +186,5 @@ func _init() -> void:
 		m.surface_set_name(0, "%s|%d" % [tn, fd])
 		ResourceSaver.save(m, "res://assets/models/caveprop_%d.res" % c)
 	print("cave chunks ", chunks, " props ", pcs)
-	print("ok ", count, " ", e.size())
+	print("ok ", count)
 	quit()

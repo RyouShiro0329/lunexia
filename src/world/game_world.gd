@@ -74,7 +74,9 @@ func _init(map: String = "hunt") -> void:
 	quest = Quest.new(self)
 
 ## 依代號做出一張戶外地圖
-static func make_land(_map: String) -> Land:
+static func make_land(map: String) -> Land:
+	if map != "hunt":
+		return Isle.new(map)
 	return Forest.new()
 
 func add_player(profile: PlayerProfile, input: PlayerInput, who: String = "ryohaku") -> PlayerActor:
@@ -229,6 +231,11 @@ func walk(a: Vector2, b: Vector2, y: float, r: float) -> Array:
 					b = a
 			else:
 				b = a
+		if land.deep(b.x, b.y) and not land.deep(a.x, a.y):      # 水太深走不過去，沿著岸滑
+			for to in [Vector2(b.x, a.y), Vector2(a.x, b.y), a]:
+				if not land.deep(to.x, to.y):
+					b = to
+					break
 	var o := land.collide(b, r, y)
 	if o[1] == null:
 		o[1] = hit
@@ -613,9 +620,9 @@ func step(dt: float) -> void:
 		for f in folk:
 			f.step(dt)
 		_smoke_t -= dt
-		if _smoke_t <= 0.0 and players[0].pos.y < 0.0:      # 農舍的炊煙
+		if _smoke_t <= 0.0 and land.hearths(players[0].pos) > 0:      # 農舍的炊煙
 			_smoke_t = 0.35
-			fx.add(land.smokes[randi() % 3], Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
+			fx.add(land.smokes[randi() % land.hearths(players[0].pos)], Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
 	for p in players:
 		var k: float = real if p == me else dt
 		if k > 0.0:

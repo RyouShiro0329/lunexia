@@ -4,8 +4,8 @@ class_name ModelLib
 const CHAR := preload("res://shaders/char.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
 const ENV := [preload("res://shaders/env.gdshader"), preload("res://shaders/env_fade.gdshader"), preload("res://shaders/env_cut.gdshader"), preload("res://shaders/env_cut_fade.gdshader")]
-const CUT := ["tree", "flame", "fartree", "tuft", "tuft2", "flower", "fern", "bush", "vine", "ivy", "hangvine", "roots", "rootgrass", "shroom", "fall"]
-const WIND := {"tree": 0.09, "tuft": 0.09, "tuft2": 0.12, "flower": 0.1, "fern": 0.06, "bush": 0.05, "ivy": 0.10, "hangvine": 0.10, "roots": 0.05, "rootgrass": 0.05}
+const CUT := ["tree", "maple", "bamboo", "flame", "fartree", "tuft", "tuft2", "flower", "fern", "bush", "vine", "ivy", "hangvine", "roots", "rootgrass", "shroom", "fall"]
+const WIND := {"tree": 0.09, "maple": 0.08, "bamboo": 0.16, "tuft": 0.09, "tuft2": 0.12, "flower": 0.1, "fern": 0.06, "bush": 0.05, "ivy": 0.10, "hangvine": 0.10, "roots": 0.05, "rootgrass": 0.05}
 const EMIT := {"crystal": 0.85, "shroom": 0.65, "fall": 0.45}
 static var _piv: Dictionary = {}
 static var _bend: Dictionary = {}
@@ -105,17 +105,18 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 	elif t == "dark":
 		m.set_shader_parameter("dark", true)
 	else:
-		var x := "branch" if t == "tree" else t
+		var leafy := t in ["tree", "maple", "bamboo"]      # 三種樹共用枝葉與樹皮的貼圖，顏色由著色器分
+		var x := "branch" if leafy else t
 		m.set_shader_parameter("tex", tex(x))
 		m.set_shader_parameter("tex_px", float(tex(x).get_width()))
 		m.set_shader_parameter("wind", WIND.get(t, 0.0))
 		m.set_shader_parameter("emit", EMIT.get(t, 0.0))
 		m.set_shader_parameter("scroll", 0.75 if t == "fall" else 0.0)
-		if t == "tree":
+		if leafy:
 			m.set_shader_parameter("two", true)
 			m.set_shader_parameter("tex2", tex("bark"))
 	if not baked and not vbaked:      # 花草樹木的貼圖只有明暗，顏色由著色器決定
-		m.set_shader_parameter("plant", {"tuft": 1, "tuft2": 1, "fern": 1, "bush": 1, "tree": 2, "fartree": 3, "ivy": 4, "vine": 4, "hangvine": 4, "cloth": 5}.get(t, 0))
+		m.set_shader_parameter("plant", {"tuft": 1, "tuft2": 1, "fern": 1, "bush": 1, "tree": 2, "fartree": 3, "ivy": 4, "vine": 4, "hangvine": 4, "cloth": 5, "maple": 6, "bamboo": 7}.get(t, 0))
 		m.set_shader_parameter("noise_l", tex("noise"))
 	m.set_shader_parameter("baked", baked)
 	m.set_shader_parameter("vbaked", vbaked)

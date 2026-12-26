@@ -99,6 +99,9 @@ func foes() -> Array:
 func fires() -> Array:
 	return [["camp1", camp, 3.0, 0.2], ["camp2", CAMP2, 3.6, 0.0]]
 
+func hearths(p: Vector2) -> int:
+	return smokes.size() if p.y < 0.0 else 0
+
 func splash_at(p: Vector2) -> float:
 	return maxf(clampf(1.0 - absf(p.y - river_z(p.x)) / 15.0, 0.0, 1.0) * 0.45, clampf(1.0 - p.distance_to(Vector2(-44, 1)) / 34.0, 0.0, 1.0))
 

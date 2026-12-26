@@ -22,6 +22,11 @@ var settings := DEFAULTS.duplicate(true)
 var _js: JavaScriptObject = null
 var _path := "user://save.json"
 
+## 舊的 App 收到遊戲內更新時，project.godot 還是舊的，沒有登記後來才加的著色器共用變數；要在著色器編譯之前補上
+func _init() -> void:
+	if not ProjectSettings.has_setting("shader_globals/haze"):
+		RenderingServer.global_shader_parameter_add("haze", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(5.0, 0.0168, 1.30, 0.94))
+
 func _ready() -> void:
 	if OS.has_feature("web"):
 		_js = JavaScriptBridge.get_interface("LunSave")
