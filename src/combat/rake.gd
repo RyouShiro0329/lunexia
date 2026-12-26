@@ -146,7 +146,7 @@ func _erupt(o: Dictionary) -> void:
 	var a: Dictionary = h.after
 	while o.beat < 4 and o.t >= _when(o, o.beat / 3.0):
 		if not o.has("fill"):      # 兩波一起炸，只響一次
-			by.snd("crash", 0.75 + 0.08 * o.beat, -7.0)
+			by.snd("moon_cut", 1.2 + 0.08 * o.beat, -7.0)
 			by.quake(0.35)
 		o.beat += 1
 	if o.beat == 0:

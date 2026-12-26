@@ -145,7 +145,9 @@
 
 ## 聲音
 
-戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）與 `mix_world.py`（腳步、野獸、弓槍、碰撞）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
+戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）、`mix_world.py`（腳步、野獸、弓槍、碰撞）與 `mix_arts.py`（招式、屬性、魔物倒下）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
+
+哪個動作用哪個聲音，分兩層。共用的查 `src/data/tones.gd`（`Tones`）：每種武器的揮動（刺、踢、頂盾另外算）、每種屬性的詠唱、射出、炸開、打中，以及射出去的東西。某一招特別的聲音寫在 `src/data/arts/` 的 `sfx` 事件。新的武器或屬性先補 `Tones`，沒寫的會退回揮刀聲。金色只有魔導具當成咒印，其他武器的金色只是光的顏色（`Tones.el`）。魔物倒下播 `die_<種類>`，`Enemy.FALL` 過幾秒後再播身體著地；新增魔物兩邊都要補。
 
 量音效、找錄音的工具（Earshot、Openverse）與用法在 `tools/sfx/README.md`。
 

@@ -297,7 +297,7 @@ func _blast(o: Dictionary, h: Dictionary) -> void:
 		_heave(o, h.r)
 		return
 	by.snd("crash", 0.62, 1.0)
-	by.snd("iai_break", 0.8, -3.0)
+	by.snd("burst_moon", 0.85, 0.0)
 	by.quake(1.0)
 	fx.gust(o.p, o.d, 1.6)
 	fx.world.rift.flash = maxf(fx.world.rift.flash, 0.22)
@@ -351,7 +351,7 @@ func _park(o: Dictionary, dt: float) -> void:
 	var h: Dictionary = o.h
 	while o.beat < h.n and o.t >= h.T * (o.beat + 0.5) / h.n:
 		o.beat += 1
-		o.by.snd("swing", 0.80 + 0.04 * o.beat, -5.0)
+		o.by.snd("swing_great", 0.95 + 0.04 * o.beat, -5.0)
 		for e in _near(o, h.r):
 			var v: Vector2 = e.pos - o.p
 			var along := (Vector2(v.y, -v.x) if v.length() > 0.05 else o.d as Vector2).normalized()

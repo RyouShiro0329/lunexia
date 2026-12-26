@@ -5,6 +5,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `mix.py`、`mix_world.py` | 把 CC0 錄音混成 `tools/web/sfx/*.mp3`，來源記在 `CREDITS.md` |
+| `mix_arts.py` | 招式、屬性與魔物倒下的聲音。錄音會自動下載，誰都能重混；跑完印出要貼進 `audio.js` 的音量 |
 | `render_bank.js` | 把網頁版的聲音算成 Android 版用的 `assets/audio/bank.*` |
 | `setup.sh` | 安裝 Earshot。雲端環境重開後要再跑一次，約一分鐘 |
 | `listen.py` | 量遊戲現有音效的音量、尾音、版本差（要先跑 `setup.sh`） |

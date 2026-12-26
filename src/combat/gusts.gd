@@ -76,7 +76,7 @@ func _fly(o: Dictionary, dt: float) -> bool:
 		o.bit[e] = o.t
 		by.hurt(e, h, o.d, o.c, true)
 		fx.gash(e.at() + Vector3(0, e.height * 0.6, 0), Vector3(o.d.x, randf_range(-0.3, 0.3), o.d.y), 0.9, ArtFx.EL.wind[1])
-		Sfx.at("cut", o.p, 1.4, -5.0)
+		Sfx.at("wind_cut", o.p, 1.4, -7.0)
 	_draw(o, dt)
 	return true
 
@@ -118,7 +118,7 @@ func _crack(o: Dictionary, dt: float) -> bool:
 		fx.split(c - x, c + x, col[1])
 		fx.spray(c, 12, 3.4, col, -2.0)
 		fx.world.fx.dust(o.p.x, o.p.y, 6, 0.5)
-		Sfx.at("cut2", c, 1.2)
+		Sfx.at("wind_cut", c, 1.1)
 		o.by.quake(0.25)
 		for e in fx.world.enemies:
 			if e.alive() and e.pos.distance_to(o.p) < h.r + e.radius and absf(e.y + e.hover + e.height * 0.5 - o.y) < 2.4:

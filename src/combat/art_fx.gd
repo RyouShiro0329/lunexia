@@ -188,6 +188,8 @@ func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> 
 	var a: float = by.dir.angle() + randf_range(-0.6, 0.6) if h.get("what", "") == "meteor" else randf() * TAU      # 隕石從遠方斜斜飛來，才看得到它掉下來
 	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(v.x, v.y), "rock": null, "near": rock and _by_cam(v), "show": extra or h.get("show", false),
 		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else -h.get("wait", 0.0)})
+	if h.get("what", "") == "meteor" and h.get("size", 1.0) >= 2.0:      # 大隕石：愈來愈近的呼嘯，錄音的頂點在 1.4 秒，調到剛好落地
+		Sfx.at("meteor", _l.fall[-1].g, clampf(1.4 / (h.get("wait", 0.0) + h.get("down", 0.34)), 0.45, 2.0), -2.0)
 
 func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Dictionary, grav: float) -> void:
 	_add("shot", {"by": by, "c": c, "x": Transform3D(Basis(), from), "proj": proj, "p": from, "v": v, "h": h, "g": grav, "stuck": 0.0, "hit": [], "left": int(h.get("pierce", 0)), "hop": int(h.get("bounce", 0)), "tail": [from], "back": false})
@@ -350,7 +352,7 @@ func _hung(dt: float) -> void:
 			hung.remove_at(i)
 			var c: Vector2 = Vector2(o.p.x, o.p.z) + o.d * o.h.r * 0.6
 			world.fx.shock(Forest.ground(c.x, c.y), o.h.r, vec(EL.moon[0]))
-			o.by.snd("iai_go", 0.9, -4.0)
+			o.by.snd("moon_cut", 0.9, -1.0)
 			o.by.quake(0.25)
 			for e in world.enemies:
 				if e.alive() and e.pos.distance_to(c) - e.radius < o.h.r and absf(e.y + e.hover * 0.5 - o.p.y) < 3.0:
@@ -554,7 +556,7 @@ func boom(by, c: Dictionary, p: Vector3, h: Dictionary) -> void:
 			world.fx.smoke(p, Vector3.UP, 6)
 		spray(p + Vector3(0, 0.3, 0), 18, 4.0, col)
 	by.quake(0.25 + 0.12 * h.r)
-	Sfx.at("crash" if h.get("el", "") in ["earth", "water", "wind"] else "gun", p, 0.7, -3.0)
+	Sfx.at(Tones.of(Tones.el(by, h), "burst", "fire_burst"), p, 0.9, -3.0)
 	for e in world.enemies:
 		if e.alive() and e.pos.distance_to(Vector2(p.x, p.z)) < h.r + e.radius and absf(e.y - p.y) < 3.0:
 			by.hurt(e, h, (e.pos - Vector2(p.x, p.z)).normalized(), c, true)
@@ -812,7 +814,7 @@ func _gales(dt: float) -> void:
 		var hit: bool = o.tick <= 0.0
 		if hit:
 			o.tick = h.get("gap", 0.28)
-			Sfx.at("swing", Vector3(o.p.x, 0, o.p.y), 0.55, -6.0)
+			Sfx.at({"fire": "fire_shot", "dark": "dark"}.get(h.get("el", ""), "gust"), Vector3(o.p.x, 0, o.p.y), 1.2, -8.0)
 		for e in world.enemies:
 			var v: Vector2 = o.p - e.pos
 			if not e.alive() or v.length() > h.r + 1.2 + e.radius:
@@ -1369,12 +1371,12 @@ func _land(o: Dictionary, g: Vector3, what: String, s: float, col: Array) -> voi
 			if not o.near:
 				world.fx.dust(g.x, g.z, 6 + int(4 * s), 0.6)
 				spray(g + Vector3(0, 0.2, 0), 6, 3.5, EL.earth, -9.0)
-			Sfx.at("crash", g, 1.2 - 0.25 * s, -4.0)
+			Sfx.at("rock_fall", g, 1.3 - 0.25 * s, -6.0)
 			o.by.quake(0.2 + 0.2 * s)
 		_:
 			world.fx.shock(g, o.h.get("hit_r", 1.0) * 1.1, vec(col[0]))
 			spray(g + Vector3(0, 0.3, 0), 8 + int(8 * s), 3.0 + s, col)
-			Sfx.at("gun", g, 1.1 - 0.2 * s, -9.0 + 3.0 * s)
+			Sfx.at("moon_cut" if o.h.get("el", "") == "moon" else Tones.of(Tones.el(o.by, o.h), "burst", "fire_burst"), g, maxf(0.6, 1.2 - 0.2 * s), minf(-10.0 + 3.0 * s, 2.0))
 			o.by.quake(0.12 + 0.22 * s)
 
 func _spikes() -> void:
@@ -1397,7 +1399,7 @@ func _spikes() -> void:
 					o.rock.n.basis = Basis(Vector3(o.out.y, 0, -o.out.x), randf_range(0.45, 0.7)) * Basis(Vector3.UP, o.a)
 			world.fx.dust(o.p.x, o.p.y, 4, 0.45)
 			spray(o.g + Vector3(0, 0.2, 0), 4, 3.0, col, -8.0)
-			Sfx.at("crash", o.g, 1.3, -8.0)
+			Sfx.at("ice_form" if h.get("el", "") == "ice" else "rock_rise", o.g, 1.2, -9.0)
 			o.by.quake(0.18)
 			for e in world.enemies:
 				if not h.get("show", false) and e.alive() and e.pos.distance_to(o.p) < h.get("hit_r", 0.8) * o.s + e.radius and absf(e.y + e.hover * 0.6 - o.g.y) < 2.4 and not _shared(o, e):
@@ -1435,7 +1437,7 @@ func _pillars(dt: float) -> void:
 			o.on = true
 			world.fx.shock(o.g, h.r * 1.25, vec(col[0]))
 			o.by.quake(0.35)
-			Sfx.at("gun" if h.get("el", "fire") == "fire" else "crash", o.g, 0.75, -4.0)
+			Sfx.at(Tones.of(Tones.el(o.by, h), "burst", "fire_burst"), o.g, 0.9, -4.0)
 			spray(o.g + Vector3(0, 0.3, 0), 12, 5.0, col, -3.0)
 		if o.t > h.T:
 			if h.has("field"):      # 熄了之後，地面還在燒
@@ -1579,7 +1581,7 @@ func _walls(dt: float) -> void:
 				r.n.rotation = Vector3(0, atan2(o.d.x, o.d.y) + randf_range(-0.08, 0.08), 0)
 				o.rocks.append(r)
 				world.fx.dust(q.x, q.y, 5, 0.5)
-			Sfx.at("crash", Forest.ground(o.p.x, o.p.y), 0.9)
+			Sfx.at("slam" if spear else "rock_rise", Forest.ground(o.p.x, o.p.y), 0.8)
 			o.by.quake(0.35)
 		if o.t > h.T:
 			for r in o.rocks:
@@ -1642,7 +1644,7 @@ func _orbits(dt: float) -> void:
 					if h.out.has("fan"):      # 不往四周，全部往前面射
 						out = o.by.dir.rotated(lerpf(-h.out.fan, h.out.fan, k / maxf(1.0, h.get("n", 4) - 1.0)))
 					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
-				Sfx.at("swing", c, 0.6)
+				Sfx.at(Tones.of(h.out.get("el", h.get("el", "")), "shot", "wind_cut"), c, 1.0, -2.0)
 			if h.has("sling") and o.by.alive():
 				relics.sling(o.by, o.c, h.sling, h.get("n", 4), h.r, o.t * h.get("v", 5.5))
 			if h.has("boom") and o.by.alive():
@@ -1748,11 +1750,11 @@ func _strikes() -> void:
 				world.fx.after_image(by, col[0])
 				by.body.root.position = p0
 				slash(c - Vector3(d.x, 0, d.y) * 0.4, d, 1.5, randf_range(-0.7, 0.7), col[0])
-				Sfx.at("swing", c, 1.3, -6.0)
+				Sfx.at(Tones.swing(by)[0], c, 1.3, -6.0)
 			"burst":
 				world.fx.shock(e.at(), o.h.get("r", 1.6), vec(col[0]))
 				spray(c, 14, 4.0, col, -3.0)
-				Sfx.at("shatter", c, 1.1, -4.0)
+				Sfx.at(Tones.of(Tones.el(o.by, o.h), "burst", "ice_break"), c, 1.1, -6.0)
 			"late":      # 傷口慢一拍裂開
 				gash(c, Vector3(d.x, randf_range(-0.6, 0.6), d.y), 0.9, col[1])
 				Sfx.at("cut", c, 1.3, -8.0)

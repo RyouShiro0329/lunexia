@@ -113,7 +113,7 @@ func spin(o: Dictionary, dt: float) -> bool:
 	o.saw = o.get("saw", 0.0) - dt
 	if o.saw <= 0.0:
 		o.saw = o.h.hang[1]
-		Sfx.at("swing", o.p, 1.5, -10.0)
+		Sfx.at("throw", o.p, 1.1, -7.0)
 		for e in fx.world.enemies:
 			var v: Vector2 = e.pos - Vector2(o.p.x, o.p.z)
 			if e.alive() and v.length() < 1.2 + e.radius and absf(e.y + e.hover + e.height * 0.5 - o.p.y) < 1.8:
@@ -166,7 +166,7 @@ func light(o: Dictionary) -> void:
 	o.tick = 0.0
 	o.by.buffs.erase("oiled")
 	fx.world.fx.flare.explode(o.g, h.r * 0.8)
-	Sfx.at("gun", o.g, 0.6, -2.0)
+	Sfx.at("fire_burst", o.g, 1.0, -3.0)
 	o.by.quake(0.3)
 
 ## 自己丟火星：把自己灑的油全部點著。都已經著了或乾了就只有一點火花

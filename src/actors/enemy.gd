@@ -39,6 +39,8 @@ var firm := false                ## 這次被打斷只是停下動作，沒有�
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
+const FALL := {"wolf": ["die_wolf", 0.38, 1.15, -4.0], "boar": ["die_boar", 0.42, 1.0, -1.0], "bat": ["die_bat", 0.55, 1.6, -9.0], "bear": ["die_bear", 1.15, 0.6, 5.0]}      ## 倒下的叫聲、幾秒後身體著地、著地那一聲的音高與分貝
+var _fall: Array = []            ## 還沒著地的那一聲
 const KEEP := 150.0              ## 沒剝完的屍體最多留幾秒。頭目的一直留著
 
 func alive() -> bool:
@@ -197,6 +199,9 @@ func next_cut() -> Array:
 func _rot(dt: float) -> void:
 	if state != "dead" or gone:
 		return
+	if not _fall.is_empty() and t >= _fall[0]:      # 身體倒在地上
+		Sfx.at("slam", at(), _fall[1], _fall[2])
+		_fall = []
 	if sink < 0.0:
 		if t > 5.0 and (next_cut().is_empty() or (t > KEEP and not boss)):
 			sink = 0.0
@@ -356,7 +361,7 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 	hp -= dmg
 	impact(info)
 	_held(Grit.of(info))
-	if randf() < 0.6 and not _hushed(info):
+	if hp > 0.0 and randf() < 0.6 and not _hushed(info):      # 倒下有自己的叫聲，不要兩聲疊在一起
 		cry()
 	if hp <= 0.0:
 		hp = 0.0
@@ -426,9 +431,9 @@ func impact(info: Dictionary) -> void:
 		world.add_shake(0.35 if heavy else 0.16)
 	if heavy and info.get("src") == world.players[0]:
 		world.player_event.emit(world.players[0], "heavy")
-	var shaft: bool = info.get("proj", "") == "arrow"      # 箭是釘進去的悶響，不是刀聲
 	if not _hushed(info):
-		Sfx.at("thud" if info.get("blunt", false) else ("arrow_hit" if shaft else ("cut2" if heavy else "cut")), at(), 1.0, 6.0 if shaft else 0.0)      # 射擊多半在遠處，命中聲加大一點才聽得到
+		var s := Tones.hit(info)
+		Sfx.at(s[0], at(), 1.0, s[1])
 	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
 	if info.has("gash"):      # 被大範圍斬擊掃過，畫切口就好，星芒會蓋住出招的人
 		world.fxs.gash(at() + Vector3(0, height * 0.55, 0), info.gash, radius + 0.75, ArtFx.EL[info.el][0] if ArtFx.EL.has(info.get("el", "")) else Color.WHITE)
@@ -454,7 +459,8 @@ func die(info: Dictionary) -> void:
 	world.fx.dust(pos.x, pos.y, 8, 0.5)
 	world.fx.shards(at() + Vector3(0, height * 0.7, 0), 14, crystal)
 	if not _hushed(info):
-		Sfx.at("shatter", at(), 1.0, -2.0)
+		Sfx.at(FALL[kind][0], at())
+		_fall = FALL[kind].slice(1)
 
 ## 頭要轉多少才看著目標
 func _aim(lim: float) -> float:

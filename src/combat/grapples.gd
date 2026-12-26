@@ -212,7 +212,7 @@ func lob(by, h: Dictionary) -> void:
 	by.let_go()
 	by.grip = null
 	by.hurt(e, h, by.dir)
-	by.snd("swing", 0.55, 3.0)
+	by.snd("swing_fist", 0.7, 3.0)
 	if not e.alive():
 		return
 	var T: float = 1.1
@@ -369,7 +369,7 @@ func _sink(o: Dictionary, _dt: float) -> bool:
 			by.hurt(e, h, o.d, o.c, true)
 		if o.row == 0:
 			by.quake(1.4)
-			by.snd("crash", 0.45, 4.0)
+			by.snd("quake", 0.9, 1.0)
 		o.row += 1
 	return o.row < n
 
