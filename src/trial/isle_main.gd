@@ -1,5 +1,6 @@
 extends "res://src/core/main.gd"
-## 月霞試玩版（試作，可丟棄）：正式版的戰鬥和介面，換成月霞的地圖。沒有委託、不會存檔，右上角可以直接傳送到每個地點。
+## 走路檢查與拍月霞風景用的場景（tools/isle_driver.gd），不匯出。沒有委託、不會存檔，右上角可以直接傳送到每個地點。
+## 給主人的月霞試玩版是正式版本身：tools/build_web.sh isle。
 
 class IsleQuest extends Quest:
 	func reset() -> void:
@@ -49,7 +50,7 @@ func _layout() -> void:
 	go_btn.position = Vector2(bag_btn.position.x - _fs * 4.4 - 8 * u, bag_btn.position.y)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["月霞地圖試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["從穗月村走到漁港，途中有大瀑布、月霞城和鳥居參道。\n右上角的「地點」可以直接傳送。委託還沒放。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["月霞風景與走路檢查", _fs * 3 / 2, UiTheme.GOLD, 2]]
 
 func _title_buttons() -> Array:
 	return [["從村莊出發", func(): _start(false)], ["挑地點開始", func(): _start(false); _show_places()], ["全螢幕", _fullscreen]]

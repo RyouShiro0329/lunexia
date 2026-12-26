@@ -7,7 +7,6 @@ config/name="露涅希亞 Lunexia"
 config/description="像素風第三人稱動作遊戲"
 run/main_scene="res://scenes/main.tscn"
 run/main_scene.trial="res://src/trial/trial.tscn"
-run/main_scene.isle="res://src/trial/isle.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.4", "GL Compatibility")
 boot_splash/bg_color=Color(0.086, 0.075, 0.059, 1)

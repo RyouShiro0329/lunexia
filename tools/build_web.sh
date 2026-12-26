@@ -15,10 +15,10 @@ if [ "$1" = trial ]; then
   # 存檔和正式版分開，頁面標明是試玩版
   PAGE=(-e "s/'lunexia-hd'/'lunexia-trial'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 招式試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的招式試玩版（試作）。方塊像素畫風的手機動作遊戲，九種武器、每個職業兩條路線，在技能樹裡挑四招加一顆核心技能，對稻草野豬、狼群、蝙蝠和巨熊試打。">#' -e 's#<small>L U N E X I A</small>#<small>招式試玩版（試作）</small>#')
 fi
+# 就是正式版，只有存檔分開、頁面標明是試玩版。換一批要從頭玩的東西時，把存檔名字的數字加一
 if [ "$1" = isle ]; then
   OUT=export/isle
-  PRESET="Web Isle"
-  PAGE=(-e "s/'lunexia-hd'/'lunexia-isle'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 月霞地圖試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的月霞地圖試玩版（試作）。一公里見方的島，從穗月村走到漁港，途中有大瀑布、月霞城與鳥居參道。">#' -e 's#<small>L U N E X I A</small>#<small>月霞地圖試玩版（試作）</small>#')
+  PAGE=(-e "s/'lunexia-hd'/'${SLOT:-lunexia-isle24}'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 月霞地圖試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的月霞地圖試玩版（試作）。一公里見方的島，從穗月村走到漁港，途中有大瀑布、月霞城與鳥居參道；可以搭驛站、合成紮營組、接委託，也能搭船去獵場村。">#' -e 's#<small>L U N E X I A</small>#<small>月霞地圖試玩版（試作）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"
