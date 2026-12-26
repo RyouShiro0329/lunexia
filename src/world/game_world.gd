@@ -620,9 +620,10 @@ func step(dt: float) -> void:
 		for f in folk:
 			f.step(dt)
 		_smoke_t -= dt
-		if _smoke_t <= 0.0 and land.hearths(players[0].pos) > 0:      # 農舍的炊煙
+		var chimneys: Array = land.hearths(players[0].pos) if _smoke_t <= 0.0 else []
+		if not chimneys.is_empty():      # 農舍的炊煙
 			_smoke_t = 0.35
-			fx.add(land.smokes[randi() % land.hearths(players[0].pos)], Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
+			fx.add(chimneys[randi() % chimneys.size()], Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
 	for p in players:
 		var k: float = real if p == me else dt
 		if k > 0.0:

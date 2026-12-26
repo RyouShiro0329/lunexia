@@ -52,6 +52,8 @@ func _init(map: String) -> void:
 		_bridges.append([Vector2(q[0], q[1]), float(q[2]), Vector2(q[3], q[4])])
 	camp = places.home[1] + Vector2(3.0, 2.0)
 	start = places.home[1] + Vector2(-1.0, -5.0)
+	for q in info.folk:
+		folk.append([q[0], Vector2(q[1], q[2]), float(q[3]), q[4], [q[5]], Vector2(q[6][0], q[6][1]) if q[6] else null, float(q[7])])
 	_build_ground()
 	_build_water()
 	_build_far()
@@ -121,8 +123,11 @@ func _terrain(x: float, z: float) -> float:
 	return d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
 
 ## 建築的牆擋人：[一半多寬（x）, 一半多深（z）, 多高]，門口朝 -z
-const BOX := {"minka": [4.7, 3.5, 5.0], "machiya": [4.3, 3.7, 5.0], "inn": [5.7, 4.7, 7.0], "tenshu": [10.4, 9.0, 24.0], "yagura": [3.7, 3.1, 5.5], "todai": [2.3, 2.3, 9.0], "hokora": [2.0, 1.9, 4.0], "well": [0.7, 0.7, 1.2], "stall": [1.5, 1.0, 2.4],
-	"crate": [0.4, 0.4, 0.85], "barrel": [0.3, 0.3, 0.9], "sacks": [0.6, 0.4, 0.6], "toro": [0.25, 0.25, 1.9], "bench": [0.9, 0.25, 0.5], "woodpile": [1.1, 0.4, 1.0], "cart": [0.9, 0.7, 1.0], "boat": [1.3, 4.0, 2.2]}
+const BOX := {"minka": [4.7, 3.5, 5.0], "minka0": [4.7, 3.5, 5.0], "machiya": [4.3, 3.7, 5.0], "shop": [4.3, 3.7, 5.0], "inn": [5.7, 4.7, 7.0], "tenshu": [10.4, 9.0, 24.0], "yagura": [3.7, 3.1, 5.5], "todai": [2.3, 2.3, 9.0], "hokora": [2.0, 1.9, 4.0], "well": [0.7, 0.7, 1.2], "stall": [1.5, 1.0, 2.4],
+	"crate": [0.4, 0.4, 0.85], "barrel": [0.3, 0.3, 0.9], "sacks": [0.6, 0.4, 0.6], "toro": [0.25, 0.25, 1.9], "bench": [0.9, 0.25, 0.5], "woodpile": [1.1, 0.4, 1.0], "cart": [0.9, 0.7, 1.0], "boat": [1.3, 4.0, 2.2],
+	"yatai": [1.4, 0.75, 2.4], "yatai2": [1.4, 0.75, 2.4], "parasol": [0.15, 0.15, 2.2], "hasa": [2.4, 0.5, 2.0], "fishrack": [1.7, 0.55, 1.9], "net": [2.0, 0.2, 1.8], "taru": [0.95, 0.35, 1.2], "tub": [0.45, 0.45, 0.6], "jizo": [0.35, 0.3, 1.2],
+	"takegaki": [1.2, 0.15, 1.1], "scarecrow": [0.2, 0.2, 1.8], "chochin": [0.12, 0.12, 2.6], "nobori": [0.12, 0.12, 3.5], "nobori2": [0.12, 0.12, 3.5], "garden": [1.8, 1.5, 0.5], "chozuya": [1.1, 0.6, 0.9],
+	"hide": [1.0, 0.15, 1.9], "saltpile": [0.8, 0.8, 0.8], "kiln": [1.6, 1.1, 0.95], "beelog": [1.1, 0.35, 1.0], "makiwara": [0.25, 0.25, 1.7], "katana": [0.65, 0.2, 1.0], "wreck": [3.3, 7.2, 4.0], "cairn": [0.5, 0.5, 1.0], "signpost": [0.12, 0.12, 1.8]}
 const GRAND := ["tenshu", "yagura", "honmaru", "mon", "todai"]      ## 遠遠就看得到的
 const DECK := Vector2(5.4, 1.5)      ## 橋一半多長、多寬
 
@@ -586,6 +591,25 @@ func _prop(kd: String, x: float, z: float, ry: float, y: float) -> void:
 				for w in [-1.3, 0.0, 1.3]:
 					stop.call(s * 3.4, w, 0.85, 6.0)
 					stop.call(s * 4.6, w, 0.85, 6.0)
+		"arch":
+			for s in [-1.0, 1.0]:
+				stop.call(s * 5.6, 0.0, 2.1, 6.0)
+				stop.call(s * 7.4, 0.3, 2.0, 2.6)
+		"den":
+			for q in [[-4.2, 0.8, 2.3], [4.3, 0.6, 2.3], [-2.2, 3.2, 2.3], [2.2, 3.4, 2.4]]:
+				stop.call(q[0], q[1], q[2], 4.6)
+		"adit":
+			for q in [[-3.4, 1.4, 2.3], [3.4, 1.4, 2.3], [0.0, 1.6, 1.7], [-1.0, 1.4, 1.4], [1.0, 1.4, 1.4], [-5.4, 2.6, 2.0], [5.4, 2.8, 2.0]]:
+				stop.call(q[0], q[1], q[2], 5.0)
+		"mossrock":
+			stop.call(0.0, 0.0, 0.9, 0.6)
+		"stump":
+			stop.call(0.0, 0.0, 0.36, 0.6)
+		"snag":
+			stop.call(0.0, 0.0, 0.3, 4.0)
+		"log":
+			for w in [-1.2, -0.4, 0.4, 1.2]:
+				stop.call(0.0, w, 0.4, 0.45)
 		"honmaru":      # 上面一圈白牆，外面一圈石垣
 			for e in [[23.4, 19.4, 0.55, 1.0, 1.9], [25.2, 21.2, 1.3, 2.0, -0.6]]:
 				var n := ceili(e[0] * 2.0 / e[3])
@@ -610,6 +634,9 @@ func _prop(kd: String, x: float, z: float, ry: float, y: float) -> void:
 					if i in [0, nx] or j in [0, nz]:
 						stop.call(lerpf(r - b[0], b[0] - r, float(i) / maxi(1, nx)), lerpf(r - b[1], b[1] - r, float(j) / maxi(1, nz)), r, b[2])
 	match kd:
+		"chochin":
+			var p: Vector2 = at.call(0.61, 0.0)
+			_halos.append([Vector3(p.x, base + 2.08, p.y), 0.75, Color(1.0, 0.50, 0.24)])
 		"toro":
 			_halos.append([Vector3(x, base + 1.35, z), 0.8, Color(1.0, 0.62, 0.28)])
 		"todai":
@@ -617,9 +644,11 @@ func _prop(kd: String, x: float, z: float, ry: float, y: float) -> void:
 		"campfire":
 			_halos.append([Vector3(x, base + 0.6, z), 1.9, Color(1.0, 0.52, 0.18)])
 		"minka":
-			if Vector2(x, z).distance_to(places.home[1]) < 50.0:
-				var p: Vector2 = at.call(1.6, 0.3)
-				smokes.append(Vector3(p.x, base + 5.4, p.y))
+			var p: Vector2 = at.call(1.6, 0.3)
+			smokes.append(Vector3(p.x, base + 5.4, p.y))
+		"kiln":
+			smokes.append(Vector3(x, base + 4.4, z))
+			_halos.append([Vector3(x, base + 0.5, z) + Vector3(-sin(ry), 0, -cos(ry)) * 1.3, 1.6, Color(1.0, 0.45, 0.16)])
 
-func hearths(p: Vector2) -> int:
-	return smokes.size() if p.distance_to(places.home[1]) < 90.0 else 0
+func hearths(p: Vector2) -> Array:
+	return smokes.filter(func(q): return Vector2(q.x, q.z).distance_squared_to(p) < 8100.0)

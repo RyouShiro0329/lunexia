@@ -49,7 +49,7 @@ func _layout() -> void:
 	go_btn.position = Vector2(bag_btn.position.x - _fs * 4.4 - 8 * u, bag_btn.position.y)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["月霞地圖試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["從穗月村走到漁港，途中有大瀑布、月霞城和鳥居參道。\n右上角的「地點」可以直接傳送。人物和委託還沒放。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["月霞地圖試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["從穗月村走到漁港，途中有大瀑布、月霞城和鳥居參道。\n右上角的「地點」可以直接傳送。委託還沒放。", _fs, UiTheme.BODY, 2]]
 
 func _title_buttons() -> Array:
 	return [["從村莊出發", func(): _start(false)], ["挑地點開始", func(): _start(false); _show_places()], ["全螢幕", _fullscreen]]

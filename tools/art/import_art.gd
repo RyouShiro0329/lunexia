@@ -76,23 +76,17 @@ func _env(path: String) -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			m.surface_set_name(m.get_surface_count() - 1, tex)
 		ResourceSaver.save(m, "res://assets/models/env_%s.res" % n)
-func _init() -> void:
-	DirAccess.make_dir_recursive_absolute("res://assets/models")
-	DirAccess.make_dir_recursive_absolute("res://assets/tex")
-	if "isle" in OS.get_cmdline_user_args():
-		_textures("res://tools/art/tex_isle/")
-		_env("res://tools/art/env_isle.json")
-		quit()
-		return
-	_textures("res://tools/art/tex/")
-	var piv := {}
-	var bend := {}
+## 人物、魔物、武器。from 是要匯入哪幾個 json；其他的關節資料留著不動
+func _chars(from: Array) -> int:
+	var was: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/pivots.json"))
+	var piv: Dictionary = was.piv
+	var bend: Dictionary = was.bend
 	var count := 0
 	var rig := {}
-	for src in ["chars", "beasts", "weapons"]:
+	for src in from:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/%s.json" % src))
-		piv.merge(d.piv)
-		bend.merge(d.bend)
+		piv.merge(d.piv, true)
+		bend.merge(d.bend, true)
 		for n in d.parts:
 			var pre: String = n.left(2)
 			var solo: bool = src == "weapons" or bend.has(n) or n == "h_saya"
@@ -108,7 +102,7 @@ func _init() -> void:
 				m.custom_aabb = AABB(Vector3(-1, -1, -1) * bend[n] * 1.3, Vector3(2, 2, 2) * bend[n] * 1.3)
 			ResourceSaver.save(m, "res://assets/models/%s.res" % n)
 			count += 1
-	var names := {}
+	var names: Dictionary = was.rig
 	for pre in rig:
 		names[pre] = rig[pre].names
 		ResourceSaver.save(_char_mesh(rig[pre].hi), "res://assets/models/rig_%s.res" % pre)
@@ -117,6 +111,22 @@ func _init() -> void:
 	var fp := FileAccess.open("res://assets/models/pivots.json", FileAccess.WRITE)
 	fp.store_string(JSON.stringify({"piv": piv, "bend": bend, "rig": names}))
 	fp.close()
+	return count
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute("res://assets/models")
+	DirAccess.make_dir_recursive_absolute("res://assets/tex")
+	if "folk" in OS.get_cmdline_user_args():
+		_chars(["folk"])
+		quit()
+		return
+	if "isle" in OS.get_cmdline_user_args():
+		_textures("res://tools/art/tex_isle/")
+		_env("res://tools/art/env_isle.json")
+		quit()
+		return
+	_textures("res://tools/art/tex/")
+	var count := _chars(["chars", "beasts", "weapons", "folk"])
 	_env("res://tools/art/env.json")
 	var b := FileAccess.open("res://tools/art/cave_mesh.bin", FileAccess.READ)
 	var chunks := b.get_32()

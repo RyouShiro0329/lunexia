@@ -116,9 +116,9 @@ func splash_at(_p: Vector2) -> float:
 func route(_from: Vector2, _y: float, to: Vector2) -> Vector2:
 	return to
 
-## p 附近看得到幾根煙囪冒煙（smokes 的前幾個）
-func hearths(_p: Vector2) -> int:
-	return 0
+## p 附近看得到哪幾根煙囪冒煙
+func hearths(_p: Vector2) -> Array:
+	return []
 
 ## 每一格呼叫一次：要跟著人載入或移動的東西
 func follow(_eye: Vector3, _p: Vector2) -> void:
@@ -179,7 +179,7 @@ func blocked(p: Vector2, y: float) -> bool:
 # ---------- 擺東西 ----------
 ## 放一個不會動的建物。同一區、同材質的最後會併成一個網格
 func _solid(name: String, x: float, z: float, ry: float = 0.0, fade: bool = false, dy: float = 0.0, y: float = -99.0) -> void:
-	fade = fade or not name in ["ivywall", "bridge", "rail", "garden", "step", "pier", "honmaru", "boat"]      # 會擋鏡頭的都用可淡出的材質
+	fade = fade or not name in ["ivywall", "bridge", "rail", "garden", "step", "pier", "honmaru", "boat", "arch"]      # 會擋鏡頭的都用可淡出的材質
 	var m := ModelLib.env(name, fade)
 	var p := Vector3(x, (_terrain(x, z) if y < -98.0 else y) + dy, z)
 	var xf := Transform3D(Basis(Vector3.UP, ry), p)
