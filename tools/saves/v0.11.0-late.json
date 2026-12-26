@@ -1,0 +1,283 @@
+{
+ "at": 0,
+ "profile": {
+  "attr_pts": 4,
+  "attrs": {
+   "dex": 7,
+   "end": 5,
+   "spi": 3,
+   "str": 9,
+   "vit": 6
+  },
+  "bag": {
+   "arrow": 1,
+   "bandage": 1,
+   "bearskin": 3,
+   "bow": 1,
+   "claw": 3,
+   "core": 3,
+   "dagger": 1,
+   "dao": 1,
+   "fang": 3,
+   "fist": 1,
+   "greatsword": 1,
+   "hide": 3,
+   "pelt": 3,
+   "shield": 1,
+   "spear": 1,
+   "staff": 1,
+   "sword": 1,
+   "tusk": 3,
+   "wing": 3
+  },
+  "coin": 1234,
+  "growth": {
+   "data": {
+    "bow": {
+     "core": "b-rain",
+     "got": {
+      "b-back": 10,
+      "b-charge": 10,
+      "b-eye": 10,
+      "b-fan": 10,
+      "b-foot": 10,
+      "b-hand": 10,
+      "b-rain": 1,
+      "b-three": 10
+     },
+     "job": 1,
+     "lv": 76,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "b-charge",
+      "b-back",
+      "b-three",
+      "b-fan"
+     ],
+     "xp": 11
+    },
+    "dagger": {
+     "core": "k-dance",
+     "got": {
+      "k-bleed": 8,
+      "k-dance": 1,
+      "k-flurry": 10,
+      "k-foot": 10,
+      "k-heel": 5,
+      "k-light": 10,
+      "k-slide": 5,
+      "k-throw": 10
+     },
+     "job": 2,
+     "lv": 58,
+     "off": "dagger",
+     "pick": {},
+     "slots": [
+      "k-flurry",
+      "k-throw",
+      "k-slide",
+      "k-heel"
+     ],
+     "xp": 11
+    },
+    "dao": {
+     "core": "flash",
+     "got": {
+      "breath": 10,
+      "flash": 1,
+      "foot": 10,
+      "grip": 10,
+      "hard": 7,
+      "iai": 10,
+      "lift": 10,
+      "step": 10
+     },
+     "job": 0,
+     "lv": 67,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "iai",
+      "lift",
+      "step",
+      "hard"
+     ],
+     "xp": 11
+    },
+    "fist": {
+     "core": "f-hundred",
+     "got": {
+      "f-bone": 10,
+      "f-breath": 10,
+      "f-foot": 10,
+      "f-hundred": 1,
+      "f-rush": 10,
+      "f-side": 10,
+      "f-slip": 10,
+      "f-upper": 10
+     },
+     "job": 0,
+     "lv": 94,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "f-rush",
+      "f-upper",
+      "f-side",
+      "f-slip"
+     ],
+     "xp": 11
+    },
+    "greatsword": {
+     "core": "g-drill",
+     "got": {
+      "g-breath": 5,
+      "g-chain": 1,
+      "g-chase": 3,
+      "g-drill": 1,
+      "g-foot": 3,
+      "g-grip": 3,
+      "g-guard": 5,
+      "g-keen": 3,
+      "g-mass": 3,
+      "g-rising": 1,
+      "g-rush": 1,
+      "g-shed": 3,
+      "g-step": 4,
+      "g-sweep": 5,
+      "g-tech": 1,
+      "g-trunk": 3,
+      "g-up": 5
+     },
+     "job": 1,
+     "lv": 49,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "g-sweep",
+      "g-up",
+      "g-guard",
+      "g-step"
+     ],
+     "xp": 11
+    },
+    "spear": {
+     "core": "p-rend",
+     "got": {
+      "p-flurry": 10,
+      "p-foot": 10,
+      "p-grip": 10,
+      "p-reach": 10,
+      "p-rend": 1,
+      "p-sweep": 10,
+      "p-up": 10,
+      "p-vault": 10
+     },
+     "job": 2,
+     "lv": 85,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "p-flurry",
+      "p-sweep",
+      "p-vault",
+      "p-up"
+     ],
+     "xp": 11
+    },
+    "staff": {
+     "core": "w-flood",
+     "got": {
+      "w-cast": 10,
+      "w-fire": 10,
+      "w-flood": 1,
+      "w-focus": 10,
+      "w-mana": 10,
+      "w-wall": 10,
+      "w-water": 10,
+      "w-wind": 10
+     },
+     "job": 1,
+     "lv": 103,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "w-fire",
+      "w-water",
+      "w-wind",
+      "w-wall"
+     ],
+     "xp": 11
+    },
+    "sword": {
+     "core": "s-final",
+     "got": {
+      "s-cross": 5,
+      "s-cut": 5,
+      "s-final": 1,
+      "s-grip": 10,
+      "s-guard": 5,
+      "s-low": 5,
+      "s-side": 5,
+      "s-thrust": 5
+     },
+     "job": 0,
+     "lv": 40,
+     "off": "shield",
+     "pick": {},
+     "slots": [
+      "s-thrust",
+      "s-low",
+      "s-cross",
+      "s-side"
+     ],
+     "xp": 11
+    }
+   },
+   "main": "sword"
+  },
+  "level": 41,
+  "name": "舊存檔",
+  "xp": 17
+ },
+ "quest": {
+  "camped": false,
+  "chest": false,
+  "contract": "source",
+  "count": 2,
+  "dead": [],
+  "kills": 5,
+  "ready": false,
+  "seen": [],
+  "stage": 1,
+  "time": 0.0,
+  "x": 3.40000009536743,
+  "yaw": 0.0,
+  "z": 46.0
+ },
+ "settings": {
+  "assist": true,
+  "buddy": true,
+  "buzz": false,
+  "fps": false,
+  "hero": "ryohaku",
+  "hints": [
+   "move",
+   "attack"
+  ],
+  "landscape": true,
+  "layout": {
+   "attack": [
+    0.8,
+    0.7,
+    1.2
+   ]
+  },
+  "mute": false,
+  "nomusic": true,
+  "pack": {},
+  "px": 0
+ },
+ "version": "0.11.0"
+}

@@ -17,6 +17,9 @@
 所以差別只來自遊戲本身；兩邊都在這台機器上拍，不用在倉庫裡放基準圖。機器不忙時，同一份程式拍兩次會完全相同；
 和測試擠在一起拍，偶爾有萬分之幾的像素不同，所以差一點點的那幾組，會等其他項目都跑完再重拍一次，還是不同就列出來。
 只提醒，不算沒過：畫面本來就會改。看到「不同」要打開差異圖（桃紅色是不同的地方），確認是不是這次要改的。
+
+繪圖負擔：畫面比對的每一張都順便記下繪圖次數與三角形數，和「改之前」比，多了一成以上就列出來，一樣只提醒。
+這裡沒有手機的顯示晶片，量不到真的幀數；要畫的東西變多，手機就會變慢、發燙，所以先看這個。
 """
 import argparse, io, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +37,7 @@ WEB_BUILD, WEB_PLAY = "建置網頁版", "瀏覽器試玩"
 VISUAL = "look,menu,hud"      # --visual 沒寫劇本時比這幾組：場景與每個角色、選單五頁、戰鬥畫面
 VIS_SURE = 0.0005      # 不同的像素超過萬分之五，不用重拍就算不同。低於這個可能是機器忙造成的（量到過萬分之三），也可能是真的（熟練度錯一個數字只有萬分之一）
 DRIVER = "tools/dev_driver.gd"
+MORE = 1.1      # 繪圖次數或三角形數多了一成以上就列出來
 
 
 def flow():
@@ -141,8 +145,8 @@ def run(name, cmd, env, own_save=True):
     return r
 
 
-def base_tree(env):
-    """取出「改之前」的遊戲，回傳（資料夾、提交、是不是用舊版自己的拍照劇本）。"""
+def base_tree(env, driver=DRIVER):
+    """取出「改之前」的遊戲，換上現在的測試劇本 driver。回傳（資料夾、提交、是不是只能用舊版自己的劇本）。"""
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, capture_output=True)
     base = git("merge-base", "HEAD", "origin/main").strip() or git("rev-parse", "origin/main").strip()
     for p in Path(tempfile.gettempdir()).glob("lunexia-base-*"):      # 上次跑到一半被中斷留下的；檔名裡的編號還在執行就是別人正在用
@@ -157,13 +161,20 @@ def base_tree(env):
     subprocess.run(["git", "worktree", "add", "-q", "--detach", str(d), base], cwd=ROOT, check=True, capture_output=True)
     go = lambda *a: subprocess.run(["godot", "--headless", *a], cwd=d, env=env, text=True, errors="replace", timeout=600,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
-    shutil.copy(ROOT / DRIVER, d / DRIVER)
+    text = (ROOT / driver).read_text()
+    for f in [driver] + re.findall(r'preload\("res://(tools/[^"]+)"\)', text):      # 劇本分出去的那幾支也要一起換，少一支就編譯不過
+        shutil.copy(ROOT / f, d / f)
     go("--import")
     own = bool(BAD.search(go("-s", "res://tools/load_all.gd")))
     if own:      # 現在的劇本用到舊版沒有的東西，在舊版編譯不過：退回舊版自己的劇本
-        subprocess.run(["git", "checkout", "-q", "--", DRIVER], cwd=d)
+        subprocess.run(["git", "checkout", "-q", "--", driver], cwd=d)
         go("--import")
     return d, base[:7], own
+
+
+def drop_tree(d):
+    subprocess.run(["git", "worktree", "remove", "--force", str(d)], cwd=ROOT, capture_output=True)
+    shutil.rmtree(d, ignore_errors=True)
 
 
 def vshot(old, tree, name, env, again=""):
@@ -194,6 +205,17 @@ def vdiff(name, env):
 def vcompare(looks, pool, env):
     new = OUT / "visual/new"
     return list(pool.map(lambda p: vdiff(str(p.relative_to(new)), env), sorted(p for s in looks for p in (new / s).glob("*.png"))))
+
+
+def cost(looks):
+    """每張畫面要畫多少東西，和改之前比。回傳（比得到的張數、變重的、兩邊的總和）。"""
+    both = []
+    for s in looks:
+        a, b = ({l.split()[0]: [int(x) for x in l.split()[1:]] for l in f.read_text().splitlines()} if f.exists() else {}
+                for f in (OUT / "visual" / k / s / "cost.txt" for k in ("old", "new")))
+        both += [(f"{s}/{n}", a[n], b[n]) for n in b if n in a]
+    heavy = [(n, a, b) for n, a, b in both if any(y > x * MORE for x, y in zip(a[:2], b[:2]))]
+    return len(both), heavy, [[sum(r[k][i] for r in both) for i in (0, 1)] for k in (1, 2)]
 
 
 def shot(name, env):
@@ -254,8 +276,7 @@ def main():
                             lost.append(s)
                         vis = [v for v in vis if v[0].split("/")[0] != s] + ([] if s in lost else vcompare([s], pool, env))
                 finally:
-                    subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=ROOT, capture_output=True)
-                    shutil.rmtree(tree, ignore_errors=True)
+                    drop_tree(tree)
             else:
                 done += [j.result() for j in jobs]
     ran = {d[0] for d in done}
@@ -276,6 +297,12 @@ def main():
             notes.append("新的畫面（改之前沒有）：" + "、".join(n[:-4] for n in fresh))
         if gone:
             notes.append("改之前有、現在沒拍到（確認是不是故意拿掉的）：" + "、".join(gone))
+        n, heavy, (a, b) = cost([s for s in looks if s not in lost])
+        if n:
+            notes.append(f"繪圖負擔：{n} 張加起來，繪圖次數 {a[0]:,} → {b[0]:,}（{b[0] / a[0] - 1:+.1%}），三角形 {a[1]:,} → {b[1]:,}（{b[1] / a[1] - 1:+.1%}）。"
+                         + ("變重的畫面：" + "、".join(f"{m} 繪圖次數 {x[0]:,} → {y[0]:,}、三角形 {x[1]:,} → {y[1]:,}" for m, x, y in heavy) if heavy else "沒有哪一張多出一成以上。"))
+        elif any((OUT / "visual/new").rglob("*.png")):
+            notes.append("繪圖負擔：沒得比（改之前用的是舊版自己的拍照劇本，沒有記錄）。")
         if lost:
             notes.append("改之前拍不到，沒得比：" + "、".join(lost) + "（記錄在 export/verify/畫面比對_*改之前*.log）")
         pics += [OUT / "visual" / k / n for n, _ in diff for k in ("diff", "new")]

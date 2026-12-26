@@ -83,6 +83,24 @@ jobs:
             if grep -q "SCRIPT ERROR" <<< "$out"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi
             grep -qE "${m#*:}" <<< "$out" || { echo "::error::${m%%:*} 有項目沒通過"; exit 1; }
           done
+      - name: 舊版存檔
+        run: |
+          out=$(timeout 200 godot --headless --fixed-fps 30 -- --dev=saves 2>&1 || true)
+          echo "$out" | grep -E "通過|失敗" || { echo "::error::沒有跑完"; exit 1; }
+          if grep -q "SCRIPT ERROR" <<< "$out"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi
+          grep -qE "RESULT 通過 [0-9]+ 失敗 0$" <<< "$out" || { echo "::error::舊版的存檔讀進來有東西不對"; exit 1; }
+      - name: 兩隻手一起按
+        run: |
+          out=$(timeout 200 godot --headless --fixed-fps 30 -- --dev=tap 2>&1 || true)
+          echo "$out" | grep -E "通過|失敗" || { echo "::error::沒有跑完"; exit 1; }
+          if grep -q "SCRIPT ERROR" <<< "$out"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi
+          grep -qE "RESULT 通過 [0-9]+ 失敗 0$" <<< "$out" || { echo "::error::推著搖桿時有按鍵或按鈕按不到"; exit 1; }
+      - name: 玩很久記憶體會不會一直漲
+        run: |
+          out=$(timeout 400 godot --headless --fixed-fps 30 -- --dev=soak 2>&1 || true)
+          echo "$out" | grep -E "通過|失敗" || { echo "::error::沒有跑完"; exit 1; }
+          if grep -q "SCRIPT ERROR" <<< "$out"; then echo "$out" | grep -A2 "SCRIPT ERROR" | head -20; echo "::error::有腳本錯誤"; exit 1; fi
+          grep -qE "RESULT 通過 [0-9]+ 失敗 0$" <<< "$out" || { echo "::error::有東西用完沒有收掉，玩久了會越來越卡"; exit 1; }
       - name: 遠征跑一趟
         run: |
           for m in boar wolf; do

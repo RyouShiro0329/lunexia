@@ -1,7 +1,11 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、heavy、charge、layout
+## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、saves 舊版的存檔讀進來有沒有少東西（tools/save_cases.gd）、soak 玩很久記憶體會不會一直漲（tools/soak_cases.gd）、tap 兩隻手一起按（tools/tap_cases.gd）、heavy、charge、layout
+
+const SaveCases := preload("res://tools/save_cases.gd")
+const SoakCases := preload("res://tools/soak_cases.gd")
+const TapCases := preload("res://tools/tap_cases.gd")
 
 var main
 var arg := ""
@@ -71,6 +75,9 @@ func _ready() -> void:
 		"cost": await _cost()
 		"film": await _film()
 		"spam": await _spam()
+		"saves": await SaveCases.run(self)
+		"soak": await SoakCases.run(self)
+		"tap": await TapCases.run(self)
 	print("亂數檢查碼 %d" % (randi() % 100000))      # 同一份程式每次跑都要一樣；不一樣就是有東西跟著時間在變
 	get_tree().quit()
 
@@ -639,6 +646,20 @@ func _save(n: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join(n + ".png"))
+	if still:
+		_tally(n)
+
+## 這一格要畫多少東西：繪圖次數與三角形數，連同陰影。和電腦快慢無關，所以改之前和現在可以直接比（tools/verify.py --visual）
+func _tally(n: String) -> void:
+	var v: RID = main.view.world_vp.get_viewport_rid()
+	var sum := {RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME: 0, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME: 0}
+	for k in sum:
+		for t in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+			sum[k] += RenderingServer.viewport_get_render_info(v, t, k)
+	var path := out.path_join("cost.txt")
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	f.seek_end()
+	f.store_line("%s %d %d %d" % [n, sum.values()[0], sum.values()[1], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1024])
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
