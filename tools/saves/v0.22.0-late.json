@@ -1,0 +1,466 @@
+{
+ "at": 0,
+ "profile": {
+  "attr_pts": 4,
+  "attrs": {
+   "dex": 7,
+   "end": 5,
+   "spi": 3,
+   "str": 9,
+   "vit": 6
+  },
+  "bag": {
+   "arrow": 1,
+   "balm": 1,
+   "bearskin": 3,
+   "bow": 1,
+   "char": 1,
+   "claw": 3,
+   "core": 3,
+   "dagger": 1,
+   "dao": 1,
+   "fang": 3,
+   "fist": 1,
+   "flask": 1,
+   "greatsword": 1,
+   "hide": 3,
+   "moss": 1,
+   "pelt": 3,
+   "relic": 1,
+   "shield": 1,
+   "spear": 1,
+   "splint": 1,
+   "staff": 1,
+   "sword": 1,
+   "tonic": 1,
+   "tusk": 3,
+   "wing": 3
+  },
+  "coin": 1234,
+  "growth": {
+   "data": {
+    "bow": {
+     "core": "b-sun",
+     "got": {
+      "b-breath": 5,
+      "b-charge": 3,
+      "b-far": 5,
+      "b-gaze": 10,
+      "b-gazex": 1,
+      "b-lob": 10,
+      "b-lobx": 1,
+      "b-mind": 5,
+      "b-pierce": 11,
+      "b-piercex": 1,
+      "b-prone": 10,
+      "b-snap": 1,
+      "b-stam": 3,
+      "b-sun": 10,
+      "b-tumble": 1,
+      "b-twin": 1
+     },
+     "job": 0,
+     "lv": 76,
+     "off": "",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "b-pierce",
+      "b-gaze",
+      "b-lob",
+      "b-prone"
+     ],
+     "xp": 11
+    },
+    "dagger": {
+     "core": "k-hundred",
+     "got": {
+      "k-behind": 10,
+      "k-behindx": 1,
+      "k-breath": 5,
+      "k-flurry": 3,
+      "k-hide": 10,
+      "k-hundred": 10,
+      "k-image": 1,
+      "k-rush": 1,
+      "k-stab": 5,
+      "k-stam": 3,
+      "k-throat": 10,
+      "k-tumble": 1
+     },
+     "job": 0,
+     "lv": 58,
+     "off": "dagger",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "k-behind",
+      "k-hide",
+      "k-throat",
+      "k-flurry"
+     ],
+     "xp": 11
+    },
+    "dao": {
+     "core": "d-mirror",
+     "got": {
+      "after": 15,
+      "breath": 3,
+      "calm": 5,
+      "d-afterx": 1,
+      "d-chain": 1,
+      "d-mirror": 10,
+      "d-recede": 10,
+      "d-recedex": 1,
+      "d-rush": 1,
+      "d-scab": 12,
+      "d-scabx": 1,
+      "flow": 5,
+      "iai": 3,
+      "noto": 1
+     },
+     "job": 0,
+     "lv": 67,
+     "off": "",
+     "pick": {},
+     "rev": 0,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "after",
+      "d-scab",
+      "d-recede",
+      "iai"
+     ],
+     "xp": 11
+    },
+    "fist": {
+     "core": "f-hundred",
+     "got": {
+      "f-body": 15,
+      "f-bodyx": 1,
+      "f-breath": 3,
+      "f-crack": 1,
+      "f-dive": 1,
+      "f-eye": 5,
+      "f-glove": 5,
+      "f-hundred": 10,
+      "f-rhythm": 5,
+      "f-rush": 3,
+      "f-spin": 10,
+      "f-spinx": 1,
+      "f-step": 15,
+      "f-stepx": 1,
+      "f-tempo": 5,
+      "f-tumble": 1,
+      "f-weave": 13,
+      "f-weavex": 1
+     },
+     "job": 0,
+     "lv": 94,
+     "off": "",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "f-body",
+      "f-step",
+      "f-weave",
+      "f-spin"
+     ],
+     "xp": 11
+    },
+    "greatsword": {
+     "core": "g-dragon",
+     "got": {
+      "g-breath": 3,
+      "g-chain": 1,
+      "g-dragon": 5,
+      "g-grasp": 5,
+      "g-hunt": 5,
+      "g-leg": 10,
+      "g-pierce": 1,
+      "g-rush": 1,
+      "g-saw": 6,
+      "g-stepon": 10,
+      "g-steponx": 1,
+      "g-sweep": 3
+     },
+     "job": 1,
+     "lv": 49,
+     "off": "",
+     "pick": {},
+     "rev": 0,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "g-stepon",
+      "g-leg",
+      "g-saw",
+      "g-sweep"
+     ],
+     "xp": 11
+    },
+    "relic": {
+     "core": "r-black",
+     "got": {
+      "r-black": 15,
+      "r-drag": 5,
+      "r-drop": 5,
+      "r-flip": 15,
+      "r-flipx": 1,
+      "r-gem": 3,
+      "r-heavy": 5,
+      "r-light": 15,
+      "r-lightx": 1,
+      "r-orbit": 5,
+      "r-pour": 1,
+      "r-press": 15,
+      "r-pressx": 1,
+      "r-prism": 3,
+      "r-repel": 3,
+      "r-rock": 1,
+      "r-roll": 1,
+      "r-volley": 3,
+      "r-well": 15,
+      "r-wellx": 1
+     },
+     "job": 0,
+     "lv": 112,
+     "off": "",
+     "pick": {},
+     "rev": 0,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "r-press",
+      "r-well",
+      "r-light",
+      "r-flip"
+     ],
+     "xp": 11
+    },
+    "spear": {
+     "core": "p-myriad",
+     "got": {
+      "p-breath": 3,
+      "p-camp": 5,
+      "p-chain": 1,
+      "p-flag": 10,
+      "p-flurry": 3,
+      "p-hedge": 10,
+      "p-hedgex": 1,
+      "p-keep": 5,
+      "p-last": 5,
+      "p-long": 1,
+      "p-myriad": 10,
+      "p-nail": 15,
+      "p-nailx": 1,
+      "p-press": 15,
+      "p-pressx": 1,
+      "p-run": 1
+     },
+     "job": 1,
+     "lv": 85,
+     "off": "",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "p-nail",
+      "p-press",
+      "p-hedge",
+      "p-flag"
+     ],
+     "xp": 11
+    },
+    "staff": {
+     "core": "w-storm",
+     "got": {
+      "w-blink": 15,
+      "w-blinkx": 1,
+      "w-bolt": 15,
+      "w-boltx": 1,
+      "w-breeze": 5,
+      "w-chain": 1,
+      "w-cloud": 15,
+      "w-cloudx": 1,
+      "w-fire": 3,
+      "w-high": 5,
+      "w-lance": 1,
+      "w-mana": 3,
+      "w-prime": 1,
+      "w-sense": 5,
+      "w-static": 5,
+      "w-storm": 15,
+      "w-strike": 12,
+      "w-strikex": 1
+     },
+     "job": 7,
+     "lv": 103,
+     "off": "",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "w-bolt",
+      "w-cloud",
+      "w-blink",
+      "w-strike"
+     ],
+     "xp": 11
+    },
+    "sword": {
+     "core": "s-thousand",
+     "got": {
+      "s-beat": 5,
+      "s-breath": 3,
+      "s-chain": 1,
+      "s-feint": 5,
+      "s-fly": 5,
+      "s-lunge": 10,
+      "s-lungex": 1,
+      "s-quick": 4,
+      "s-ripo": 1,
+      "s-rush": 1,
+      "s-thousand": 3,
+      "s-thrust": 3
+     },
+     "job": 0,
+     "lv": 40,
+     "off": "shield",
+     "pick": {},
+     "rev": 1,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "s-lunge",
+      "s-fly",
+      "s-feint",
+      "s-thrust"
+     ],
+     "xp": 11
+    }
+   },
+   "known": [],
+   "main": "sword"
+  },
+  "level": 41,
+  "made": {
+   "tonic": 1
+  },
+  "name": "舊存檔",
+  "notes": {
+   "moss": [
+    "bog",
+    "thong"
+   ],
+   "tonic": [
+    "horn",
+    "honey",
+    "salt"
+   ]
+  },
+  "wounds": {
+   "bleed": [
+    2,
+    false,
+    30.0,
+    700.0
+   ]
+  },
+  "xp": 17
+ },
+ "quest": {
+  "camped": false,
+  "chest": false,
+  "contract": "source",
+  "count": 2,
+  "dead": [],
+  "kills": 5,
+  "ready": false,
+  "seen": [],
+  "stage": 1,
+  "time": 0.0,
+  "x": 3.40000009536743,
+  "yaw": 0.0,
+  "z": 46.0
+ },
+ "settings": {
+  "assist": true,
+  "buddy": true,
+  "buzz": false,
+  "cam_dist": 100,
+  "cam_speed": 140,
+  "cap": 30,
+  "flip_y": true,
+  "fps": false,
+  "hero": "ryohaku",
+  "hints": [
+   "move",
+   "attack"
+  ],
+  "key_alpha": 100,
+  "keys": {},
+  "landscape": true,
+  "layout": {
+   "attack": [
+    0.8,
+    0.7,
+    1.2
+   ]
+  },
+  "mute": false,
+  "pack": {},
+  "px": 0,
+  "shake": 20,
+  "vol_all": 100,
+  "vol_amb": 100,
+  "vol_music": 35,
+  "vol_sfx": 100
+ },
+ "version": "0.22.0"
+}

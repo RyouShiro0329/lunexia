@@ -30,15 +30,23 @@
 | 指令 | 用途 |
 |---|---|
 | `tools/verify.py` | 改完之後跑這個：建置、用瀏覽器進遊戲、跑完下面大部分項目，總表在 `export/verify/result.md` |
+| `tools/verify.py --visual` | 畫面比對：改之前和現在各拍一組固定畫面，列出哪幾張變了，差異圖在 `export/verify/visual/diff/`（單張比對用 `tools/visual_diff.gd`）；同時列出哪幾張要畫的東西變多 |
+| `tools/balance.py dao` | 平衡比對：每條路線自動打巨熊 12 場，列出改之前和現在每秒傷害、損血差多少 |
+| `tools/text_rules.py` | 檢查有沒有簡體字與大陸用語 |
+| `tools/check_deployed.sh` | 發布後核對：網站、Android 更新檔、APK 是不是真的換成這一版（只讀） |
 | `tools/check.sh` | 檢查腳本能否編譯 |
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
 | `godot --headless --fixed-fps 30 -- --dev=crew` | 逐條檢查同伴、指令與委託 NPC |
+| `godot --headless --fixed-fps 30 -- --dev=saves` | 七個版本真的存出來的檔（`tools/saves/`）讀進來，進度有沒有少 |
+| `godot --headless --fixed-fps 30 -- --dev=tap` | 兩隻手一起按：左手推著搖桿，右手每一顆鍵都按得到 |
+| `godot --headless --fixed-fps 30 -- --dev=soak` | 同一輪重複玩六次，節點、物件、記憶體有沒有一直漲 |
 | `godot --headless --fixed-fps 30 -- --dev=pages` | 每一頁在 17 種手機、摺疊機、平板尺寸都放得下、按得到；另外檢查升級訊息、重置確認、回標題 |
 | `godot --headless --fixed-fps 30 -- --dev=climb` | 爬上森林與礦坑的藤蔓牆，檢查爬得上去、鏡頭沒有被牆擋住 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、spear、dagger、bow、fist、staff） |
 | `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 九種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
+| `RES=480x222 tools/run_local.sh 900 --fixed-fps 30 res://src/trial/trial.tscn -- --trial=flash:rift` | 閃光安全：這一招有沒有大片畫面一秒閃超過 3 下（可換武器名稱，或 `1/4` 分四份） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
 | `tools/update_test.sh` | 實際打包兩個版本，檢查遊戲內更新 |
@@ -67,7 +75,8 @@
 | `tools/art/` | 產生所有美術的腳本 |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
 | `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`）、影格率上限（`pace.js`） |
-| `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`） |
+| `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`）、文字檢查清單（`WRITING_STYLE.md`） |
+| `.claude/skills/` | 給 AI 用的技能：驗證、文字檢查、獨立審查、開 PR 到確認發布 |
 
 ## 常見的修改
 

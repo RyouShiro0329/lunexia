@@ -1,0 +1,83 @@
+{
+ "at": 0,
+ "profile": {
+  "attr_pts": 4,
+  "attrs": {
+   "dex": 0,
+   "end": 0,
+   "spi": 0,
+   "str": 1,
+   "vit": 1
+  },
+  "bag": {
+   "arrow": 1,
+   "bandage": 1,
+   "bearskin": 1,
+   "bow": 1,
+   "claw": 1,
+   "core": 1,
+   "dao": 1,
+   "fang": 1,
+   "hide": 1,
+   "pelt": 1,
+   "tusk": 1,
+   "wing": 1
+  },
+  "coin": 67,
+  "growth": {
+   "data": {
+    "dao": {
+     "core": "",
+     "got": {
+      "iai": 1
+     },
+     "job": -1,
+     "lv": 5,
+     "off": "",
+     "pick": {},
+     "slots": [
+      "iai",
+      "",
+      "",
+      ""
+     ],
+     "xp": 11
+    }
+   },
+   "main": "dao"
+  },
+  "level": 3,
+  "name": "舊存檔",
+  "xp": 17
+ },
+ "quest": {
+  "camped": false,
+  "chest": false,
+  "contract": "boar",
+  "count": 1,
+  "dead": [],
+  "kills": 5,
+  "ready": false,
+  "seen": [],
+  "stage": 1,
+  "time": 0.0,
+  "x": 0.768127858638763,
+  "yaw": 0.0,
+  "z": -36.0
+ },
+ "settings": {
+  "assist": true,
+  "buddy": true,
+  "buzz": true,
+  "fps": true,
+  "hero": "ryohaku",
+  "hints": [],
+  "landscape": true,
+  "layout": {},
+  "mute": false,
+  "nomusic": false,
+  "pack": {},
+  "px": 0
+ },
+ "version": "0.11.0"
+}

@@ -30,6 +30,7 @@ const RING := [["w-fwall", 1], ["p-hedge", 1]]
 static var TREES: Array = Arts.ORDER + Arts.CAST      ## 九種武器加上特殊角色的樹
 
 const MedCases := preload("res://tools/med_cases.gd")
+const FlashMeter := preload("res://tools/flash_meter.gd")
 
 var main
 var arg := ""
@@ -76,6 +77,7 @@ func _ready() -> void:
 		"bear": _bear(ws)
 		"shots": await _shots(rest.split(","), int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
 		"film": await _film(rest, int(arg.get_slice(":", 2)) if arg.get_slice_count(":") > 2 else 10)
+		"flash": await _flash(ws)
 		"pages":
 			await _pages()
 			await _taps()
@@ -11624,6 +11626,8 @@ func _bear(ws: Array) -> void:
 				wins += int(not e.alive())
 				secs += n / 30.0 / rounds
 				left += e.hp / rounds
+				if OS.get_environment("EACH") != "":      # 每一場各印一行，給 tools/balance.py 算誤差
+					print("場 %s %s %.2f %.1f %.1f" % [m, build.replace(" ", ""), n / 30.0, (e.max_hp - maxf(0.0, e.hp)), p.hp])
 			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f，打完身上 I 級 %.2f、II 級 %.2f、III 級 %.2f 種，剩 %.1f 個蜜鹽角" % ([m, build, rounds, wins, secs, left] + hurt + [kept]))
 			if OS.get_environment("WHO") != "":
 				print("　　", from.keys().map(func(k): return "%s %d" % [k if k != "" else "普攻", from[k]]), "　帶的 ", g.slots(), " ", g.core(), "　%d 場共放 " % rounds, used)
@@ -11704,6 +11708,67 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 			sheet.blit_rect(im, Rect2i(0, 0, 380, 300), Vector2i(i % 5 * 380, i / 5 * 300))
 		sheet.save_png(out + "/m_" + id + ".png")
 		print("拍好 %s　最重的一格：三角形 %d、繪製呼叫 %d、邏輯 %.2f 毫秒" % ([id] + peak))
+
+## 閃光安全：每一招照玩家看到的角度一格一格畫，看有沒有大片畫面一秒閃超過 3 下。要有畫面，一招約 10 到 20 秒。
+## RES=480x222 tools/run_local.sh 900 --fixed-fps 30 res://src/trial/trial.tscn -- --trial=flash:武器或招式（逗號分隔，或 1/4 分四份）
+func _flash(ws: Array) -> void:
+	for s in FlashMeter.check():
+		ok(false, "閃光算法不對：" + s)
+	main.view.short_px = 216
+	main.view._resize()
+	main.view.z_index = 100      # 只量 3D 畫面：這麼小的畫面上字會放大好幾倍，傷害數字一疊就蓋掉半個畫面
+	Game.settings.calm = OS.get_environment("CALM") == "1"      # 量設定「減少閃光」打開的樣子
+	if Sfx._out is Node:      # 播聲音會抽亂數，抽幾次看當時有幾個聲音還在響：關掉，每次量的結果才一樣
+		Sfx._out.queue_free()
+	Sfx._out = null
+	var todo := []
+	for w in ws:
+		if not TREES.has(w):
+			if TREES.any(func(k): return Arts.has_art(k, w)):
+				todo.append([weapon_of(w), w])
+			else:
+				ok(false, "沒有「%s」這一招" % w)
+			continue
+		for id in Arts.W[w].arts:
+			if weapon_of(id) == w:      # 幾把武器共用的招只量一次
+				todo.append([w, id])
+	var top := []
+	for t in todo:
+		main._start(false)      # 每一招都從頭開始，不受前一招留下的東西影響
+		await get_tree().process_frame
+		reseed()
+		use(t[0], t[1], 10, 2)      # 核心連覺醒一起量
+		go()
+		main._set_zone(false)
+		if Arts.art(t[0], t[1]).get("need", "") == "hide":
+			main.player.buffs.hide = 5.0
+		for i in 15:
+			main._process(1.0 / 30.0)
+		var m := FlashMeter.new(30.0)
+		var n := 0
+		var rest := 0
+		var went := false
+		while n < 240 and rest < 15:      # 招式結束後再看半秒，收尾也算
+			if t[1] == "rift":
+				main.input.ult = n < 48
+			elif n == 0:
+				main.player.press(t[1])
+			main._process(1.0 / 30.0)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			m.add(get_viewport().get_texture().get_image())
+			n += 1
+			went = went or main.player.state not in ["idle", "run"]
+			rest = rest + 1 if main.player.state in ["idle", "run"] and n > 5 and not main.input.ult else 0
+		main.input.ult = false
+		top.append([m.worst.max(), m.most, t[1]])
+		print("%s 面積 %.1f%%" % [t[1], m.worst.max() * 100])
+		ok(went, "%s 沒有放出來，沒量到" % t[1])
+		ok(not m.bad(), "%s 閃光太多：第 %.1f 秒，畫面 %.0f%% 的地方一秒閃超過 3 下%s" % [t[1], m.at[0 if m.worst[0] >= m.worst[1] else 1], m.worst.max() * 100, "（飽和的紅色）" if m.worst[1] > m.worst[0] else ""])
+	top.sort_custom(func(a, b): return a[0] > b[0] or a[0] == b[0] and a[1] > b[1])
+	print("量了 %d 招。一秒閃超過 3 下的面積最大的幾招（兩成以上不合格）：" % top.size())
+	for t in top.slice(0, 8):
+		print("  %-10s 面積 %4.1f%%　兩成以上的畫面一秒最多閃 %.1f 下" % [t[2], t[0] * 100, t[1]])
 
 func _film(id: String, lv: int) -> void:
 	main.touch.visible = false

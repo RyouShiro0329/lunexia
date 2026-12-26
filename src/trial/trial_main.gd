@@ -28,6 +28,7 @@ func _ready() -> void:
 	for e in [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
+	touch.taps.append_array(quick.get_children())
 	menu.go.connect(_go)
 	_layout()
 	for a in OS.get_cmdline_user_args():
