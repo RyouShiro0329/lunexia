@@ -2244,32 +2244,7 @@ func _prefs(ck: Callable) -> void:
 	Game.reset_settings()
 	ck.call("設定改回預設：音量與鏡頭還原，按鍵位置留著", Game.settings.vol_music == 100 and Game.settings.vol_sfx == 100 and is_equal_approx(main.cam.dist, FollowCamera.DIST) and Game.settings.layout.has("attack"))
 	Game.settings.layout = {}
-	# 減少閃光：打開才有那兩張小畫面，關掉要收乾淨
-	var had: int = main.view.get_child_count()
-	main._open_menu()
-	main.menu._open_tab("set")
-	var hit := func(text: String) -> bool:
-		var l: Array = main.menu.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(text) and not b.is_queued_for_deletion())
-		if not l.is_empty():
-			l[0].pressed.emit()
-		return not l.is_empty()
-	var off: bool = main.view._calm == null and hit.call("減少閃光：關")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var on: bool = main.view._calm != null and main.view.grade.get_shader_parameter("calm") > 0.0 and hit.call("減少閃光：開")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	ck.call("減少閃光：預設關著，開關都有作用", off and on and main.view._calm == null and main.view.grade.get_shader_parameter("calm") == 0.0 and main.view.get_child_count() == had, "關 %s、開 %s、子節點 %d → %d" % [off, on, had, main.view.get_child_count()])
-	# 複製診斷資料
-	Game.settings.px = 400
-	var say := Diag.text(main)
-	Game.settings.px = 0
-	ck.call("診斷資料有版本、裝置與改過的設定", say.contains("v" + Game.VERSION) and say.contains(OS.get_name()) and say.contains("px=400") and say.contains("最近的錯誤："), say)
-	ck.call("設定頁按得到複製診斷資料", hit.call("複製診斷資料") and hit.call("已複製"))
-	main.menu.close()
-	var phone := "12-26 10:00:01.100 E/godot   ( 1234): USER SCRIPT ERROR: 找不到招式\n12-26 10:00:01.100 E/godot   ( 1234):    at: use (res://a.gd:7)\n12-26 10:00:02.200 I/godot   ( 1234): 平常的訊息\n12-26 10:00:03.300 E/godot   ( 1234): USER SCRIPT ERROR: 找不到招式\n12-26 10:00:03.300 E/godot   ( 1234):    at: use (res://a.gd:7)\n12-26 10:00:04.400 E/AndroidRuntime( 1234): FATAL EXCEPTION: main"
-	ck.call("診斷資料挑得出錯誤，重複的只留一次", Diag.pick(phone) == ["12-26 10:00:01.100 E/godot   ( 1234): USER SCRIPT ERROR: 找不到招式（2 次）", "　at: use (res://a.gd:7)", "12-26 10:00:04.400 E/AndroidRuntime( 1234): FATAL EXCEPTION: main"], Diag.pick(phone))
-	ck.call("診斷資料的錯誤最多三十行", Diag.pick("\n".join(range(99).map(func(i): return "ERROR 第 %d 個" % i))).size() == Diag.LINES and Diag.pick("平常的訊息").is_empty())
+	await load("res://tools/setting_cases.gd").run(self, ck)      # 用 load：畫面比對會拿這支去跑舊版，舊版沒有這些類別，寫在這裡會編譯不過
 
 ## 跨頁的行為：升級、重置、回標題
 func _flow(ck: Callable) -> void:

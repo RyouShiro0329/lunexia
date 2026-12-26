@@ -317,9 +317,9 @@ func _settings(v: VBoxContainer) -> void:
 		"版本 v%s" % Game.VERSION]:
 		v.add_child(_label(l, UiTheme.DIM))
 	UiTheme.section(v, "遇到問題", _fs)
-	v.add_child(_label("按下面這顆，把版本、手機型號與最近的錯誤複製起來，再貼給開發者。只會放進剪貼簿，不會自己傳出去。", UiTheme.DIM))
+	v.add_child(_label("按下面這顆，把版本、手機型號、設定與引擎記下的錯誤複製起來，連同當時在做什麼一起貼給開發者。只會放進剪貼簿，不會自己傳出去。", UiTheme.DIM))
 	var dg := _button("複製診斷資料", func(): pass)
-	dg.pressed.connect(func(): DisplayServer.clipboard_set(Diag.text(get_tree().current_scene)); dg.text = "已複製，可以貼上了")
+	dg.pressed.connect(func(): dg.text = "已複製，可以貼上了" if Diag.copy(get_tree().current_scene) else "這個瀏覽器不讓遊戲複製，再按一次試試")
 	v.add_child(dg)
 	v.add_child(_button("設定改回預設（進度、按鍵的位置與鍵盤按鍵不變）", func(): Game.reset_settings(); _refresh()))
 	_last_settings(v)
