@@ -129,6 +129,9 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "發布 $VER"
           git push -q -f "https://x-access-token:$TOKEN@github.com/$REPO.git" main
           echo "網站：https://$(echo "${REPO%%/*}" | tr 'A-Z' 'a-z').github.io/${REPO##*/}/"
+      - name: 核對網站與更新檔真的換成這一版
+        if: steps.plan.outputs.go == 'yes' && env.SITE == 'yes'
+        run: tools/check_deployed.sh "$VER" 900 20 --pack      # 只讀。GitHub Pages 換版要一兩分鐘；沒過代表玩家還拿不到這一版
       - name: 清掉金鑰
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/k.enc"

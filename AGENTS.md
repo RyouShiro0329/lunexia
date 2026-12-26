@@ -8,7 +8,7 @@
 3. `assets/models/`、`assets/tex/`、`assets/data/` 底下的檔案是產生出來的，不手改。要改就改 `tools/art/` 的腳本再重新匯入（步驟在 `README.md`）。
 4. 不自己合併 PR，主人說可以合併才合併。
 5. 不為了讓檢查通過而刪測試或放寬檢查。
-6. 改完遊戲，回報之前先照 `.claude/skills/verify/SKILL.md` 驗證。
+6. 改完遊戲，回報之前先照 `.claude/skills/verify/SKILL.md` 驗證。另外三套流程也在 `.claude/skills/`：寫任何文字照 `writing-style`；從準備開 PR、合併到確認發布照 `ship`；PR 開好後派人審查照 `review-pr`。
 
 開工前依序讀（只讀需要的部分）：
 1. `docs/RULES.md`：開發規則、檔案放哪裡、怎麼測試

@@ -11,6 +11,8 @@ var side := false       ## 姿勢檢查用：把鏡頭擺到角色側前方
 var sheet: Image
 var cells := 0
 var cols := 6
+## 畫面比對用（tools/verify.py --visual 會設 STILL=1）：不出操作提示，因為提示圈跟著真實時間閃，每次拍到的大小不一樣。
+var still := OS.get_environment("STILL") != ""
 
 func _process(_dt: float) -> void:
 	if side:
@@ -25,6 +27,8 @@ func _ready() -> void:
 	out = OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "user://"
 	await get_tree().create_timer(0.3).timeout
 	Game.reset_progress()
+	if still:
+		Game.set_setting("hints", Coach.TIPS.keys())
 	if name == "title":
 		await _wait(1.0)
 		await _save("title")

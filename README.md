@@ -30,6 +30,9 @@
 | 指令 | 用途 |
 |---|---|
 | `tools/verify.py` | 改完之後跑這個：建置、用瀏覽器進遊戲、跑完下面大部分項目，總表在 `export/verify/result.md` |
+| `tools/verify.py --visual` | 畫面比對：改之前和現在各拍一組固定畫面，列出哪幾張變了，差異圖在 `export/verify/visual/diff/`（單張比對用 `tools/visual_diff.gd`） |
+| `tools/text_rules.py` | 檢查有沒有簡體字與大陸用語 |
+| `tools/check_deployed.sh` | 發布後核對：網站、Android 更新檔、APK 是不是真的換成這一版（只讀） |
 | `tools/check.sh` | 檢查腳本能否編譯 |
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
@@ -67,7 +70,8 @@
 | `tools/art/` | 產生所有美術的腳本 |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
 | `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`）、影格率上限（`pace.js`） |
-| `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`） |
+| `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`）、文字檢查清單（`WRITING_STYLE.md`） |
+| `.claude/skills/` | 給 AI 用的技能：驗證、文字檢查、獨立審查、開 PR 到確認發布 |
 
 ## 常見的修改
 
