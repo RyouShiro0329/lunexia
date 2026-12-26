@@ -38,7 +38,7 @@ var out := OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "
 
 func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
-	seed(20261226)      # 引擎每次開機的亂數都不同：眨眼、閒晃這些在開場就抽好的時間會跟著變，測試中途多抽一次，後面的落點就全部不一樣
+	reseed()      # 引擎每次開機的亂數都不同：眨眼、閒晃這些在開場就抽好的時間會跟著變，測試中途多抽一次，後面的落點就全部不一樣
 	main._start(false)
 	await get_tree().process_frame
 	main.set_process(false)
@@ -83,8 +83,12 @@ func _ready() -> void:
 		"ui": await _ui()
 		"hold": _case_hold()
 		"holdui": await _hold_ui()
-	print("［試玩版］問題 %d 件" % bad)
+	print("［試玩版］問題 %d 件　亂數檢查碼 %d" % [bad, randi() % 100000])      # 同一份程式每次跑、每台電腦跑，檢查碼都要一樣；不一樣就是有東西跟著時間或機器在變
 	get_tree().quit(1 if bad > 0 else 0)
+
+## 測試用固定的亂數種子，結果才會每次一樣。SEED=數字 可以換一組，用來找「剛好抽到才會過」的測試
+func reseed() -> void:
+	seed(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 20261226)
 
 func ok(c: bool, s: String) -> void:
 	if not c:
@@ -2026,7 +2030,7 @@ func _case_rift() -> void:
 	for k in 90:
 		tick()
 	ok(Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) > cuts, "三連雷步打中了卻沒有命中聲")
-	randomize()
+	reseed()      # 原本是 randomize()：後面沒有自己設種子的測試每次抽到的都不同，箭雨、刀痕落點剛好偏一點就會沒過
 
 ## 蓄力的地面範圍：空地鋪滿 15 公尺，碰到岩壁停在牆腳，不能爬上去
 func _case_field() -> void:
