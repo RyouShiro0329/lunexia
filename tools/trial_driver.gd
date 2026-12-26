@@ -11714,10 +11714,10 @@ func _shots(ids: PackedStringArray, lv: int) -> void:
 func _flash(ws: Array) -> void:
 	for s in FlashMeter.check():
 		ok(false, "閃光算法不對：" + s)
-	main.touch.visible = false      # 按鍵的提示圈跟著真實時間閃，面積也小
-	main.quick.visible = false
 	main.view.short_px = 216
 	main.view._resize()
+	main.view.z_index = 100      # 只量 3D 畫面：這麼小的畫面上字會放大好幾倍，傷害數字一疊就蓋掉半個畫面
+	Game.settings.calm = OS.get_environment("CALM") == "1"      # 量設定「減少閃光」打開的樣子
 	if Sfx._out is Node:      # 播聲音會抽亂數，抽幾次看當時有幾個聲音還在響：關掉，每次量的結果才一樣
 		Sfx._out.queue_free()
 	Sfx._out = null

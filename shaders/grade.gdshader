@@ -1,5 +1,6 @@
 shader_type canvas_item;
 // 最後一道調色：暗角、受傷泛紅、低血量褪色、魔眼視野
+#include "tone.gdshaderinc"
 uniform float hurt = 0.0;
 uniform float low = 0.0;
 uniform float eye = 0.0;
@@ -15,6 +16,9 @@ uniform vec3 lines[7];              // 次元斬的切線（法線 xy、距離�
 uniform vec2 spans[7];              // 每條切線從哪裡到哪裡，超出刀痕的地方不切（不然會一路劃進地面）
 uniform vec4 safe = vec4(0.0);      // 主角的位置（xy）與範圍（zw），這裡不錯開
 uniform float drain = 0.0;         // 世界褪成冷灰
+uniform float calm = 0.0;          // 減少閃光（CalmView）：一小塊畫面的亮度最多可以離最近的平均多遠，0 是關
+uniform sampler2D calm_now : filter_linear, repeat_disable;
+uniform sampler2D calm_past : filter_linear, repeat_disable;
 void fragment() {
 	vec2 uv = UV;
 	float crack = 0.0;
@@ -59,12 +63,13 @@ void fragment() {
 	c = mix(c, vec3(0.90, 0.92, 0.96), min(1.0, crack * 0.85));
 	if (neg > 0.0) c = mix(c, vec3(1.0 - smoothstep(0.25, 0.55, dot(c, vec3(0.3, 0.59, 0.11)))) * vec3(0.93, 0.95, 0.98), step(0.3, neg));
 	c = mix(c, vec3(0.95, 0.97, 1.0), flash);
-	// 暗部偏藍紫、亮部偏暖，過鮮豔的綠壓低一點
-	c = pow(max(c, vec3(0.0)), vec3(0.85));
-	float y = dot(c, vec3(0.3, 0.59, 0.11));
-	float gr = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
-	c = mix(c, vec3(y), 0.06 + 0.20 * gr);
-	c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);
-	c += vec3(0.020, 0.016, 0.044) * (1.0 - smoothstep(0.0, 0.45, y)) + vec3(0.030, 0.012, -0.014) * smoothstep(0.45, 1.0, y);
+	c = tone(c);
+	if (calm > 0.0) {
+		vec3 a = pow(textureLod(calm_now, UV, 0.0).rgb, vec3(2.2)), b = pow(textureLod(calm_past, UV, 0.0).rgb, vec3(2.2)), d = a - b;
+		float far = max(abs(dot(d, vec3(0.2126, 0.7152, 0.0722))), 0.6 * abs(max(0.0, a.r - a.g - a.b) - max(0.0, b.r - b.g - b.b)));      // 紅色閃爍的標準更嚴，另外算
+		vec3 to = b + d * min(1.0, calm / max(far, 0.0001));
+		vec3 k = pow(max(c, vec3(0.0)), vec3(2.2)) * min(vec3(1.0), to / max(a, vec3(0.0001))) + max(vec3(0.0), to - a);      // 太亮就壓暗，太暗就補回剛才的亮度
+		c = pow(k, vec3(1.0 / 2.2));
+	}
 	COLOR = vec4(c * (1.0 - dark), 1.0);
 }

@@ -63,7 +63,7 @@ tools/verify.py --visual hud,stall    # 只比這幾組；另外可以加 stall�
 
 | 改了什麼 | 加跑 |
 |---|---|
-| 大片發亮、會閃的特效 | `--trial=flash:招式編號`，不合格就改到合格，改不掉就請主人決定 |
+| 大片發亮、會閃的特效 | `--trial=flash:招式編號`，不合格就改到合格，改不掉就請主人決定；前面加 `CALM=1` 再量一次，打開「減少閃光」時一定要合格 |
 | 武器、招式、巨熊的數值 | `tools/balance.py 武器`，有變的武器要說明是不是故意的 |
 | 存檔的欄位 | `tools/saves/make.sh HEAD`，把新的存檔檔案一起提交 |
 | 戰鬥畫面上新加的按鈕 | 放進 `touch.taps`，並在 `tools/tap_cases.gd` 加一條 |

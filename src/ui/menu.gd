@@ -303,6 +303,7 @@ func _settings(v: VBoxContainer) -> void:
 	for e in [[30, "30"], [60, "60"], [120, "120"], [0, "不限"]]:
 		r.add_child(UiTheme.choice(e[1], _fs, int(s.cap) == e[0], func(): Game.set_setting("cap", e[0]); _refresh()))
 	r.add_child(_switch("顯示幀數：%s" % ("開" if s.fps else "關"), "fps", s.fps, not s.fps))
+	r.add_child(_switch("減少閃光：%s" % ("開" if s.calm else "關"), "calm", s.calm, not s.calm))
 	r.add_child(_switch("方向：%s" % ("橫向" if s.landscape else "跟著手機"), "landscape", s.landscape, not s.landscape))
 	r.add_child(_button("全螢幕", func(): request_fullscreen.emit()))
 	_slides(v, [["畫面晃動", "shake"]])
@@ -315,6 +316,11 @@ func _settings(v: VBoxContainer) -> void:
 		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。每把武器可以存三組配點，在村裡的技能頁上方一點就整套換掉。"] + _more_help() + [
 		"版本 v%s" % Game.VERSION]:
 		v.add_child(_label(l, UiTheme.DIM))
+	UiTheme.section(v, "遇到問題", _fs)
+	v.add_child(_label("按下面這顆，把版本、手機型號與最近的錯誤複製起來，再貼給開發者。只會放進剪貼簿，不會自己傳出去。", UiTheme.DIM))
+	var dg := _button("複製診斷資料", func(): pass)
+	dg.pressed.connect(func(): DisplayServer.clipboard_set(Diag.text(get_tree().current_scene)); dg.text = "已複製，可以貼上了")
+	v.add_child(dg)
 	v.add_child(_button("設定改回預設（進度、按鍵的位置與鍵盤按鍵不變）", func(): Game.reset_settings(); _refresh()))
 	_last_settings(v)
 

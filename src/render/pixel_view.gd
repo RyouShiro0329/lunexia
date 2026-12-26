@@ -20,6 +20,7 @@ var _hold := 0.0
 var _cap := AUTO_MAX
 var _dark := 0.0
 var _dark_to := 0.0
+var _calm: CalmView = null      ## 設定「減少閃光」打開時才有
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -70,6 +71,7 @@ func fade(to: float) -> void:
 ## 每格更新調色
 func look(dt: float, hurt: float, low: float, eye: float, punch: float, rush: float) -> void:
 	_dark = move_toward(_dark, _dark_to, dt * 3.4)
+	_soften(dt)
 	grade.set_shader_parameter("dark", _dark)
 	grade.set_shader_parameter("hurt", hurt)
 	grade.set_shader_parameter("low", low)
@@ -77,12 +79,30 @@ func look(dt: float, hurt: float, low: float, eye: float, punch: float, rush: fl
 	grade.set_shader_parameter("punch", punch)
 	grade.set_shader_parameter("rush", rush)
 
-## 次元斬的畫面效果
+const CALM := 0.035      ## 線性亮度。上下加起來再經過調色，不到標準算一次閃光的 0.1
+
+func _soften(dt: float) -> void:
+	var on: bool = Game.settings.calm
+	if on != (_calm != null):
+		if on:
+			_calm = CalmView.new()
+			add_child(_calm)
+			_calm.setup(world_vp, grade)
+		else:
+			_calm.queue_free()
+			_calm = null
+		grade.set_shader_parameter("calm", CALM if on else 0.0)
+	if on:
+		if is_dark():
+			_calm.reset()
+		_calm.step(dt, cam, _area)
+
+## 次元斬的畫面效果。減少閃光時不要整片白光與黑白反轉
 func rift(r: Rift) -> void:
 	grade.set_shader_parameter("cut", r.cut)
 	grade.set_shader_parameter("seams", r.seams)
-	grade.set_shader_parameter("flash", r.flash)
-	grade.set_shader_parameter("neg", r.neg)
+	grade.set_shader_parameter("flash", 0.0 if _calm else r.flash)
+	grade.set_shader_parameter("neg", 0.0 if _calm else r.neg)
 	grade.set_shader_parameter("aspect", _area.x / maxf(1.0, _area.y))
 	grade.set_shader_parameter("lines", r.lines)      # 沿著看得到的裂口錯開
 	grade.set_shader_parameter("spans", r.spans)

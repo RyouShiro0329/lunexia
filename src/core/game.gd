@@ -2,7 +2,7 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.22.1"
+const VERSION := "0.23.0"
 const MAX_PLAYERS := 4
 
 signal settings_changed
@@ -13,7 +13,7 @@ var quest_save := {}              ## 單人委託進行到哪裡，空的表示�
 var first_run := true             ## 這台裝置還沒有存檔
 var in_cave := false              ## 音效要不要加洞穴回音
 ## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：手機震動；px：畫面行數，0＝自動；cap：每秒最多畫幾次，0＝不限；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]；keys：動作 -> 改過的鍵盤按鍵
-const DEFAULTS := {"px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
+const DEFAULTS := {"px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "calm": false, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
 	"vol_all": 100, "vol_music": 100, "vol_sfx": 100, "vol_amb": 100, "cam_speed": 100, "cam_dist": 100, "shake": 100, "key_alpha": 100}
 const RANGES := {"vol_all": [0, 100], "vol_music": [0, 100], "vol_sfx": [0, 100], "vol_amb": [0, 100], "cam_speed": [40, 250], "cam_dist": [70, 160], "shake": [0, 100], "key_alpha": [30, 100]}      ## 百分比類的設定可以調的範圍
 const KEEP := ["hero", "buddy", "hints", "pack", "layout", "keys"]      ## 「改回預設」不動的：不是偏好，或另外有自己的重設

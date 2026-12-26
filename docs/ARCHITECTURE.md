@@ -233,6 +233,17 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 - 鍵盤一律問 `KeyMap`，不要直接寫死 `KEY_*`。
 - 觸控按鍵的排法存在 `layout`，記的是畫面比例；`TouchControls._store_all` 負責不讓按鍵超出畫面。
 
+## 減少閃光
+設定 `calm` 打開才有，由 `PixelView` 建立 `CalmView`（`src/render/calm_view.gd`）。
+- 兩張縮成 128 格寬的小畫面：`_now` 是這一格調完色的平均，`_past` 每 0.05 秒把 `_now` 淡淡疊上去一次，留下來的就是最近約半秒的平均。`grade.gdshader` 最後把每一小塊的亮度限制在 `_past` 上下 `PixelView.CALM` 以內，太亮就壓暗，太暗就補回剛才的亮度。
+- 上下加起來不到標準算一次閃光的 0.1，所以不管哪一招都壓得住，新招式不用另外處理。玩家自己轉鏡頭時平均會跟得比較快，畫面晃動不算。
+- 三張畫面要照「3D 畫面、`_now`、`_past`」的順序畫，靠的是加進場景的先後；順序錯了會慢一格，閃光就漏過去。
+- 色調寫在 `shaders/tone.gdshaderinc`，`grade` 和 `calm_now` 用同一份。改色調只改那裡，不然量到的亮度和看到的不同。
+- `Rift.flash`、`Rift.neg` 是在 3D 畫面之後才加的，小畫面看不到，所以打開時直接不畫。以後在 `grade.gdshader` 加新的整片閃光，也要跟著處理。
+
+## 診斷資料
+設定頁的「複製診斷資料」由 `src/core/diag.gd` 整理，只放進剪貼簿。錯誤的來源各平台不同：Android 用 `logcat` 讀自己的系統記錄（一般 App 只讀得到自己的），瀏覽器是 `tools/web/log.js` 在引擎載入前接起主控台，電腦是 `user://logs/godot.log`。不放帳號、房間代碼這類個人的東西。
+
 ## 存檔
 - `Game.save_all()` 寫兩份：引擎的 `user://save.json`，以及瀏覽器的 `LunSave`（立即寫入）。試玩頁與測試頁的紀錄名稱不同（`LunSave.slot()`），兩份都分開存。讀取時用 `at` 較新的那份。引擎那份要排隊幾秒才真正落地，手機把遊戲關掉時會來不及，所以不能只靠它。
 - 單人遠征由 `Quest.save()` 在接委託、營火、擊倒、剝取、階段推進、開寶箱時記錄，標題畫面會出現「繼續冒險」。頭目戰中途不記，從戰前的營火重來。
