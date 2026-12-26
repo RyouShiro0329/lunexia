@@ -9,11 +9,11 @@ description: Use when 露涅希亞（lunexia）的修改做完準備開 PR、主
 
 ## 一、開 PR 之前
 
-1. 照 `verify` 技能驗證到全部通過。先在雲端跑穩，再推上 GitHub（`docs/RULES.md` 四之 9）。畫面有關的修改加 `--visual`。
+1. 照 `verify` 技能，把這次該跑的項目跑到通過，再推上 GitHub（`docs/RULES.md` 四之 9）。
 2. 遊戲內容有改（`src`、`assets`、`shaders`、`scenes`、`tools/web`、`tools/web_shell.html`、`project.godot`、`export_presets.cfg`，正本是 `.github/workflows/check.yml` 的「版本號」那一步）才加版本：只改 `src/core/game.gd` 的 `VERSION`。只改文件、工具、測試不加，也不會發布新版。
 3. `docs/HANDOFF.md` 改寫成現況，不往後加。新增或改了文字，照 `writing-style` 技能檢查。
 4. 推上分支、開 PR。PR 說明先寫結果，再寫實際跑過的驗證、未測試的項目、待主人決定的事。
-5. 照 `review-pr` 技能派獨立審查員。
+5. 改到存檔、傷害、連線時才照 `review-pr` 技能派審查員，和整套測試同時進行。
 
 ## 二、合併
 
