@@ -27,6 +27,7 @@ var player: Hero
 var enabled := true
 var editing := false             ## 正在調整按鍵位置
 var marks: Array = []            ## 操作提示要圈起來的按鍵
+var taps: Array = []             ## 走路時也要按得到的一般按鈕（背包、傷勢、補給處），越前面越優先
 var skip: Array = []             ## 不要出現的按鍵（試玩版用）
 var gap := 0.0                   ## 最底下那排按鍵之間，從畫面正中往兩邊各空多寬。提示與台詞寫在這裡
 var _a := 1.0
@@ -37,6 +38,8 @@ var _stick_v := Vector2.ZERO
 var _off_t := -1.0               ## 副手鍵按住幾秒了，負的是沒按
 var _item_t := -1.0              ## 藥品鍵按住幾秒了，負的是沒按
 var _touch := {}                 ## 觸控編號 -> 用途
+var _first := -1                 ## 哪一根手指是引擎會變成滑鼠的那一根，-1 是沒有
+var _on := {}                    ## 觸控編號 -> 按著的一般按鈕
 var _fs := 12
 var _area := Vector2.ZERO
 var _sel := ""
@@ -303,6 +306,20 @@ func _edit_pointer(id: int, pressed: bool, p: Vector2) -> void:
 
 # ---------- 輸入 ----------
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:      # 引擎只把最先按下的那根手指變成滑鼠，一般按鈕只認滑鼠：左手推著搖桿時，右手就點不到
+		if ev.pressed and _first < 0:
+			_first = ev.index
+		elif ev.pressed and enabled and input != null:
+			_on[ev.index] = _tap_at(ev.position)
+		elif not ev.pressed:
+			var b = _on.get(ev.index)
+			_on.erase(ev.index)
+			if ev.index == _first:
+				_first = -1
+			elif b != null and enabled and not ev.canceled and _tap_at(ev.position) == b:
+				_pointer(ev.index, false, _local(ev.position))
+				b.pressed.emit()
+				return
 	if input == null or (not enabled and not editing):
 		return
 	if editing:
@@ -345,6 +362,13 @@ func _key(code: int, pressed: bool) -> void:
 		_press(k)
 	else:
 		_let_go(k)
+
+## 手指底下的一般按鈕，沒有就是 null
+func _tap_at(p: Vector2) -> BaseButton:
+	for b in taps:
+		if b.is_visible_in_tree() and not b.disabled and Rect2(Vector2.ZERO, b.size).has_point(b.get_global_transform_with_canvas().affine_inverse() * p):
+			return b
+	return null
 
 func _local(p: Vector2) -> Vector2:
 	return get_global_transform().affine_inverse() * p
@@ -461,6 +485,12 @@ func _set_stick(p: Vector2) -> void:
 
 func release_all() -> void:
 	_touch.clear()
+	if _first >= 0:      # 左手還按著搖桿時開了選單：當作那根手指已經放開，下一根手指才會變成滑鼠，選單裡的按鈕才點得到
+		var up := InputEventScreenTouch.new()
+		up.index = _first
+		up.canceled = true
+		_first = -1
+		Input.parse_input_event(up)
 	_off_t = -1.0
 	_item_t = -1.0
 	_open = 0.0

@@ -1,0 +1,86 @@
+{
+ "at": 0,
+ "profile": {
+  "active": 0,
+  "attr_pts": 4,
+  "attrs": {
+   "dex": 7,
+   "end": 5,
+   "spi": 3,
+   "str": 9,
+   "vit": 6
+  },
+  "bag": {
+   "arrow": 1,
+   "bandage": 1,
+   "bearskin": 3,
+   "bolt": 1,
+   "bow": 1,
+   "bullet": 1,
+   "claw": 3,
+   "core": 3,
+   "crossbow": 1,
+   "dagger": 1,
+   "dao": 1,
+   "fang": 3,
+   "greatsword": 1,
+   "hide": 3,
+   "musket": 1,
+   "pelt": 3,
+   "shield": 1,
+   "sword": 1,
+   "tusk": 3,
+   "wing": 3
+  },
+  "coin": 1234,
+  "level": 41,
+  "name": "舊存檔",
+  "shield_on": false,
+  "skill_pts": 2,
+  "skills": {},
+  "slots": [
+   "greatsword",
+   "bow"
+  ],
+  "xp": 17
+ },
+ "quest": {
+  "camped": false,
+  "chest": false,
+  "contract": "source",
+  "count": 2,
+  "dead": [],
+  "kills": 5,
+  "ready": false,
+  "seen": [],
+  "stage": 1,
+  "time": 0.0,
+  "x": 3.40000009536743,
+  "yaw": 0.0,
+  "z": 46.0
+ },
+ "settings": {
+  "assist": true,
+  "buddy": true,
+  "buzz": false,
+  "fps": false,
+  "hero": "ryohaku",
+  "hints": [
+   "move",
+   "attack"
+  ],
+  "landscape": true,
+  "layout": {
+   "attack": [
+    0.8,
+    0.7,
+    1.2
+   ]
+  },
+  "mute": false,
+  "nomusic": true,
+  "pack": {},
+  "px": 0
+ },
+ "version": "0.9.0"
+}

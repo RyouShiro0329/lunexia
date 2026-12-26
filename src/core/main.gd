@@ -100,6 +100,7 @@ func _ready() -> void:
 	act_btn = _btn("補給處", _act)
 	act_btn.visible = false
 	ui.add_child(act_btn)
+	touch.taps = [act_btn, wound_btn, bag_btn]
 	ui.add_child(pack_page)
 	ui.add_child(board_page)
 	touch.ordered.connect(func(what): Sfx.play("ui"); world.order(what))
