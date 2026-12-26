@@ -430,8 +430,8 @@ func gain_ult(v: float) -> void:
 			_say("核心技能可以用了", "y")
 			Sfx.play("iai_ready", 1.0, -4.0)
 
-## 按下核心鍵。Hero 才有核心技能
-func use_core() -> void:
+## 按下核心鍵。Hero 才有核心技能。key 是玩家親手按的（見 Holds）
+func use_core(_key: bool = false) -> void:
 	pass
 
 # ---------- 次元斬 ----------
@@ -667,7 +667,7 @@ func step(dt: float) -> void:
 		_ult_buf = maxf(0.0, _ult_buf - dt)
 	if _ult_buf > 0.0 and state in ["idle", "run", "block", "ready", "draw"] and on_ground and not bot:
 		_ult_buf = 0.0
-		use_core()
+		use_core(true)
 	match state:
 		"iai":
 			_step_iai()

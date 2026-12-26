@@ -178,6 +178,7 @@ func _paint() -> void:
 			_ink(Vector2(x + (1.0 - move_a) * fs * (i - 1), y0 + i * z * 1.12), "次元斬"[i], Color(0.93, 0.96, 1.0), z, true, move_a)
 		_pen.rect(Rect2(x - z * 0.72, y0 - z * 0.9, 2.0 * fs / 12.0, z * 3.3 * move_a), Color(0.80, 0.83, 0.88, move_a))
 	_draw_floats()
+	_draw_hold()
 	if cine > 0.35:
 		return
 	_draw_enemies()
@@ -237,6 +238,26 @@ func _draw_stamina() -> void:
 	_stud(c + Vector2(w / 2, -1 * u), Vector2(2.6, 2.6) * u, _sta_a)
 	var col := UiTheme.RED if low and fmod(_time, 0.3) < 0.15 else UiTheme.LIT
 	_pen.rect(Rect2(c + Vector2(0, h * (1.0 - k)), Vector2(w, h * k)), Color(col, _sta_a))
+
+## 按著招式鍵的時候，畫面下方正中的那一條：蓄了多少、還能撐多久、可以放開了沒有。手指會蓋住按鍵，所以另外畫在看得到的地方；
+## 位置固定（主角騰空、敵人頭上跳數字的時候才不會疊在一起），在提示與對話的上面
+func _draw_hold() -> void:
+	var b := player.hold_bar()
+	if b.is_empty() or not player.alive():
+		return
+	var u := fs / 12.0
+	var w := 150.0 * u
+	var h := 8.0 * u
+	var c := Vector2(size.x / 2 - w / 2, minf(size.y * 0.79, size.y - 78 * u))
+	var ready: bool = b.full and not b.drain      # 可以放開了：整條發亮、一閃一閃
+	var pulse := 0.5 + 0.5 * sin(_time * 14.0)
+	if ready:
+		_pen.rect(Rect2(c, Vector2(w, h)).grow((2.5 + 2.0 * pulse) * u), Color(UiTheme.LIT, 0.45 + 0.45 * pulse))
+	_bar(Rect2(c, Vector2(w, h)), b.k, 0.0, UiTheme.LIT if b.full else GOLD)
+	var z := roundi(fs * 1.25)
+	var tw := UiPaint.width(b.cue, z)
+	_pen.rect(Rect2(size.x / 2 - tw / 2 - 8 * u, c.y - z * 1.42, tw + 16 * u, z * 1.3), Color(FRAME, 0.55))
+	_ink(Vector2(size.x / 2, c.y - z * 0.42), b.cue, UiTheme.LIT if b.full else CREAM, z, true)
 
 ## 名字後面標出同伴正在進攻或守住
 func _order_of(p) -> String:

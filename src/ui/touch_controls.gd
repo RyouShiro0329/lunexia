@@ -394,7 +394,9 @@ func _press(k: String) -> void:
 			else:
 				input.swap = 0.28
 		"order": _open = 0.0 if _open > 0.0 else 4.0
-		_: input.art = int(k[1]) - 1
+		_:
+			input.art = int(k[1]) - 1
+			input.held = input.art
 
 func _let_go(k: String) -> void:
 	match k:
@@ -410,6 +412,9 @@ func _let_go(k: String) -> void:
 				input.item = 0.28
 			_item_t = -1.0
 			input.tend = false
+		"s1", "s2", "s3", "s4":
+			if input.held == int(k[1]) - 1:      # 放開的是最後按下的那一顆
+				input.held = -1
 
 ## 一根手指按下或放開。每根手指從按下到放開只做一件事
 func _pointer(id: int, pressed: bool, p: Vector2) -> void:
@@ -465,6 +470,7 @@ func release_all() -> void:
 		input.block = false
 		input.ult = false
 		input.tend = false
+		input.held = -1
 		input.move = Vector2.ZERO
 
 func _process(dt: float) -> void:
@@ -500,9 +506,24 @@ func _refresh() -> void:
 		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
+	var bar := p.hold_bar()      # 按住中的進度，還有第二段可以點的招
+	sig.append_array([input.held, input.ult, roundi(bar.get("k", -1.0) * 50.0), bar.get("full", false)])
+	for id in g.slots() + [p.core_id()]:
+		var re := _again(id)
+		if not re.is_empty():
+			sig.append_array([id, Engine.get_process_frames() / 3])
 	if sig != _sig:
 		_sig = sig
 		_paint()
+
+## 這一招放出去的東西還在、或是連續的招放開之後還來得及接，可以再點一下：回傳它的 recast（見 Holds），不能就是空的
+func _again(id: String) -> Dictionary:
+	if id == "" or id.begins_with("off:"):
+		return {}
+	var a := player.spec(id)
+	if not a.has("recast") or not player.renew(a):
+		return {}
+	return {} if a.recast.get("how", "") != "" and player.pressing(id) else a.recast      # 按著的時候它自己會接，不用再提醒
 
 ## 這一招現在特別值得按：拔刀免蓄勢，或格擋後變強的招
 func _hot(id: String) -> bool:
@@ -616,9 +637,16 @@ func _button(k: String, wave: float) -> void:
 	var hot := _hot(id)
 	if hot:
 		weak = false
+	var slot: bool = k == "core" or k in ["s1", "s2", "s3", "s4"]
+	var holdy: bool = slot and p.touch_of(id) != ""      # 按住、放開才出手的招
+	var again := _again(id) if slot else {}      # 第二段可以點了
+	if not again.is_empty():
+		name = again.get("name", "再點一下")
+		weak = p.blocked(id) != ""
+		fill = -1.0
 	var col := Color(UiTheme.DIM, 0.5) if weak else (UiTheme.LIT if k == "core" or on else UiTheme.INK)
 	_disc(c, r, pic, name, on, col, weak, k == "core")
-	if k == "core":
+	if k == "core" and again.is_empty():
 		if fill < 0.0 and id != "" and not weak:      # 集滿了，一圈一圈發光
 			pen.ring(c, r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
 	if fill >= 0.0:
@@ -633,8 +661,23 @@ func _button(k: String, wave: float) -> void:
 		pen.ring(c, r + 3.5 * a, 2.5 * a, UiTheme.LIT)
 	if editing and k == _sel:
 		pen.ring(c, r + 4 * a, 2 * a, UiTheme.LIT)
-	if p.cds.has(id) and not hot:
+	if not again.is_empty():      # 亮框一圈一圈往外，外圈是還剩多久
+		pen.ring(c, r + (4.0 + 7.0 * wave) * a, 2.5 * a, Color(UiTheme.LIT, 0.95 * (1.0 - wave)))
+		_top.ring(c, r + 3.5 * a, 3 * a, UiTheme.LIT, clampf(p.buffs[again.buff] / again.T, 0.0, 1.0))
+	var bar := p.hold_bar() if slot and id != "" and (p.pressing(id) or k == "core" and p.state == "iai") else {}
+	if not bar.is_empty():      # 按住中：外圈是蓄了多少、還能撐多久
+		_top.ring(c, r + 3.5 * a, 3.5 * a, Color(DARK, 0.7))
+		_top.ring(c, r + 3.5 * a, 3 * a, UiTheme.LIT if bar.full else UiTheme.GOLD, bar.k)
+	if p.cds.has(id) and not hot and again.is_empty():
 		var cd: Array = p.cds[id]
 		_top.disc(c, r - 1.5 * a, Color(0.02, 0.02, 0.02, 0.62))
 		_top.ring(c, r - 2.2 * a, 2.5 * a, UiTheme.GOLD, 1.0 - cd[0] / cd[1])
-		_top.text(c + Vector2(0, _fs * 0.5), "%.1f" % cd[0] if cd[0] < 3.0 else str(ceili(cd[0])), _fs * 3 / 2, UiTheme.INK, true)
+		_top.text(c + Vector2(0, _fs * (0.3 if holdy else 0.5)), "%.1f" % cd[0] if cd[0] < 3.0 else str(ceili(cd[0])), _fs * 3 / 2, UiTheme.INK, true)
+	if holdy:      # 「長按」兩個字壓在圖示的下緣。放在鍵外面會蓋到隔壁鍵的名字，鍵的位置又是玩家自己擺的
+		var z := maxi(9, roundi(_fs * 0.92))
+		var at := c + Vector2(0, r * 0.62)
+		var box := Rect2(at - Vector2(z * 1.35, z * 0.68), Vector2(z * 2.7, z * 1.36))
+		_top.rect(box, Color(DARK, 0.9))
+		_top.rect(Rect2(box.position, Vector2(box.size.x, 1.2 * a)), UiTheme.GOLD)
+		_top.rect(Rect2(box.position + Vector2(0, box.size.y - 1.2 * a), Vector2(box.size.x, 1.2 * a)), UiTheme.GOLD)
+		_top.text(at + Vector2(0, z * 0.37), Holds.BADGE, z, UiTheme.LIT, true)

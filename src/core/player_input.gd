@@ -17,6 +17,7 @@ var eye := 0.0               ## 魔眼（按一下開、再按一下關）
 
 var ult := false             ## 核心技能鍵是否按住
 var art := -1                ## 剛按下第幾格招式（0~3），-1 是沒有
+var held := -1               ## 第幾格招式的鍵還按著（0~3），-1 是都沒按。按住是準備、放開才出手的招靠它（見 Holds）
 
 func tick(dt: float) -> void:
 	roll = maxf(0.0, roll - dt)
