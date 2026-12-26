@@ -7108,12 +7108,13 @@ func _case_bow() -> void:
 			for i in a.size():
 				r[i].append_array(s[i])
 			if not s[0].is_empty():
-				first = k if first < 0 else first
 				end = k
 			for o in f._l.fall:
 				if not o.show and not o.has("seen"):
 					o.seen = true
 					falls += 1
+				if first < 0 and not o.show and o.done:      # 第一支真的箭落地的那一格。落不落在第一隻狼身上是抽的，箭幕前六支全落空的機會有一成
+					first = k
 		by[q] = r[0]
 		ok(falls == (3 if q[1] == 0 else 45 if q[1] == 1 else 9 if q[0] == 1 else 18), "曲射 %s：落下 %d 支" % [q, falls])
 		ok(first > 40 and first < 70 and r[0].size() >= 1 and r[0].size() <= (3 if q[1] == 0 else 12 if q[1] == 1 else 5) and f._l.shot.is_empty(), "曲射 %s：第 %d 格落下、%s" % [q, first, r])
@@ -7873,9 +7874,9 @@ func _case_bow() -> void:
 		send("b-rain")
 		wait.call(a, 30)
 		ok(has.call(a[0], "slow") == (lv == 15), "連珠箭 %d 級：慢 %s" % [lv, ail.call(a[0], "slow")])
-	seed(3)
 	set_up.call("b-rain", 15, 2)      # 覺醒：跳上半空，四面八方；落地補最重的一箭；不能走
 	a.assign(put.call([["wolf", 4.0], ["wolf", -4.0], ["wolf", 0.0, 4.5], ["wolf", 13.0]]))
+	seed(3)      # 緊貼在出手前：前面的擺設抽了幾次亂數都不影響這四十支箭怎麼分
 	send("b-rain")
 	home0 = p.pos
 	p.input.move = Vector2(1, 0)
@@ -8561,7 +8562,9 @@ func _case_ryohaku() -> void:
 	# ---- 次元斬 ----
 	var rift := func(lv: int, alt: int, d: float, held: int = 50) -> float:
 		set_up.call("rift", lv, {}, alt)
-		var l: Array = put.call("boar", [d])
+		# 覺醒留下的 12 道刀痕，範圍裡不到四隻時有幾道會隨機落在主角四周（Hero._iai_left），偶爾剛好落在靶子身上。
+		# 排滿四隻、每隻隔三公尺，12 道就全部有主，每隻剛好 3 道
+		var l: Array = put.call("boar", [d, d + 3.0, d + 6.0, d + 9.0] if alt == 2 else [d])
 		main.input.ult = true
 		wait.call(l, held)
 		main.input.ult = false
@@ -10714,9 +10717,12 @@ func _case_blade() -> void:
 		var l: Array = put.call("boar", [7.0, 5.0])      # 正前方放一隻給他瞄
 		l[0].pos += Vector2(-p.dir.y, p.dir.x) * 4.4
 		var at: Vector2 = l[0].pos
+		var front: Vector2 = l[1].pos      # 給他瞄的那一隻也要釘住：放著牠會繞著走，第二段重新瞄的時候劈的方向就跟著偏
+		pin.call(l[1], front)
 		send("g-cleave")
 		while p.art != "":
 			pin.call(l[0], at)
+			pin.call(l[1], front)
 			tick()
 		return lost.call([l[0]])
 	var s0: float = side.call(-1)

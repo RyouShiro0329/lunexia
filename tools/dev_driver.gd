@@ -30,6 +30,8 @@ func _ready() -> void:
 		await _save("title")
 		get_tree().quit()
 		return
+	# 引擎每次開機的亂數都不同，自動遠征、自動對戰的結果會跟著變。固定下來，同一份程式每次跑的結果才一樣；SEED=數字 可以換一組
+	seed(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 20261226)
 	main._start(false)
 	await get_tree().process_frame
 	match name:
@@ -65,6 +67,7 @@ func _ready() -> void:
 		"cost": await _cost()
 		"film": await _film()
 		"spam": await _spam()
+	print("亂數檢查碼 %d" % (randi() % 100000))      # 同一份程式每次跑都要一樣；不一樣就是有東西跟著時間在變
 	get_tree().quit()
 
 # ---------- 逐格推進的連拍 ----------
