@@ -19,13 +19,14 @@ class_name Arts
 ##
 ## 招式：cd 冷卻、st 耐力、mp 魔力、tag 標籤（被動照標籤加成）、need 需要什麼、seq 依序做的動作、
 ##   t2、t3、t4 第 5、10、15 級多了什麼（給人看的說明；沒寫 t2 的，第 5 級是冷卻縮短 15%、核心量表 85% 就能放）、
-##   xa、xb、xx 寫在招式最外層時，換掉冷卻、耐力、魔力、recast。recast {buff, at, T}：身上還有這個增益時再按一次，不管冷卻、不花魔力，直接從第 at 個動作開始，stock 是剩下幾成（T 秒算滿），寫 pay 就是每次都再耗一次耐力
+##   xa、xb、xx 寫在招式最外層時，換掉冷卻、耐力、魔力、recast。recast {buff, at, T}：身上還有這個增益時再按一次，不管冷卻、不花魔力，直接從第 at 個動作開始，stock 是剩下幾成（T 秒算滿），寫 pay 就是每次都再耗一次耐力。
+##     親手按鍵時第二段怎麼發動（見 Holds）：how "chain" 按著自動接下一次、"let" 放開的那一刻發動（eager 點一下就是馬上發動，cue 是按著時畫面上的提示），沒寫 how 就是另外再點一下；name 是可以發動時按鍵上換成的字
 ##   loop 整串重複 [平常幾次, 第 10 級幾次]、read 剛格擋或看破時不管冷卻，傷害乘上這個倍率
 ## 動作有 anim 就是揮砍（欄位同 Weapons，拳腳的動作在 Fists），有 pose 就是擺姿勢（ArtPoses）。共同欄位：
 ##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
 ##   left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
 ##   guard 架式（counter 反擊、wall 擋、soak 吸收、spear 架槍）、hit_to 被打中跳到第幾個、miss_to 沒事發生跳到第幾個、calm 沒被打到也不算露出破綻、end 做完就結束、
-##   release 再按一次提早放、walk 可以走多快（揮砍也能寫，就是邊走邊揮）、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
+##   release 親手按鍵是放開就接下一個動作，電腦與測試是再按一次提早放（見 Holds）、walk 可以走多快（揮砍也能寫，就是邊走邊揮）、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
 ##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢, 左右, 畫面歪幾度, 往後拉開的快慢, 至少繞到側面幾弧度]（後四個可以不寫；除了快慢與側面都是加減多少）、
 ##   only 有條件才做的動作（有 hit_to、miss_to 的招式不能用，編號會跑掉）。條件：2、3、4 是強化到第幾段（第 5、10、15 級）、"x" 是學了進階、"-x" 是還沒學、
 ##   "a"、"b" 是二選一選了哪個、"-a"、"-b" 是沒選那個，寫成陣列就是全部都要成立
@@ -33,7 +34,7 @@ class_name Arts
 ##   store 蓄滿要幾秒：這個動作期間 ctx.stock 從 0 慢慢加到 1。後面的動作與事件寫 most {欄位: 蓄滿時的數值}，就照蓄了多少在兩個數字之間取。cap 最多蓄到幾成
 ##   march 自己一直往前跑多快，推桿每秒只能轉 steer 弧度
 ##   cling 掛在大型敵人身上（先用事件 mount 抓住）：{b 離牠中心往背後幾個身體半徑, to 走到哪裡, up 站在牠身高的幾成, turn 面向尾巴, st 每秒耗多少耐力, steer 牠會被拉著往推桿的方向走}，耐力見底就被甩下來
-##   leave 再按一次就直接跳到最後一個動作、meet [幾秒之後, 幾公尺] 跑到敵人跟前就接下一個動作
+##   leave 親手按鍵是放開、電腦與測試是再按一次，就直接跳到最後一個動作、meet [幾秒之後, 幾公尺] 跑到敵人跟前就接下一個動作
 ##   x2、x3、x4 強化到那一段時換掉的欄位、xx 學了進階時換掉的欄位、xa、xb 二選一換掉的欄位（裡面還可以再寫 x2～x4）
 ##   meet 不寫 march 也能用：敵人走進幾公尺內就接下一個動作，後面的動作可以寫 when "met"。relay [旗標, 第幾個, 最多幾輪, 回復幾成生命]：這一輪有那個旗標（kill 是打死了人）就補血、跳回去再來一輪。saya 左手抽出刀鞘來用
 ##   slip 這段無敵的時間裡躲過攻擊，算一次看破（when 用 slipped；fooled 是躲過了，或打中時對方正在出手）
@@ -217,9 +218,9 @@ const BUFF := {
 	"stroll2": {"name": "行氣", "dmg": 15, "draw": 30, "el": "gold", "held": true},
 	"onebreath": {"name": "一息：下一招射箭必定會心", "el": "gold", "held": true},
 	"quick": {"name": "趁隙：下一箭拉得快", "held": true},
-	"lying": {"name": "趴著：再按一次接著射", "held": true},
-	"strung": {"name": "樁打好了：再按一次拉線"},
-	"hoof": {"name": "落地了：再按一次接著踩"},
+	"lying": {"name": "趴著：按住接著射", "held": true},
+	"strung": {"name": "樁打好了：再點一下拉線"},
+	"hoof": {"name": "落地了：按住接著踩"},
 	"shade": {"name": "影舞：影子跟著出手", "el": "dark"},
 	"wrap": {"name": "風鎧", "cut": 25, "spd": 15, "el": "wind"},
 	"iron": {"name": "鐵身", "cut": 35, "tough": 2, "el": "gold"},
@@ -234,12 +235,12 @@ const BUFF := {
 	"plate": {"name": "甲片", "cut": 20, "dmg": 10},
 	"sheath": {"name": "納刀：等著出手", "held": true},
 	"heart": {"name": "不動心"},
-	"cleft": {"name": "裂風：再按一次炸開", "el": "wind"},
+	"cleft": {"name": "裂風：放開就炸開", "el": "wind"},
 	"bare": {"name": "刀鞘不在身上"},
 	"wield": {"name": "雙手握刀", "dmg": 15, "held": true},
 	"omen": {"name": "預見：躲開下一擊", "el": "red"},
-	"owed": {"name": "遲斬：再按一次提早結算"},
-	"dart": {"name": "短劍插著：再按一次衝過去拔"},
+	"owed": {"name": "遲斬：再點一下提早結算"},
+	"dart": {"name": "短劍插著：再點一下衝過去拔"},
 	"hull": {"name": "厚鎧", "cut": 40, "spd": 10, "el": "wind"},
 	"primed": {"name": "備咒：下一個法術不用唸", "held": true},
 	"spring": {"name": "淨水：魔力恢復加快", "cut": 35, "mpr": 100, "el": "water"},
@@ -248,33 +249,33 @@ const BUFF := {
 	"gemfree": {"name": "下一招不花魔石"},
 	"airy": {"name": "輕身", "spd": 25, "airy": true, "el": "dark"},
 	"floaty": {"name": "輕身：空中再跳一次", "spd": 25, "airy": true, "el": "dark"},
-	"plummet": {"name": "輕身：空中再按一次砸下", "spd": 25, "airy": true, "el": "dark"},
+	"plummet": {"name": "輕身：空中再點一下砸下", "spd": 25, "airy": true, "el": "dark"},
 	"curse": {"name": "逆咒：誰打你就炸誰", "el": "gold"},
 	"aegis": {"name": "魔盾", "cut": 30, "dmg": -10, "tough": 2, "el": "gold"},
-	"chase": {"name": "追刺：再按一次接著追"},
-	"lodge": {"name": "盾卡在敵人身上：再按一次叫回來"},
+	"chase": {"name": "追刺：按住接著追"},
+	"lodge": {"name": "盾卡在敵人身上：再點一下叫回來"},
 	"empty": {"name": "盾還沒回來"},
 	"stand": {"name": "站穩", "tough": 2, "el": "steel"},
 	"brave": {"name": "叫陣", "cut": 20},
 	"tread": {"name": "踏勢：下一跳不耗耐力"},
-	"hop": {"name": "踩中了：再按一次接著跳"},
+	"hop": {"name": "踩中了：按住接著跳"},
 	"unspear": {"name": "槍不在手上"},
-	"javel": {"name": "槍釘在外面：再按一次叫回來"},
+	"javel": {"name": "槍釘在外面：再點一下叫回來"},
 	"banner": {"name": "軍旗", "cut": 25},
 	"warflag": {"name": "戰旗", "dmg": 20, "el": "red"},
 	"march": {"name": "軍陣", "cut": 18},
-	"myriad": {"name": "萬槍插著：再按一次全部刺起來", "el": "gold"},
+	"myriad": {"name": "萬槍插著：再點一下全部刺起來", "el": "gold"},
 	"night": {"name": "長夜", "spd": -25, "cut": -30},
 	"prowl": {"name": "輕步", "spd": 25},
 	"fleet": {"name": "脫身", "spd": 30},
-	"oiled": {"name": "一地的油：再按一次點火"},
-	"buried": {"name": "刀藏在地下：再按一次彈起來"},
-	"rained": {"name": "短劍插著：再按一次彈起來"},
-	"volley": {"name": "千刃：再按一次再射一波"},
+	"oiled": {"name": "一地的油：再點一下點火"},
+	"buried": {"name": "刀藏在地下：再點一下彈起來"},
+	"rained": {"name": "短劍插著：再點一下彈起來"},
+	"volley": {"name": "千刃：按住再射一波"},
 	"restock": {"name": "正在補短劍"},
 	"flying": {"name": "刀還沒飛回來"},
-	"paces": {"name": "打中了：再按一次接著墊"},
-	"falling": {"name": "落到手邊時再按一次"},
+	"paces": {"name": "打中了：按住接著墊"},
+	"falling": {"name": "落到手邊的那一刻放開"},
 	"loan": {"name": "借勁：下一記重拳更重", "held": true},
 }
 
