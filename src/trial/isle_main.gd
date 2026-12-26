@@ -21,7 +21,7 @@ func _ready() -> void:
 	for k in Items.GEAR:
 		p.bag[k] = 1
 	super()
-	touch.skip = ["order", "use"]
+	touch.skip = ["order"]
 	go_btn = _btn("地點", _show_places)
 	ui.add_child(go_btn)
 	ui.move_child(go_btn, menu.get_index())

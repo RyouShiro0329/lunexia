@@ -34,6 +34,7 @@ var touch: TouchControls         ## 提示與台詞要避開按鍵
 var _low := true                 ## 提示與台詞放在最底下，按鍵之間。放不下（直拿、平板）就放在左上角那幾行字下面
 var _end := 0.0                  ## 左上角那幾行字的底與右邊
 var _wide := 0.0
+var _life_end := 0.0             ## 血條畫到哪裡為止
 var _folds := {}                 ## 換行的結果，同一句話只算一次
 
 const GOLD := UiTheme.GOLD
@@ -266,6 +267,11 @@ func _order_of(p) -> String:
 			return "　" + TouchControls.ORDERS[b.order][0]
 	return ""
 
+## 這一點是不是落在左上角的血條與職業上。同伴貼著鏡頭站的時候，名字會飄到那裡，兩邊的字疊在一起
+func _on_status(c: Vector2) -> bool:
+	var u := fs / 12.0
+	return c.y < 64 * u and c.x < maxf(_wide, _life_end) + 24 * u
+
 func _draw_allies() -> void:
 	var u := fs / 12.0
 	for p in world.players:
@@ -276,7 +282,7 @@ func _draw_allies() -> void:
 			continue
 		var c: Vector2 = pr[0]
 		if p.alive():
-			if p.pos.distance_to(player.pos) < 24.0:
+			if p.pos.distance_to(player.pos) < 24.0 and not _on_status(c):
 				_ink(c, p.tag + _order_of(p), ALLY, 0, true, 0.9)
 				if p.hp < p.profile.max_hp():
 					_bar(Rect2(c + Vector2(-16 * u, 4 * u), Vector2(32 * u, 3 * u)), p.hp / p.profile.max_hp(), 0.0, UiTheme.GREEN, 0.9)
@@ -331,6 +337,7 @@ func _draw_status() -> void:
 		bx += 48 * u
 	var w := minf(168 * u, S.x * (0.25 if roomy else 0.21))
 	_draw_life(Rect2(bx, y + 4 * u, w, 10 * u), u)
+	_life_end = bx + w
 	var mr := Rect2(bx, y + 19 * u, w * 0.66, 4 * u)
 	_bar(mr, player.mp / 100.0, 0.0, BLUE)
 	if player.weapon_id() == "relic":      # 魔石：滿的亮，正在充的那一格慢慢填滿
@@ -520,7 +527,7 @@ func _draw_compass() -> void:
 		if pr[1] and v.length() > 5.0:
 			_pen.diamond(pr[0] + Vector2(0, sin(_time * 3.0) * 3 * u), Vector2(6, 8) * u, Color(FRAME, 0.8))
 			_pen.diamond(pr[0] + Vector2(0, sin(_time * 3.0) * 3 * u), Vector2(4.4, 6.0) * u, Color(UiTheme.LIT, 0.95))
-			_ink(pr[0] + Vector2(0, 20 * u), "%d 公尺" % roundi(v.length()), UiTheme.LIT, 0, true, 0.9)
+			_ink(pr[0] + Vector2(0, 20 * u), "%d 公尺" % roundi(world.quest.away if world.quest.away >= 0.0 else v.length()), UiTheme.LIT, 0, true, 0.9)
 	if _boss_a <= 0.0:
 		_plaque(Vector2(c.x, c.y + 24 * u), world.quest.title(), CREAM)
 

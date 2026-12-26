@@ -1,6 +1,6 @@
 class_name Menu
 extends Control
-## 背包、武器、技能、能力、設定五個分頁。打開時遊戲暫停。
+## 背包、地圖、武器、技能、能力、設定六個分頁。打開時遊戲暫停。
 ## 合成與傷勢從背包頁進去，各自是單獨一整頁，沒有分頁列，左上角返回背包。
 
 signal closed
@@ -8,9 +8,11 @@ signal request_fullscreen
 signal request_layout_edit
 signal request_title
 signal request_buddy(on: bool)
+signal request_ride(id: String)   ## 從地圖頁搭駕籠到另一處驛站
+signal request_pitch()            ## 從背包頁紮營
 
 var profile: PlayerProfile
-var tabs := [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
+var tabs := [["bag", "背包"], ["map", "地圖"], ["weapon", "武器"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
 var tab := "bag"
 const BAG := {"item": "背包", "craft": "合成", "wound": "傷勢"}
 var part := "item"               ## 背包分頁裡看的是哪一頁
@@ -95,13 +97,13 @@ func _build() -> void:
 func alone() -> bool:
 	return tab == "bag" and part != "item"
 
-## 最上面一列。一般是五個分頁；合成與傷勢是「返回背包」和頁名
+## 最上面一列。一般是六個分頁；合成與傷勢是「返回背包」和頁名
 func _fill_head() -> void:
 	var now := part if alone() else "tabs"
 	if _head != now:
 		_head = now
 		UiTheme.empty(_tabs)
-		var w := 3.4 if tall() else 5.0
+		var w := 2.9 if tall() else 5.0      # 直拿時六個分頁加關閉要排得進一列
 		if alone():
 			_tabs.add_child(UiTheme.button("返回背包", _fs, back, true, 5.6))
 			_tabs.add_child(UiTheme.head(BAG[part], _fs, UiTheme.LIT))
@@ -190,6 +192,12 @@ func _refresh() -> void:
 			skill.setup(profile, _fs, wide())
 		"bag":
 			_bag_page()
+		"map":
+			var m := MapPage.new()
+			m.go.connect(func(id): request_ride.emit(id))
+			m.vertical = tall()
+			_body.add_child(m)
+			m.setup(hero, _fs, wide(), _at)
 		_:
 			var v := UiTheme.column(_body)
 			v.get_parent().back("keys" if _keys_open and tab == "set" else tab, _at)
@@ -206,6 +214,7 @@ func _bag_page() -> void:
 		b.at = _at
 		b.go.connect(_go)
 		b.to_tab.connect(_open_tab)
+		b.pitch.connect(func(): request_pitch.emit())
 		b.look.connect(func(id): picked = id; _refresh())
 		b.mix.connect(func(id): bench.merge(CraftPage.clean().merged({"mix": [id], "look": id, "notes": false}, true), true); _go("craft"))
 		_body.add_child(b)
@@ -359,11 +368,12 @@ func _more_settings(v: VBoxContainer) -> void:
 	var s: Dictionary = Game.settings
 	var r := _group(v, "遊戲")
 	r.add_child(_button("再教一次操作", func(): Game.set_setting("hints", []); close()))
-	r.add_child(UiTheme.choice("單人時麥琪同行：%s" % ("是" if s.buddy else "否"), _fs, s.buddy, func(): request_buddy.emit(not s.buddy); _refresh()))
+	r.add_child(UiTheme.choice("單人時同伴同行：%s" % ("是" if s.buddy else "否"), _fs, s.buddy, func(): request_buddy.emit(not s.buddy); _refresh()))
 	r.add_child(_button("回到標題", func(): request_title.emit()))
 
 func _more_help() -> Array:
-	return ["遠征：在公告欄接委託，到補給處買補給，出門後自己決定深入或折返。驗證部位要帶回守望屋才算數。武器、副手、補給、戰利品都有重量，超過上限會跑得慢、翻滾更累。倒下會掉一半戰利品，用掉的補給不會補回來。",
+	return ["遠征：在公告欄接委託，到補給處買補給，出門後自己決定深入或折返。驗證部位要帶回公告欄或守望屋才算數。走到驛站就會記下來，之後站在任何一處驛站，付幾個銅錢就能搭駕籠到另一處。武器、副手、補給、戰利品都有重量，超過上限會跑得慢、翻滾更累。倒下會掉一半戰利品，用掉的補給不會補回來。",
+		"野外：倒木和枯木撿得到樹枝，樹樁的木心有樹脂，溪邊長苔的石頭採得到水苔。樹枝、樹脂加一張獸皮，就能合成紮營組。在平坦的空地從背包打開，便有自己的營地，坐在火旁一會兒，I、II 級的傷會好。一次只能有一座，不能當成驛站。",
 		"同伴：按左側的指令鍵選一種。跟緊，只打靠近你的敵人；進攻，主動找附近的敵人，打完會自己回來；守住這裡，留在原地，你走太遠才會跟上。同伴倒下時靠過去就能扶起來。",
 		"魔眼：看見敵人正在進行的動作接下來會到哪裡。開著會消耗魔力，用到見底會傷眼。完美格擋與看破可以回復魔力。"]
 

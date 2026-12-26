@@ -62,7 +62,7 @@ var block_t := 0.0
 var recoil := 0.0
 var draw_t := 0.0                ## 拉弓程度 0~1
 var aim_pitch := 0.0
-var body_at = null               ## 正在剝取的屍體
+var body_at = null               ## 正在剝取的屍體，或正在撿的倒木、樹樁（Forage）
 var charge := 0.0                ## 給介面畫蓄力圈：0~1
 var charge_stage := 0            ## 重擊蓄到第幾段
 var charge_max := 0              ## 這把武器的重擊共幾段
@@ -694,9 +694,9 @@ func step(dt: float) -> void:
 				_drink()
 			elif _tends():
 				_tend()
-			elif input.use > 0.0 and world.corpse_near(self) != null:
+			elif input.use > 0.0 and world.hand_near(self) != null:
 				input.use = 0.0
-				body_at = world.corpse_near(self)
+				body_at = world.hand_near(self)
 				var to: Vector2 = body_at.pos - pos
 				if to.length() > 0.1:
 					dir = to.normalized()

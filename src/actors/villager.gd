@@ -28,6 +28,8 @@ func _init(w, def: Array, i: int) -> void:
 	me.hide_weapons()
 	me.warp()
 	w.land.add_child(me.body.root)
+	me.trail.visible = false      # 村民不揮刀；掛在身體底下，地圖收掉時一起收
+	me.body.root.add_child(me.trail)
 	if def.size() > 5 and def[5] != null:
 		_ends = [def[1], def[5]]
 		_rest = 1.0 + i % 4

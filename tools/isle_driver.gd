@@ -136,6 +136,8 @@ func _walk() -> void:
 			var t := 0.0
 			for q in r.slice(1):
 				var to := Vector2(q[0], q[1])
+				if not main.world.enemies.is_empty():      # 出門夠久再經過聚落，野獸會補上；這裡只查路通不通
+					main.world._clear_field()
 				var w := 0.0
 				while main.player.pos.distance_to(to) > 1.6 and w < 4.0:
 					var d: Vector2 = to - main.player.pos
@@ -152,6 +154,7 @@ func _walk() -> void:
 							for c in main.world.land._cols.get(main.world.land._ck(main.player.pos.x + i * 2.0, main.player.pos.y + j * 2.0), []):
 								if Vector2(c.x, c.z).distance_to(main.player.pos) < c.r + 0.8 and not c in by:
 									by.append(c)
+					print("最近的野獸：", main.world.nearest_enemy(main.player.pos, 9.0) != null, "　姿勢：", main.player.state)
 					print("旁邊：", by.map(func(c): return [c.kind, snappedf(c.x, 0.1), snappedf(c.z, 0.1), snappedf(c.r, 0.1), snappedf(c.h, 0.1)]))
 					print("卡住：第 %d 條路%s，想到 %s，停在 %s，高 %.1f，地面 %.1f" % [n, "（回程）" if back else "", to, main.player.pos, main.player.y, main.world.land._terrain(main.player.pos.x, main.player.pos.y)])
 					_go([to.x, to.y, 0, 0.15, 6.0])

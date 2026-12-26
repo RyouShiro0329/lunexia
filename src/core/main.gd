@@ -32,7 +32,9 @@ var _fps_t := 0.0
 var _fps_n := 0
 var _fs := 12
 var _area := Vector2.ZERO
-var _travel = null               ## 換場景中：[玩家, 是否進礦坑]
+var first_map := "tsukika"       ## 新的旅程從哪張地圖開始。自動測試會改成獵場村
+var map_btn := Button.new()      ## 蓋在羅盤上，點了看地圖
+var _travel = null               ## 換場景中：畫面全黑時要做的事，回傳到了之後要顯示的地名
 var _warm: Array = []
 var _warm_n := 0
 var _mood_t := 0.0
@@ -83,12 +85,18 @@ func _ready() -> void:
 	wound_btn.focus_mode = Control.FOCUS_NONE
 	wound_btn.pressed.connect(_open_menu.bind("wound"))
 	ui.add_child(wound_btn)
+	map_btn.flat = true
+	map_btn.focus_mode = Control.FOCUS_NONE
+	map_btn.pressed.connect(_open_menu.bind("map"))
+	ui.add_child(map_btn)
 	menu = _make_menu()
 	menu.closed.connect(_close_menu)
 	menu.request_fullscreen.connect(_fullscreen)
 	menu.request_layout_edit.connect(func(): menu.visible = false; bag_btn.visible = false; touch.start_edit())
 	menu.request_title.connect(func(): menu.visible = false; _show_title())
 	menu.request_buddy.connect(_set_buddy)
+	menu.request_ride.connect(_ride)
+	menu.request_pitch.connect(_pitch)
 	pack_page = PackPage.new()
 	pack_page.quest = world.quest
 	pack_page.done.connect(_on_packed)
@@ -100,7 +108,7 @@ func _ready() -> void:
 	act_btn = _btn("補給處", _act)
 	act_btn.visible = false
 	ui.add_child(act_btn)
-	touch.taps = [act_btn, wound_btn, bag_btn]
+	touch.taps = [act_btn, wound_btn, map_btn, bag_btn]
 	ui.add_child(pack_page)
 	ui.add_child(board_page)
 	touch.ordered.connect(func(what): Sfx.play("ui"); world.order(what))
@@ -123,8 +131,7 @@ func _ready() -> void:
 	Game.settings_changed.connect(_layout)
 	Game.tuned.connect(func(k): if k == "cam_dist": cam.refit())
 	get_tree().root.size_changed.connect(_layout)
-	for i in world.land.folk.size():
-		world.folk.append(Villager.new(world, world.land.folk[i], i))
+	world.settle_folk()
 	world.reset()
 	_set_zone(false)
 	cam.step(0.0, player, view.cam, 0.0, true)
@@ -142,7 +149,7 @@ func _ready() -> void:
 
 # 招式試玩版（src/trial）換掉這幾樣和標題的字，其他沿用
 func _make_world() -> GameWorld:
-	return GameWorld.new()
+	return GameWorld.new(_saved_map(Game.quest_save))
 
 func _make_hud() -> Hud:
 	return Hud.new()
@@ -428,7 +435,7 @@ func _title_progress(v: Control, w: float) -> void:
 	page.tree_exiting.connect(func(): get_tree().process_frame.disconnect(tick))
 
 func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
-	return [["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["露涅希亞", _fs * 4, UiTheme.INK, 3], ["北大陸的針葉林獵場。野獸的背上長出了青色的結晶。", _fs, UiTheme.BODY, 2]]
+	return [["L U N E X I A　　試玩版 v%s" % Game.VERSION, _fs, Hud.GOLD, 2], ["露涅希亞", _fs * 4, UiTheme.INK, 3], [Voyages.MAPS[world.land.id].line, _fs, UiTheme.BODY, 2]]
 
 ## 標題的按鈕排幾欄
 func _title_cols() -> int:
@@ -443,9 +450,14 @@ func _title_buttons() -> Array:
 		l.append(["全螢幕", _fullscreen])
 	return l
 
-## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
+## 存檔記著人在哪張地圖。0.23 以前只有獵場村
+func _saved_map(d: Dictionary) -> String:
+	var map: String = first_map if d.is_empty() else Saved.text(d, "map", "hunt")
+	return map if map in Voyages.MAPS else first_map
+
+## 標題畫面的佈景：主角站在營火旁，同伴在另一側
 func _title_scene() -> void:
-	if world.buddy_of("maggie") == null:
+	if world.buddy_of(world.partner()) == null:
 		world.remove_buddies()
 		world.add_buddy()
 	world.net = null
@@ -557,6 +569,7 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	if not multi:
 		net.leave()
 	world.net = net if multi else null
+	world.use_map("hunt" if multi else _saved_map(saved))      # 多人連線目前只有獵場村的主線
 	_set_hero(Game.settings.get("hero", "ryohaku") if multi else "ryohaku")
 	if Game.settings.get("buddy", true) and not multi:
 		world.add_buddy()
@@ -583,8 +596,8 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	playing = true
 	_here = world.land.place(player.pos, "")
 	hud.zone("廢礦坑" if inside else _here)
-	if world.buddy_of("maggie") != null and saved.is_empty():
-		world.buddy_of("maggie").say("start")
+	if world.buddy_of(world.partner()) != null and saved.is_empty():
+		world.buddy_of(world.partner()).say("start")
 
 func _fullscreen() -> void:
 	var w := get_window()
@@ -593,7 +606,7 @@ func _fullscreen() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
 func _open_menu(t: String = "") -> void:
-	if not playing or _travel != null or _at_stall():
+	if not playing or _travel != null or _at_stall() or page != null and page_kind == "boat":
 		return
 	touch.release_all()
 	touch.enabled = false
@@ -610,29 +623,81 @@ func _brief() -> void:
 func _at_stall() -> bool:
 	return pack_page.visible or board_page.visible
 
-## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
+## 站在哪個可以辦事的地方：board 公告欄、pack 補給處、boat 搭船、post 驛站，都不是就空的。多人連線只有主線，不用挑委託也不能搭船
 func _spot() -> String:
-	if player.pos.distance_to(world.land.counter) < 2.2:
+	var at: Vector2 = player.pos
+	if at.distance_to(world.land.spot("pack", at)) < 2.2:
 		return "pack"
-	if world.net == null and player.pos.distance_to(world.land.board) < 2.6:
+	if world.net == null and at.distance_to(world.land.spot("board", at)) < 2.6:
 		return "board"
+	if world.net == null and at.distance_to(world.land.spot("boat", at)) < 2.6:
+		return "boat"
+	if world.net == null and world.quest.post_here() != "":
+		return "post"
 	return ""
 
 func _act() -> void:
 	match _spot():
 		"pack": _open_pack()
 		"board": _open_board()
+		"boat": _open_boat()
+		"post": _open_menu("map")
 
-## 單人時要不要麥琪同行。改了馬上生效
+## 搭船處：選要去哪一張地圖
+func _open_boat() -> void:
+	touch.release_all()
+	touch.enabled = false
+	var here: String = world.land.id
+	var lines := []
+	var ways := []
+	for w in Voyages.WAYS[here]:
+		lines.append(w[1])
+		ways.append(["前往%s" % Voyages.MAPS[w[0]].name, func(): _clear_page(); _leave(_sail.bind(w[0]))])
+	if world.quest.contract != "" and not world.quest.elsewhere():
+		lines.append("手上的委託會留著，回到%s再繼續。" % Voyages.MAPS[here].name)
+	if Voyages.WAIT.has(here):
+		lines.append(Voyages.WAIT[here])
+	_overlay("boat", Voyages.MAPS[here].stop, "", lines, ways + [["先不走", _stay]])
+	_redraw = _open_boat
+
+func _stay() -> void:
+	_clear_page()
+	touch.enabled = true
+
+func _sail(map: String) -> String:
+	world.sail(map)
+	hud.reset()
+	if Game.settings.get("buddy", true):
+		world.add_buddy()
+		world.buddies[-1].follow_warp(player.pos, player.yaw)
+	return Voyages.MAPS[map].name
+
+## 搭駕籠到另一處驛站
+func _ride(id: String) -> void:
+	if world.quest.no_ride() == "":
+		menu.visible = false
+		_leave(func() -> String:
+			world.quest.ride(id)
+			return world.land.places[world.quest.post_here()][0])
+
+## 用紮營組在面前搭營地
+func _pitch() -> void:
+	if world.quest.no_camp() == "":
+		menu.visible = false
+		_leave(func() -> String:
+			world.quest.pitch()
+			return "營地", "grab")
+
+## 單人時要不要同伴同行。改了馬上生效
 func _set_buddy(on: bool) -> void:
 	Game.set_setting("buddy", on)
-	if not playing or world.net != null or on == (world.buddy_of("maggie") != null):
+	if not playing or world.net != null or on == (world.buddy_of(world.partner()) != null):
 		return
 	if on:
 		world.add_buddy()
 		world.buddies[-1].follow_warp(player.pos, player.yaw)
 	else:
-		world.remove_buddy("maggie")
+		world.remove_buddy(world.partner())
 
 func _open_board() -> void:
 	touch.release_all()
@@ -672,6 +737,8 @@ func go_back() -> void:
 		board_page._close()
 	elif page_kind == "net":
 		_show_title()
+	elif page_kind == "boat":
+		_stay()
 	elif page_kind == "title":
 		Game.save_all()
 		get_tree().quit()
@@ -719,7 +786,7 @@ func _show_over(win: bool) -> void:
 			btns.append(["回村休養", _retry.bind(true)])
 		elif not q.camped:
 			btns.append(["重新站起", _retry.bind(false)])
-		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", "麥琪能把你拖回營火，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
+		_overlay("over", "你倒下了", "", ["掉了：" + "、".join(d) if not d.is_empty() else "身上沒有戰利品可掉。", ("%s能把你拖回營火" % Companions.DEFS[world.partner()].name if world.buddy_of(world.partner()) != null else "可以回到營火") + "，外面維持原狀；回村休養可以重新整備，但野獸會補上。" if q.camped and world.net == null else "用掉的補給不會補回來。"],
 			btns + [["回到標題", _show_title]], 0.4)
 	_redraw = _show_over.bind(win)
 	touch.release_all()
@@ -757,11 +824,17 @@ func _retry(home: bool = false) -> void:
 func _on_travel(p, cave: bool) -> void:
 	if p != player or _travel != null:
 		return
-	_travel = [p, cave]
+	_leave(func() -> String:
+		world.travel(p, cave)
+		return "廢礦坑" if cave else world.land.portal_name)
+
+## 換地方：畫面先淡出，全黑的時候做 act，再淡入。act 回傳到了之後要顯示的地名
+func _leave(act: Callable, sound: String = "door") -> void:
+	_travel = act
 	touch.release_all()
 	touch.enabled = false
 	view.fade(1.0)
-	Sfx.play("door")
+	Sfx.play(sound)
 
 func _set_zone(cave: bool) -> void:
 	Game.in_cave = cave
@@ -823,8 +896,8 @@ func _step_mood(dt: float) -> void:
 			fire = minf(fire, Vector2(t.x, t.z).distance_to(p) * 1.4)
 	else:
 		water = world.land.splash_at(p)
-		for f in world.land.fires():
-			fire = minf(fire, p.distance_to(f[1]))
+		for q in world.quest.hearths():
+			fire = minf(fire, p.distance_to(q))
 	Sfx.near(water * water, clampf(1.0 - fire / 8.0, 0.0, 1.0))
 
 ## 切到別的 App 時放開所有按鍵，免得回來後角色自己一直跑
@@ -851,21 +924,21 @@ func _process(delta: float) -> void:
 				m.queue_free()
 			_warm.clear()
 	if _travel != null and view.is_dark():
-		var to: bool = _travel[1]
-		world.travel(_travel[0], to)
-		_set_zone(to)
+		var name: String = _travel.call()
 		_travel = null
+		_set_zone(player.pos.x > Cave.X0)
 		cam.yaw = player.yaw
 		cam.pitch = 0.22
 		cam.step(0.0, player, view.cam, 0.0, true)
 		view.fade(0.0)
 		touch.enabled = true
-		hud.zone("廢礦坑" if to else world.land.portal_name)
+		_here = world.land.place(player.pos, "")
+		hud.zone(name)
 	var spot := _spot()
 	act_btn.visible = spot != "" and playing and page == null and not menu.visible and not _at_stall() and not touch.editing and player.alive()
 	if act_btn.visible:
-		act_btn.text = "看公告欄" if spot == "board" else "補給處"
-	var paused: bool = (menu.visible or touch.editing or _at_stall()) and world.net == null
+		act_btn.text = {"board": "看公告欄", "pack": "補給處", "boat": Voyages.MAPS[world.land.id].act, "post": "驛站"}[spot]
+	var paused: bool = (menu.visible or touch.editing or _at_stall() or page != null and page_kind == "boat") and world.net == null
 	if playing and not paused:
 		if _travel == null:
 			world.step(dt)
@@ -906,6 +979,9 @@ func _process(delta: float) -> void:
 	wound_btn.visible = playing and not cover and not touch.editing and hud.wound_at.has_area()
 	wound_btn.position = hud.wound_at.position
 	wound_btn.size = hud.wound_at.size
+	map_btn.visible = playing and not cover and not touch.editing
+	map_btn.position = Vector2(_area.x * 0.5 - _fs * 7.0, 0)
+	map_btn.size = Vector2(_fs * 14.0, _fs * 2.8)
 	hud.modulate.a = 0.0 if cover and world.net == null else 1.0      # 多人連線時世界不會停，留著血條
 	hud.quiet = cover
 	bag_btn.disabled = world.rift.bars > 0.3

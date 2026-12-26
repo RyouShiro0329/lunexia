@@ -38,6 +38,7 @@ var _ack := 0.0                  ## 上次回應指令的時刻
 var enemies: Array = []          ## Enemy
 var time := 0.0
 var kills := 0
+var picked := {}                 ## 這趟撿過的倒木、樹樁：位置 -> 撿了幾次
 var dead_ids: Array = []         ## 這趟打倒的敵人編號，存檔接續時不會又活過來
 var shake := 0.0
 var punch := 0.0
@@ -72,6 +73,25 @@ func _init(map: String = "hunt") -> void:
 	add_child(fxs)
 	ails = Ailments.new(self)
 	quest = Quest.new(self)
+
+## 換一張戶外地圖：舊的整張收掉，敵人與村民跟著換。人要站在哪裡由呼叫的人決定
+func use_map(map: String) -> void:
+	if land.id == map or not map in Voyages.MAPS:
+		return
+	remove_buddies()
+	_clear_field()
+	fx.clear()
+	folk.clear()      # 村民的身體掛在地圖底下，跟著地圖一起收
+	land.queue_free()
+	land = make_land(map)
+	add_child(land)
+	move_child(land, 0)
+	settle_folk()
+
+## 村民照地圖的名單站好
+func settle_folk() -> void:
+	for i in land.folk.size():
+		folk.append(Villager.new(self, land.folk[i], i))
 
 ## 依代號做出一張戶外地圖
 static func make_land(map: String) -> Land:
@@ -131,6 +151,7 @@ func _clear_field() -> void:
 ## 換一批敵人：接新委託、休養、出門夠久再回村時（只有單人）。主線已經打倒的頭目不再出現
 func renew() -> void:
 	_clear_field()
+	picked.clear()
 	spawn_all()
 	if quest.contract == "source" and quest.stage >= 4:
 		cave.set_gate(false)
@@ -168,6 +189,7 @@ func reset() -> void:
 	_said.clear()
 	_ack = 0.0
 	cave.open_chest(0.0)
+	picked.clear()
 	quest.reset()
 	for b in buddies:
 		b.supply()
@@ -185,6 +207,13 @@ func reset() -> void:
 
 ## 接續上次的遠征。補給與戰利品照身上剩的算，已經打倒的敵人不會又活過來
 func resume(d: Dictionary) -> void:
+	var map := Saved.text(d, "map", "hunt")      # 0.23 以前只有獵場村
+	if map in Voyages.MAPS:
+		use_map(map)
+	else:      # 看不懂的地圖：委託留著，位置是那張圖的座標，不能拿來用
+		d = d.duplicate()
+		for k in ["x", "z", "yaw", "dead", "picked", "hp"]:
+			d.erase(k)
 	quest.from_dict(d)
 	kills = int(d.get("kills", 0))
 	time = float(d.get("time", 0.0))
@@ -195,7 +224,14 @@ func resume(d: Dictionary) -> void:
 			dead_ids.append(int(id))
 			enemies.erase(e)
 			e.root().queue_free()
-	players[0].respawn(quest.checkpoint, quest.check_yaw)
+	for q in Saved.list(d, "picked"):
+		if q is Array and q.size() == 3 and q.all(func(v): return v is float or v is int):
+			picked[Vector2(q[0], q[1])] = int(q[2])
+	var me = players[0]
+	me.respawn(quest.checkpoint, quest.check_yaw)
+	if not land.marks and Saved.real(d, "hp", 0.0) > 0.0:
+		me.hp = minf(Saved.real(d, "hp", 0.0), me.top())
+		me.ult = clampf(Saved.real(d, "ult", me.ult), 0.0, 100.0)
 	sync_allies()
 
 func spawn_all() -> void:
@@ -341,10 +377,28 @@ func corpse_near(p):
 			best = e
 	return best
 
-## 剝下一刀
+## 手邊可以動手的東西：先看屍體，再看倒木、樹樁、水苔
+func hand_near(p):
+	var e = corpse_near(p)
+	if e != null:
+		return e
+	var q: Array = land.forage_near(p.pos, Forage.REACH, func(w): return picked.get(w[0], 0) < Forage.GIVES[w[1]].size())
+	return Forage.new(self, q) if not q.is_empty() and absf(Land.height(q[0].x, q[0].y) - p.y) < 1.6 else null
+
+## 剝下一刀，或撿起一份
 func carve(p, e) -> void:
 	var c: Array = e.next_cut()
 	if c.is_empty():
+		return
+	if e is Forage:
+		e.take()
+		p.profile.add(c[0], 1)
+		say(p.ground() + Vector3(0, 1.7, 0), "%s +1" % Items.name_of(c[0]), "g")
+		Sfx.at("grab", p.ground())
+		if net == null:
+			quest.save()
+		else:
+			Game.save_later()
 		return
 	e.cuts += 1
 	fx.blood(e.at() + Vector3(0, 0.3, 0), 6, p.facing())
@@ -403,8 +457,12 @@ func make_companion(id: String) -> PlayerActor:
 	p.cid = id
 	return p
 
+## 這張地圖平常同行的是誰
+func partner() -> String:
+	return Companions.LOCAL[land.id]
+
 ## 加入一名由電腦操作的同伴，跟著第一位玩家
-func add_buddy(id: String = "maggie") -> PlayerActor:
+func add_buddy(id: String = partner()) -> PlayerActor:
 	var p := make_companion(id)
 	var b := Buddy.new(self, p, players[0], id)
 	buddies.append(b)
@@ -429,15 +487,15 @@ func remove_buddies() -> void:
 
 ## 委託安排的 NPC 該在就在、該走就走。連線時只有房主管，隊伍滿了就不加
 func sync_allies() -> void:
-	var want: Array = quest.def().get("with", []) if net == null or net.is_host() else []
+	var want: Array = quest.def().get("with", []) if (net == null or net.is_host()) and not quest.elsewhere() else []      # 委託在別張地圖，人就在那邊等
 	for b in buddies.duplicate():
-		if b.me.cid != "maggie" and not want.has(b.me.cid):
+		if b.me.cid != partner() and not want.has(b.me.cid):
 			remove_buddy(b.me.cid)
 	for id in want:
 		if buddy_of(id) == null and players.size() < Game.MAX_PLAYERS:
 			add_buddy(id)
 			buddy_of(id).follow_warp(players[0].pos, players[0].yaw)
-			if Land.safe(players[0].pos):      # 接續遠征時已經在路上，不用再打招呼
+			if Land.safe(players[0].pos) and not quest.ready:      # 接續遠征、搭船回來都已經認識了，不用再打招呼
 				buddy_of(id).say("start")
 
 ## 這個村民是不是正跟著隊伍（包括房主那邊的）
@@ -581,10 +639,8 @@ func net_hit(e, info: Dictionary) -> void:
 	if net != null:
 		net.send_hit(e, info)
 
-## 換區：把本機玩家與同伴一起移過去
-func travel(p, to_cave: bool) -> void:
-	var at := Cave.START if to_cave else land.portal_out
-	var yaw := 0.0 if to_cave else PI
+## 把玩家連同同伴放到這裡
+func put(p, at: Vector2, yaw: float) -> void:
 	p.pos = at
 	p.yaw = yaw
 	p.dir = p.facing()
@@ -592,6 +648,20 @@ func travel(p, to_cave: bool) -> void:
 	if p == players[0]:
 		for b in buddies:
 			b.follow_warp(at, yaw)
+
+## 搭船到另一張地圖，在那邊的碼頭下船。只有單人能搭
+func sail(map: String) -> void:
+	use_map(map)
+	renew()
+	put(players[0], land.dock, land.dock_yaw)
+	quest.arrive()
+	sync_allies()
+
+## 換區：把本機玩家與同伴一起移過去
+func travel(p, to_cave: bool) -> void:
+	var at := Cave.START if to_cave else land.portal_out
+	var yaw := 0.0 if to_cave else PI
+	put(p, at, yaw)
 	quest.on_zone(to_cave)
 
 # ---------- 每格 ----------

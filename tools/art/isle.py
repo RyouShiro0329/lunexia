@@ -393,5 +393,56 @@ g = G(); rocks(g, [(0, 0, 0, .52, (1.2, .55, 1.1), 71), (.05, .42, 0, .38, (1.1,
 g = G(); r = np.random.default_rng(8)                              # 長滿青苔的溪石和可以採的水苔
 for i in range(5): rocks(g, [(r.uniform(-1.3, 1.3), -.05, r.uniform(-1.1, 1.1), r.uniform(.3, .62), (1.2, .6, 1.1), 80 + i)])
 g.s['rockmoss']['c'] = [e * k for q in np.array(g.s['rockmoss']['c']).reshape(-1, 4).tolist() for e, k in zip(q, (.62, 1.05, .52, 1))]; M['mossrock'] = g.s
+# ---------- 驛站：掛鈴的牌子、拴馬的橫木、一頂駕籠；玩家搭的營地 ----------
+def kago(g, x, z):                                                 # 駕籠：一根長槓吊著竹編的座箱，沿 x 擺
+    b = lambda a, c, t='plank', w=False: g.box(t, a, c, K, rot=w, c=WOOD if t == 'plank' else (1, 1, 1, 1)); b((x - 1.75, 1.18, z - .05), (x + 1.75, 1.28, z + .05), w=True)
+    b((x - .52, .10, z - .36), (x + .52, .20, z + .36), w=True); g.box('thatch', (x - .50, .20, z - .34), (x + .50, .55, z + .34), 1.4, c=(1.15, 1.02, .80, 1)); g.box('plank', (x - .56, 1.02, z - .42), (x + .56, 1.10, z + .42), K, rot=True, c=DK)
+    for sx in (-1, 1):
+        for sz in (-1, 1): g.box('bark', (x + sx * .48 - .03, .2, z + sz * .32 - .03), (x + sx * .48 + .03, 1.04, z + sz * .32 + .03), 1.3)
+        g.box('bark', (x + sx * .3 - .03, 1.08, z - .03), (x + sx * .3 + .03, 1.2, z + .03), 1.3); g.box('bark', (x + sx * 1.45 - .035, 0, z - .035), (x + sx * 1.45 + .035, 1.2, z + .035), 1.3)      # 吊繩、歇腳時撐著槓的木杖
+    cloth(g, x - .46, x + .46, .58, 1.02, z - .38, IND, 2, .03); g.box('plaster', (x - .42, .54, z - .28), (x + .42, .62, z + .28), 1, c=CLR)
+g = G()
+for x in (-2.15, -.75): g.box('plank', (x - .07, -.4, -.07), (x + .07, 2.35, .07), K, c=DK)                             # 牌子
+roof(g, 1.15, .52, 2.3, .42, 'thatch', .3, .03, o=(-1.45, 0), thick=.10); g.box('plank', (-2.0, 1.05, -.05), (-.9, 1.85, .05), K, rot=True, c=(1.02, .92, .80, 1)); g.box('plaster', (-1.88, 1.14, -.065), (-1.02, 1.76, -.05), 1, c=PAPER)
+for y, w in ((1.62, .30), (1.48, .22), (1.34, .30), (1.22, .16)): g.box('plank', (-1.45 - w, y - .018, -.075), (-1.45 + w, y + .018, -.06), K, c=(.10, .09, .10, 1))      # 紙上的墨字，遠看就是幾劃
+cyl(g, 'iron', [(1.96, 0), (1.97, .10), (2.08, .085), (2.16, .03), (2.24, .012)], 8, 1, 1, -.52, 0); g.box('plank', (-.75, 2.2, -.035), (-.42, 2.27, .035), K, rot=True, c=DK)      # 鈴：聽到就知道要換班了
+for x in (-.35, 2.35): g.box('bark', (x - .06, -.4, .84), (x + .06, 1.12, .96), 1.3)                                    # 拴馬的橫木和水槽
+g.box('bark', (-.55, .92, .85), (2.55, 1.02, .95), 1.3, rot=True); g.box('plank', (1.0, .0, 1.05), (2.2, .42, 1.5), K, rot=True, c=DK); g.box('plaster', (1.06, .36, 1.11), (2.14, .425, 1.44), 1, c=(.30, .42, .52, 1))
+kago(g, 1.05, -.05); M['eki'] = g.s
+g = G()                                                            # 營地：原點是火堆，火的後面（+z）用獸皮搭一面斜棚，底下鋪乾草
+for k in range(7): a_ = k * .9; g.box('rock', (-.13, -.05, -.1), (.13, .14, .1), 1.6, R=rotm('y', a_), o=(math.cos(a_) * .5, 0, math.sin(a_) * .5))
+for k in range(4): g.box('bark', (-.055, -.42, -.055), (.055, .42, .055), .8, R=rotm('y', k * .8 + .3) @ rotm('z', 1.15), o=(0, .15, 0), c=(.7, .66, .64, 1))
+S.fire(g, 0, .10, 0, 1.0, 1.3, 3)
+for s_ in (-1, 1): g.box('bark', (-.045, -.3, -.045), (.045, 1.55, .045), 1.3, R=rotm('z', s_ * .07), o=(s_ * 1.25, 0, 1.35)); g.box('bark', (-.035, -2.05, -.035), (.035, .1, .035), 1.3, R=rotm('x', -.86), o=(s_ * 1.18, 1.46, 1.36))
+g.box('bark', (-1.5, 1.42, 1.31), (1.5, 1.50, 1.39), 1.3, rot=True)
+HD = (.80, .56, .38, 1); r = np.random.default_rng(5); U_, V_ = 6, 4; pt = [[None] * (V_ + 1) for _ in range(U_ + 1)]
+for i in range(U_ + 1):
+    for j in range(V_ + 1):
+        u, v = i / U_ * 2 - 1, j / V_; sag = .10 * (1 - u * u) * math.sin(math.pi * v); pt[i][j] = (u * (1.34 + .07 * math.sin(j * 2.3 + i)), 1.52 - 1.50 * v - sag, 1.34 + 1.62 * v + (.10 * math.sin(i * 2.1) if j == V_ else 0))
+for i in range(U_):
+    for j in range(V_):
+        p = [pt[i][j], pt[i + 1][j], pt[i + 1][j + 1], pt[i][j + 1]]; uv = [(q[0] * .8, q[2] * .8) for q in p]; k = r.uniform(.88, 1.08); c = tuple(e * k for e in HD[:3]) + (1,)
+        g.quad('thatch', p[::-1], uv[::-1], n=(0, .73, .68), c=c); g.quad('thatch', p, uv, n=(0, -.73, -.68), c=tuple(e * .62 for e in c[:3]) + (1,))
+g.box('thatch', (-1.0, 0, 1.45), (1.0, .10, 2.25), 1.3, c=(1.05, .95, .72, 1)); g.box('plaster', (-.82, .08, 1.55), (.82, .16, 2.1), 1, c=(.42, .34, .30, 1)); g.box('plaster', (-.86, .14, 1.6), (-.52, .32, 2.05), 1, c=(.62, .46, .32, 1))
+for i in range(3): g.box('bark', (1.05, .02 + .11 * (i // 2), .55 + .16 * (i % 2) + .08 * (i // 2)), (1.95, .13 + .11 * (i // 2), .67 + .16 * (i % 2) + .08 * (i // 2)), 1.3, rot=True)      # 備用的柴
+M['camp'] = g.s
+g = G()                                                            # 驛車：四輪的篷車，車頭朝 +z；獵場村等客用
+def wheel(x, z, r, y):
+    for k in range(12): g.box('plank', (-.045, r - .10, -r * .275), (.045, r, r * .275), K, c=DK, R=rotm('x', k * math.pi / 6), o=(x, y, z))
+    for k in range(4): g.box('plank', (-.03, -r + .08, -.03), (.03, r - .08, .03), K, c=WOOD, R=rotm('x', k * math.pi / 4), o=(x, y, z))
+    g.box('iron', (x - .09, y - .08, z - .08), (x + .09, y + .08, z + .08), 1)
+for x in (-.86, .86): wheel(x, -.95, .55, .55); wheel(x, 1.05, .44, .44)
+for z, y in ((-.95, .55), (1.05, .44)): g.box('bark', (-.84, y - .05, z - .05), (.84, y + .05, z + .05), 1.3, rot=True)
+g.box('plank', (-.72, .72, -1.55), (.72, .84, 1.55), K, c=WOOD); g.box('plank', (-.10, .56, -1.0), (.10, .72, 1.2), K, c=DK)
+for x in (-.72, .66): g.box('plank', (x, .84, -1.55), (x + .06, 1.28, .95), K, c=(.86, .74, .62, 1))
+g.box('plank', (-.72, .84, .89), (.72, 1.22, .95), K, rot=True, c=(.86, .74, .62, 1)); g.box('plank', (-.62, .98, 1.02), (.62, 1.08, 1.42), K, rot=True, c=WOOD)      # 車夫的座位
+for x in (-.34, .34): g.box('bark', (x - .04, .50, 1.5), (x + .04, .58, 3.3), 1.3)                                       # 車轅，馬牽去吃草了
+arc = [(math.cos(t) * .76, 1.24 + math.sin(t) * .86) for t in np.linspace(0, math.pi, 8)]; zs = np.linspace(-1.62, .98, 5)      # 布篷：一圈圈木箍撐起來
+for i, (z0, z1) in enumerate(zip(zs, zs[1:])):
+    for (x0, y0), (x1, y1) in zip(arc, arc[1:]):
+        c = (.94, .87, .72, 1) if i % 2 else (.88, .80, .66, 1); n_ = ((x0 + x1) / 2, (y0 + y1) / 2 - 1.24, 0); m_ = math.hypot(*n_[:2]); n_ = tuple(e / m_ for e in n_); p = [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]; uv = [(0, 0), (.4, 0), (.4, .6), (0, .6)]
+        g.quad('plaster', p, uv, n=n_, c=c); g.quad('plaster', p[::-1], uv[::-1], n=tuple(-e for e in n_), c=tuple(e * .55 for e in c[:3]) + (1,))
+g.box('thatch', (-.62, .84, -1.45), (.62, .98, .8), 1.3); g.box('plank', (-.58, .98, -1.35), (-.05, 1.42, -.75), K, c=WOOD); g.box('plaster', (.05, .98, -1.4), (.55, 1.30, -.8), 1, c=(.62, .46, .32, 1))      # 車上的貨
+lantern(g, .80, 1.36, 1.0, .12); M['wagon'] = g.s
 json.dump(M, open(H + '/env_isle.json', 'w'))
 print({k: sum(len(a['i']) // 3 for a in v.values()) for k, v in M.items()})

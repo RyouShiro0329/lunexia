@@ -18,7 +18,15 @@ var house := Vector2.INF         ## 交付委託的地方
 var portal := Vector2.INF        ## 礦坑口，沒有礦坑的圖是 INF
 var portal_out := Vector2.ZERO   ## 從礦坑出來站在哪裡
 var portal_name := ""
-var folk: Array = []             ## 村民：[模型, 位置, 面向, 名字, 台詞]
+var dock := Vector2.INF          ## 搭船（或往港口的驛車）的地方
+var dock_yaw := 0.0              ## 到站之後面向哪裡
+var turn_name := ""              ## 回哪裡交付委託
+var chart := ""                  ## 地圖頁的底圖
+var chart_at := Rect2()          ## 底圖蓋住的範圍，x、z 公尺
+var foggy := false               ## 地圖頁要走過才看得到
+var places := {}                 ## 代號 -> [名字, 位置, 半徑]
+var marks := true                ## 走近營火就記成重生點。月霞沒有這種營火，倒下一律送回最近的聚落
+var folk: Array = []             ## 村民：[模型, 位置, 面向, 名字, 台詞, 走去哪裡（可省）, 大小（可省）]
 var smokes: Array = []           ## 煙囪口
 var mists: Array = []            ## 瀑布底的水霧
 var haze := Vector4(5.0, 0.0168, 1.30, 0.94)      ## 空氣：從幾公尺開始、多濃、多陡、最濃到多少
@@ -26,6 +34,7 @@ var reach := 420.0               ## 鏡頭看多遠
 var sun: DirectionalLight3D
 var _cols: Dictionary = {}       ## 格子編號 -> [{x, z, r, h, kind}]
 var _stat := {}                  ## 靜態建物：貼圖面|淡出|格子 -> SurfaceTool
+var _forage := {}                  ## 8 公尺一格 -> 撿得到東西的地方
 var _halos: Array = []
 var solid_far := 0.0             ## 建物多遠就不畫，0 是一直畫
 var solid_cell := 40.0           ## 建物幾公尺見方併成一批
@@ -108,6 +117,37 @@ func foes() -> Array:
 func fires() -> Array:
 	return []
 
+## 驛站：[代號, 站在哪裡, 到站之後面向哪裡]
+func posts() -> Array:
+	return []
+
+## 辦事的地方在哪裡，離 p 最近的那一處：board 公告欄、pack 補給處、turn 交付委託、boat 搭船。沒有就是 INF
+func spot(kind: String, _p: Vector2) -> Vector2:
+	match kind:
+		"board": return board
+		"pack": return counter
+		"boat": return dock
+	return house + Vector2(-3.4, -0.7) if house != Vector2.INF else Vector2.INF
+
+## 倒下或休養之後在哪裡醒來：離 p 最近的聚落
+func haven(_p: Vector2) -> Vector2:
+	return start
+
+## 要去 to 的話先往哪裡走：照著路走，不會直直撞上山壁
+func guide(_from: Vector2, to: Vector2) -> Vector2:
+	return to
+
+## 指引的菱形放多高
+func mark_at(p: Vector2) -> Vector3:
+	return Vector3(p.x, 2.0, p.y)
+
+## 村民現在站在哪裡，用名字找
+func who_at(who: String) -> Vector2:
+	for f in folk:
+		if f[3] == who:
+			return f[1]
+	return Vector2.INF
+
 ## 水聲多大，0～1
 func splash_at(_p: Vector2) -> float:
 	return 0.0
@@ -129,7 +169,7 @@ func follow(_eye: Vector3, _p: Vector2) -> void:
 func _ck(x: float, z: float) -> int:
 	return (floori(x / 4.0) + 10000) * 20000 + floori(z / 4.0) + 10000
 
-func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> void:
+func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> Dictionary:
 	if h < 0.0:
 		h = {"log": 0.7, "tree": 9.0, "rock": 2.4}.get(kind, 9.0)
 	var c := {"x": x, "z": z, "r": r, "h": h, "kind": kind}
@@ -139,6 +179,34 @@ func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> voi
 			if not _cols.has(k):
 				_cols[k] = []
 			_cols[k].append(c)
+	return c
+
+## 拿掉一個障礙物（收營地用）
+func drop_col(c: Dictionary) -> void:
+	for k in _cols:
+		_cols[k].erase(c)
+
+## 記下一處撿得到東西的地方：枯木 snag、樹樁 stump、倒木 log、長水苔的石頭 mossrock
+func add_forage(kind: String, x: float, z: float) -> void:
+	var k := Vector2i(floori(x / 8.0), floori(z / 8.0))
+	if not _forage.has(k):
+		_forage[k] = []
+	_forage[k].append([Vector2(x, z), kind])
+
+## p 旁邊 r 公尺內、合條件的最近一處：[位置, 種類]，沒有是空的。ok 用來跳過撿光的
+func forage_near(p: Vector2, r: float, ok: Callable) -> Array:
+	if p.x > Cave.X0:
+		return []
+	_ready_cols(p)
+	var best := []
+	for i in range(floori((p.x - r) / 8.0), floori((p.x + r) / 8.0) + 1):
+		for j in range(floori((p.y - r) / 8.0), floori((p.y + r) / 8.0) + 1):
+			for q in _forage.get(Vector2i(i, j), []):
+				var d := p.distance_to(q[0])
+				if d < r and ok.call(q):
+					r = d
+					best = q
+	return best
 
 ## p 附近的障礙物還沒準備好就先準備（一次全部建好的圖不用）
 func _ready_cols(_p: Vector2) -> void:

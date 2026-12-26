@@ -32,6 +32,9 @@ func _ready() -> void:
 	out = OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "user://"
 	await get_tree().create_timer(0.3).timeout
 	Game.reset_progress()
+	if "first_map" in main:      # 這裡的測試都在獵場村；月霞的在 map_cases.gd。畫面比對時這支也會拿去跑沒有這個欄位的舊版
+		main.first_map = "hunt"
+		main.world.use_map("hunt")
 	if still:
 		Game.set_setting("hints", Coach.TIPS.keys())
 	if name == "title":
@@ -79,6 +82,9 @@ func _ready() -> void:
 		"saves": await SaveCases.run(self)
 		"soak": await SoakCases.run(self)
 		"tap": await TapCases.run(self)
+		"maps": await load("res://tools/map_cases.gd").run(self)
+		"mapshots": await load("res://tools/map_cases.gd").shots(self)
+		"chart": load("res://tools/map/chart_hunt.gd").run(self)
 	print("亂數檢查碼 %d" % (randi() % 100000))      # 同一份程式每次跑都要一樣；不一樣就是有東西跟著時間在變
 	get_tree().quit()
 
@@ -730,7 +736,7 @@ func _poses() -> void:
 func _menu() -> void:
 	main.player.profile.gain_xp(200)
 	main._open_menu()
-	for t in ["bag", "weapon", "skill", "attr", "set"]:
+	for t in ["bag", "map", "weapon", "skill", "attr", "set"]:
 		main.menu.tab = t
 		main.menu._refresh()
 		await _wait(0.3)
@@ -2010,7 +2016,7 @@ func _pages() -> void:
 			main._show_over(false),
 		"連線": func(): main._show_net(),
 	}
-	for t in ["bag", "weapon", "attr", "set"]:
+	for t in ["bag", "map", "weapon", "attr", "set"]:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)
 	show["選單 鍵盤"] = func(): main._open_menu(); main.menu._open_tab("set"); main.menu._show_keys(true)
 	show["調整按鍵"] = func(): main._start(false); main.touch.start_edit()
@@ -2027,6 +2033,17 @@ func _pages() -> void:
 	for t in ["work", "crew"]:
 		show["公告欄 " + t] = func(): main.board_page.open(pf, "boar" if t == "crew" else "", main._fs); main.board_page.tab = t; main.board_page._build()
 	show["公告欄 已接"] = func(): main.board_page.open(pf, "source", main._fs)
+	show["搭船"] = func(): main._open_boat()
+	show["月霞 地圖"] = func():      # 驛站全發現，清單最長
+		main.first_map = "tsukika"
+		main._start(false)
+		main.first_map = "hunt"
+		for q in w.land.posts():
+			pf.atlas.mark("tsukika", "post", q[0])
+		main._open_menu("map")
+	show["月霞 紮營組"] = func(): pf.bag.kit = 1; main._open_menu("bag"); main.menu.picked = "kit"; main.menu._refresh()
+	show["月霞 公告欄"] = func(): main.board_page.open(pf, "", main._fs)
+	show["月霞 搭船"] = func(): main._open_boat()
 	for t in ["pack", "gear", "sell"]:
 		show["補給處 " + t] = func(): main.pack_page.open(pf, main._fs); main.pack_page.tab = t; main.pack_page._build()
 	# 更新視窗蓋在標題上：每一種狀態都用最長的字。放最後，因為回到標題之後選單就打不開了
@@ -2072,6 +2089,9 @@ func _pages() -> void:
 			var b: Dictionary = main.touch._btn[k]
 			if not Rect2(Vector2.ZERO, main._area).grow(-b.r).has_point(b.c):
 				no.append("按鍵 %s 超出畫面" % k)
+		var h = main.hud      # 同伴貼著鏡頭站，名字飄到血條上就不寫；飄到畫面中間照寫
+		if h._life_end <= 0.0 or not h._on_status(Vector2(h._life_end, h.fs * 1.5)) or h._on_status(main._area * Vector2(0.5, 0.4)):
+			no.append("同伴的名字會疊在血條上（血條到 %d）" % h._life_end)
 		no.append_array(FitCheck.words(main))
 		no.append_array(FitCheck.labels(main))
 		no.append_array(FitCheck.floats(main))

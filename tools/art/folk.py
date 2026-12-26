@@ -1,4 +1,4 @@
-# 月霞的人：農夫 r_、農婦 s_、漁夫 g_、城兵 u_、町人 n_、町家女子 j_、巫女 i_。骨架和 chars.py 相同，換成和服、斗笠、陣笠
+# 月霞的人：農夫 r_、農婦 s_、漁夫 g_、城兵 u_、町人 n_、町家女子 j_、巫女 i_、見習獵人 y_。骨架和 chars.py 相同，換成和服、斗笠、陣笠
 # 用法：python3 folk.py（輸出 folk.json），再 godot --headless -s tools/art/import_art.gd -- folk
 from chars import *
 from chars import FR0,FRB,SD,BK
@@ -113,5 +113,7 @@ def folk():
     person('n_',(0x4c4034,0x5f5142,0x746452,0x8b7a65),BLACK,(0x2f2620,0x4c3e32,0x766250),(0x4a4238,0x5b5246,0x6e6455),obi=(0x23212b,0x34313f,0x4a4656),robe_low=4,hang=2,style='topknot',over=(0x232b33,0x303b45,0x404e59,0x55646f),feet=(0x8e8a88,0xb4b0ac,0xd4d0cb,0xe8e5e0))
     person('j_',(0x5b2745,0x74345a,0x8f4870,0xa86488),BLACK,(0x3a2430,0x5f3c4c,0x8c6274),(0xb0a8a4,0xc8c0bb,0xdcd5cf),obi=(0x8a6a2c,0xb08c42,0xd0ae62,0xe6cd8c),robe_low=3,hang=4,style='bun',girl=True,pattern=(0xf0c6cf,0xe8dcc0,0xd98a9c),feet=(0x8e8a88,0xb4b0ac,0xd4d0cb,0xe8e5e0))
     person('i_',WHITE,BLACK,(0x40222a,0x6e3a42,0xa06468),(0x8f1f2b,0xb02c34,0xcb4440),collar=0xb02c34,robe_low=3,hang=4,style='long',girl=True,hakama=RED_,feet=(0x8e8a88,0xb4b0ac,0xd4d0cb,0xe8e5e0))
+    # 見習獵人：苔綠短衣、楓紅圍巾、綁腿，會跟著玩家出門，所以背後留給弓
+    person('y_',(0x26301f,0x35432a,0x47583a,0x5c6f4b),BROWN,(0x3a2c18,0x64502c,0x9a8048),(0x3a342b,0x4a4338,0x5c5447),obi=(0x4b3a26,0x674f34,0x826646),robe_low=9,style='short',shin=(0x7d7362,0x978c78,0xb0a58f),scarf=(0x7a2a22,0x9a3a2c,0xb94f38),feet=(0x4a3a2a,0x604c37,0x776046,0x8f7658))
 if __name__=='__main__':
-    folk(); save('folk.json'); print({q:sum(len(a['i'])//3 for k,a in P.items() if k.startswith(q)) for q in('r_','s_','g_','u_','n_','j_','i_')})
+    folk(); save('folk.json'); print({q:sum(len(a['i'])//3 for k,a in P.items() if k.startswith(q)) for q in('r_','s_','g_','u_','n_','j_','i_','y_')})

@@ -219,7 +219,7 @@ func _ready_main() -> void:
 
 func _follow(dt: float, gap: float, dy: float) -> void:
 	# 需要攀爬時走向藤蔓牆
-	if dy > 2.4 and lead.state in ["climb", "mantle", "idle", "run"]:
+	if dy > 2.4 and (me.in_cave() or world.land.id == "hunt") and lead.state in ["climb", "mantle", "idle", "run"]:
 		var w: Dictionary = Cave.WALL if me.in_cave() else {"c": Vector2(Forest.PX, Forest.PZ - 0.12), "n": Vector2(0, -1)}
 		var foot: Vector2 = w.c + w.n * 0.5 + Vector2(clampf(me.pos.x - w.c.x, -2.0, 2.0), 0)
 		if foot.distance_to(me.pos) < 16.0:

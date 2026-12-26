@@ -2,7 +2,7 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.23.0"
+const VERSION := "0.24.0"
 const MAX_PLAYERS := 4
 
 signal settings_changed
@@ -84,6 +84,11 @@ var _dirty := 0.0                 ## 還有多久要存檔，0 是沒有要存
 ## 換武器、撿東西這類會連續發生的變動：最後一次變動後 0.6 秒才真的存，狂按也只存一次
 func save_soon() -> void:
 	_dirty = 0.6
+
+## 走路時一直在變的東西（地圖的迷霧）：已經排好要存就不往後延，最多每 8 秒存一次
+func save_later() -> void:
+	if _dirty <= 0.0:
+		_dirty = 8.0
 
 func _process(dt: float) -> void:
 	if _dirty > 0.0:

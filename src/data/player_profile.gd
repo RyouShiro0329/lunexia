@@ -12,11 +12,13 @@ var attrs := {"vit": 0, "end": 0, "str": 0, "dex": 0, "spi": 0}
 var growth: Growth = null
 var bag := {}                    ## 物品 id -> 數量
 var made := {}                   ## 補給品裡有幾個是自己做的：用的時候先用這些，退錢時只退三分之一
-var notes := {"moss": ["bog", "thong"], "tonic": ["horn", "honey", "salt"]}      ## 合成筆記：做得出來的東西 -> 上次放了什麼。前兩樣是老獵人教的
+var notes := {"moss": ["bog", "thong"], "tonic": ["horn", "honey", "salt"], "kit": ["twig", "resin", "hide"]}      ## 合成筆記：做得出來的東西 -> 上次放了什麼。前三樣是老獵人教的
+var errands: Array = []          ## 做完就不會再有的委託（送出去的信）
 var wounds := {}                 ## 身上的傷：哪一種 -> [幾級, 穩住了沒, 放了幾秒, 滿幾秒會變]，見 Wounds
 var stash := false               ## 材料放在村裡的箱子裡，不算負重（試玩版用）
 var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
+var atlas := Atlas.new()         ## 走過哪些地方、發現了哪些驛站
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
 var old := false                 ## 讀進來的是 0.10 以前的存檔
 
@@ -223,11 +225,13 @@ func equip_off(id: String) -> void:
 		growth.set_off(id)
 
 func to_dict() -> Dictionary:
-	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "made": made, "notes": notes, "wounds": wounds, "coin": coin, "growth": growth.to_dict()}
+	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "made": made, "notes": notes, "wounds": wounds, "coin": coin, "growth": growth.to_dict(), "atlas": atlas.to_dict(), "errands": errands.duplicate()}
 
 func from_dict(d: Dictionary) -> void:
 	old = false
 	name = Saved.text(d, "name", name)
+	atlas.from_dict(Saved.map(d, "atlas"))
+	errands = Saved.list(d, "errands").filter(func(k): return k is String and Contracts.DEFS.has(k))
 	level = maxi(1, Saved.num(d, "level", 1))
 	xp = maxi(0, Saved.num(d, "xp", 0))
 	attr_pts = maxi(0, Saved.num(d, "attr_pts", 0))

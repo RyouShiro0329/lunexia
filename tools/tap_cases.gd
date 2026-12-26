@@ -146,7 +146,7 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 			main.go_back()
 		_touch(ids[0], left, false)
 		await _rest(d, 4)
-	for q in [["傷勢", main.wound_btn, func(): return main.menu.visible, p.pos], ["補給處", main.act_btn, func(): return main.pack_page.visible, Village.COUNTER]]:
+	for q in [["傷勢", main.wound_btn, func(): return main.menu.visible, p.pos], ["羅盤開地圖", main.map_btn, func(): return main.menu.visible and main.menu.tab == "map", p.pos], ["補給處", main.act_btn, func(): return main.pack_page.visible, Village.COUNTER]]:
 		p.pos = q[3]
 		p.warp()
 		for both in [false, true]:      # 只有一根手指、左手推著搖桿，兩種都要點得開

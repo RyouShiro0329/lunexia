@@ -135,6 +135,11 @@ func _init() -> void:
 	board = Village.BOARD
 	counter = Village.COUNTER
 	house = HOUSE
+	turn_name = "獵場守望屋"
+	dock = Vector2(5.6, -38.6)      # 驛車停在村口旁邊的空地
+	chart = "res://assets/maps/hunt.webp"
+	chart_at = Rect2(-66.0, -66.0, 132.0, 132.0)
+	places = {"camp1": ["獵場村", camp, 0.0], "camp2": ["溪北營火", CAMP2, 0.0]}
 	portal = PORTAL
 	portal_out = Vector2(PX, 48.6)
 	portal_name = "北側高台"
@@ -157,10 +162,12 @@ func _init() -> void:
 		smokes.append(Village.chimney(i))
 
 # ---------- 碰撞 ----------
-func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> void:
-	if _wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0:
-		return
-	super(x, z, r, kind, h)
+func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> Dictionary:
+	return {} if _wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0 else super(x, z, r, kind, h)
+
+func add_forage(kind: String, x: float, z: float) -> void:
+	if not (_wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0):
+		super(kind, x, z)
 
 func in_clear(x: float, z: float, m: float = 0.0) -> bool:
 	for c in clearings:
@@ -396,13 +403,16 @@ func _build_props() -> void:
 			add_col(x, z, 0.95 * s, "rock", 1.35 * s)
 		elif t < 0.75:
 			_put("snag", x, z, _rr(0.9, 1.3), _rr(0, TAU), c, true)
+			add_forage("snag", x, z)
 			add_col(x, z, 0.3, "tree")
 		elif t < 0.88:
 			_put("stump", x, z, _rr(0.9, 1.2), _rr(0, TAU), c)
+			add_forage("stump", x, z)
 			add_col(x, z, 0.36, "log", 0.6)
 		else:
 			var a := _rr(0, PI)
 			_put("log", x, z, 1.0, a, c)
+			add_forage("log", x, z)
 			for u in [-1.2, -0.4, 0.4, 1.2]:
 				add_col(x + sin(a) * u, z + cos(a) * u, 0.42, "log")
 	for n in 460:

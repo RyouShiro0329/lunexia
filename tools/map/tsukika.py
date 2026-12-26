@@ -198,7 +198,7 @@ ring('home', [('minka', 352, 22), ('minka', 305, 24), ('minka', 238, 22), ('mink
 ring('castle', [('inn', 22, 25), ('shop', 58, 24), ('machiya', 91, 23.5), ('shop', 124, 24), ('shop', 246, 22.5), ('machiya', 276, 23.5), ('machiya', 214, 25), ('machiya', 74, 38), ('machiya', 108, 38), ('machiya', 260, 37), ('machiya', 232, 38), ('well', 300, 13)])
 ring('tea', [('shop', 335, 12)])
 ring('port', [('machiya', 328, 24), ('shop', 296, 24), ('inn', 40, 24), ('machiya', 74, 25), ('machiya', 262, 26), ('machiya', 312, 38), ('machiya', 58, 39), ('crate', 160, 17), ('crate', 165, 18), ('barrel', 200, 17), ('sacks', 215, 16), ('barrel', 150, 19)])
-ring('salt', [('minka', 62, 46), ('minka', 98, 47), ('barrel', 76, 41), ('sacks', 84, 41)]); ring('hut', [('minka', 30, 9), ('woodpile', 100, 7), ('campfire', 250, 4)]); ring('light', [('todai', 0, 0), ('crate', 60, 7)])
+ring('salt', [('minka', 62, 46), ('minka', 98, 47), ('barrel', 76, 41), ('sacks', 84, 41)]); ring('hut', [('minka', 30, 9), ('woodpile', 100, 7)]); ring('light', [('todai', 0, 0), ('crate', 60, 7)])
 ring('small', [('hokora', 0, 6), ('torii', 180, 6), ('toro', 150, 4), ('toro', 210, 4)]);  ring('dojo', [('hokora', 0, 12), ('toro', 330, 11), ('toro', 30, 11)]); ring('peak', [('hokora', 20, 6), ('torii', 200, 5)])
 loc = lambda u, w: KC + np.array([-KF[1], KF[0]]) * u + KF * w         # 本丸裡的位置：往右幾公尺、往大門幾公尺
 for kd, u, w, f in (('honmaru', 0, 0, 1), ('tenshu', 0, -7, 1), ('mon', 0, 19.6, 1), ('yagura', -18.6, 15.2, 1), ('yagura', 18.6, 15.2, 1), ('yagura', 18.6, -15.2, -1), ('toro', -5, 7, 1), ('toro', 5, 7, 1)): prop(kd, *loc(u, w), *(KF * f), y=lv['keep'])
@@ -224,8 +224,8 @@ for e, L in ((-16, 5), (6, 7), (28, 5)):                               # 碼頭�
 road = np.where((np.abs(ku) < 23.5) & (np.abs(kw) < 19.5), 2.0, road)
 
 # ---------- 小東西與村民：自己找附近空著的平地 ----------
-SIZE = {'yatai': 1.7, 'yatai2': 1.7, 'parasol': 1.6, 'hasa': 2.6, 'fishrack': 2.0, 'net': 2.2, 'chozuya': 2.8, 'taru': 1.1, 'tub': .6, 'jizo': .5, 'chochin': .5, 'nobori': .5, 'nobori2': .5, 'takegaki': 1.2, 'scarecrow': .7, 'bench': 1.0, 'hokora': 2.4,
-        'minka': 6.2, 'minka0': 6.2, 'machiya': 5.7, 'shop': 5.9, 'inn': 7.4, 'well': 1.6, 'garden': 2.6, 'step': 0, 'pier': 0, 'honmaru': 0, 'torii': 2.4, 'boat': 4.2, 'tenshu': 13, 'mon': 5.2, 'yagura': 4.5, 'person': .7, 'arch': 0, 'den': 5.5, 'adit': 5, 'bones': 1.0, 'hide': 1.3, 'saltpile': 1.2, 'kiln': 3.4, 'beelog': 1.3, 'makiwara': .7, 'katana': 1.0, 'wreck': 8.0, 'cairn': .8, 'mossrock': 1.7, 'signpost': .6, 'woodpile': 1.4, 'cart': 1.5, 'stump': .8, 'snag': .8, 'log': 1.8, 'crate': .8, 'barrel': .6, 'sacks': .9, 'maple': 1.6}
+SIZE = {'eki': 2.7, 'yatai': 1.7, 'yatai2': 1.7, 'parasol': 1.6, 'hasa': 2.6, 'fishrack': 2.0, 'net': 2.2, 'chozuya': 2.8, 'taru': 1.1, 'tub': .6, 'jizo': .5, 'chochin': .5, 'nobori': .5, 'nobori2': .5, 'takegaki': 1.2, 'scarecrow': .7, 'bench': 1.0, 'hokora': 2.4,
+        'minka': 6.2, 'minka0': 6.2, 'machiya': 5.7, 'shop': 5.9, 'inn': 7.4, 'well': 1.6, 'garden': 2.6, 'step': 0, 'pier': 0, 'honmaru': 0, 'torii': 2.4, 'boat': 4.2, 'tenshu': 13, 'mon': 5.2, 'yagura': 4.5, 'person': .7, 'arch': 0, 'den': 5.5, 'adit': 5, 'bones': 1.0, 'hide': 1.3, 'saltpile': 1.2, 'kiln': 3.4, 'beelog': 1.3, 'makiwara': .7, 'katana': 1.0, 'wreck': 8.0, 'cairn': .8, 'mossrock': 1.7, 'signpost': .6, 'woodpile': 1.4, 'cart': 1.5, 'stump': .8, 'snag': .8, 'log': 1.8, 'crate': .8, 'barrel': .6, 'sacks': .9, 'maple': 1.6, 'campfire': 1.7, 'board': 1.5}
 busy = [(-q_[1], q_[2], SIZE.get(q_[0], 1.0)) for q_ in props if SIZE.get(q_[0], 1.0) > 0]
 def road_at(e, n): return min(((float(d.min()), p[int(d.argmin())]) for p, d in ((p, np.hypot(p[:, 0] - e, p[:, 1] - n)) for p, _ in allow)), key=lambda q: q[0])
 def spot(kind, e, n, off=0.0, move=9.0):                               # 離 (e, n) 最近、放得下的地方。off 是離路邊至少幾公尺
@@ -253,6 +253,18 @@ for q_ in [q_ for q_ in props if q_[0] in ('minka', 'minka0') and math.hypot(q_[
         e, n = -(q_[1] + ca * u + sa * w), q_[2] - sa * u + ca * w
         if road_at(e, n)[0] > 3.0 and at(slope, e, n) < .4 and at(bank, e, n) > 3 and all(math.hypot(e - o[0], n - o[1]) > o[2] + .4 for o in busy if o[2] != 6.2): prop('takegaki', e, n, *((math.sin(q_[3]), -math.cos(q_[3])) if not t_ else (math.cos(q_[3]), math.sin(q_[3]))))
 busy += [(-q_[1], q_[2], 1.0) for q_ in props if q_[0] == 'takegaki']
+# 營火：有人住的地方才有，[地點, 位置, 面向]。野外沒有現成的，玩家要自己做紮營組、自己搭
+fires = []; spots = []
+def fire(c, a_, d):
+    q_ = spot('campfire', *(np.array(next(p for p in PLACES if p[0] == c)[2:4]) + np.array([math.sin(math.radians(a_)), math.cos(math.radians(a_))]) * d)); o = next(p for p in PLACES if p[0] == c)
+    fires.append([c, *xz_(*q_), round(math.atan2(-(o[2] - q_[0]), o[3] - q_[1]), 3)])
+busy.append((-153, 287, 1.7)); fires.append(['home', 153, 287, 3.14])
+for q_ in (('castle', 305, 10), ('port', 350, 8), ('tea', 200, 8), ('hut', 250, 4), ('salt', 250, 9), ('light', 200, 8)): fire(*q_)
+def front(q_, d): return xz_(q_[0] + q_[2] / math.hypot(*q_[2:]) * d, q_[1] + q_[3] / math.hypot(*q_[2:]) * d)
+for c, a_, d in (('home', 330, 12), ('castle', 55, 12), ('port', 60, 11)): spots.append(['board', *front(add('board', c, a_, d), 1.3)])      # 公告欄
+spots.append(['pack', *front(add('yatai', 'home', 120, 12), 1.9)])                                                                          # 補給處：村裡一攤，城裡和港口用現成的攤位
+posts = []                                                             # 驛站：[地點, 站的位置, 到站之後面向哪裡]。有人住的地方才有，走到了才能搭
+for c, a_, d in (('home', 165, 15), ('tea', 255, 10), ('castle', 195, 17), ('port', 15, 17), ('hut', 130, 9), ('salt', 45, 24), ('light', 320, 12)): q_ = add('eki', c, a_, d, 'r', 14); posts.append([c, *front(q_, 1.9), round(math.atan2(-q_[2], q_[3]), 3)])
 for a_ in ((270, 57), (300, 60), (322, 52), (250, 58), (285, 72)): add('hasa', 'home', *a_, face=200, move=16)
 for a_ in ((292, 66), (262, 66), (316, 62)): add('scarecrow', 'home', *a_, face='c', move=16)
 for a_ in ((62, 14, 'tub'), (112, 20, 'tub'), (330, 14, 'taru'), (200, 14, 'bench'), (30, 15, 'bench')): add(a_[2], 'home', a_[0], a_[1])
@@ -266,6 +278,8 @@ for w in (24, 31, 38): [prop('nobori' if w != 31 else 'chochin', *loc(s_ * 3.6, 
 for a_ in ((40, 14, 'chozuya'), (300, 12, 'hokora'), (75, 13, 'jizo'), (82, 13, 'jizo'), (68, 13, 'jizo'), (330, 9, 'bench')): add(a_[2], 'shrine', a_[0], a_[1])
 for a_ in ((20, 12, 'yatai2'), (346, 12.5, 'yatai2'), (120, 22, 'fishrack'), (132, 23, 'fishrack'), (105, 24, 'fishrack'), (222, 23, 'net'), (238, 24, 'net'), (32, 13, 'tub'), (8, 13, 'tub'), (356, 14, 'tub'), (62, 14, 'taru'), (282, 14, 'bench'), (84, 15, 'crate'), (88, 16, 'barrel'), (246, 15, 'sacks'), (100, 14, 'tub'), (140, 20, 'tub')): add(a_[2], 'port', a_[0], a_[1])
 along((-34, -312), (2, -342), 5, ['chochin', 'nobori2'], 1.4)
+for c in ('castle', 'port'):
+    o = next(p for p in PLACES if p[0] == c); q_ = min((p for p in props if p[0] in ('yatai', 'yatai2')), key=lambda p: math.hypot(-p[1] - o[2], p[2] - o[3]) + (0 if p[0] == 'yatai' else 3)); spots.append(['pack', *front((-q_[1], q_[2], math.sin(q_[3]), -math.cos(q_[3])), 1.9)])
 # 支線的地點
 def rise(c, r):                                                       # 地勢往哪個方位升得最高，又不壓到路
     o = next(p for p in PLACES if p[0] == c); l = [(float(at(h, o[2] + math.sin(math.radians(a_)) * (r + 4), o[3] + math.cos(math.radians(a_)) * (r + 4))), a_) for a_ in range(0, 360, 5) if road_at(o[2] + math.sin(math.radians(a_)) * r, o[3] + math.cos(math.radians(a_)) * r)[0] > 7]; return max(l)[1]
@@ -294,6 +308,8 @@ prop('arch', 386, -164, -1, -.1, y=-.4)                               # 石拱�
 FOLK = [('n_', 'home', 200, 9, 'c', '村長', '要下山就沿著這條路一直往南。過了茶屋，就聽得到大瀑布。'), ('s_', 'home', 60, 8.6, 60, '農婦', '井水是從霧峰滲下來的，再熱的天都冰手。'),
         ('r_', 'home', 280, 50, 'c', '農夫', '稻子收得差不多了。野豬晚上會來翻田，得有人看著。', (300, 46)), ('r_', 'home', 320, 44, 200, '農夫', '霧從峰頂壓下來的時候，別往高處走。'),
         ('j_', 'home', 100, 13, 'c', '小孩', '田裡的稻草人是我綁的！', (160, 13), .74), ('s_', 'home', 20, 30, 'c', '農婦', '隔壁那間空著。屋主前陣子搭船走了，鑰匙還寄在我這裡。'),
+        ('y_', 'home', 300, 6.8, 'c', '阿楓', '我跟獵師學了三年弓。要出門的話，公告欄那裡可以找我一起走。'),
+        ('n_', 'home', 122, 14.6, 'c', '雜貨商', '出遠門先看看背包。進了山裡，可沒有店。'),
         ('j_', 'tea', 345, 5.5, 'r', '茶屋老闆娘', '歇一下再走吧。再往南，水聲會越來越大。'), ('r_', 'tea', 30, 8, 'r', '旅人', '我從漁港一路走上來，參道的鳥居數到一半就忘了。'),
         ('i_', 'fall', 190, 24, 0, '巫女', '潭邊的石頭一年到頭都是濕的，走路當心。'), ('n_', 'fall', 205, 30, 20, '旅人', '走了三天路，就是為了看這一眼。'),
         ('n_', 'castle', 106, 14.6, 'c', '攤商', '今年的柿子特別甜，挑兩顆回去吧。'), ('j_', 'castle', 240, 11, 'c', '町家女子', '晚上燈籠全點起來，從參道上就看得到。', (300, 12)), ('n_', 'castle', 35, 18, 'c', '客棧老闆', '魚是清晨才從漁港挑上來的，晚飯有口福了。'),
@@ -312,7 +328,7 @@ for m, c, a_, d, f_, nm, say, *more in FOLK:
     go = add('person', c, *more[0], 'c', 6, -1.6) if more else None
     folk.append([m, *xz_(q_[0], q_[1]), round(math.atan2(-q_[2], q_[3]), 3), nm, say, xz_(go[0], go[1]) if go else None, more[1] if len(more) > 1 else 1.0])
 for w, s_, say in ((47.5, -1, '天守不能上去，本丸裡走走倒是可以。'), (47.5, 1, '夜裡從這裡看得到燈塔，就在東南邊的海角。')): e, n = loc(s_ * 4.4, w); folk.append(['u_', *xz_(e, n), round(math.atan2(-KF[0], KF[1]), 3), '城兵', say, None, 1.0])
-e, n = 6, next(v for v in np.arange(-352, -460, -.5) if at(h, 6, v) < 1.25) - 22; folk.append(['g_', *xz_(e, n), math.pi, '漁夫', '碼頭盡頭風大，站穩一點。', None, 1.0])
+e, n = 6, next(v for v in np.arange(-352, -460, -.5) if at(h, 6, v) < 1.25) - 22; folk.append(['g_', *xz_(e, n), math.pi, '漁夫', '碼頭盡頭風大，站穩一點。', None, 1.0]); spots.append(['boat', *xz_(6, n + 12)])      # 搭船的地方在碼頭中段
 
 # ---------- 草木：每一筆 [種類, 東, 北, 大小, 高矮, 明暗] ----------
 KINDS = ['spruceA', 'spruceB', 'spruceC', 'maple', 'bamboo', 'rock1', 'rock2', 'rock3', 'fern', 'bush', 'snag', 'stump', 'log']
@@ -376,6 +392,13 @@ for e, n, v in zip(*scan(4.6)):                                       # 蕨、�
     elif u < .47: put('bush', e, n, rng.uniform(.9, 1.7)) if v['bamboo'] < .4 else None
     elif u < .484 and w > .4 and free(e, n, 3): put(str(rng.choice(['snag', 'stump', 'log'])), e, n, rng.uniform(.9, 1.2), gap=3)
 
+for p, _ in allow:                                                    # 路旁隔一段就有倒木、枯木、樹樁：玩家撿樹枝和松脂的地方
+    for k in range(14, len(p) - 4, 16):
+        d = p[k + 2] - p[k - 2]; d = d / np.hypot(*d); s_ = 1 if rng.random() < .5 else -1
+        for g_ in (5, 6.5, 8, 10, -5, -7, -9):
+            e, n = p[k] + np.array([-d[1], d[0]]) * s_ * g_
+            if at(clear, e, n) < .05 and at(slope, e, n) < .55 and at(bank, e, n) > 4.6 and at(shore, e, n) > 12 and at(pad, e, n) < .1 and at(road, e, n) < -2.4 and free(e, n, 2.6): put(('log', 'stump', 'snag')[k // 16 % 3], e, n, rng.uniform(.9, 1.15), gap=2.6); break
+
 # ---------- 魔物：聚在巢穴附近，路上只有零星幾隻 ----------
 foes = []
 def pack(kind, e, n, r, c):
@@ -407,7 +430,7 @@ with open(ROOT + '/assets/data/tsukika.bin', 'wb') as f:
     for a_ in ((np.round(h * 64) / 64).astype('<f4'), (np.round(water * 64) / 64).astype('<f4'), face.transpose(1, 0, 2), form.transpose(1, 0, 2), buf, runs):      # 地表圖的橫向是 x、直向是 z
         raw = a_.tobytes(); z = zlib.compress(raw, 9); f.write(struct.pack('<2i', len(raw), len(z)) + z)
 xz = lambda e, n: [round(-e, 2), round(n, 2)]
-json.dump({'kinds': KINDS, 'places': [[c, nm] + xz(e, n) + [r] for c, nm, e, n, _, r in PLACES], 'streams': streams, 'bridges': bridges, 'props': props, 'decks': decks, 'roads': [[xz(*q) for q in np.vstack([p[::4], p[-1:]])] for p, _ in allow], 'fall': xz(FALL[0], FALL[1]) + [FALL[2]], 'foes': foes, 'folk': folk},
+json.dump({'kinds': KINDS, 'places': [[c, nm] + xz(e, n) + [r] for c, nm, e, n, _, r in PLACES], 'streams': streams, 'bridges': bridges, 'props': props, 'decks': decks, 'roads': [[xz(*q) for q in np.vstack([p[::4], p[-1:]])] for p, _ in allow], 'fall': xz(FALL[0], FALL[1]) + [FALL[2]], 'foes': foes, 'folk': folk, 'fires': fires, 'spots': spots, 'posts': posts},
           open(ROOT + '/assets/data/tsukika.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('陸地 %.3f 平方公里，最高 %.0f 公尺，草木 %d（樹 %d），橋 %d，魔物 %d，檔案 %.0f KB' % ((shore > 0).mean() * (HALF * 2 / 1000) ** 2, h.max(), len(T), (T[:, 0] < 5).sum(), len(bridges), len(foes), os.path.getsize(ROOT + '/assets/data/tsukika.bin') / 1024))
 for c, nm, e, n, *_ in PLACES: print('  %s 高 %.1f 坡 %.2f' % (nm, at(h, e, n), at(slope, e, n)), end='')
@@ -415,6 +438,10 @@ for e0, n0, e1, n1, k in EYES:
     t = np.linspace(.02, .97, 90); y = at(h, e0 + (e1 - e0) * t, n0 + (n1 - n0) * t); y0 = at(h, e0, n0) + 1.6; y1 = at(h, e1, n1 - (5 if e1 == 74 else 0)); H_ = FALL[2] if e1 == 74 else 22
     print('\n  從(%d,%d)看(%d,%d)：地形擋掉下面 %.0f%%' % (e0, n0, e1, n1, 100 * max(0, (((y - y0) / t + y0 - y1) / H_).max())), end='')
 print('\n主線最陡 %.2f' % max(abs(np.diff(v)).max() / 2 for _, v in allow[:1]), '支線最陡', [round(float(abs(np.diff(v)).max() / 2), 2) for _, v in allow[1:]])
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import chart
+M_ = 28; cut_ = slice(M_, N - M_)                                      # 地圖頁的底圖：四周的海裁掉一點，正中央 1040 公尺見方（isle.gd 的 chart_half）
+chart.paint(ROOT + '/assets/maps/%s.webp' % 'tsukika', h[::-1][cut_, cut_], (shore[::-1][cut_, cut_] < 0) * 1.0, ((water > .01) & (h < water))[::-1][cut_, cut_] * 1.0, road[::-1][cut_, cut_], None, CELL,
+            [(t[1], t[2], KINDS[int(t[0])]) for t in T[T[:, 0] < 5][::4]], [(-q_[1], q_[2], {'tenshu': 13, 'mon': 5, 'yagura': 5, 'todai': 6}.get(q_[0], 7)) for q_ in props if q_[0] in ('minka', 'minka0', 'machiya', 'shop', 'inn', 'tenshu', 'yagura', 'mon', 'hokora', 'todai')])
 if len(sys.argv) > 1:
     from PIL import Image
     n_ = np.stack([-gx, np.ones_like(h), -gz], -1); n_ /= np.linalg.norm(n_, axis=-1, keepdims=True); lum = np.clip(n_ @ np.array([.62, .62, .48]), 0, 1)

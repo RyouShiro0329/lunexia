@@ -12,7 +12,6 @@ const SNAP := 32.0
 const GRASS := 24.0              ## 草一塊幾公尺；5 × 5 塊跟著人走
 
 var info := {}
-var places := {}                 ## 代號 -> [名字, 位置, 半徑]
 var _n := 0
 var _cell := 2.0
 var _half := 0.0
@@ -37,6 +36,11 @@ var _bridges: Array = []         ## [中心, 橋面高度, 走向]
 var _brooks: PackedVector2Array
 var _decks: Array = []           ## 平台與碼頭：[中心, 走向, 一半多長, 一半多寬, 高度]
 var _deck_at := {}               ## 32 公尺一格 -> 哪幾個平台
+var _fires: Array = []
+var _posts: Array = []
+var _havens: Array = []          ## 每個聚落醒來的地方
+var _way: Array = [Vector2.INF, Vector2.INF, Vector2.INF]      ## 上次的指引：[從哪裡, 去哪裡, 先走到哪裡]
+var _net: AStar2D                ## 全部的路連成一張網，給指引用
 
 func _init(map: String) -> void:
 	id = map
@@ -50,7 +54,17 @@ func _init(map: String) -> void:
 		places[q[0]] = [q[1], Vector2(q[2], q[3]), float(q[4])]
 	for q in info.bridges:
 		_bridges.append([Vector2(q[0], q[1]), float(q[2]), Vector2(q[3], q[4])])
-	camp = places.home[1] + Vector2(3.0, 2.0)
+	foggy = true
+	chart = "res://assets/maps/%s.webp" % map
+	chart_at = Rect2(-521.0, -521.0, 1042.0, 1042.0)
+	turn_name = "公告欄"
+	for q in info.fires:
+		_fires.append([q[0], Vector2(q[1], q[2]), 3.2, float(q[3])])
+	marks = false
+	for q in info.posts:
+		_posts.append([q[0], Vector2(q[1], q[2]), float(q[3])])
+	camp = _fires[0][1]
+	dock = spot("boat", Vector2.ZERO)
 	start = places.home[1] + Vector2(-1.0, -5.0)
 	for q in info.folk:
 		folk.append([q[0], Vector2(q[1], q[2]), float(q[3]), q[4], [q[5]], Vector2(q[6][0], q[6][1]) if q[6] else null, float(q[7])])
@@ -127,7 +141,7 @@ const BOX := {"minka": [4.7, 3.5, 5.0], "minka0": [4.7, 3.5, 5.0], "machiya": [4
 	"crate": [0.4, 0.4, 0.85], "barrel": [0.3, 0.3, 0.9], "sacks": [0.6, 0.4, 0.6], "toro": [0.25, 0.25, 1.9], "bench": [0.9, 0.25, 0.5], "woodpile": [1.1, 0.4, 1.0], "cart": [0.9, 0.7, 1.0], "boat": [1.3, 4.0, 2.2],
 	"yatai": [1.4, 0.75, 2.4], "yatai2": [1.4, 0.75, 2.4], "parasol": [0.15, 0.15, 2.2], "hasa": [2.4, 0.5, 2.0], "fishrack": [1.7, 0.55, 1.9], "net": [2.0, 0.2, 1.8], "taru": [0.95, 0.35, 1.2], "tub": [0.45, 0.45, 0.6], "jizo": [0.35, 0.3, 1.2],
 	"takegaki": [1.2, 0.15, 1.1], "scarecrow": [0.2, 0.2, 1.8], "chochin": [0.12, 0.12, 2.6], "nobori": [0.12, 0.12, 3.5], "nobori2": [0.12, 0.12, 3.5], "garden": [1.8, 1.5, 0.5], "chozuya": [1.1, 0.6, 0.9],
-	"hide": [1.0, 0.15, 1.9], "saltpile": [0.8, 0.8, 0.8], "kiln": [1.6, 1.1, 0.95], "beelog": [1.1, 0.35, 1.0], "makiwara": [0.25, 0.25, 1.7], "katana": [0.65, 0.2, 1.0], "wreck": [3.3, 7.2, 4.0], "cairn": [0.5, 0.5, 1.0], "signpost": [0.12, 0.12, 1.8]}
+	"hide": [1.0, 0.15, 1.9], "saltpile": [0.8, 0.8, 0.8], "kiln": [1.6, 1.1, 0.95], "beelog": [1.1, 0.35, 1.0], "makiwara": [0.25, 0.25, 1.7], "katana": [0.65, 0.2, 1.0], "wreck": [3.3, 7.2, 4.0], "cairn": [0.5, 0.5, 1.0], "signpost": [0.12, 0.12, 1.8], "board": [1.1, 0.25, 2.0], "eki": [2.4, 0.9, 1.3]}
 const GRAND := ["tenshu", "yagura", "honmaru", "mon", "todai"]      ## 遠遠就看得到的
 const DECK := Vector2(5.4, 1.5)      ## 橋一半多長、多寬
 
@@ -208,7 +222,64 @@ func foes() -> Array:
 	return info.foes
 
 func fires() -> Array:
-	return [["home", camp, 3.0, PI]]
+	return _fires
+
+func posts() -> Array:
+	return _posts
+
+func spot(kind: String, p: Vector2) -> Vector2:
+	if kind == "turn":      # 看公告欄的地方就能交付
+		kind = "board"
+	var best := Vector2.INF
+	for q in info.spots:
+		var at := Vector2(q[1], q[2])
+		if q[0] == kind and at.distance_squared_to(p) < best.distance_squared_to(p):
+			best = at
+	return best
+
+func haven(p: Vector2) -> Vector2:
+	if _havens.is_empty():
+		_havens = [start, arrive("castle"), arrive("port")]
+	var best: Vector2 = _havens[0]
+	for q in _havens:
+		if p.distance_squared_to(q) < p.distance_squared_to(best):
+			best = q
+	return best
+
+func mark_at(p: Vector2) -> Vector3:
+	return Vector3(p.x, _height(p.x, p.y) + 2.0, p.y)
+
+## 沿著路走：先到最近的路，再往目的地走大約四十公尺外的那一點
+func guide(from: Vector2, to: Vector2) -> Vector2:
+	if from.distance_to(to) < 45.0:
+		return to
+	if from.distance_to(_way[0]) < 2.0 and to.distance_to(_way[1]) < 2.0:      # 每一格都會問，走了一段才重算
+		return _way[2]
+	_way = [from, to, _next_way(from, to)]
+	return _way[2]
+
+func _next_way(from: Vector2, to: Vector2) -> Vector2:
+	if _net == null:
+		_net = AStar2D.new()
+		for r in info.roads:
+			var last := -1
+			for q in r:
+				var at := Vector2(q[0], q[1])
+				var near := _net.get_closest_point(at) if _net.get_point_count() > 0 else -1
+				var k := near if near >= 0 and _net.get_point_position(near).distance_to(at) < 4.5 else _net.get_available_point_id()
+				if k != near:
+					_net.add_point(k, at)
+				if last >= 0 and last != k:
+					_net.connect_points(last, k)
+				last = k
+	var a := _net.get_closest_point(from)
+	var b := _net.get_closest_point(to)
+	if from.distance_to(_net.get_point_position(a)) > 40.0:      # 人不在路邊：先走到路上
+		return _net.get_point_position(a) if from.distance_to(to) > 90.0 else to
+	for q in _net.get_point_path(a, b):
+		if q.distance_to(from) > 40.0:
+			return q
+	return to
 
 func splash_at(p: Vector2) -> float:
 	var s := clampf(1.0 - maxf(0.0, shore(p)) / 16.0, 0.0, 1.0) * 0.5
@@ -240,6 +311,8 @@ func _cols_of(t: Vector2i) -> void:
 			var x := _buf[o + 3]
 			var z := _buf[o + 11]
 			var s := Vector2(_buf[o], _buf[o + 2]).length()
+			if Forage.GIVES.has(kd):
+				add_forage(kd, x, z)
 			match kd:
 				"rock1":
 					add_col(x, z, 0.95 * s, "rock", 1.35 * s)
@@ -572,10 +645,13 @@ func _build_places() -> void:
 				_prop(q[0], q[1], q[2], q[3], -99.0 if q[4] == null else q[4])
 		solid_far = 0.0 if far else 260.0
 		_flush_solids()
-	_fire(camp)
+	for f in _fires:
+		_fire(f[1])
 
 func _prop(kd: String, x: float, z: float, ry: float, y: float) -> void:
 	_solid(kd, x, z, ry, false, 0.0, y)
+	if Forage.GIVES.has(kd):
+		add_forage(kd, x, z)
 	var base := _terrain(x, z) if y < -98.0 else y
 	var at := func(u: float, w: float) -> Vector2:      # 模型裡的位置換成地圖上的
 		return Vector2(x + cos(ry) * u + sin(ry) * w, z - sin(ry) * u + cos(ry) * w)

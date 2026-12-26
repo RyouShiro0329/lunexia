@@ -191,7 +191,7 @@ static func words(main) -> Array:
 				if not Rect2(Vector2.ZERO, main._area).encloses(r):
 					l.append("「%s」超出畫面" % say)
 				for b in main.ui.find_children("*", "BaseButton", true, false):
-					if (b == main.act_btn or b.is_visible_in_tree()) and r.intersects(b.get_global_rect()):
+					if b != main.get("map_btn") and (b == main.act_btn or b.is_visible_in_tree()) and r.intersects(b.get_global_rect()):
 						l.append("「%s」和按鈕「%s」重疊" % [say, b.text if b is Button else "背包"])
 				for j in i:
 					if r.intersects(seen[j][0]):
