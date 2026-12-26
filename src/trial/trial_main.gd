@@ -160,7 +160,7 @@ func _teach() -> String:
 	if player.hot > 0.0:
 		_taught.sip = true
 	if not _taught.has("tend") and not todo.is_empty() and todo[1] != "":
-		return "%s了。按住藥品鍵，用%s%s" % [player.wounds.title(todo[0]), Items.name_of(todo[1]), Wounds.DEFS[todo[0]].act]
+		return "%s：按住藥品鍵，用%s%s" % [player.wounds.title(todo[0]), Items.name_of(todo[1]), Wounds.DEFS[todo[0]].act]
 	if not _taught.has("sip") and player.hp < player.top() * 0.6 and player.profile.count("tonic") > 0:
 		return "點一下藥品鍵，喝蜜鹽角補生命"
 	return ""

@@ -382,25 +382,34 @@ func _draw_life(r: Rect2, u: float) -> void:
 static func wound_col(w: Wounds, k: String) -> Color:
 	return HELD if w.held(k) else [SMALL, LIGHT, GRAVE][w.lv(k) - 1]
 
-## 受傷的圖示：黃圈是中傷，紅圈是重傷，灰綠是穩住了；小傷多半會自己好，縮小放在後面，不寫字。不顯示還有多久會變
+const BIG := 4                   ## 受傷的大圖示最多畫幾個，再多的縮小
+
+## 受傷的圖示：黃圈是 II 級，紅圈是 III 級，灰綠是穩住了，下面寫名字和級數，重的排前面；
+## I 級多半會自己好，縮小放在後面，不寫字。不顯示還有多久會變
 func _draw_wounds(x: float, y: float, u: float) -> void:
 	var w := player.wounds
-	var hurt := Wounds.DEFS.keys().filter(func(k): return w.lv(k) > 0)
+	var hurt: Array = []
+	for n in [Wounds.GRAVE, Wounds.MID, Wounds.SMALL]:
+		hurt.append_array(Wounds.DEFS.keys().filter(func(k): return w.lv(k) == n))
+	var big: int = mini(BIG, hurt.filter(func(k): return w.lv(k) > Wounds.SMALL).size())
 	var at := x
-	for k in hurt.filter(func(k): return w.lv(k) > Wounds.SMALL):
-		var c := Vector2(at + 17 * u, y + 6 * u)
+	for i in hurt.size():
+		var k: String = hurt[i]
 		var col := wound_col(w, k)
-		_pen.disc(c, 18.5 * u, Color(FRAME, 0.72))
-		_pen.icon("hud-" + w.icon(k), c, 15 * u, Color.WHITE)
-		_pen.ring(c, 16 * u, 2.4 * u, col)
-		_ink(c + Vector2(0, 29 * u), w.title(k), col, 0, true)
-		at += 44 * u
-	for k in hurt.filter(func(k): return w.lv(k) == Wounds.SMALL):
-		var c := Vector2(at + 11 * u, y + 6 * u)
-		_pen.disc(c, 11.5 * u, Color(FRAME, 0.6))
-		_pen.icon("hud-" + w.icon(k), c, 9.5 * u, Color(0.85, 0.85, 0.85, 0.9))
-		_pen.ring(c, 10 * u, 1.2 * u, Color(SMALL, 0.8))
-		at += 26 * u
+		if i < big:
+			var wide: float = maxf(44 * u, UiPaint.width(w.title(k), fs) + 8 * u)
+			var c := Vector2(at + wide / 2.0 - 5 * u, y + 6 * u)
+			_pen.disc(c, 18.5 * u, Color(FRAME, 0.72))
+			_pen.icon("hud-" + w.icon(k), c, 15 * u, Color.WHITE)
+			_pen.ring(c, 16 * u, 2.4 * u, col)
+			_ink(c + Vector2(0, 29 * u), w.title(k), col, 0, true)
+			at += wide
+		else:
+			var c := Vector2(at + 11 * u, y + 6 * u)
+			_pen.disc(c, 11.5 * u, Color(FRAME, 0.6))
+			_pen.icon("hud-" + w.icon(k), c, 9.5 * u, Color(0.85, 0.85, 0.85, 0.9))
+			_pen.ring(c, 10 * u, 1.2 * u, Color(col, 0.8))
+			at += 26 * u
 	wound_at = Rect2(x, y - 12 * u, at - x, 50 * u)
 	_wide = maxf(_wide, wound_at.end.x)
 

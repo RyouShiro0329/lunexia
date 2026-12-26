@@ -847,14 +847,14 @@ func step(dt: float) -> void:
 			if t > 1.05:
 				set_state("idle")
 		"heal":
-			charge = clampf(t / Items.CARE.tonic.t, 0.0, 1.0)
+			charge = clampf(t / use_t("tonic"), 0.0, 1.0)
 			if m > 0.15:
 				dir = mvn
 				move_dir = mvn
 				sp = SIP_SPEED * m
 			if input.roll > 0.0 and st > 0.0:
 				_roll(mvn)
-			elif t > Items.CARE.tonic.t:
+			elif t > use_t("tonic"):
 				_swallow()
 				set_state("idle")
 		"tend":
@@ -1052,6 +1052,10 @@ func top() -> float:
 ## 補血物品剩幾成效果
 func drink_mul() -> float:
 	return 1.0
+
+## 用這件物品要花幾秒
+func use_t(id: String) -> float:
+	return Items.CARE[id].t
 
 func _drink() -> void:
 	if profile.count("tonic") <= 0:

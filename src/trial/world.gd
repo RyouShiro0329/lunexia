@@ -67,7 +67,7 @@ func go(f: String) -> void:
 	_fill()
 
 ## 補滿：補給至少有一套，all 是連材料一起
-const KIT := {"tonic": 3, "moss": 2, "flask": 1, "splint": 1}
+const KIT := {"tonic": 3, "moss": 2, "flask": 1, "splint": 1, "char": 1, "balm": 1}
 const STUFF := {"bog": 5, "twig": 4, "bark": 5, "resin": 3, "berry": 5, "hide": 2, "pelt": 1, "tusk": 3, "salt": 8, "honey": 3, "bone": 2, "bladder": 1, "horn": 2, "thong": 2}
 
 func stock(all: bool) -> void:

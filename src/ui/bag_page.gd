@@ -87,9 +87,7 @@ func _top(tall: bool) -> void:
 
 ## 一句話寫完身上的傷，太長會被按鈕切掉。l 是重的在前面
 func _hurts(l: Array, w: Wounds) -> String:
-	if w.lv(l[0]) == Wounds.SMALL:
-		return "小傷 %d 處" % l.size()
-	return w.title(l[0]) + ("等 %d 處" % l.size() if l.size() > 1 else "")
+	return w.title(l[0]) if l.size() == 1 else "%s等 %d 種" % [Wounds.DEFS[l[0]].name, l.size()]
 
 ## 通往另一頁的大按鈕：左邊圖，右邊名稱與一句現況
 func _door(pic: String, name: String, say: String, to: String, tall: bool, warn: bool = false) -> Button:

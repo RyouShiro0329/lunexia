@@ -1345,15 +1345,19 @@ func drink_mul() -> float:
 func st_rate() -> float:
 	return super() * wounds.st_mul()
 
+func use_t(id: String) -> float:
+	return super(id) * wounds.slow_mul()
+
 func _tends() -> bool:
 	return _ask_tend
 
-## 處理傷口：先止血，再沖洗，最後固定骨頭。缺東西的先跳過
+## 處理傷口：照 Wounds.DEFS 的順序，先止血、解毒，再沖洗、敷藥，最後固定骨頭。缺東西的先跳過
 func _tend() -> void:
 	_ask_tend = false
 	var p: Array = wounds.plan()
 	if p.is_empty():
-		_say("內傷要坐營火或回村治療" if wounds.lv("blunt") >= Wounds.MID and not wounds.held("blunt") else "沒有要處理的傷", "d")
+		var k := wounds.stuck()
+		_say("%s要坐營火休息" % wounds.title(k) if k != "" else "沒有要處理的傷", "d")
 	elif p[1] == "":
 		_say("沒有%s" % Items.DEFS[Wounds.DEFS[p[0]].fix[0]].name, "d")
 	else:
@@ -1362,7 +1366,7 @@ func _tend() -> void:
 		snd("grab", 0.9, -8.0)
 
 func _step_tend(mvn: Vector2) -> void:
-	charge = clampf(t / Items.CARE[tending[1]].t, 0.0, 1.0)
+	charge = clampf(t / use_t(tending[1]), 0.0, 1.0)
 	if input.roll > 0.0 and st > 0.0:
 		_roll(mvn)
 	elif not input.tend:      # 放開就停，東西還沒用掉
@@ -1370,12 +1374,12 @@ func _step_tend(mvn: Vector2) -> void:
 	elif charge >= 1.0:
 		var k: String = tending[0]
 		profile.use(tending[1])
-		_say("%s穩住了" % wounds.title(k) if wounds.lv(k) == Wounds.GRAVE else Wounds.DEFS[k].act + "好了", "g")
+		_say("%s 穩住了" % wounds.title(k) if wounds.lv(k) == Wounds.GRAVE else Wounds.DEFS[k].act + "好了", "g")
 		wounds.treat(k)
 		Sfx.play("heal")
 		set_state("idle")
 		var next := wounds.plan(true)
-		if not next.is_empty() and next[1] != "":      # 還按著就接著處理下一處。小傷不接，免得把東西用在會自己好的傷上
+		if not next.is_empty() and next[1] != "":      # 還按著就接著處理下一種。I 級不接，免得把東西用在會自己好的傷上
 			_tend()
 
 ## 戰吼・號令：被隊友的氣勢帶起來
@@ -1384,7 +1388,7 @@ func cheer(secs: float) -> void:
 	_say("號令", "y")
 
 func mp_rate() -> float:
-	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + (perk("mp") + _buff("mpr")) / 100.0)
+	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + (perk("mp") + _buff("mpr")) / 100.0) * wounds.mp_mul()
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
@@ -1783,6 +1787,7 @@ func scald(v: float) -> void:
 	hp = maxf(1.0, hp - v)
 	rig_flash = 0.5
 	_say("燙 %d" % roundi(v), "r")
+	wounds.scorch()
 
 ## 算出打在 e 身上的這一擊：招式倍率、被動、增益、會心與附帶的異常狀態
 func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, soft: bool = false) -> Dictionary:
@@ -2026,7 +2031,7 @@ func take_hit(info: Dictionary) -> String:
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("crowdcut") if perk("crowdcut") > 0.0 and _crowd() >= 3 else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
 	var full: float = info.dmg
-	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
+	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0) * wounds.sore_mul()
 	var was := hp
 	var r := super(info)
 	wounds.hit(was - hp, info, r == "block")

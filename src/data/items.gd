@@ -13,10 +13,12 @@ const DEFS := {
 	"relic": {"name": "魔導具", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
 	"tonic": {"name": "蜜鹽角", "kind": "consumable", "desc": "獸角裝的蜂蜜鹽水。先回 10 點生命，再慢慢回 30 點，挨打也不會中斷。喝完角還在。"},
-	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。割傷直接好，大出血先穩住。"},
+	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。出血 II 直接好，出血 III 先穩住。"},
 	"flask": {"name": "洗塵囊", "kind": "consumable", "desc": "獸囊裝的鹽水，用力一擠就有水柱，把傷口裡的髒東西沖掉。用完囊還在。"},
-	"splint": {"name": "鯨骨夾", "kind": "consumable", "desc": "鯨骨片墊上水苔，用生皮條綁緊。皮乾了會自己收，把骨頭夾牢，扭傷也能用。"},
+	"splint": {"name": "鯨骨夾", "kind": "consumable", "desc": "鯨骨片墊上水苔，用生皮條綁緊。皮乾了會自己收，把骨頭夾牢。"},
 	"stick": {"name": "樹枝夾", "kind": "consumable", "desc": "沒有鯨骨時的替代品，用途一樣，要綁比較久。"},
+	"char": {"name": "炭水角", "kind": "consumable", "desc": "獸角裝的炭粉水，解毒用。喝下去，炭會把肚子裡的毒吸住。喝完角還在。"},
+	"balm": {"name": "長屋膏", "kind": "consumable", "desc": "樺樹皮盒裝的松脂膏，長屋裡家家都備著。敷在燒傷上，把空氣隔開。"},
 	"arrow": {"name": "箭", "kind": "ammo", "desc": "短弓用。"},
 	"tusk": {"name": "污染野豬獠牙", "kind": "material", "desc": "公會認定的野豬驗證部位。"},
 	"fang": {"name": "污染狼的耳與尾尖", "kind": "material", "desc": "公會認定的狼類驗證部位。"},
@@ -44,6 +46,8 @@ const PACK := {
 	"moss": {"step": 1, "w": 1, "max": 6, "price": 6, "note": "止血"},
 	"flask": {"step": 1, "w": 3, "max": 3, "price": 10, "note": "沖洗又深又髒的傷口"},
 	"splint": {"step": 1, "w": 3, "max": 3, "price": 12, "note": "固定骨折"},
+	"char": {"step": 1, "w": 2, "max": 3, "price": 5, "note": "解毒"},
+	"balm": {"step": 1, "w": 1, "max": 4, "price": 6, "note": "敷燒傷"},
 	"arrow": {"step": 10, "w": 2, "max": 60, "price": 1, "note": "短弓用，十支一束"},
 }
 ## 材料，和只能自己做的東西：幾份算一份重量、重量、在村裡買多少錢（0 是買不到，要自己採或自己做）
@@ -68,6 +72,8 @@ const CARE := {
 	"flask": {"t": 3.0, "left": "bladder"},
 	"splint": {"t": 4.0},
 	"stick": {"t": 6.0},
+	"char": {"t": 1.5, "left": "horn"},
+	"balm": {"t": 2.5},
 }
 const SIP := 10.0                ## 蜜鹽角一喝下去回多少生命
 const SLOW := 30.0               ## 之後再慢慢回多少

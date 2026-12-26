@@ -14,7 +14,7 @@ func _init() -> void:
 
 ## 不用真的挨打，也能試每一種傷
 func _more_wound(v: VBoxContainer) -> void:
-	UiTheme.section(v, "試玩版專用　按一次是小傷，再按會加重", _fs)
+	UiTheme.section(v, "試玩版專用　按一次是 I 級，再按會加重", _fs)
 	var r := HFlowContainer.new()
 	v.add_child(r)
 	var w := hero.wounds
