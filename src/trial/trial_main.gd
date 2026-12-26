@@ -154,7 +154,7 @@ func _hints(_dt: float) -> void:
 func _teach() -> String:
 	if not playing or world.sandbox.god or not player.alive():
 		return ""
-	var todo: Array = player.wounds.plan()
+	var todo: Array = player.wounds.plan(true)
 	if player.state == "tend":
 		_taught.tend = true
 	if player.hot > 0.0:

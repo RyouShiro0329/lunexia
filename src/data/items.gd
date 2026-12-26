@@ -13,9 +13,9 @@ const DEFS := {
 	"relic": {"name": "魔導具", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
 	"tonic": {"name": "蜜鹽角", "kind": "consumable", "desc": "獸角裝的蜂蜜鹽水。先回 10 點生命，再慢慢回 30 點，挨打也不會中斷。喝完角還在。"},
-	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。輕傷直接好，重傷先穩住。"},
-	"flask": {"name": "洗塵囊", "kind": "consumable", "desc": "獸囊裝的鹽水，用力一擠就有水柱，把傷口裡的礦塵沖掉。用完囊還在。"},
-	"splint": {"name": "鯨骨夾", "kind": "consumable", "desc": "鯨骨片墊上水苔，用生皮條綁緊。皮乾了會自己收，把骨頭夾牢。"},
+	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。割傷直接好，大出血先穩住。"},
+	"flask": {"name": "洗塵囊", "kind": "consumable", "desc": "獸囊裝的鹽水，用力一擠就有水柱，把傷口裡的髒東西沖掉。用完囊還在。"},
+	"splint": {"name": "鯨骨夾", "kind": "consumable", "desc": "鯨骨片墊上水苔，用生皮條綁緊。皮乾了會自己收，把骨頭夾牢，扭傷也能用。"},
 	"stick": {"name": "樹枝夾", "kind": "consumable", "desc": "沒有鯨骨時的替代品，用途一樣，要綁比較久。"},
 	"arrow": {"name": "箭", "kind": "ammo", "desc": "短弓用。"},
 	"tusk": {"name": "污染野豬獠牙", "kind": "material", "desc": "公會認定的野豬驗證部位。"},
@@ -42,7 +42,7 @@ const DEFS := {
 const PACK := {
 	"tonic": {"step": 1, "w": 2, "max": 6, "price": 4, "note": "補生命，一口喝完，挨打不中斷"},
 	"moss": {"step": 1, "w": 1, "max": 6, "price": 6, "note": "止血"},
-	"flask": {"step": 1, "w": 3, "max": 3, "price": 10, "note": "沖掉傷口裡的礦塵"},
+	"flask": {"step": 1, "w": 3, "max": 3, "price": 10, "note": "沖洗又深又髒的傷口"},
 	"splint": {"step": 1, "w": 3, "max": 3, "price": 12, "note": "固定骨折"},
 	"arrow": {"step": 10, "w": 2, "max": 60, "price": 1, "note": "短弓用，十支一束"},
 }

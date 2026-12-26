@@ -14,12 +14,13 @@ func _init() -> void:
 
 ## 不用真的挨打，也能試每一種傷
 func _more_wound(v: VBoxContainer) -> void:
-	UiTheme.section(v, "試玩版專用　按一次是輕傷，再按一次變重傷", _fs)
+	UiTheme.section(v, "試玩版專用　按一次是小傷，再按會加重", _fs)
 	var r := HFlowContainer.new()
 	v.add_child(r)
 	var w := hero.wounds
 	for k in Wounds.DEFS:
 		r.add_child(_button(Wounds.DEFS[k].name, func(): w.worsen(k); _refresh(), w.lv(k) < Wounds.GRAVE or w.held(k)))
+	r.add_child(_button("過 5 分鐘", func(): w.age(300.0); _refresh(), w.all().keys().any(func(k): return w.lv(k) < Wounds.GRAVE)))
 	r.add_child(_button("生命剩一半", func(): hero.hp = minf(hero.hp, hero.top() * 0.5); _refresh()))
 	r.add_child(_button("坐營火休息", func(): w.rest(); _refresh()))
 	r.add_child(_button("回村治療", func(): w.cure(); hero.hp = hero.top(); _refresh()))

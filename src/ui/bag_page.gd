@@ -80,9 +80,16 @@ func _top(tall: bool) -> void:
 	var two := HBoxContainer.new()
 	box.add_child(two)
 	var can: int = Craft.RECIPES.keys().filter(func(k): return profile.notes.has(k) and not Craft.fill(k, profile.notes[k], profile.bag).is_empty()).size()
-	two.add_child(_door("use", "合成", "記得的配方能做 %d 種" % can if can > 0 else "三格材料湊東西", "craft", tall))
+	two.add_child(_door("use", "合成", "現在能做 %d 種" % can if can > 0 else "三格材料湊東西", "craft", tall))
 	var hurt: Array = hero.wounds.all().keys() if hero != null else []
-	two.add_child(_door("h-bleed" if not hurt.is_empty() else "h-bone", "傷勢", "、".join(hurt.map(func(k): return hero.wounds.title(k))) if not hurt.is_empty() else "身上沒有傷", "wound", tall, not hurt.is_empty()))
+	hurt.sort_custom(func(a, b): return hero.wounds.lv(a) > hero.wounds.lv(b))      # 重的寫前面
+	two.add_child(_door(hero.wounds.icon(hurt[0]) if not hurt.is_empty() else "h-bone", "傷勢", _hurts(hurt, hero.wounds) if not hurt.is_empty() else "身上沒有傷", "wound", tall, not hurt.is_empty() and hero.wounds.lv(hurt[0]) > Wounds.SMALL))
+
+## 一句話寫完身上的傷，太長會被按鈕切掉。l 是重的在前面
+func _hurts(l: Array, w: Wounds) -> String:
+	if w.lv(l[0]) == Wounds.SMALL:
+		return "小傷 %d 處" % l.size()
+	return w.title(l[0]) + ("等 %d 處" % l.size() if l.size() > 1 else "")
 
 ## 通往另一頁的大按鈕：左邊圖，右邊名稱與一句現況
 func _door(pic: String, name: String, say: String, to: String, tall: bool, warn: bool = false) -> Button:

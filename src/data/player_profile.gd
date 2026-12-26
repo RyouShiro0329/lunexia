@@ -13,7 +13,7 @@ var growth: Growth = null
 var bag := {}                    ## 物品 id -> 數量
 var made := {}                   ## 補給品裡有幾個是自己做的：用的時候先用這些，退錢時只退三分之一
 var notes := {"moss": ["bog", "thong"], "tonic": ["horn", "honey", "salt"]}      ## 合成筆記：做得出來的東西 -> 上次放了什麼。前兩樣是老獵人教的
-var wounds := {}                 ## 身上的傷：種類 -> [輕重, 穩住了沒, 放了幾秒]，見 Wounds
+var wounds := {}                 ## 身上的傷：哪一處 -> [幾級, 穩住了沒, 放了幾秒, 滿幾秒會變]，見 Wounds
 var stash := false               ## 材料放在村裡的箱子裡，不算負重（試玩版用）
 var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
@@ -253,9 +253,10 @@ func from_dict(d: Dictionary) -> void:
 	wounds.clear()
 	var hurt := Saved.map(d, "wounds")
 	for k in hurt:
-		if Wounds.DEFS.has(k) and hurt[k] is Array and hurt[k].size() == 3:
-			var grave: bool = hurt[k][0] is float and hurt[k][0] >= 2.0 or hurt[k][0] is int and hurt[k][0] >= 2
-			wounds[k] = [2 if grave else 1, grave and hurt[k][1] == true, clampf(float(hurt[k][2]) if hurt[k][2] is float or hurt[k][2] is int else 0.0, 0.0, Wounds.DEFS[k].T)]
+		var id: String = Wounds.OLD.get(k, k)
+		var w := Wounds.read(id, hurt[k])
+		if not w.is_empty():
+			wounds[id] = w
 	if not Weapons.DEFS.keys().any(owns):      # 不會有空手的人
 		bag.dao = 1
 	if d.has("coin"):

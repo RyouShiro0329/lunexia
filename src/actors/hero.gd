@@ -1348,12 +1348,12 @@ func st_rate() -> float:
 func _tends() -> bool:
 	return _ask_tend
 
-## 處理傷口：先止血，再沖粉塵，最後固定骨頭。缺東西的先跳過
+## 處理傷口：先止血，再沖洗，最後固定骨頭。缺東西的先跳過
 func _tend() -> void:
 	_ask_tend = false
 	var p: Array = wounds.plan()
 	if p.is_empty():
-		_say("內傷要坐營火或回村治療" if wounds.lv("blunt") > 0 and not wounds.held("blunt") else "沒有要處理的傷", "d")
+		_say("內傷要坐營火或回村治療" if wounds.lv("blunt") >= Wounds.MID and not wounds.held("blunt") else "沒有要處理的傷", "d")
 	elif p[1] == "":
 		_say("沒有%s" % Items.DEFS[Wounds.DEFS[p[0]].fix[0]].name, "d")
 	else:
@@ -1370,11 +1370,12 @@ func _step_tend(mvn: Vector2) -> void:
 	elif charge >= 1.0:
 		var k: String = tending[0]
 		profile.use(tending[1])
-		_say(Wounds.DEFS[k].act + "好了" if wounds.lv(k) == Wounds.LIGHT else "%s穩住了" % wounds.title(k), "g")
+		_say("%s穩住了" % wounds.title(k) if wounds.lv(k) == Wounds.GRAVE else Wounds.DEFS[k].act + "好了", "g")
 		wounds.treat(k)
 		Sfx.play("heal")
 		set_state("idle")
-		if not wounds.plan().is_empty() and wounds.plan()[1] != "":      # 還按著就接著處理下一處
+		var next := wounds.plan(true)
+		if not next.is_empty() and next[1] != "":      # 還按著就接著處理下一處。小傷不接，免得把東西用在會自己好的傷上
 			_tend()
 
 ## 戰吼・號令：被隊友的氣勢帶起來

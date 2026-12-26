@@ -497,7 +497,7 @@ func _refresh() -> void:
 	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
 	var ready: bool = p.ult >= p.core_cost()
 	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
-		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
+		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
 	if sig != _sig:
@@ -578,7 +578,7 @@ func _button(k: String, wave: float) -> void:
 			if p.has_shield():
 				pic = "w-shield"
 		"item":
-			var todo: Array = p.wounds.plan()
+			var todo: Array = p.wounds.plan(true)
 			name = "蜜鹽角 %d" % p.profile.count("tonic")
 			weak = p.profile.count("tonic") <= 0
 			if p.state == "tend":

@@ -11390,7 +11390,7 @@ func _bear(ws: Array) -> void:
 			var wins := 0
 			var secs := 0.0
 			var left := 0.0
-			var hurt := 0.0
+			var hurt := [0.0, 0.0, 0.0]      # 小傷、中傷、重傷
 			var kept := 0.0
 			var from := {}      # 哪一招打掉多少、放了幾次、還手幾次（WHO=1 才印）
 			var used := {}
@@ -11532,12 +11532,13 @@ func _bear(ws: Array) -> void:
 				p.input.attack = false
 				p.input.block = false
 				p.input.tend = false
-				hurt += float(p.wounds.all().size()) / rounds
+				for k in p.wounds.all():
+					hurt[p.wounds.lv(k) - 1] += 1.0 / rounds
 				kept += float(p.profile.count("tonic")) / rounds
 				wins += int(not e.alive())
 				secs += n / 30.0 / rounds
 				left += e.hp / rounds
-			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f，打完身上 %.1f 處傷、剩 %.1f 個蜜鹽角" % [m, build, rounds, wins, secs, left, hurt, kept])
+			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f，打完身上小傷 %.2f、中傷 %.2f、重傷 %.2f 處，剩 %.1f 個蜜鹽角" % ([m, build, rounds, wins, secs, left] + hurt + [kept]))
 			if OS.get_environment("WHO") != "":
 				print("　　", from.keys().map(func(k): return "%s %d" % [k if k != "" else "普攻", from[k]]), "　帶的 ", g.slots(), " ", g.core(), "　%d 場共放 " % rounds, used)
 			ok(left < 1200.0, "%s 打不動巨熊" % build)
@@ -12119,8 +12120,8 @@ func _med_ui(only: String = "") -> void:
 	main.world.sandbox.god = true
 	await wait(1.0)
 	await _shot("med_play")
-	for k in ["bleed", "bone", "bone", "dust"]:
-		p.wounds.worsen(k)
+	for q in [["bleed", 2], ["bone", 3], ["stab", 1], ["blunt", 1]]:
+		p.wounds.put(q[0], q[1])
 	p.wounds.fresh = 20.0
 	p.hp = p.top() * 0.45
 	p.hot = 20.0

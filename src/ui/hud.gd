@@ -45,7 +45,8 @@ const BLOOD := Color("b5382e")
 const RIM := Color("8f7444")     ## 血條外框的古銅色
 const HOT := Color("ff8a2a")
 const ALLY := Color("9fd0e8")
-const LIGHT := Color("e8c27a")   ## 輕傷
+const SMALL := Color("b8ad98")   ## 小傷
+const LIGHT := Color("e8c27a")   ## 中傷
 const GRAVE := Color("ea4a3a")   ## 重傷
 const HELD := Color("a9b795")    ## 穩住的重傷
 
@@ -378,24 +379,29 @@ func _draw_life(r: Rect2, u: float) -> void:
 	var text := "%d／%d" % [maxi(0, ceili(player.hp)), cap]
 	_ink(Vector2(r.end.x - UiPaint.width(text, fs) - 7 * u, r.end.y - 0.5 * u), text, CREAM if _top > 0.995 else LIGHT)
 
-## 受傷的圖示：黃圈是輕傷，會慢慢縮短，縮完就變重傷；紅圈是重傷；灰綠是穩住了
+static func wound_col(w: Wounds, k: String) -> Color:
+	return HELD if w.held(k) else [SMALL, LIGHT, GRAVE][w.lv(k) - 1]
+
+## 受傷的圖示：黃圈是中傷，紅圈是重傷，灰綠是穩住了；小傷多半會自己好，縮小放在後面，不寫字。不顯示還有多久會變
 func _draw_wounds(x: float, y: float, u: float) -> void:
 	var w := player.wounds
-	var i := 0
-	for k in Wounds.DEFS:
-		if w.lv(k) == 0:
-			continue
-		var c := Vector2(x + 17 * u + i * 44 * u, y + 6 * u)
-		var left := w.left(k)
-		var col := HELD if w.held(k) else (GRAVE if left < 0.0 else LIGHT)
-		var a := 1.0 if left < 0.0 or left > 10.0 else 0.55 + 0.45 * sin(_time * 9.0)      # 快要變重了，閃一下
+	var hurt := Wounds.DEFS.keys().filter(func(k): return w.lv(k) > 0)
+	var at := x
+	for k in hurt.filter(func(k): return w.lv(k) > Wounds.SMALL):
+		var c := Vector2(at + 17 * u, y + 6 * u)
+		var col := wound_col(w, k)
 		_pen.disc(c, 18.5 * u, Color(FRAME, 0.72))
-		_pen.icon("hud-" + Wounds.DEFS[k].icon, c, 15 * u, Color.WHITE)
-		_pen.ring(c, 16 * u, 1.4 * u, Color(col, 0.3))
-		_pen.ring(c, 16 * u, 2.4 * u, Color(col, a), 1.0 if left < 0.0 else left / Wounds.DEFS[k].T)
+		_pen.icon("hud-" + w.icon(k), c, 15 * u, Color.WHITE)
+		_pen.ring(c, 16 * u, 2.4 * u, col)
 		_ink(c + Vector2(0, 29 * u), w.title(k), col, 0, true)
-		i += 1
-	wound_at = Rect2(x, y - 12 * u, i * 44 * u, 50 * u)
+		at += 44 * u
+	for k in hurt.filter(func(k): return w.lv(k) == Wounds.SMALL):
+		var c := Vector2(at + 11 * u, y + 6 * u)
+		_pen.disc(c, 11.5 * u, Color(FRAME, 0.6))
+		_pen.icon("hud-" + w.icon(k), c, 9.5 * u, Color(0.85, 0.85, 0.85, 0.9))
+		_pen.ring(c, 10 * u, 1.2 * u, Color(SMALL, 0.8))
+		at += 26 * u
+	wound_at = Rect2(x, y - 12 * u, at - x, 50 * u)
 	_wide = maxf(_wide, wound_at.end.x)
 
 ## 左上角的幾行字：[內容, 顏色]
