@@ -38,7 +38,7 @@
 | `godot --headless --fixed-fps 30 -- --dev=play=dao` | 自動把主線從頭跑到尾，回報死亡次數與時間 |
 | `godot --headless --fixed-fps 30 -- --dev=loop` | 逐條檢查遠征循環的規則 |
 | `godot --headless --fixed-fps 30 -- --dev=crew` | 逐條檢查同伴、指令與委託 NPC |
-| `godot --headless --fixed-fps 30 -- --dev=saves` | 以前每個版本真的存出來的檔（`tools/saves/`）讀進來，進度有沒有少 |
+| `godot --headless --fixed-fps 30 -- --dev=saves` | 六個舊版本真的存出來的檔（`tools/saves/`）讀進來，進度有沒有少 |
 | `godot --headless --fixed-fps 30 -- --dev=tap` | 兩隻手一起按：左手推著搖桿，右手每一顆鍵都按得到 |
 | `godot --headless --fixed-fps 30 -- --dev=soak` | 同一輪重複玩六次，節點、物件、記憶體有沒有一直漲 |
 | `godot --headless --fixed-fps 30 -- --dev=pages` | 每一頁在 17 種手機、摺疊機、平板尺寸都放得下、按得到；另外檢查升級訊息、重置確認、回標題 |

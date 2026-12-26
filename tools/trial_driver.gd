@@ -11718,6 +11718,9 @@ func _flash(ws: Array) -> void:
 	main.quick.visible = false
 	main.view.short_px = 216
 	main.view._resize()
+	if Sfx._out is Node:      # 播聲音會抽亂數，抽幾次看當時有幾個聲音還在響：關掉，每次量的結果才一樣
+		Sfx._out.queue_free()
+	Sfx._out = null
 	var todo := []
 	for w in ws:
 		if not TREES.has(w):
@@ -11731,9 +11734,10 @@ func _flash(ws: Array) -> void:
 				todo.append([w, id])
 	var top := []
 	for t in todo:
+		main._start(false)      # 每一招都從頭開始，不受前一招留下的東西影響
+		await get_tree().process_frame
 		reseed()
-		use(t[0], t[1], 10)
-		apex()
+		use(t[0], t[1], 10, 2)      # 核心連覺醒一起量
 		go()
 		main._set_zone(false)
 		if Arts.art(t[0], t[1]).get("need", "") == "hide":

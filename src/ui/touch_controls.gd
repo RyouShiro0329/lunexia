@@ -485,6 +485,12 @@ func _set_stick(p: Vector2) -> void:
 
 func release_all() -> void:
 	_touch.clear()
+	if _first >= 0:      # 左手還按著搖桿時開了選單：當作那根手指已經放開，下一根手指才會變成滑鼠，選單裡的按鈕才點得到
+		var up := InputEventScreenTouch.new()
+		up.index = _first
+		up.canceled = true
+		_first = -1
+		Input.parse_input_event(up)
 	_off_t = -1.0
 	_item_t = -1.0
 	_open = 0.0

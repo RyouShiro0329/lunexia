@@ -19,6 +19,7 @@
 只提醒，不算沒過：畫面本來就會改。看到「不同」要打開差異圖（桃紅色是不同的地方），確認是不是這次要改的。
 
 繪圖負擔：畫面比對的每一張都順便記下繪圖次數與三角形數，和「改之前」比，多了一成以上就列出來，一樣只提醒。
+只算 3D 畫面，按鍵、血條、選單這些介面不算在內。
 這裡沒有手機的顯示晶片，量不到真的幀數；要畫的東西變多，手機就會變慢、發燙，所以先看這個。
 """
 import argparse, io, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
@@ -215,7 +216,7 @@ def cost(looks):
                 for f in (OUT / "visual" / k / s / "cost.txt" for k in ("old", "new")))
         both += [(f"{s}/{n}", a[n], b[n]) for n in b if n in a]
     heavy = [(n, a, b) for n, a, b in both if any(y > x * MORE for x, y in zip(a[:2], b[:2]))]
-    return len(both), heavy, [[sum(r[k][i] for r in both) for i in (0, 1)] for k in (1, 2)]
+    return len(both), heavy, [[sum(r[k][i] for r in both) for i in (0, 1)] + [max((r[k][2] for r in both), default=0) / 1024] for k in (1, 2)]
 
 
 def shot(name, env):
@@ -299,7 +300,7 @@ def main():
             notes.append("改之前有、現在沒拍到（確認是不是故意拿掉的）：" + "、".join(gone))
         n, heavy, (a, b) = cost([s for s in looks if s not in lost])
         if n:
-            notes.append(f"繪圖負擔：{n} 張加起來，繪圖次數 {a[0]:,} → {b[0]:,}（{b[0] / a[0] - 1:+.1%}），三角形 {a[1]:,} → {b[1]:,}（{b[1] / a[1] - 1:+.1%}）。"
+            notes.append(f"繪圖負擔：{n} 張加起來，繪圖次數 {a[0]:,} → {b[0]:,}（{b[0] / a[0] - 1:+.1%}），三角形 {a[1]:,} → {b[1]:,}（{b[1] / a[1] - 1:+.1%}），貼圖記憶體最多 {a[2]:.0f} → {b[2]:.0f} MB。"
                          + ("變重的畫面：" + "、".join(f"{m} 繪圖次數 {x[0]:,} → {y[0]:,}、三角形 {x[1]:,} → {y[1]:,}" for m, x, y in heavy) if heavy else "沒有哪一張多出一成以上。"))
         elif any((OUT / "visual/new").rglob("*.png")):
             notes.append("繪圖負擔：沒得比（改之前用的是舊版自己的拍照劇本，沒有記錄）。")

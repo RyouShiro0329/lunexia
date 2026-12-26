@@ -7,10 +7,13 @@ const DIR := "res://tools/saves/"
 ## 技能樹從哪一版起沒有動過。改了技能樹（拿掉招式、改前置或門檻），更早的存檔裡對不上的格子會退掉、點數還給玩家重配；
 ## 確定是故意要這樣，才把這個數字改成改技能樹的那一版
 const TREE := "v0.19.0"
-const GONE := ["salve", "bandage"]      ## 拿掉而且沒有賣價的東西；有賣價的要照 Items.REFUND 退錢
+const GONE := ["salve"]      ## 拿掉而且沒有賣價的東西
+const PAID := {"bandage": 4, "crossbow": 220, "musket": 500, "bolt": 2, "bullet": 5}      ## 拿掉但要退錢的，一個多少。另外寫一份，改到 Items.REFUND 才看得出來
 
 static func run(d) -> void:
 	var n := [0, 0]
+	var path: String = Game._path
+	Game._path = "user://saves_test.json"      # 用另一個檔，測試用的進度與設定才不會留給下一項測試
 	var files := Array(DirAccess.get_files_at(DIR)).filter(func(f): return f.ends_with(".json"))
 	files.sort_custom(func(a, b): return _num(a) < _num(b))
 	for f in files:
@@ -30,6 +33,10 @@ static func run(d) -> void:
 	var same := more.is_empty() and less.is_empty()
 	n[0 if same else 1] += 1
 	print("  %s 存檔的欄位和 %s 相同%s" % ["通過" if same else "失敗", last, "" if same else "：多了 %s、少了 %s。存檔格式改了，提交之後執行 tools/saves/make.sh HEAD，把產生的檔案一起提交" % [more, less]])
+	DirAccess.remove_absolute(Game._path)
+	Game._path = path
+	Game.settings = Game.DEFAULTS.duplicate(true)
+	Game.reset_progress()
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 static func _num(f: String) -> int:
@@ -83,8 +90,8 @@ static func _one(d, file: String) -> Array:
 	for k in a.bag:
 		if Items.DEFS.has(k):
 			eq.call("物品 " + k, b.bag.get(k), a.bag[k])
-		elif Items.REFUND.has(k):
-			back += Items.REFUND[k] * a.bag[k]
+		elif PAID.has(k):
+			back += PAID[k] * a.bag[k]
 		elif not k in GONE:
 			bad.append("物品 %s 不見了，也沒有退錢" % k)
 	eq.call("錢", b.coin, a.coin + back)
@@ -92,7 +99,7 @@ static func _one(d, file: String) -> Array:
 		if a.has(k):
 			eq.call(k, b[k], a[k])
 	if a.has("wounds"):
-		eq.call("受的傷", b.wounds.keys(), a.wounds.keys())
+		eq.call("受的傷", b.wounds, a.wounds)      # 哪些傷、幾級、穩住了沒、放了多久
 	# 熟練度、職業、技能
 	var g := pf.growth
 	if a.has("growth"):
@@ -134,6 +141,7 @@ static func _one(d, file: String) -> Array:
 		await d.get_tree().process_frame
 	var q: Quest = d.main.world.quest
 	eq.call("委託", [q.contract, q.stage, q.count], [was.quest.contract, int(was.quest.stage), int(was.quest.count)])
+	eq.call("打倒幾隻", d.main.world.kills, int(was.quest.kills))
 	if d.main.player.pos.distance_to(Vector2(was.quest.x, was.quest.z)) > 2.0:
 		bad.append("沒有回到存檔的地方：%s" % d.main.player.pos)
 	# 用現在的版本存一次再讀，不能再變

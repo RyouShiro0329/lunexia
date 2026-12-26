@@ -9,7 +9,7 @@ description: Use when 改完露涅希亞（lunexia）的程式、著色器、數
 
 ## 步驟
 
-1. 在倉庫根目錄執行（四核心約 5 分鐘，時限設 600000 毫秒）：
+1. 在倉庫根目錄執行（四核心約 10 分鐘，單一指令的時限只有 600000 毫秒，放到背景跑再回來看 `export/verify/result.md`）：
    ```
    tools/verify.py --shots <劇本>
    ```
@@ -59,12 +59,12 @@ tools/verify.py --visual hud,stall    # 只比這幾組；另外可以加 stall�
 
 ## 看改了什麼，另外加跑
 
-這幾項要畫面或要打很多場，不在 `verify.py` 裡，用法在 `docs/RULES.md` 四之 12～16。
+用法在 `docs/RULES.md` 四之 12～16。閃光與平衡不在 `verify.py` 裡，要自己另外跑；存檔與按鈕 `verify.py` 會檢查，但檔案與清單要自己加。
 
 | 改了什麼 | 加跑 |
 |---|---|
 | 大片發亮、會閃的特效 | `--trial=flash:招式編號`，不合格就改到合格，改不掉就請主人決定 |
-| 武器、招式、敵人的數值 | `tools/balance.py 武器`，有變的武器要說明是不是故意的 |
+| 武器、招式、巨熊的數值 | `tools/balance.py 武器`，有變的武器要說明是不是故意的 |
 | 存檔的欄位 | `tools/saves/make.sh HEAD`，把新的存檔檔案一起提交 |
 | 戰鬥畫面上新加的按鈕 | 放進 `touch.taps`，並在 `tools/tap_cases.gd` 加一條 |
 

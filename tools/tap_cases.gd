@@ -21,6 +21,7 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 	var t: TouchControls = main.touch
 	var inp: PlayerInput = main.input
 	Game.settings.landscape = false
+	Game.settings.layout = {}      # 用預設的按鍵位置，不管前面的測試留下什麼
 	d.get_tree().root.size = size
 	await _rest(d, 2)
 	main._layout()
@@ -89,6 +90,10 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 	_touch(1, free, false)
 	# 左手推著，右手點一般按鈕（背包、傷勢、補給處）。引擎只把第一根手指變成滑鼠，這些按鈕本來會點不到
 	var mid := func(b: BaseButton) -> Vector2: return b.get_global_transform_with_canvas() * (b.size / 2.0)
+	var hits := [0]      # 按鈕被按了幾次：要剛好一次
+	var count := func() -> void: hits[0] += 1
+	for b in t.taps:
+		b.pressed.connect(count)
 	var bag: Vector2 = mid.call(main.bag_btn)
 	_touch(1, bag, true)
 	await _rest(d)
@@ -97,16 +102,50 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 	ck.call("右手從背包鍵滑開才放手，不算點", not main.menu.visible and walks.call())
 	_touch(1, bag, true)
 	await _rest(d)
+	_touch(1, bag, false, true)
+	await _rest(d, 4)
+	ck.call("右手那一下被系統取消，不算點", hits[0] == 0 and not main.menu.visible and walks.call())
+	_touch(1, bag, true)
+	await _rest(d)
 	_touch(1, bag, false)
 	await _rest(d, 4)
-	ck.call("左手推著搖桿，右手點得開背包", main.menu.visible)
+	ck.call("左手推著搖桿，右手點得開背包", main.menu.visible and hits[0] == 1, "按了 %d 次" % hits[0])
 	if main.menu.visible:
 		ck.call("開了背包就停下來", inp.move == Vector2.ZERO and not inp.attack and inp.held == -1)
+		var tab: Array = main.menu.find_children("*", "Button", true, false).filter(func(b): return b.text == "設定" and b.is_visible_in_tree())
+		if not tab.is_empty():      # 左手還沒放開，右手接著點選單
+			_touch(1, mid.call(tab[0]), true)
+			await _rest(d)
+			_touch(1, mid.call(tab[0]), false)
+			await _rest(d, 4)
+		ck.call("左手還按著，右手點得動選單", main.menu.tab == "set", main.menu.tab)
+		hits[0] = 0
+		_touch(1, Vector2(size) * Vector2(0.5, 0.98), true)
+		_touch(2, bag, true)
+		await _rest(d)
+		_touch(2, bag, false)
+		_touch(1, Vector2(size) * Vector2(0.5, 0.98), false)
+		await _rest(d, 2)
+		ck.call("選單開著，不會點穿到底下的背包鍵", hits[0] == 0 and main.menu.visible, "按了 %d 次" % hits[0])
 		main.go_back()
 		await _rest(d, 4)
 		ck.call("關掉背包，沒有自己走起來", inp.move == Vector2.ZERO)
 	_touch(0, left + push, false)
 	await _rest(d)
+	# 先按下的不一定是 0 號手指
+	for ids in [[1, 0], [2, 1]]:
+		hits[0] = 0
+		_touch(ids[0], left, true)
+		await _rest(d)
+		_touch(ids[1], bag, true)
+		await _rest(d)
+		_touch(ids[1], bag, false)
+		await _rest(d, 4)
+		ck.call("左手是 %d 號、右手是 %d 號手指，背包剛好開一次" % ids, main.menu.visible and hits[0] == 1, "按了 %d 次" % hits[0])
+		if main.menu.visible:
+			main.go_back()
+		_touch(ids[0], left, false)
+		await _rest(d, 4)
 	for q in [["傷勢", main.wound_btn, func(): return main.menu.visible, p.pos], ["補給處", main.act_btn, func(): return main.pack_page.visible, Village.COUNTER]]:
 		p.pos = q[3]
 		p.warp()
@@ -117,11 +156,12 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 				_touch(0, left, true)
 			var id := 1 if both else 0
 			var seen: bool = q[1].is_visible_in_tree()
+			hits[0] = 0
 			_touch(id, mid.call(q[1]), true)
 			await _rest(d)
 			_touch(id, mid.call(q[1]), false)
 			await _rest(d, 4)
-			ck.call("%s點得開%s" % ["左手推著搖桿，右手" if both else "一根手指", q[0]], seen and q[2].call(), "" if seen else "按鈕沒有出現")
+			ck.call("%s點得開%s" % ["左手推著搖桿，右手" if both else "一根手指", q[0]], seen and q[2].call() and hits[0] == 1, "按了 %d 次" % hits[0] if seen else "按鈕沒有出現")
 			for i in 3:      # 傷勢頁要一層一層退
 				if main.menu.visible or main.pack_page.visible:
 					main.go_back()
@@ -147,14 +187,17 @@ static func _one(d, size: Vector2i, ck: Callable) -> void:
 	await _rest(d, 2)
 	ck.call("推著搖桿切出去再回來，沒有一直走", went and inp.move == Vector2.ZERO and inp.held == -1)
 	t.release_all()
+	for b in t.taps:
+		b.pressed.disconnect(count)
 	p.profile.growth.free = false
 
 static func _rest(d, frames: int = 1) -> void:
 	for i in frames:
 		await d.get_tree().process_frame
 
-static func _touch(id: int, at: Vector2, down: bool) -> void:
+static func _touch(id: int, at: Vector2, down: bool, cancel := false) -> void:
 	var ev := InputEventScreenTouch.new()
+	ev.canceled = cancel
 	ev.index = id
 	ev.position = at
 	ev.pressed = down

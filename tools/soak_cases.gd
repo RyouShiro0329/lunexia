@@ -40,8 +40,14 @@ static func _round(d, cast: Dictionary) -> void:
 	var p: PlayerActor = main.player
 	w.quest.accept("wolf")
 	w.add_buddy("hunter")      # 麥琪用短劍，老獵人射箭
-	for t in ["bag", "weapon", "skill", "attr", "set"]:
+	for t in ["item", "craft", "wound", "weapon", "skill", "attr", "set"]:
 		main._open_menu(t)
+		await _wait(d, 6)
+		main.menu.visible = false
+		main._close_menu()
+		await _wait(d, 2)
+	for f in [main._open_pack, main._open_board]:
+		f.call()
 		await _wait(d, 6)
 		main.go_back()
 		await _wait(d, 2)
