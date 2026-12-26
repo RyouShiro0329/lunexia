@@ -218,8 +218,8 @@ func impact(info: Dictionary) -> void:
 	if not info.get("remote", false):
 		world.hitstop(0.05)
 		world.add_shake(0.12)
-	var shaft: bool = info.get("proj", "") == "arrow"
-	Sfx.at("arrow_hit" if shaft else "cut", at(), 1.2, 6.0 if shaft else 0.0)
+	var s := Tones.hit(info)
+	Sfx.at(s[0], at(), 1.2, s[1])
 	world.fx.impact(at(), false, not info.get("ranged", false), info.get("rift", false), info.get("el", ""))
 	world.fx.blood(at(), 5, d)
 	push += d * 6.0

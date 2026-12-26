@@ -11,7 +11,6 @@ const LOW := 8                   ## 貼著地面掃過去的刀，穿插在空�
 const FILL := 84                 ## 主要的刀之間再補上的細刀痕，鋪滿整個範圍
 const FLOOR := 48                ## 細刀痕裡有幾條砍在地面上，其餘在空中
 const SWIPE := 0.09              ## 一刀劃完要多久
-const TAIL := 1.65               ## 碎開聲衰減的快慢：從碎開那一刻就平滑變小，大約 1.4 秒聽不見，沒有突然收掉的轉折
 const LAYER := 2                 ## 拍照時主角暫時放到這一層，照片裡就沒有他
 var world
 var gloom := 0.0                 ## 暗幕
@@ -39,7 +38,6 @@ var _pane_m := ShaderMaterial.new()
 var _pane_t := -1.0                    ## 拍照之後過了幾秒；-1 是沒拍
 var _wide := 1.12                      ## 照片比畫面寬一點，鏡頭晃也不會露邊
 var _last := false
-var _rang := false                     ## 碎開聲剛響，下一格開始衰減
 var _laid: Array = []                  ## 貼地的每一刀 [起點, 終點, 時間]，照先後排
 var _floor: Array = []                 ## 地面上的細刀痕 [起點, 終點]
 var _field := RiftField.new()          ## 蓄力時地上往外擴散的範圍
@@ -160,7 +158,6 @@ func clear() -> void:
 	title = 0.0
 	drain = 0.0
 	quiet = 0.0
-	_rang = false
 	_low_n.visible = false
 	_field.visible = false
 	_drop()
@@ -388,7 +385,6 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 func shatter(p) -> void:
 	_brk = 0.0
 	quiet = 2.5
-	_rang = true
 	_low_n.visible = false
 	cut = 0.0
 	seams = 0.0
@@ -413,9 +409,6 @@ func step(dt: float) -> void:
 	_kick *= exp(-9.0 * dt)
 	if _brk >= 0.0:
 		_brk += dt / 0.7
-	if _rang:
-		_rang = false
-		Sfx.stop("iai_break", TAIL)
 	if ph == 0:      # 掃到最外圈就是蓄滿
 		_field.charge(c)
 	else:

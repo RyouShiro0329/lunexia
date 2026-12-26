@@ -65,7 +65,7 @@ func post(by, c: Dictionary, h: Dictionary) -> void:
 	posts = posts.filter(func(o): return o.by != by)
 	var q: Vector2 = by.pos + by.dir * 0.6
 	posts.append({"by": by, "c": c, "h": h, "t": 0.0, "p": Forest.ground(q.x, q.y) + HOVER, "tick": 0.3})
-	by.snd("eye", 0.9, -4.0)
+	by.snd("rune", 0.8)
 
 func post_of(by):
 	for o in posts:
@@ -86,7 +86,7 @@ func _post(o: Dictionary, dt: float) -> bool:
 		if not l.is_empty():
 			var v: Vector3 = (_mid(l[0]) - o.p).normalized() * h.speed
 			fx.shot(o.by, o.c, "orb", o.p + v.normalized() * 0.4, v, h, 0.0)
-			Sfx.at("swing", o.p, 1.7, -12.0)
+			Sfx.at("rune", o.p, 1.7, -8.0)
 	return true
 
 # ---------- 折光 ----------
@@ -107,7 +107,7 @@ func _prism(o: Dictionary, _dt: float) -> bool:
 	var b := _mid(e)
 	fx.beam(o.a, b, 0.05 + 0.10 * o.k, ArtFx.EL.moon[0])
 	fx.glint(b, 0.9 * o.k, ArtFx.EL.moon[1])
-	Sfx.at("iai_go", b, 1.5 + 0.2 * o.skip.size(), -7.0)
+	Sfx.at("beam", b, 1.3 + 0.2 * o.skip.size(), -5.0)
 	if e.alive():
 		o.by.hurt(e, o.h.merged({"dmg": o.h.dmg * o.k}, true), Vector2(b.x - o.a.x, b.z - o.a.z).normalized(), o.c, true)
 	if o.left <= 0:
@@ -145,7 +145,7 @@ func _flip(o: Dictionary, dt: float) -> bool:
 		o.up = true
 		o.l = _in(o.p, h.r)
 		fx.world.fx.shock(g, h.r, ArtFx.vec(col[0]))
-		Sfx.at("eye", g, 0.5, 0.0)
+		Sfx.at("grav", g, 1.0, 0.0)
 		o.by.quake(0.4)
 		for e in o.l:
 			o.by.hurt(e, {"dmg": h.get("start", 8.0), "lift": 7.0, "stun": 0.6, "blunt": true, "el": "dark"}, _to(e, o.p, o.by), o.c, true, true)
@@ -172,7 +172,7 @@ func _flip(o: Dictionary, dt: float) -> bool:
 		var at := Forest.ground(e.pos.x, e.pos.y)
 		fx.world.fx.shock(at, 1.8, ArtFx.vec(col[0]))
 		fx.spray(at + Vector3(0, 0.2, 0), 8, 4.0, ArtFx.EL.earth, -8.0)
-		Sfx.at("crash", at, 0.8, -3.0)
+		Sfx.at("slam", at, 0.8, -2.0)
 		o.by.quake(0.4)
 		o.by.hurt(e, h, _to(e, o.p, o.by), o.c, true)
 		if h.has("wave"):
@@ -195,7 +195,7 @@ func _hole(o: Dictionary, dt: float) -> bool:
 		fx.world.fx.shock(g, h.boom.r * 0.6, ArtFx.vec(col[0]))
 		fx.spray(g + Vector3(0, 1.2, 0), 40, 9.0, col, -3.0)
 		fx.world.rift.flash = maxf(fx.world.rift.flash, 0.5)
-		Sfx.at("crash", g, 0.45, 4.0)
+		Sfx.at("burst_dark", g, 0.9, 1.0)
 		o.by.quake(1.4)
 		for e in _in(o.p, h.boom.r):
 			o.by.hurt(e, h.boom, _to(e, o.p, o.by), o.c, true)
@@ -272,7 +272,7 @@ func pass_on(by, c: Dictionary, h: Dictionary) -> void:
 		fx.bolt(_mid(a), _mid(q), ArtFx.EL.gold[0])
 		fx.bolt(_mid(a), _mid(q), ArtFx.EL.gold[1])
 		by.hurt(q, h.merged({"dmg": h.dmg * h.k, "mark": h.secs}, true), _to(q, a.pos, by), c, true)
-	Sfx.at("iai_click", _mid(a), 0.9, 0.0)
+	Sfx.at("chain", _mid(a), 1.1, 1.0)
 
 ## 收印：身上有印的都收回來，一個換一顆魔石
 func reclaim(by, c: Dictionary, h: Dictionary) -> void:
@@ -301,7 +301,7 @@ func tie(by, c: Dictionary, h: Dictionary) -> void:
 		return
 	ties = ties.filter(func(o): return o.by != by)
 	ties.append({"by": by, "c": c, "h": h, "l": l, "t": 0.0, "hit": false})
-	Sfx.at("iai_click", _mid(l[0]), 0.6, 2.0)
+	Sfx.at("chain", _mid(l[0]), 0.8, 2.0)
 
 func _tie(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -327,7 +327,7 @@ func _tie(o: Dictionary, dt: float) -> bool:
 			o.hit = true
 			var g := Forest.ground(c.x, c.y)
 			fx.world.fx.shock(g, 2.2, ArtFx.vec(ArtFx.EL.gold[0]))
-			Sfx.at("crash", g, 0.9, 0.0)
+			Sfx.at("burst_gold", g, 1.2, -4.0)
 			o.by.quake(0.7)
 			for e in o.l:
 				o.by.hurt(e, h.yoke, _to(e, c, o.by), o.c, true)
@@ -368,7 +368,7 @@ func retort(by, src) -> void:
 func _burst(by, c: Dictionary, e, h: Dictionary) -> void:
 	fx.world.fx.shock(e.at(), 1.6, ArtFx.vec(ArtFx.EL.gold[0]))
 	fx.spray(_mid(e), 16, 5.0, ArtFx.EL.gold, -3.0)
-	Sfx.at("shatter", _mid(e), 0.8, -1.0)
+	Sfx.at("burst_gold", _mid(e), 1.3, -5.0)
 	by.hurt(e, h, _to(e, by.pos, by), c, true)
 	if h.has("spill"):
 		for q in _near(e.pos, h.spill, [e]):
@@ -382,7 +382,7 @@ func hex(by, c: Dictionary, h: Dictionary) -> void:
 	hexes = hexes.filter(func(o): return o.e != e or o.by != by)
 	hexes.append({"by": by, "c": c, "h": h, "e": e, "t": 0.0, "cool": 0.0})
 	fx.glint(_mid(e), 1.2, ArtFx.EL.gold[0])
-	Sfx.at("iai_click", _mid(e), 0.7, 0.0)
+	Sfx.at("rune", _mid(e), 0.7, 2.0)
 
 func _hex(o: Dictionary, dt: float) -> bool:
 	var e = o.e
@@ -416,7 +416,7 @@ func charm(by, c: Dictionary, h: Dictionary) -> void:
 			charms.erase(old[0])
 		charms.append({"on": on, "by": by, "c": c, "h": h, "t": 0.0})
 		fx.spray(on.ground() + Vector3(0, 1.2, 0), 12, 2.0, ArtFx.EL.gold, 0.5)
-	Sfx.at("iai_click", by.ground(), 1.1, 0.0)
+	Sfx.at("rune", by.ground(), 1.2, 2.0)
 
 func _worn(p, by) -> float:
 	return p.hp / p.profile.max_hp() - (0.001 if p == by else 0.0)
@@ -434,7 +434,7 @@ func dome(by, c: Dictionary, h: Dictionary) -> void:
 	domes = domes.filter(func(o): return o.by != by)
 	domes.append({"by": by, "c": c, "h": h, "t": 0.0, "p": by.pos, "ping": 0.0})
 	fx.world.fx.shock(by.ground(), h.r, ArtFx.vec(ArtFx.EL.gold[0]))
-	Sfx.at("eye", by.ground(), 0.7, 0.0)
+	Sfx.at("ward", by.ground(), 0.9, 0.0)
 
 func _dome(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -495,7 +495,7 @@ func guards(p, info: Dictionary) -> String:
 		for o in domes:
 			if o.p.distance_to(p.pos) < o.h.r and absf(Forest.height(o.p.x, o.p.y) - p.y) < 3.0:
 				o.ping = 1.0
-				Sfx.at("parry", p.ground(), 1.3, -6.0)
+				Sfx.at("ward", p.ground(), 1.5, -3.0)
 				_saved(p, o.by, info.dmg)
 				return "ward"
 	for o in charms:
@@ -505,7 +505,7 @@ func guards(p, info: Dictionary) -> String:
 		p.inv = maxf(p.inv, o.h.get("inv", 0.4))
 		p._say("護符擋下", "y")
 		fx.spray(p.ground() + Vector3(0, 1.2, 0), 18, 4.0, ArtFx.EL.gold, -2.0)
-		Sfx.at("shatter", p.ground(), 1.3, -2.0)
+		Sfx.at("ward", p.ground(), 1.2, 0.0)
 		if o.h.get("mend", 0.0) > 0.0:
 			p.hp = minf(p.profile.max_hp(), p.hp + p.profile.max_hp() * o.h.mend)
 		_saved(p, o.by, info.dmg)
@@ -552,4 +552,4 @@ func sling(by, c: Dictionary, h: Dictionary, n: int, r: float, an: float) -> voi
 		var from: Vector3 = by.ground() + Vector3(out.x * r, 1.1, out.y * r)
 		var to: Vector3 = _mid(l[k % l.size()]) if not l.is_empty() else from + Vector3(by.dir.x, 0, by.dir.y) * 10.0
 		fx.shot(by, c, "rock", from, (to - from).normalized() * h.speed, h, 0.0)
-	Sfx.at("swing", by.ground(), 0.6)
+	Sfx.at("rock_rise", by.ground(), 1.2, -3.0)

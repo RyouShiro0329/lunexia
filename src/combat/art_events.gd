@@ -32,7 +32,8 @@ static func run(p: Hero, what: String, a) -> void:
 			if o.has("el"):
 				w.fxs.spray(at + Vector3(0, 0.3, 0), 14, 4.0, col)
 			p.quake(o.get("shake", 0.6))
-			p.snd("crash", o.get("pitch", 1.0), -3.0)
+			var bang := Tones.of(Tones.el(p, o), "burst")
+			p.snd("crash" if bang == "" else bang, o.get("pitch", 1.0) if bang == "" else clampf(o.get("pitch", 1.0), 0.8, 1.2), -3.0 if bang == "" else -5.0)
 			p.around(c, o)
 		"dust":
 			w.fx.dust(p.pos.x + d.x * o.get("f", 0.0), p.pos.y + d.y * o.get("f", 0.0), o.n, 0.45)
@@ -50,7 +51,7 @@ static func run(p: Hero, what: String, a) -> void:
 				p.buffs[o.k] = o.T
 				return
 			p.buff(o.k, o.T)
-			p.snd("eye", 1.3, -8.0)
+			p.snd("buff", 1.0, -4.0)
 		"unbuff":
 			p.buffs.erase(o.k)
 		"prime":     # 下一個法術不用唸
@@ -111,7 +112,7 @@ static func run(p: Hero, what: String, a) -> void:
 				w.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + 0.15, q.y), Vector3(v.x, randf_range(1.0, 4.0), v.y), randf_range(0.05, 0.12), randf_range(0.5, 1.0), Fx.LEAF, -5.0, 1.2)
 		"gleam" when p.cur.get("coil", false):
 			w.fxs.star(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)), 1.5, ArtFx.EL[p.cur.glow][0])
-			p.snd("iai_go", 1.6, -8.0)
+			p.snd("rune", 1.5)
 		"gleam":
 			w.fx.gleam(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)) if p.cur.get("pose", "") == "charge" else p.hilt() if p.weapon_id() == "dao" else g + f3 * 0.6 + Vector3(0, 1.1, 0))
 		"mark":
@@ -138,10 +139,10 @@ static func run(p: Hero, what: String, a) -> void:
 			for i in 5:
 				var an := i * TAU / 5.0
 				w.fx.smoke(g + Vector3(0, 0.5, 0), Vector3(cos(an), 0.2, sin(an)), 7)
-			p.snd("thud", 0.7)
+			p.snd("smoke")
 		"trap":
 			w.fxs.trap(p, p.ctx, p.pos + d * o.f, d, stay(p, o))
-			p.snd("thud", 1.2, -4.0)
+			p.snd("trap" if p.weapon_id() == "bow" else "rope", 1.0, -3.0)
 		"mines":
 			var c := spot(p, "foe", o.get("f", 4.0))
 			for i in o.n:
@@ -153,7 +154,7 @@ static func run(p: Hero, what: String, a) -> void:
 			w.rift.flash = maxf(w.rift.flash, o.get("flash", 0.4))
 			p.quake(o.get("shake", 0.6))
 			p.since_fire = 0.0
-			p.snd("gun", o.get("pitch", 0.6), o.get("db", -2.0))
+			p.snd("thunder" if o.get("bolt", false) else "beam", clampf(o.get("pitch", 0.6) / 0.6, 0.7, 1.4), o.get("db", -2.0))
 			var ate := []      # 分成好幾股時，同一隻只中一股
 			for i in o.get("n", 1):
 				var dd := d.rotated((i - (o.get("n", 1) - 1) / 2.0) * o.get("fan", 0.0))
@@ -181,14 +182,19 @@ static func run(p: Hero, what: String, a) -> void:
 			for i in n:
 				var x := i - (n - 1) / 2.0
 				w.fxs.wave(p, p.ctx, g + Vector3(-d.y, 0, d.x) * x * o.get("side", 0.0) + Vector3(0, up, 0), d.rotated(x * o.get("fan", 0.0)), h)
-			p.snd("cut", 0.7, -4.0)
-			p.snd("swing", 0.6)
+			var shot: String = "cleave" if o.get("el", "") == "steel" else Tones.of(o.get("el", ""), "shot", "wind_cut")
+			if Tones.keen(p):      # 刀氣：先聽到刀，屬性墊在後面
+				p.snd("cut", 0.7, -4.0)
+				p.snd("swing", 0.6)
+			p.snd(shot, 1.0, -8.0 if Tones.keen(p) else -2.0)
 		"gale":
 			var n: int = o.get("n", 1)
 			for i in n:
 				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.6))
 				w.fxs.gale(p, p.ctx, spot(p, "foe", 5.0) if o.has("at") else p.pos + dd * o.get("f", 1.5), dd, o)
-			p.snd("swing", 0.5)
+			if Tones.keen(p):
+				p.snd("swing", 0.5)
+			p.snd({"fire": "fire_burn", "dark": "grav"}.get(o.get("el", ""), "gale"), 1.0, -5.0 if Tones.keen(p) else 0.0)
 		"moon":
 			w.fxs.moonrise(p, o.T, o.get("el", "moon"))
 		"fall":      # 只落一個（寫 n 就接連落幾個，每個重新看準）
@@ -232,7 +238,7 @@ static func run(p: Hero, what: String, a) -> void:
 			for i in n:
 				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.4))
 				w.fxs.rend(p, p.ctx, p.pos + dd * 0.8, dd, o)
-			p.snd("crash", 0.8, -2.0)
+			p.snd("rock_rise", 0.8, -1.0)
 		"circle":
 			w.fxs.circle(p, o.r, o.get("el", "moon"), o.T, o.get("stay", false))
 		"clone":      # 殘影輪流出手，沒有別的敵人就打同一個
@@ -349,7 +355,7 @@ static func run(p: Hero, what: String, a) -> void:
 				w.fxs.spikes(p, p.ctx, _spikes(p, {"shape": "ring", "n": 7, "r": 1.7, "out": true}), {"show": true, "size": 0.8, "T": 0.6, "el": "earth"})
 				w.fx.shock(g, 2.6, ArtFx.vec(col[0]))
 				p.quake(0.3)
-				p.snd("crash", 0.9, -5.0)
+				p.snd("rock_rise", 1.0, -4.0)
 				p.around(p.pos, {"r": 2.6, "dmg": o.dmg * 0.4, "heavy": true, "blunt": true, "knock": 4.0, "el": "earth"})
 		"yank":      # 衝到短劍插著的地方
 			yank(p, o)
@@ -454,7 +460,7 @@ static func run(p: Hero, what: String, a) -> void:
 			w.fxs.spears.uproot(p, p.ctx, o)
 		"muster":
 			w.fxs.spears.muster(p, p.ctx, o)
-			p.snd("iai_charge", 0.7, -4.0)
+			p.snd("charge_might", 0.8)
 		"volley":
 			w.fxs.spears.volley(p, p.ctx, o)
 		"groove":    # 衝過的整條路犁開
@@ -469,7 +475,7 @@ static func run(p: Hero, what: String, a) -> void:
 				p.ctx.gaffed = p.held != null
 				p.ctx.bounce = p.held == null
 				p.hurt(e, o.merged({"spare": p.held != null}, true), p.dir)
-				p.snd("cut", 0.7, 2.0)
+				p.snd("stab_hit", 0.8, 3.0)
 				p.quake(0.35)
 				if p.held == null:
 					p._say("挑不動", "d")
@@ -477,7 +483,7 @@ static func run(p: Hero, what: String, a) -> void:
 				p._say("沒刺中", "d")
 		"flail":     # 挑著人掃一圈，旁邊的都被撞開
 			p.around(p.pos, o, p.held)
-			p.snd("swing", 0.55, 2.0)
+			p.snd("swing_pole", 0.75, 2.0)
 		"fling":     # 甩出去：to back 是甩到身後
 			var e = p.grip
 			if e != null:
@@ -496,7 +502,7 @@ static func run(p: Hero, what: String, a) -> void:
 					if push.has(k):
 						push[k] = p.res(push[k])
 				w.fxs.hurls.add(p, p.ctx, push, e, way)
-				p.snd("swing", 0.5, 3.0)
+				p.snd("swing_pole", 0.7, 3.0)
 				p.quake(0.4)
 		"hop":       # 連躍：踩中了才能再跳，到最後一次就沒有了
 			if p.ctx.get("hit", false) and p.ctx.turn + 1 < o.most:
@@ -517,14 +523,14 @@ static func run(p: Hero, what: String, a) -> void:
 		"legion":    # 每隻敵人身後都站著一個影子
 			for e in near(p, o.range).slice(0, 12):
 				w.fxs.knives.haunt(p, p.ctx, e, o)
-			p.snd("iai_charge", 1.5, -2.0)
+			p.snd("dark_cast", 1.1, 1.0)
 		# 弓，見 src/combat/bows.gd
 		"gaze":      # 凝神：r 是離開幾公尺就散，0 是走到哪裡都在。同時只有一種
 			for k in Bows.GAZES:
 				p.buffs.erase(k)
 			p.buff(o.k, o.T)
 			w.fxs.bows.settle(p, o.k, o.r)
-			p.snd("eye", 1.3, -8.0)
+			p.snd("buff", 0.9, -3.0)
 		"castnet":   # 不搭弓，直接往四周撒開
 			w.fxs.bows.unfurl(p, p.ctx, p.pos, o, null, true)
 		"pegline":   # 打一根樁，走到別處再拉線（再按一次的期限是固定的，不吃佈置時間）
@@ -533,7 +539,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"string":
 			p.buffs.erase("strung")
 			if w.fxs.bows.string(p, p.ctx, stay(p, o)):
-				p.snd("parry", 1.3, -6.0)
+				p.snd("rope", 1.1)
 		"rearm":     # 用掉的夾子重新裝好
 			if w.fxs.bows.rearm(p, o.get("big", 1.0), o.get("k", 1.0)) > 0:
 				p._say("夾子重新裝好", "g")
@@ -575,7 +581,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"wrench":    # 扭一下，手不放開
 			if p.grip != null:
 				p.hurt(p.grip, o.merged({"spare": true, "back": 1.0} if p.held == p.grip else {}), d)
-				p.snd("parry", 0.6, -6.0)
+				p.snd("bone", 1.0, 2.0)
 				p.quake(0.15)
 		"size":      # 看眼前這一隻壓不壓得住：後面的動作用 when 分 got 與 big
 			var e = p.foe(o.r)
@@ -597,7 +603,7 @@ static func run(p: Hero, what: String, a) -> void:
 				p.loan = minf(LOAN, p.ctx.soak * o.k)
 				p.buffs.loan = o.T
 				p._say("存下 +%d%%" % roundi(p.loan), "y")
-				p.snd("eye", 0.9, -4.0)
+				p.snd("charge_might", 1.3, -2.0)
 			else:
 				p._say("沒有人打過來", "d")
 		"keel":      # 被鎖死的頭目，落地的那一刻一定失衡
@@ -867,7 +873,11 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 	if proj == "arrow" and o.get("heavy", false):      # 重箭離弦時推開空氣
 		var r: float = o.get("push", 0.8)
 		w.fxs.push(from, v.normalized(), r, 1.6, 3 if r < 1.0 else 5, ArtFx.EL[o.get("el", "gold")][0])
-	p.snd({"arrow": "bow", "fireball": "gun"}.get(proj, "swing"), 1.0 if proj == "arrow" else 1.5, 0.0 if proj == "arrow" else -8.0)
+	var s: Array = Tones.SHOT.get(proj, ["swing", 1.5, -8.0])
+	if proj == "arrow" and o.get("heavy", false):      # 重箭：弓弦更沉，箭推開空氣
+		s = ["bow", 0.8, 1.5]
+		p.snd("wind_cut", 1.3, -8.0)
+	p.snd(s[0], s[1], s[2])
 
 ## 頭頂旁邊 r 公尺內有沒有比人高的岩壁
 static func tight(p: Hero, r: float) -> bool:
@@ -894,7 +904,7 @@ static func toss(p: Hero, o: Dictionary) -> void:
 		p.world.fx.shock(Forest.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
 		p.world.fx.dust(c.x, c.y, 12, 0.7)
 		p.quake(0.6)
-		p.snd("crash", 1.0, -2.0)
+		p.snd("slam", 0.9, 2.0)
 		p.around(c, {"dmg": o.dmg * 0.6, "blunt": true, "heavy": true, "knock": 4.0, "stun": o.get("stun", 0.0) * 0.6, "r": o.r}, e)
 
 static func ram(p: Hero, o: Dictionary) -> void:
@@ -904,7 +914,7 @@ static func ram(p: Hero, o: Dictionary) -> void:
 	var to: Vector2 = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
 	p.hurt(e, o, to)
 	p.quake(0.5)
-	p.snd("thud", 0.6, 2.0)
+	p.snd("shield_hit" if p.off_id() == "shield" else "punch_heavy", 0.9)
 	p.world.fx.dust(e.pos.x, e.pos.y, 8, 0.5)
 	if e.boss and not (o.get("brace", false) and p.ctx.get("clash", false)):
 		p.ctx.bounce = true

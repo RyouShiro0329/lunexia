@@ -135,7 +135,7 @@ func _erupt(o: Dictionary, f: float) -> void:
 	while o.beat < 4 and f >= o.beat / 4.0:
 		var d: Vector2 = o.d.rotated(_angle(o, span * (o.beat + 0.5) / 4.0))
 		var c: Vector2 = o.p + d * h.r * 0.9
-		by.snd("crash", 0.62 + 0.09 * o.beat, -5.0)
+		by.snd("moon_cut", 1.0 + 0.09 * o.beat, -5.0)
 		for i in 7:      # 往上噴的碎光
 			var w: Vector2 = o.p + o.d.rotated(_angle(o, span * (o.beat + randf()) / 4.0)) * h.r * 0.92
 			fx.world.fx.add(Forest.ground(w.x, w.y) + Vector3(0, 0.3, 0), Vector3(d.x * randf_range(0, 3), randf_range(3.5, 9.0), d.y * randf_range(0, 3)), randf_range(0.06, 0.15), randf_range(0.4, 0.9), Color.WHITE if randf() < 0.5 else BLAZE[randi() % 2], -9.0, 0.6)

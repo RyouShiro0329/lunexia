@@ -100,11 +100,11 @@ const ARTS := {
 		{"anim": "up", "dur": 0.7, "a0": 0.22, "a1": 0.36, "dmg": 42, "reach": 3.4, "arc": 0.7, "lunge": 4.0, "lift": 6.8, "x2": {"lift": 7.8}, "x3": {"arc": 1.8}}]},
 	# ---------- 先鋒・突進 ----------
 	"p-dash": {"cd": 7.0, "st": 16, "tag": "dash thrust", "t2": "衝得更遠：八公尺半", "t3": "再遠一點：十公尺", "t4": "刺穿的敵人流血", "seq": [
-		{"pose": "lance", "only": "-b", "armor": 2, "aim": "foe", "dur": 0.32, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "sfx", ["iai_go", 1.1, -6.0]],
+		{"pose": "lance", "only": "-b", "armor": 2, "aim": "foe", "dur": 0.32, "through": true, "inv": [0.0, 0.3], "ev": [[0.0, "sfx", ["thrust", 1.0, -3.0]],
 			[0.0, "dash", {"d": 7.0, "T": 0.24, "el": "steel", "x2": {"d": 8.5}, "x3": {"d": 10.0}, "cut": {"dmg": 71, "heavy": true, "skull": 0.9, "x4": {"bleed": 5.0}}}]]},
 		{"pose": "lance", "only": ["-a", "-b"], "armor": 2, "dur": 0.14, "cancel": 0.04},
 		{"anim": "sweep", "only": "a", "aim": "keep", "armor": 2, "dur": 0.95, "cancel": 0.8, "a0": 0.10, "a1": 0.26, "dmg": 37, "blunt": true, "reach": 3.0, "arc": 3.2, "lunge": 0.0, "knock": 10.0, "heavy": true},
-		{"pose": "lance", "only": "b", "armor": 2, "aim": "foe", "dur": 0.26, "inv": [0.0, 0.2], "ev": [[0.0, "sfx", ["iai_go", 1.1, -6.0]], [0.0, "dash", {"d": 7.0, "T": 0.22, "to": "foe", "stop": 1.5, "surge": true, "el": "steel", "x2": {"d": 8.5}, "x3": {"d": 10.0}}]]},
+		{"pose": "lance", "only": "b", "armor": 2, "aim": "foe", "dur": 0.26, "inv": [0.0, 0.2], "ev": [[0.0, "sfx", ["thrust", 1.0, -3.0]], [0.0, "dash", {"d": 7.0, "T": 0.22, "to": "foe", "stop": 1.5, "surge": true, "el": "steel", "x2": {"d": 8.5}, "x3": {"d": 10.0}}]]},
 		{"anim": "stab", "only": "b", "armor": 2, "aim": "foe", "dur": 0.24, "a0": 0.04, "a1": 0.14, "dmg": 71, "one": true, "reach": 2.8, "arc": 0.6, "lunge": 2.0, "heavy": true, "skull": 0.9, "x4": {"bleed": 5.0}},
 		{"pose": "hop", "only": "b", "aim": "keep", "dur": 0.34, "cancel": 0.24, "inv": [0.0, 0.28], "ev": [[0.0, "dash", {"d": 4.0, "T": 0.26, "to": "back", "keep": true, "plain": true}]]}]},
 	"p-trip": {"cd": 7.0, "st": 12, "tag": "", "t2": "鉤得更遠", "t3": "倒地時間加倍", "t4": "鉤得更寬，一次鉤倒一排", "seq": [
@@ -113,23 +113,23 @@ const ARTS := {
 		{"anim": "sweep", "only": "b", "low": true, "aim": "foe", "dur": 0.42, "a0": 0.16, "a1": 0.26, "dmg": 29, "blunt": true, "ground": true, "leg": 2.4, "trip": 2.6, "reach": 3.4, "arc": 0.9, "lunge": 2.0, "x2": {"reach": 4.0}, "x3": {"leg": 4.4, "trip": 4.0}, "x4": {"arc": 1.7}, "ev": [[0.2, "dust", {"n": 5, "f": 1.8}]]},
 		{"anim": "sweep", "only": "b", "low": true, "left": true, "aim": "keep", "dur": 0.6, "a0": 0.14, "a1": 0.26, "dmg": 29, "blunt": true, "ground": true, "leg": 2.4, "trip": 2.6, "reach": 3.4, "arc": 0.9, "lunge": 1.0, "x2": {"reach": 4.0}, "x3": {"leg": 4.4, "trip": 4.0}, "x4": {"arc": 1.7}, "ev": [[0.2, "dust", {"n": 8, "f": 1.8}]]}]},
 	"p-toss": {"cd": 10.0, "st": 16, "tag": "dash thrust", "t2": "甩得更遠", "t3": "落地時砸到旁邊的敵人", "t4": "被甩出去的敵人躺三秒", "seq": [
-		{"pose": "lance", "armor": 2, "aim": "foe", "dur": 0.30, "inv": [0.0, 0.24], "ev": [[0.0, "sfx", ["iai_go", 1.0, -6.0]], [0.0, "dash", {"d": 7.0, "T": 0.22, "to": "foe", "stop": 0.9, "surge": true, "el": "steel"}],
+		{"pose": "lance", "armor": 2, "aim": "foe", "dur": 0.30, "inv": [0.0, 0.24], "ev": [[0.0, "sfx", ["thrust", 0.9, -3.0]], [0.0, "dash", {"d": 7.0, "T": 0.22, "to": "foe", "stop": 0.9, "surge": true, "el": "steel"}],
 			[0.24, "gaff", {"r": 1.9, "dmg": 46, "heavy": true, "skull": 0.9}]]},
-		{"pose": "gaff", "when": "gaffed", "only": "b", "aim": "keep", "gaff": [8, 20, 2.3], "whirl": 1.0, "armor": 2, "dur": 0.56, "ev": [[0.10, "sfx", ["swing", 0.6, 2.0]], [0.30, "flail", {"r": 3.2, "dmg": 40, "blunt": true, "knock": 9.0, "heavy": true}]]},
-		{"pose": "gaff", "when": "gaffed", "only": "-a", "aim": "keep", "gaff": [16, 158, 2.1], "armor": 2, "dur": 0.42, "ev": [[0.0, "sfx", ["swing", 0.75]],
+		{"pose": "gaff", "when": "gaffed", "only": "b", "aim": "keep", "gaff": [8, 20, 2.3], "whirl": 1.0, "armor": 2, "dur": 0.56, "ev": [[0.10, "sfx", ["swing_pole", 0.75, 2.0]], [0.30, "flail", {"r": 3.2, "dmg": 40, "blunt": true, "knock": 9.0, "heavy": true}]]},
+		{"pose": "gaff", "when": "gaffed", "only": "-a", "aim": "keep", "gaff": [16, 158, 2.1], "armor": 2, "dur": 0.42, "ev": [[0.0, "sfx", ["swing_pole", 0.9]],
 			[0.40, "fling", {"to": "back", "dmg": 54, "blunt": true, "heavy": true, "push": {"v": 11.0, "x2": {"v": 15.0}, "x4": {"lie": 3.0}, "drop": {"dmg": 26, "blunt": true, "x3": {"dmg": 44, "r": 2.6, "stun": 1.0}}, "ram": {"dmg": 24, "blunt": true, "knock": 5.0}}}]]},
-		{"pose": "gaff", "when": "gaffed", "only": "a", "aim": "keep", "gaff": [10, 64, 2.1], "armor": 2, "dur": 0.30, "ev": [[0.0, "sfx", ["swing", 0.85]],
+		{"pose": "gaff", "when": "gaffed", "only": "a", "aim": "keep", "gaff": [10, 64, 2.1], "armor": 2, "dur": 0.30, "ev": [[0.0, "sfx", ["swing_pole", 1.0]],
 			[0.28, "fling", {"dmg": 54, "blunt": true, "heavy": true, "push": {"v": 12.0, "x2": {"v": 16.0}, "x4": {"lie": 3.0}, "drop": {"dmg": 30, "blunt": true, "r": 2.4, "fell": 1.6, "x3": {"dmg": 44, "r": 3.2}}, "ram": {"dmg": 30, "blunt": true, "knock": 6.0, "fell": 1.6}}}]]},
 		{"pose": "lance", "aim": "keep", "dur": 0.22, "cancel": 0.10}]},
 	"p-three": {"cd": 11.0, "st": 24, "tag": "dash thrust", "t2": "追得更遠：十公尺", "t3": "五連突", "t4": "刺中的敵人變慢三秒", "seq": [
-		{"pose": "lance", "armor": 2, "aim": "next", "dur": 0.24, "through": true, "inv": [0.0, 0.3], "rep": [3, 5], "fresh": true, "xa": {"fresh": false, "stale": 0.6}, "xb": {"reward": 2}, "ev": [[0.0, "sfx", ["iai_go", 1.3, -8.0]],
+		{"pose": "lance", "armor": 2, "aim": "next", "dur": 0.24, "through": true, "inv": [0.0, 0.3], "rep": [3, 5], "fresh": true, "xa": {"fresh": false, "stale": 0.6}, "xb": {"reward": 2}, "ev": [[0.0, "sfx", ["thrust", 1.15, -5.0]],
 			[0.0, "dash", {"d": 8.0, "T": 0.16, "to": "behind", "el": "steel", "x2": {"d": 10.0}, "cut": {"dmg": 50, "heavy": true, "skull": 0.9, "x4": {"slow": 3.0}}}]]},
 		{"pose": "lance", "armor": 2, "dur": 0.16, "cancel": 0.04}]},
 	"p-drive": {"tag": "dash thrust", "t2": "衝得更遠：十三公尺", "t3": "再遠一點：十五公尺", "t4": "貫穿的敵人破甲八秒", "seq": [
-		{"pose": "brace", "aim": "foe", "dur": 0.55, "gloom": 0.5, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -6.0]], [0.45, "gleam"]]},
-		{"pose": "lance", "aim": "keep", "dur": 0.42, "through": true, "gloom": 0.4, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["iai_go", 0.8]], [0.0, "mark"],
+		{"pose": "brace", "aim": "foe", "dur": 0.55, "gloom": 0.5, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["charge_might", 1.2, -3.0]], [0.45, "gleam"]]},
+		{"pose": "lance", "aim": "keep", "dur": 0.42, "through": true, "gloom": 0.4, "inv": [0.0, 0.6], "ev": [[0.0, "sfx", ["thrust", 0.75, 3.0]], [0.0, "mark"],
 			[0.0, "dash", {"d": 11.0, "T": 0.32, "x2": {"d": 13.0}, "x3": {"d": 15.0}, "cut": {"dmg": 260, "heavy": true, "skull": 1.2, "stun": 2.4, "knock": 6.0, "x4": {"crack": 8.0}}}], [0.34, "trace"], [0.36, "shake", {"k": 0.8}],
-			[0.35, "groove", {"w": 1.1, "T": 1.2, "v": 60.0, "dmg": 80, "heavy": true, "lift": 4.0, "el": "gold"}, "x"], [0.40, "burst", {"f": 2.2, "r": 4.0, "dmg": 150, "heavy": true, "lift": 6.0, "stun": 1.6, "el": "gold"}, "x"], [0.40, "sfx", ["crash", 0.6, 4.0], "x"]]},
+			[0.35, "groove", {"w": 1.1, "T": 1.2, "v": 60.0, "dmg": 80, "heavy": true, "lift": 4.0, "el": "gold"}, "x"], [0.40, "burst", {"f": 2.2, "r": 4.0, "dmg": 150, "heavy": true, "lift": 6.0, "stun": 1.6, "el": "gold"}, "x"], [0.40, "sfx", ["rock_fall", 0.8, 2.0], "x"]]},
 		{"pose": "lance", "aim": "keep", "dur": 0.3}]},
 	# ---------- 先鋒・躍擊 ----------
 	"p-jump": {"cd": 9.0, "st": 18, "tag": "air thrust", "t2": "跳得更遠：十一公尺", "t3": "落地震開四周", "t4": "刺中的敵人暈一秒半", "xb": {"cd": 4.5}, "seq": [
@@ -152,34 +152,34 @@ const ARTS := {
 		{"pose": "vault", "only": "b", "aim": "keep", "dur": 0.3, "cancel": 0.10, "end": true},
 		{"pose": "cast", "only": "b", "aim": "foe", "dur": 0.34, "cancel": 0.2, "ev": [[0.06, "whistle"]]},
 		{"anim": "plunge", "only": "-b", "aim": "keep", "fly": true, "dur": 0.78, "a0": 0.06, "a1": 0.26, "dmg": 92, "reach": 2.0, "arc": 3.2, "heavy": true, "skull": 1.1, "x4": {"crack": 6.0}, "xa": {"dmg": 74, "x4": {"crack": 6.0}}, "inv": [0.0, 0.4],
-			"ev": [[0.0, "alight", {"T": 0.32}]], "onland": [["pluck", {}], ["shock", {"r": 2.4}], ["dust", {"n": 10}], ["sfx", ["thud", 0.6, 3.0]], ["burst", {"r": 3.4, "dmg": 34, "knock": 6.0}, 3]]}]},
+			"ev": [[0.0, "alight", {"T": 0.32}]], "onland": [["pluck", {}], ["shock", {"r": 2.4}], ["dust", {"n": 10}], ["sfx", ["stab_hit", 0.72, 4.0]], ["burst", {"r": 3.4, "dmg": 34, "knock": 6.0}, 3]]}]},
 	"p-heaven": {"tag": "air thrust", "t2": "跳得更遠：十三公尺", "t3": "餘波沿著裂縫再震一次", "t4": "砸中的敵人暈更久", "seq": [
-		{"pose": "vault", "aim": "foe", "dur": 1.15, "gloom": 0.55, "inv": [0.0, 1.3], "ev": [[0.0, "sfx", ["jump", 0.5]], [0.0, "sfx", ["iai_charge", 1.1]], [0.0, "leap", {"v": 17.0, "d": 10.0, "T": 1.1, "x2": {"d": 13.0}}], [0.0, "burst", {"r": 3.0, "dmg": 30, "knock": 5.0}], [0.85, "gleam"]]},
+		{"pose": "vault", "aim": "foe", "dur": 1.15, "gloom": 0.55, "inv": [0.0, 1.3], "ev": [[0.0, "sfx", ["jump", 0.5]], [0.0, "sfx", ["charge_might", 1.1, 3.0]], [0.0, "leap", {"v": 17.0, "d": 10.0, "T": 1.1, "x2": {"d": 13.0}}], [0.0, "burst", {"r": 3.0, "dmg": 30, "knock": 5.0}], [0.85, "gleam"]]},
 		{"pose": "vault", "only": "x", "aim": "keep", "hang": true, "dur": 0.34, "gloom": 0.55, "inv": [0.0, 0.5], "ev": [[0.08, "javelin", {"range": 7.0, "f": 0.5, "v": 90.0, "stay": 2.0, "dmg": 90, "heavy": true, "skull": 1.2, "root": 1.5, "boom": {"r": 4.0, "deep": 1.8, "dmg": 120, "heavy": true, "stun": 1.6, "el": "gold"}}]]},
 		{"anim": "plunge", "aim": "keep", "fly": true, "dur": 1.4, "a0": 0.05, "a1": 0.4, "dmg": 190, "reach": 3.0, "arc": 3.2, "heavy": true, "skull": 1.3, "gloom": 0.5, "glow": "gold", "trail": true, "swoop": 18.0, "inv": [0.0, 1.2], "ev": [[0.0, "alight", {"T": 0.30}, "x"]], "onland": [["pluck", {}],
-			["burst", {"r": 6.0, "dmg": 230, "stun": 2.8, "lift": 6.0, "heavy": true, "el": "gold", "x4": {"stun": 4.0}}], ["rend", {"n": 6, "fan": 1.047, "d": 6.0, "w": 0.8, "dmg": 40, "el": "gold"}, 3], ["sfx", ["iai_break", 0.8]], ["sfx", ["crash", 0.6, 4.0]], ["shake", {"k": 1.4}],
+			["burst", {"r": 6.0, "dmg": 230, "stun": 2.8, "lift": 6.0, "heavy": true, "el": "gold", "x4": {"stun": 4.0}}], ["rend", {"n": 6, "fan": 1.047, "d": 6.0, "w": 0.8, "dmg": 40, "el": "gold"}, 3], ["sfx", ["burst_steel", 0.8, 2.0]], ["sfx", ["quake", 0.95, 1.0]], ["shake", {"k": 1.4}],
 			["rubble", {"k": "crater", "w": 3.2, "n": 12, "ring": 2.0}, "x"]]}]},
 	# ---------- 衛兵・架槍 ----------
 	"p-long": {"cd": 5.0, "st": 14, "tag": "thrust", "t2": "刺得更遠：五公尺半", "t3": "刺得穿頭骨，並擊退", "t4": "收槍快三成", "seq": [
-		{"pose": "wind", "only": "b", "of": "stab", "k": 0.85, "aim": "foe", "dur": 0.5, "ev": [[0.1, "sfx", ["iai_charge", 1.4, -10.0]]]},
+		{"pose": "wind", "only": "b", "of": "stab", "k": 0.85, "aim": "foe", "dur": 0.5, "ev": [[0.1, "sfx", ["charge_might", 1.3, -7.0]]]},
 		{"anim": "stab", "aim": "foe", "dur": 0.95, "a0": 0.26, "a1": 0.4, "dmg": 79, "reach": 5.0, "arc": 0.26, "lunge": 4.0, "heavy": true, "skull": 0.85, "x2": {"reach": 5.5}, "x3": {"skull": 1.1, "knock": 7.0}, "x4": {"dur": 0.68},
-			"xa": {"x3": {"skull": 1.1}}, "xb": {"dmg": 101, "lunge": 20.0, "arc": 0.36, "a0": 0.12, "a1": 0.34}, "ev": [[0.52, "hit", {"r": 5.4, "arc": 0.32, "dmg": 41, "bleed": 4.0, "knock": -5.0}, "a"], [0.50, "sfx", ["cut", 1.2, -2.0], "a"]]}]},
+			"xa": {"x3": {"skull": 1.1}}, "xb": {"dmg": 101, "lunge": 20.0, "arc": 0.36, "a0": 0.12, "a1": 0.34}, "ev": [[0.52, "hit", {"r": 5.4, "arc": 0.32, "dmg": 41, "bleed": 4.0, "knock": -5.0}, "a"], [0.50, "sfx", ["stab_hit", 1.0, 1.0], "a"]]}]},
 	"p-brace": {"cd": 8.0, "st": 8, "tag": "thrust", "t2": "撞上來的敵人被頂得更遠", "t3": "可以架得更久：三秒半", "t4": "撞上來的敵人直接倒地", "seq": [
 		{"pose": "brace", "aim": "foe", "dur": 2.2, "cancel": 0.35, "guard": "spear", "release": true, "end": true, "tip": {"dmg": 110, "heavy": true, "stun": 2.2, "skull": 1.0, "x2": {"knock": 8.0}, "x4": {"fell": 2.6}, "xa": {"stun": 0.0, "crack": 6.0, "x2": {"knock": 0.0}, "x4": {"fell": 0.0}}, "xb": {"dmg": 83}},
 			"x3": {"dur": 3.5}, "xa": {"once": true, "end": false}, "xb": {"walk": 1.4}},
 		{"anim": "up", "only": "a", "when": "braced", "aim": "foe", "dur": 0.62, "a0": 0.10, "a1": 0.24, "dmg": 51, "reach": 3.4, "arc": 0.8, "lunge": 3.0, "lift": 7.4, "heavy": true, "inv": [0.0, 0.3]}]},
 	"p-wheel": {"cd": 10.0, "st": 12, "tag": "spin", "t2": "擋下攻擊不耗耐力", "t3": "轉得更久：三秒", "t4": "靠近的敵人會變慢", "seq": [
 		{"pose": "twirl", "dur": 1.8, "cancel": 0.4, "guard": "wall", "release": true, "walk": 2.0, "end": true, "x2": {"free": true}, "x3": {"dur": 3.0}, "xa": {"end": false}, "xb": {"round": true, "walk": 0.0, "dur": 1.5, "x3": {"dur": 1.5}},
-			"tick": [0.24, "hit", {"r": 2.6, "arc": 1.3, "dmg": 20, "blunt": true, "knock": 3.0, "x4": {"slow": 2.0}, "xb": {"arc": 3.2}}], "tick2": [0.22, "sfx", ["swing", 1.1, -6.0]]},
+			"tick": [0.24, "hit", {"r": 2.6, "arc": 1.3, "dmg": 20, "blunt": true, "knock": 3.0, "x4": {"slow": 2.0}, "xb": {"arc": 3.2}}], "tick2": [0.22, "sfx", ["swing_pole", 1.1, -6.0]]},
 		{"anim": "sweep", "only": "a", "aim": "keep", "dur": 0.66, "a0": 0.14, "a1": 0.30, "dmg": 48, "blunt": true, "reach": 3.4, "arc": 1.5, "lunge": 3.0, "knock": 15.0, "heavy": true, "ev": [[0.16, "gust", {"r": 3.0}]]}]},
 	"p-back": {"cd": 9.0, "st": 16, "tag": "thrust", "t2": "刺得更遠", "t3": "退四步，刺四下", "t4": "退的時候抵抗二級", "seq": [
 		{"anim": "stab", "aim": "foe", "dur": 0.32, "a0": 0.10, "a1": 0.20, "dmg": 34, "reach": 4.2, "arc": 0.5, "lunge": 0.0, "skull": 0.8, "rep": [3, 4], "x2": {"reach": 4.8}, "x4": {"armor": 2}, "xb": {"dmg": 26, "slow": 2.0, "leg": 2.0}, "ev": [[0.0, "dash", {"d": 1.0, "T": 0.20, "to": "back", "keep": true, "plain": true}]]},
-		{"anim": "stab", "only": "a", "aim": "foe", "dur": 0.72, "a0": 0.14, "a1": 0.30, "dmg": 78, "reach": 4.4, "arc": 0.45, "lunge": 24.0, "heavy": true, "skull": 1.0, "trail": true, "x4": {"armor": 2}, "ev": [[0.08, "sfx", ["iai_go", 1.1, -4.0]]]},
+		{"anim": "stab", "only": "a", "aim": "foe", "dur": 0.72, "a0": 0.14, "a1": 0.30, "dmg": 78, "reach": 4.4, "arc": 0.45, "lunge": 24.0, "heavy": true, "skull": 1.0, "trail": true, "x4": {"armor": 2}, "ev": [[0.08, "sfx", ["thrust", 1.0, -1.0]]]},
 		{"pose": "lance", "only": "-a", "aim": "keep", "dur": 0.2, "cancel": 0.06}]},
 	"p-recoil": {"tag": "thrust", "t2": "吃下多少，還得更重", "t3": "可以吸收更久：將近三秒", "t4": "刺中的敵人暈更久", "seq": [
 		{"pose": "brace", "dur": 1.7, "guard": "soak", "round": true, "release": true, "gloom": 0.35, "x3": {"dur": 2.8}, "ev": [[0.0, "muster", {"n": 7, "side": 1.1}, "x"]]},
 		{"anim": "stab", "aim": "foe", "sated": 60.0, "dur": 0.9, "a0": 0.12, "a1": 0.34, "dmg": 212, "soak": 3.0, "reach": 4.2, "arc": 0.7, "lunge": 6.0, "most": {"lunge": 30.0}, "skull": 1.2, "heavy": true, "stun": 2.6, "inv": [0.0, 0.6], "trail": true, "glow": "gold", "x2": {"soak": 4.0}, "x4": {"stun": 4.0},
-			"ev": [[0.06, "sfx", ["iai_go", 0.9]], [0.14, "shake", {"k": 0.8}], [0.16, "volley", {"d": 7.5, "w": 0.45, "dmg": 150, "soak": 1.0, "heavy": true, "skull": 1.2}, "x"]]}]},
+			"ev": [[0.06, "sfx", ["thrust", 0.8, 3.0]], [0.14, "shake", {"k": 0.8}], [0.16, "volley", {"d": 7.5, "w": 0.45, "dmg": 150, "soak": 1.0, "heavy": true, "skull": 1.2}, "x"]]}]},
 	# ---------- 衛兵・槍陣 ----------
 	"p-nail": {"cd": 9.0, "st": 12, "tag": "thrust plant", "t2": "刺得更遠", "t3": "定身延長到五秒", "t4": "釘住的敵人流血", "seq": [
 		{"anim": "stab", "low": true, "aim": "foe", "only": "-a", "dur": 0.7, "a0": 0.22, "a1": 0.35, "dmg": 66, "root": 3.0, "slow": 5.0, "skull": 1.0, "reach": 3.5, "arc": 0.45, "lunge": 5.0, "heavy": true, "x2": {"reach": 4.1}, "x3": {"root": 5.0, "slow": 8.0}, "x4": {"bleed": 5.0}, "xb": {"root": 0.0, "slow": 8.0, "bleed": 8.0, "x3": {"slow": 10.0}, "x4": {"bleed": 10.0}}},
@@ -194,9 +194,9 @@ const ARTS := {
 		{"anim": "stab", "low": true, "aim": "keep", "dur": 0.56, "a0": 0.10, "a1": 0.22, "dmg": 0, "lunge": 0.0, "ev": [[0.14, "part", {"dmg": 50, "heavy": true, "skull": 1.0, "x4": {"sure": true}, "xb": {"crack": 6.0}}], [0.14, "sfx", ["cut", 0.8]]]}]},
 	"p-flag": {"cd": 20.0, "st": 10, "tag": "plant", "t2": "範圍更大：六公尺半", "t3": "插得更久：十二秒", "t4": "旗下的人每秒回復 1% 生命", "seq": [
 		{"pose": "stake", "go": 0.24, "dur": 0.72, "cancel": 0.52, "ev": [[0.28, "banner", {"T": 8.0, "r": 5.0, "k": "banner", "x2": {"r": 6.5}, "x3": {"T": 12.0}, "x4": {"heal": 0.01}, "xa": {"k": "warflag"}, "xb": {"k": "march", "worn": true, "r": 3.0, "x2": {"r": 4.0}}}],
-			[0.28, "shock", {"r": 3.0}], [0.30, "sfx", ["roar", 1.8, -8.0]]]}]},
+			[0.28, "shock", {"r": 3.0}], [0.30, "sfx", ["horn", 1.15, -3.0]]]}]},
 	"p-myriad": {"tag": "thrust plant", "t2": "插得更廣", "t3": "落得更密", "t4": "插著的槍撐九秒", "xx": {"recast": {"buff": "myriad", "at": 2, "T": 6.0, "name": "再刺"}}, "seq": [
-		{"pose": "roar", "aim": "foe", "dur": 0.7, "gloom": 0.55, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 1.0]], [0.24, "sfx", ["roar", 1.6, -4.0]], [0.24, "shock", {"r": 4.0}]]},
+		{"pose": "roar", "aim": "foe", "dur": 0.7, "gloom": 0.55, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["steel_up", 0.7, 2.0]], [0.24, "sfx", ["horn", 0.9, 1.0]], [0.24, "shock", {"r": 4.0}]]},
 		{"pose": "stake", "go": 0.2, "aim": "foe", "dur": 2.6, "cancel": 2.0, "end": true, "gloom": 0.55, "inv": [0.0, 2.2], "ev": [[0.24, "sfx", ["crash", 0.8]], [0.24, "shake", {"k": 0.7}],
 			[0.26, "strew", {"T": 8.0, "r": 6.0, "n": 26, "fill": 1.9, "slow": 0.7, "x2": {"r": 7.2, "n": 34}, "x4": {"T": 11.0}, "xx": {"call": true}}],
 			[0.26, "rain", {"at": "there", "f": 5.0, "r": 6.0, "n": 34, "T": 1.9, "aim": 0.55, "more": 1, "what": "blade", "size": 1.4, "hit_r": 1.2, "dmg": 24, "skull": 1.0, "bleed": 4.0, "el": "gold", "x2": {"r": 7.2}, "x3": {"n": 40}}],

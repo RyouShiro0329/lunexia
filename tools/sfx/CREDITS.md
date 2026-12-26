@@ -1,7 +1,7 @@
 # 錄音來源
 
 全部是 CC0（公有領域貢獻宣告），可商用、不強制標註；這裡列出來以示感謝，也方便日後查證。
-刀劍聲在 `mix.py`，腳步、野獸、弓槍在 `mix_world.py`。2026-12-23 逐頁確認過授權。
+刀劍聲在 `mix.py`，腳步、野獸、弓槍在 `mix_world.py`，2026-12-23 逐頁確認過授權。招式與魔物倒下的聲音在 `mix_arts.py`，2026-12-26 照 FSD50K 附的授權資料逐段確認。
 
 ## Freesound
 
@@ -141,3 +141,124 @@
 
 - [Fantasy Weapons and Apparel SFX Library](https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library)（刀劍相擊、入鞘、皮革）
 - [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack)，artisticdude（拔劍）
+
+## Freesound，經由 FSD50K
+
+[FSD50K](https://huggingface.co/datasets/Fhrozen/FSD50k)（Fonseca 等人，2020）整理了 Freesound 的錄音並附上每一段的授權，這裡只用其中標示 CC0 的。
+
+- [wind1.wav](https://freesound.org/s/29530/)，eliasheuninck
+- [flamewind.wav](https://freesound.org/s/33943/)，scarbelly25
+- [slashkut.wav](https://freesound.org/s/35213/)，Abyssmal
+- [Swosh Sword Swing](https://freesound.org/s/59992/)，qubodup
+- [Fast Sword Swing Sound](https://freesound.org/s/60004/)，qubodup
+- [Multi-Swing Bamboo Staff Weapon Attack](https://freesound.org/s/60010/)，qubodup
+- [Quadruple Whoosh!!!](https://freesound.org/s/60019/)，qubodup
+- [swosh-35.flac](https://freesound.org/s/60022/)，qubodup
+- [Swosh / Whoosh / Air Cut](https://freesound.org/s/60030/)，qubodup
+- [drain gurgle 1-1.wav](https://freesound.org/s/80932/)，nigelcoop
+- [Bb003.wav](https://freesound.org/s/99624/)，tec studios
+- [Wind Low Short.aif](https://freesound.org/s/104078/)，RutgerMuller
+- [Burner1.wav](https://freesound.org/s/108842/)，orestes910
+- [Dog Whine 3.wav](https://freesound.org/s/118968/)，esperri
+- [Dog Whine 5.wav](https://freesound.org/s/118970/)，esperri
+- [23 FIACCOLA PASS.aiff](https://freesound.org/s/124372/)，lollosound
+- [Leather.wav](https://freesound.org/s/127555/)，romulofs
+- [Explosion and Rubble/Debris](https://freesound.org/s/132929/)，CkSned
+- [ice2.wav](https://freesound.org/s/135445/)，jwb4
+- [Medium Splash 1.aif](https://freesound.org/s/148317/)，timgormly
+- [Crunch 1.wav](https://freesound.org/s/152746/)，sribubba
+- [Metallic Sound Pack 13.wav](https://freesound.org/s/164247/)，soniktec
+- [rolling stones](https://freesound.org/s/164764/)，rucisko
+- [Ice Crack 8.wav](https://freesound.org/s/177214/)，ecfike
+- [dark bell.wav](https://freesound.org/s/184444/)，neizvestnost
+- [Single chime](https://freesound.org/s/185822/)，LloydEvans09
+- [Lightning_direct_hit-Rowy101.wav](https://freesound.org/s/186907/)，Rowy101
+- [rocket-whistle.wav](https://freesound.org/s/186933/)，ReadeOnly
+- [BodyFall.wav](https://freesound.org/s/187136/)，000600
+- [Fence Rattle 2 Rear.wav](https://freesound.org/s/189223/)，Starvolt
+- [splash5.wav](https://freesound.org/s/190081/)，tran5ient
+- [MXL993_Yarstick_Swoosh_6.wav](https://freesound.org/s/192054/)，Wdfourtee
+- [glass-shattering_03.ogg](https://freesound.org/s/203373/)，C_Rogers
+- [Rocks in a bucket.wav](https://freesound.org/s/204110/)，Hortilux
+- [Spacewoosh_05.wav](https://freesound.org/s/205194/)，JordJV
+- [Kung Fu punch 1](https://freesound.org/s/209392/)，peridactyloptrix
+- [Kung Fu punch 3](https://freesound.org/s/209490/)，peridactyloptrix
+- [Kung Fu punch 4](https://freesound.org/s/209627/)，peridactyloptrix
+- [Kung Fu punch 5](https://freesound.org/s/210897/)，peridactyloptrix
+- [HQ Flamethrower - Burning](https://freesound.org/s/214456/)，Quaker540
+- [Furious sea-waves hit coast's rocks](https://freesound.org/s/222468/)，theodoros_mix
+- [Pig - Scream 5 - 96kHz.wav](https://freesound.org/s/233151/)，JarredGibb
+- [Breaking Glass #1.wav](https://freesound.org/s/233607/)，Agaxly
+- [Large Rocket Engine](https://freesound.org/s/237974/)，Zovex
+- [Solfeggio Wind Chimes Mi 528 Hz single-cut](https://freesound.org/s/239040/)，the_very_Real_Horst
+- [woosh.wav](https://freesound.org/s/243400/)，freakinbehemoth
+- [water splash](https://freesound.org/s/243519/)，audiosmedia
+- [fire-whoosh.wav](https://freesound.org/s/244926/)，hnhnh
+- [Thunder 1](https://freesound.org/s/253953/)，Yoyodaman234
+- [Supernatural Explosion](https://freesound.org/s/256960/)，Quaker540
+- [Ice Crack 1](https://freesound.org/s/262635/)，j_p_higgins
+- [Short-Fireball-Woosh.flac](https://freesound.org/s/267887/)，wjl
+- [Woosh 2.mp3](https://freesound.org/s/268226/)，XxChr0nosxX
+- [Swing.mp3](https://freesound.org/s/268227/)，XxChr0nosxX
+- [Windchime C3 b.wav](https://freesound.org/s/273886/)，beskhu
+- [Windchime D3 b.wav](https://freesound.org/s/273888/)，beskhu
+- [double squeak 2.wav](https://freesound.org/s/273934/)，sforsman
+- [Dragons Dying Breath](https://freesound.org/s/276577/)，MickBoere
+- [Bubbles 10032015.aif](https://freesound.org/s/317654/)，bernalchaves
+- [Bubbles 10032015_1.aif](https://freesound.org/s/317656/)，bernalchaves
+- [water-vial-fill-01.wav](https://freesound.org/s/319637/)，Vehicle
+- [crystal bell](https://freesound.org/s/326368/)，iospyrakis
+- [Explosion008.wav](https://freesound.org/s/337298/)，klangfabrik
+- [Electricity 4](https://freesound.org/s/341612/)，PureAudioNinja
+- [Ice cracking](https://freesound.org/s/342546/)，timbreknight
+- [Body fall_04.wav](https://freesound.org/s/346692/)，Adam_N
+- [Body fall_03.wav](https://freesound.org/s/346693/)，Adam_N
+- [GLEAM-GLOW-SFX-CHIME.wav](https://freesound.org/s/351408/)，newagesoup
+- [Bone Crunch.wav](https://freesound.org/s/355052/)，GreatNate98
+- [Fantasy SFX 006.wav](https://freesound.org/s/360835/)，tec studios
+- [Tectonic Plates Collide](https://freesound.org/s/366090/)，benjaminharveydesign
+- [Explosion with Debris.wav](https://freesound.org/s/367622/)，FxKid2
+- [Stone dropping to ground_northern87](https://freesound.org/s/369981/)，northern87
+- [F Horn - sustain - C2 (MOHorn_sus_C1_v1_1.wav)](https://freesound.org/s/373244/)，Samulis
+- [Timpani - F2 (Timpani1_Hit_v3_rr2_Sum.wav)](https://freesound.org/s/373928/)，Samulis
+- [OldTrombone - C2 (Trombone_Buzz_C2_v1_1.wav)](https://freesound.org/s/374716/)，Samulis
+- [Asoada impact low tube.wav](https://freesound.org/s/378558/)，CawawaC
+- [Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time](https://freesound.org/s/386111/)，ldezem
+- [Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time short](https://freesound.org/s/386113/)，ldezem
+- [Leg vise - Clang](https://freesound.org/s/386196/)，ldezem
+- [Fire -massive no cracking.wav](https://freesound.org/s/387924/)，Aegersum
+- [Explosion.wav](https://freesound.org/s/388329/)，morganpurkis
+- [Fabric Flap.wav](https://freesound.org/s/389170/)，akennedybrewer
+- [Small Knife Whoosh.wav](https://freesound.org/s/389690/)，meggiepie
+- [thump- cloth](https://freesound.org/s/389999/)，morganveilleux
+- [RockScrape03.wav](https://freesound.org/s/390858/)，nickyg11p
+- [Single Clean Light Sword Whoosh](https://freesound.org/s/394877/)，deleted_user_6479820
+- [Woosh 10](https://freesound.org/s/395336/)，ihitokage
+- [Woosh 4](https://freesound.org/s/395339/)，ihitokage
+- [Woosh 7](https://freesound.org/s/395342/)，ihitokage
+- [Woosh 8](https://freesound.org/s/395352/)，ihitokage
+- [Woosh 9](https://freesound.org/s/395353/)，ihitokage
+- [Welding_Electric Sparks.wav](https://freesound.org/s/396240/)，weaveofkev
+- [Match Ignite (No Strike)](https://freesound.org/s/398448/)，brachern
+- [Air Explosion.wav](https://freesound.org/s/401609/)，1histori
+- [Simple Swoosh_22.wav](https://freesound.org/s/402194/)，s-cheremisinov
+- [Simple Swoosh_16.wav](https://freesound.org/s/402196/)，s-cheremisinov
+- [Simple Swoosh_27.wav](https://freesound.org/s/402204/)，s-cheremisinov
+- [Simple Swoosh_06.wav](https://freesound.org/s/402245/)，s-cheremisinov
+- [Water splash](https://freesound.org/s/404829/)，nilbul
+- [Wind_Arctic_Storm_Breeze-020.wav](https://freesound.org/s/407021/)，erothebest
+- [Roar.wav](https://freesound.org/s/410343/)，waxsocks
+- [Knife Stab.wav](https://freesound.org/s/411743/)，neilsher
+- [Energy impact 1](https://freesound.org/s/413219/)，ihitokage
+- [Energy explosion 1](https://freesound.org/s/413220/)，ihitokage
+- [wind12.m4a](https://freesound.org/s/420293/)，tonik-95
+- [Metal pipe Swing-1.wav](https://freesound.org/s/421094/)，Deathscyp
+- [SFXWind.wav](https://freesound.org/s/422974/)，dkiller2204
+- [Little Whoosh 1](https://freesound.org/s/423792/)，ch_ase
+- [Bubbling](https://freesound.org/s/423959/)，Infernus2
+- [Woosh_High_Short_01.wav](https://freesound.org/s/425694/)，moogy73
+- [Woosh_Low_Long02.wav](https://freesound.org/s/425701/)，moogy73
+- [Big impact.wav](https://freesound.org/s/430977/)，AudioPapkin
+- [Short Increasing Rumble](https://freesound.org/s/431390/)，epicdude959
+- [explosion02.wav](https://freesound.org/s/434425/)，V-ktor
+- [explosion09.wav](https://freesound.org/s/434431/)，V-ktor

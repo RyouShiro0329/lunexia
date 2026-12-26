@@ -47,6 +47,7 @@ func _ready() -> void:
 		"rules": _rules()
 		"cases": _cases()
 		"grit": _case_grit()
+		"tones": _case_tones()
 		"blade": _case_blade()
 		"dao": _case_dao()
 		"ryohaku": _case_ryohaku()
@@ -238,6 +239,9 @@ func _moves(ws: Array, solo: bool = false) -> void:
 			ok(hp1 < hp0, "副手 %s＋%s 沒有打到" % [m, o])
 			ok(p.weapon_id() == m and p.state in ["idle", "run"], "副手 %s＋%s 沒有回到主武器（%s）" % [m, o, p.state])
 			print("副手 %s＋%s　%d" % [m, o if o != "" else "沒拿", hp0 - hp1])
+	var bank: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/bank.json"))
+	for n in Sfx.log:
+		ok(n.begins_with("mood:") or bank.has(n), "播了沒有錄音的聲音：" + n)
 
 ## 每招放到一半被打、被中斷，都要能復原
 func _cut(ws: Array) -> void:
@@ -702,9 +706,78 @@ func _rules() -> void:
 	ok(p.alive() and p.hp > 50.0, "倒下後沒有重來")
 
 # ---------- 以前出過的毛病 ----------
+## 聲音：對照表裡的名稱網頁版和 App 都要有；魔物倒下是自己的叫聲加倒地，不是水晶碎開；每種屬性的咒聽起來不一樣
+func _case_tones() -> void:
+	var w = main.world
+	var p = main.player
+	var app: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/bank.json"))
+	var web := FileAccess.get_file_as_string("res://tools/web/sfx.js")
+	for n in Tones.SWING.values() + Tones.SHOT.values().map(func(q): return q[0]) + Tones.EL.values().reduce(func(a, q): return a + q.values(), []):
+		ok(app.has(n) and web.contains("\"%s\":" % n), "聲音 %s 沒有錄音" % n)
+	var rang := func(before: Dictionary) -> Dictionary:      # 從那時候之後響過什麼
+		var out := {}
+		for n in Sfx.log:
+			if Sfx.log[n] > before.get(n, 0):
+				out[n] = Sfx.log[n] - before.get(n, 0)
+		return out
+	for kind in Enemy.FALL:
+		ok(app.has(Enemy.FALL[kind][0]) and web.contains("\"%s\":" % Enemy.FALL[kind][0]), "%s 倒下的聲音沒有錄音" % kind)
+		use("dao", Arts.moves("dao", -1)[0], 1)
+		w.go(kind)
+		tick(4)
+		var e = w.enemies[0]
+		p.pos = e.pos + Vector2(0, -2.0)
+		for q in w.enemies.slice(1):
+			q.root().queue_free()
+			w.enemies.erase(q)
+		Sfx.ear(e.at(), Vector3.RIGHT)
+		var before := Sfx.log.duplicate()
+		e.apply_hit(99999, {"dir": Vector2(0, 1), "src": p, "dmg": 1})
+		var l: Dictionary = rang.call(before)
+		ok(l.get("die_" + kind, 0) == 1 and not l.has("shatter"), "%s 倒下的聲音不對：%s" % [kind, l])
+		ok(["yelp", "squeal", "squeak", "growl"].all(func(n): return not l.has(n)), "%s 倒下時還疊了哀叫：%s" % [kind, l])
+		tick(50)
+		ok(rang.call(before).get("slam", 0) == 1, "%s 倒下沒有著地聲：%s" % [kind, rang.call(before)])
+	var heard := {}
+	for q in [["w-fire", "fire_"], ["w-strike", "thunder"], ["w-lance", "water_"], ["w-ice", "ice_"], ["w-wind", "wind_"], ["w-spikes", "rock_"]]:
+		use("staff", q[0], 10)
+		go()
+		tick(4)
+		var before := Sfx.log.duplicate()
+		Sfx.ear(p.ground(), Vector3.RIGHT)
+		cast(q[0])
+		tick(300)
+		var l: Dictionary = rang.call(before)
+		ok(l.keys().any(func(n): return n.begins_with(q[1])) and not l.has("gun") and not l.has("crash"), "%s 沒有用自己屬性的聲音：%s" % [q[0], l])
+		heard[q[0]] = l.keys().filter(func(n): return Tones.EL.values().any(func(k): return n in k.values()))
+	for a in heard:
+		for b in heard:
+			ok(a >= b or heard[a] != heard[b], "%s 和 %s 聽起來一樣" % [a, b])
+	# 刀的風招要聽得到刀鋒：每一招的刀聲至少響一次，而且不比風聲少。風聲低沉，蓋過刀聲就只剩敵人被砍中的聲音
+	var keen := 0
+	for id in Arts.W.dao.arts:
+		if not ("wind" in Arts.art("dao", id).get("tag", []) and Arts.node("dao", id).get("kind", "") in ["a", "c"]):
+			continue
+		keen += 1
+		use("dao", id, 10)
+		go()
+		tick(4)
+		Sfx.ear(p.ground(), Vector3.RIGHT)
+		var before := Sfx.log.duplicate()
+		cast(id)
+		tick(300)
+		var l: Dictionary = rang.call(before)
+		var edge: int = ["swing", "iai_go", "iai_charge"].reduce(func(a, n): return a + l.get(n, 0), 0)
+		var air: int = ["gust", "gale", "wind_cut", "burst_wind"].reduce(func(a, n): return a + l.get(n, 0), 0)
+		ok(Tones.keen(p) and edge >= 1 and edge >= air, "%s 的刀聲被風聲蓋過：%s" % [id, l])
+		if id == "d-string":      # 揮刀那一下之外，每一道刀氣飛出去也要有自己的刀聲
+			ok(l.get("swing", 0) >= 1 + l.get("wind_cut", 0), "風弦的刀氣飛出去時沒有刀聲：%s" % l)
+	ok(keen >= 10, "刀的風招只找到 %d 招" % keen)
+
 func _cases() -> void:
 	main.world.sandbox.even = true
 	_case_grit()
+	_case_tones()
 	main.world.sandbox.god = true
 	_case_grab()
 	_case_tired()
