@@ -22,7 +22,7 @@ func _init(w, p: Vector2, index: int) -> void:
 	height = 1.1
 	radius = 0.45
 	xp = 32
-	y = Forest.height(p.x, p.y)
+	y = Land.height(p.x, p.y)
 	q = Quad.new("w_", 0.05, 0.08)
 	q.f0 = 1.2
 	q.f1 = 0.22
@@ -68,12 +68,12 @@ func foresee() -> Array:
 		for i in range(1, 5):
 			var u := i / 4.0
 			var p := pos + facing() * l * u
-			o.append({"at": Vector3(p.x, Forest.height(p.x, p.y) + sin(PI * u) * 0.9, p.y), "yaw": yaw, "k": u})
+			o.append({"at": Vector3(p.x, Land.height(p.x, p.y) + sin(PI * u) * 0.9, p.y), "yaw": yaw, "k": u})
 	elif state == "leap":
 		for i in range(1, 4):
 			var u := lerpf(t / LEAP_T, 1.0, i / 3.0)
 			var p := from.lerp(to, u)
-			o.append({"at": Vector3(p.x, Forest.height(p.x, p.y) + sin(PI * u) * 0.9, p.y), "yaw": yaw, "k": u})
+			o.append({"at": Vector3(p.x, Land.height(p.x, p.y) + sin(PI * u) * 0.9, p.y), "yaw": yaw, "k": u})
 	return o
 
 func think(dt: float) -> void:

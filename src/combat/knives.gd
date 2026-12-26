@@ -138,7 +138,7 @@ func _gum(o: Dictionary, _dt: float) -> bool:
 		fx.glint(o.p + Vector3(0, 0.22, 0), 0.45, ArtFx.EL.fire[1])
 	if k < 1.0:
 		return true
-	fx.boom(o.by, o.c, o.p - Vector3(0, minf(0.5, o.p.y - Forest.height(o.p.x, o.p.z)), 0), o.h.boom)
+	fx.boom(o.by, o.c, o.p - Vector3(0, minf(0.5, o.p.y - Land.height(o.p.x, o.p.z)), 0), o.h.boom)
 	return false
 
 # ---------- 油 ----------
@@ -198,7 +198,7 @@ func bury(by, c: Dictionary, h: Dictionary) -> void:
 	var fill: float = h.get("fill", 0.0)
 	for i in l.size():
 		var q: Vector2 = fx.world.walk(p, l[i], by.y, 0.1)[0] if h.shape != "fall" else l[i]
-		o.l.append([Forest.ground(q.x, q.y), Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized(), randf() * fill])
+		o.l.append([Land.ground(q.x, q.y), Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized(), randf() * fill])
 	beds.append(o)
 	if h.has("call") and not by.remote:
 		by.buffs[h.call] = h.T
@@ -254,8 +254,8 @@ func rouse(by, call: String) -> int:
 func spring(o: Dictionary) -> void:
 	o.up = 0.0
 	o.by.buffs.erase(o.h.get("call", ""))
-	Sfx.at("draw", Forest.ground(o.p.x, o.p.y), 1.3, 2.0)
-	Sfx.at("cut", Forest.ground(o.p.x, o.p.y), 0.8)
+	Sfx.at("draw", Land.ground(o.p.x, o.p.y), 1.3, 2.0)
+	Sfx.at("cut", Land.ground(o.p.x, o.p.y), 0.8)
 	o.by.quake(0.45)
 	for q in o.l:
 		fx.world.fx.dust(q[0].x, q[0].z, 1, 0.4)
@@ -281,7 +281,7 @@ func _fly(o: Dictionary, dt: float) -> bool:
 		if u < 0.5:
 			fx.gm.spindle(at - Vector3(0, 0.9, 0), at, 0.05, ArtFx.EL.steel[1], 0.7 * (1.0 - u))
 	if o.h.get("twice", false) and was < POP * 0.92 and o.up >= POP * 0.92:
-		Sfx.at("arrow_hit", Forest.ground(o.p.x, o.p.y), 1.2)
+		Sfx.at("arrow_hit", Land.ground(o.p.x, o.p.y), 1.2)
 		_slash(o, 0.5)
 	return o.up < POP
 

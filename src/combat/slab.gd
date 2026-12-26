@@ -33,13 +33,13 @@ func add(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var k: float = h.r / LONG
 	var d: Vector2 = o.d
-	var a := Forest.ground(o.p.x + d.x * h.f, o.p.y + d.y * h.f)
-	var b := Forest.ground(o.p.x + d.x * (h.f + h.r), o.p.y + d.y * (h.f + h.r))
-	var c := Forest.ground(b.x + d.x * h.r, b.z + d.y * h.r)
+	var a := Land.ground(o.p.x + d.x * h.f, o.p.y + d.y * h.f)
+	var b := Land.ground(o.p.x + d.x * (h.f + h.r), o.p.y + d.y * (h.f + h.r))
+	var c := Land.ground(b.x + d.x * h.r, b.z + d.y * h.r)
 	var ax := (a - b).normalized()
 	var side := Vector3.UP.cross(ax).normalized()
-	var stop: bool = fx.world.forest.blocked(Vector2(c.x, c.z), c.y + 0.5) or absf(c.y - b.y) > 1.2
-	var kind := "dirt" if b.x > Cave.X0 or fx.world.forest.on_path(b.x, b.z, 1.5) else "grass"
+	var stop: bool = fx.world.land.blocked(Vector2(c.x, c.z), c.y + 0.5) or absf(c.y - b.y) > 1.2
+	var kind := "dirt" if b.x > Cave.X0 or fx.world.land.on_path(b.x, b.z, 1.5) else "grass"
 	var n := Node3D.new()
 	var mats := ModelLib.make_mats()
 	var bits: Array = []
@@ -124,7 +124,7 @@ func _snap(o: Dictionary) -> void:
 		var q: Vector2 = c + o.d * v.x + Vector2(-o.d.y, o.d.x) * v.y
 		var f: float = maxf(absf(v.x), absf(v.y)) / (0.5 * o.h.r)
 		var s := lerpf(1.0, 0.35, f)
-		fx.world.fx.decal(Vector3(q.x, Forest.height(q.x, q.y) + 0.05, q.y), s, fx.world.fx.lit(Rubble.SOIL[1].darkened(lerpf(0.45, 0.1, f) * randf_range(0.7, 1.2)), q.x, q.y))
+		fx.world.fx.decal(Vector3(q.x, Land.height(q.x, q.y) + 0.05, q.y), s, fx.world.fx.lit(Rubble.SOIL[1].darkened(lerpf(0.45, 0.1, f) * randf_range(0.7, 1.2)), q.x, q.y))
 	for i in 40:
 		var q := _edge(o, randf_range(-0.5, 0.5))
 		fx.rubble._clod(q, Vector3(o.d.x * randf_range(0.5, 3.5) + randf_range(-1.2, 1.2), randf_range(3.0, 7.5), o.d.y * randf_range(0.5, 3.5) + randf_range(-1.2, 1.2)), randf_range(0.08, 0.20))
@@ -171,7 +171,7 @@ func _crash(o: Dictionary) -> void:
 	for i in roundi(34.0 * o.h.r):
 		var d := Vector2.from_angle(randf() * TAU)
 		var q: Vector2 = c + d * o.h.r * randf_range(0.2, 0.62)
-		fx.rubble._clod(Forest.ground(q.x, q.y), Vector3(d.x * 3.6, randf_range(2.0, 6.0), d.y * 3.6), randf_range(0.07, 0.19))
+		fx.rubble._clod(Land.ground(q.x, q.y), Vector3(d.x * 3.6, randf_range(2.0, 6.0), d.y * 3.6), randf_range(0.07, 0.19))
 	for i in 18:
 		var d := Vector2.from_angle(i * TAU / 18.0)
 		for f in [0.55, 0.85]:
@@ -189,7 +189,7 @@ func _scatter(o: Dictionary, dt: float) -> void:
 			b.v.y -= 15.0 * dt
 			b.at.origin += b.v * dt
 			b.at.basis = Basis(b.w, b.s * dt) * b.at.basis
-			var y: float = Forest.height(b.at.origin.x, b.at.origin.z) + 0.10 * o.size
+			var y: float = Land.height(b.at.origin.x, b.at.origin.z) + 0.10 * o.size
 			if b.at.origin.y < y and b.v.y < 0.0:
 				b.at.origin.y = y
 				b.v = Vector3.ZERO
@@ -224,7 +224,7 @@ func _rim(o: Dictionary, a: Vector3, b: Vector3) -> void:
 	for i in 3:
 		for j in 6:
 			var q: Vector2 = (l0[i] as Vector2).lerp(l0[i + 1], j / 5.0) + Vector2(randf_range(-0.16, 0.16), randf_range(-0.16, 0.16))
-			var g := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			var g := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if was != Vector3.ZERO and j > 0:
 				cr.append([was, g, randf_range(0.05, 0.11), 0.55 + 0.10 * absf(i + j / 5.0 - 1.5)])      # 從劍插著的那邊往兩側裂過去
 			was = g

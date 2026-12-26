@@ -14,7 +14,9 @@ signal boss_state(boss)
 const SPAWN_OFFSETS := [Vector2(0, 0), Vector2(1.5, -0.9), Vector2(-1.5, -0.9), Vector2(0, -1.9)]
 const STEP_H := 0.55
 
-var forest: Forest
+var land: Land                   ## 現在的戶外地圖
+var forest: Land:                ## 舊名字，測試程式還在用
+	get: return land
 var cave: Cave
 var fx: Fx
 var hazards: Hazards
@@ -49,10 +51,10 @@ var _howl := 0.0
 var _next_id := 1
 var _blobs: Array = []
 
-func _init() -> void:
+func _init(map: String = "hunt") -> void:
 	Cave.load_data()
-	forest = Forest.new()
-	add_child(forest)
+	land = make_land(map)
+	add_child(land)
 	cave = Cave.new()
 	add_child(cave)
 	fx = Fx.new()
@@ -70,6 +72,10 @@ func _init() -> void:
 	add_child(fxs)
 	ails = Ailments.new(self)
 	quest = Quest.new(self)
+
+## 依代號做出一張戶外地圖
+static func make_land(_map: String) -> Land:
+	return Forest.new()
 
 func add_player(profile: PlayerProfile, input: PlayerInput, who: String = "ryohaku") -> PlayerActor:
 	var p: PlayerActor = (Hero if profile.growth != null else PlayerActor).new(self, profile, input, players.size(), who)
@@ -170,7 +176,7 @@ func reset() -> void:
 	for i in players.size():
 		if is_local(players[i]):
 			players[i].ult = 100.0
-			players[i].respawn(forest.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
+			players[i].respawn(land.start + SPAWN_OFFSETS[(i + (randi() % 4 if net != null else 0)) % 4])
 	rift.clear()
 	combo.clear()
 	sync_allies()
@@ -191,13 +197,14 @@ func resume(d: Dictionary) -> void:
 	sync_allies()
 
 func spawn_all() -> void:
-	var px := func(z: float, o: float) -> float: return Forest.path_x(z) + o
-	for q in [["boar", px.call(-7.0, 3.5), -6.5], ["boar", px.call(14.0, 9.0), 14.0], ["boar", px.call(14.0, 5.0), 19.0],
-		["wolf", px.call(30.0, -5.0), 28.0], ["wolf", px.call(30.0, -2.0), 32.0], ["wolf", px.call(30.0, -6.5), 32.5], ["boar", -24.0, -4.0],
-		["bat", 176.0, -20.0], ["bat", 179.0, -15.0], ["bat", 173.0, -16.0], ["wolf", 182.0, -21.0], ["wolf", 183.0, -17.0],
+	for q in land.foes():
+		add_enemy(make_enemy(q[0], Vector2(q[1], q[2]), enemies.size()))
+	if land.portal == Vector2.INF:      # 這張圖沒有礦坑
+		return
+	for q in [["bat", 176.0, -20.0], ["bat", 179.0, -15.0], ["bat", 173.0, -16.0], ["wolf", 182.0, -21.0], ["wolf", 183.0, -17.0],
 		["bat", 211.0, -8.0], ["bat", 216.0, -3.0], ["wolf", 209.0, -12.0], ["boar", 218.0, -7.0], ["wolf", 214.0, -13.0],
 		["bat", 205.0, 17.0], ["bat", 201.0, 21.5]]:
-		add_enemy(make_enemy(q[0], Vector2(q[1], q[2]), enemies.size()))
+		add_enemy(make_enemy(q[0], Cave.at(q[1], q[2]), enemies.size()))
 	if quest.contract == "source" and quest.stage < 4:      # 巨熊只在主線出現
 		add_enemy(make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
 
@@ -209,35 +216,28 @@ func walk(a: Vector2, b: Vector2, y: float, r: float) -> Array:
 	var hit = null
 	if l > 1e-5:
 		var q := b + d / l * r
-		if Forest.height(q.x, q.y) > y + STEP_H:
+		if Land.height(q.x, q.y) > y + STEP_H:
 			var e := 0.25
-			var g := Vector2(Forest.height(q.x + e, q.y) - Forest.height(q.x - e, q.y), Forest.height(q.x, q.y + e) - Forest.height(q.x, q.y - e))
+			var g := Vector2(Land.height(q.x + e, q.y) - Land.height(q.x - e, q.y), Land.height(q.x, q.y + e) - Land.height(q.x, q.y - e))
 			hit = {"kind": "slope", "h": 9.0, "x": q.x, "z": q.y}
 			if g.length_squared() > 1e-6:
 				g = g.normalized()
 				d -= g * maxf(0.0, d.dot(g))
 				b = a + d
 				q = b + d.normalized() * r * 0.5
-				if d.length_squared() > 1e-10 and Forest.height(q.x, q.y) > y + STEP_H:
+				if d.length_squared() > 1e-10 and Land.height(q.x, q.y) > y + STEP_H:
 					b = a
 			else:
 				b = a
-	var o := forest.collide(b, r, y)
+	var o := land.collide(b, r, y)
 	if o[1] == null:
 		o[1] = hit
 	return o
 
 func surface(p: Vector2) -> String:
 	if p.x > Cave.X0:
-		return "step_water" if Forest.height(p.x, p.y) < Cave.pool_y else "step_stone"
-	var t := Forest.terrain(p.x, p.y)
-	if Forest.height(p.x, p.y) > t + 0.05:
-		return "step_wood"
-	if t < Forest.WATER - 0.05:
-		return "step_water"
-	if t > 5.0:
-		return "step_stone"
-	return "step_dirt" if absf(p.x - Forest.path_x(p.y)) < 1.3 else "step_grass"
+		return "step_water" if Land.height(p.x, p.y) < Cave.pool_y else "step_stone"
+	return land.floor_at(p)
 
 ## 礦坑裡沒有太陽：把烘好的光餵給角色材質
 func light_actor(mats: Array, p: Vector2) -> void:
@@ -264,7 +264,7 @@ func light_actor(mats: Array, p: Vector2) -> void:
 		m.set_shader_parameter("key_dir", d)
 
 func wading(p: Vector2, y: float) -> bool:
-	return y < (Cave.pool_y if p.x > Cave.X0 else Forest.WATER) - 0.15
+	return y < Land.water(p.x, p.y) - 0.15
 
 func wind_at(p) -> Vector3:
 	if p.pos.x > Cave.X0:
@@ -296,7 +296,7 @@ func nearest_player(pos: Vector2):
 	var best = null
 	var bd := 60.0
 	for p in players:
-		if not p.alive() or p.hidden() or Village.inside(p.pos):      # 村裡是安全的
+		if not p.alive() or p.hidden() or Land.safe(p.pos):      # 村裡是安全的
 			continue
 		var d: float = p.pos.distance_to(pos) * (1.25 if p.bot else 1.0)      # 稍微偏好真人玩家
 		if d < bd:
@@ -430,7 +430,7 @@ func sync_allies() -> void:
 		if buddy_of(id) == null and players.size() < Game.MAX_PLAYERS:
 			add_buddy(id)
 			buddy_of(id).follow_warp(players[0].pos, players[0].yaw)
-			if Village.inside(players[0].pos):      # 接續遠征時已經在路上，不用再打招呼
+			if Land.safe(players[0].pos):      # 接續遠征時已經在路上，不用再打招呼
 				buddy_of(id).say("start")
 
 ## 這個村民是不是正跟著隊伍（包括房主那邊的）
@@ -576,7 +576,7 @@ func net_hit(e, info: Dictionary) -> void:
 
 ## 換區：把本機玩家與同伴一起移過去
 func travel(p, to_cave: bool) -> void:
-	var at := Cave.START if to_cave else Vector2(Forest.PX, 48.6)
+	var at := Cave.START if to_cave else land.portal_out
 	var yaw := 0.0 if to_cave else PI
 	p.pos = at
 	p.yaw = yaw
@@ -609,16 +609,13 @@ func step(dt: float) -> void:
 	time += dt
 	for b in buddies:
 		b.think(dt)
-	if forest.visible:
+	if land.visible:
 		for f in folk:
 			f.step(dt)
 		_smoke_t -= dt
 		if _smoke_t <= 0.0 and players[0].pos.y < 0.0:      # 農舍的炊煙
 			_smoke_t = 0.35
-			var h: Array = Village.HOMES[randi() % 3]
-			var o := Basis(Vector3.UP, h[2]) * Vector3(1.0, 0, -h[4] * 0.5)
-			var c := Forest.ground(h[1].x + o.x, h[1].y + o.z)
-			fx.add(c + Vector3(0, 5.9 if h[0] == "cottageA" else 5.1, 0), Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
+			fx.add(land.smokes[randi() % 3], Vector3(0.35, 0.8, 0.2), randf_range(0.35, 0.55), randf_range(2.6, 3.6), Color(0.80, 0.82, 0.86, 0.55), 0.0, 0.4, 0.5)
 	for p in players:
 		var k: float = real if p == me else dt
 		if k > 0.0:
@@ -723,10 +720,10 @@ func _step_blobs() -> void:
 		if not m.visible:
 			continue
 		var p: Vector2 = l[i][0]
-		var g := Forest.height(p.x, p.y)
+		var g := Land.height(p.x, p.y)
 		var up: float = clampf(l[i][1] - g, 0.0, 6.0)
 		var e := 0.3
-		var n := Vector3(Forest.height(p.x - e, p.y) - Forest.height(p.x + e, p.y), 2.0 * e, Forest.height(p.x, p.y - e) - Forest.height(p.x, p.y + e)).normalized()
+		var n := Vector3(Land.height(p.x - e, p.y) - Land.height(p.x + e, p.y), 2.0 * e, Land.height(p.x, p.y - e) - Land.height(p.x, p.y + e)).normalized()
 		var x := Vector3.RIGHT - n * n.x
 		x = x.normalized()
 		var s: float = l[i][2] * (1.0 - up * 0.07)

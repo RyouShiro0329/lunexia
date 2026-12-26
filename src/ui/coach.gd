@@ -78,7 +78,7 @@ func _pick(p: Hero) -> String:
 		return "point"
 	elif near > 20.0 and not _done("jump") and p.state == "run" and p.world.time > 20.0:
 		return "jump"
-	elif near > 20.0 and not _done("order") and not p.world.buddies.is_empty() and not Village.inside(p.pos):
+	elif near > 20.0 and not _done("order") and not p.world.buddies.is_empty() and not Land.safe(p.pos):
 		return "order"
 	return ""
 

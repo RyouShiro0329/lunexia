@@ -138,7 +138,7 @@ func _drag_feet(o: Dictionary) -> void:
 	var e = o.e
 	for i in 2:
 		var s: float = (0.6 if i == 0 else -0.6) * e.radius
-		var g := Forest.ground(e.pos.x - o.d.y * s, e.pos.y + o.d.x * s)
+		var g := Land.ground(e.pos.x - o.d.y * s, e.pos.y + o.d.x * s)
 		furrow(o.plow, i, g, o.d, 0.24 if e.boss else 0.18)
 
 ## 從上一次的位置犁到現在的位置。人被推著往後退的時候腳下也用這個
@@ -203,8 +203,8 @@ func _still(o: Dictionary, dt: float) -> bool:
 			var d := Vector3(sin(a), 0, cos(a))
 			var p0: Vector3 = hub + d * r * [0.80, 0.18][ring]
 			var p1: Vector3 = hub + d * r
-			p0.y = Forest.height(p0.x, p0.z) + 0.07
-			p1.y = Forest.height(p1.x, p1.z) + 0.10 + 0.03 * sin(a * 3.0 + o.t * 2.4)
+			p0.y = Land.height(p0.x, p0.z) + 0.07
+			p1.y = Land.height(p1.x, p1.z) + 0.10 + 0.03 * sin(a * 3.0 + o.t * 2.4)
 			if o.in:      # 先往劍收，愈近愈快
 				var s := pow(1.0 - out, 1.6)
 				var to := x * Vector3(0, 0, 0.80 - 0.55 * cos(a))

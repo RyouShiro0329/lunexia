@@ -142,7 +142,7 @@ func _pts(p: Vector2, r: float, n: int = 28) -> PackedVector3Array:
 	var l := PackedVector3Array()
 	for i in n:
 		var a := i * TAU / n
-		l.append(Forest.ground(p.x + cos(a) * r, p.y + sin(a) * r) + Vector3(0, 0.07, 0))
+		l.append(Land.ground(p.x + cos(a) * r, p.y + sin(a) * r) + Vector3(0, 0.07, 0))
 	return l
 
 # ---------- 放出來 ----------
@@ -186,7 +186,7 @@ func fall(by, c: Dictionary, p: Vector2, h: Dictionary, extra: bool = false) -> 
 	if rock and p.distance_to(by.pos) < room:
 		v = by.pos + (by.pos.direction_to(p) if p.distance_to(by.pos) > 0.1 else by.dir) * room
 	var a: float = by.dir.angle() + randf_range(-0.6, 0.6) if h.get("what", "") == "meteor" else randf() * TAU      # 隕石從遠方斜斜飛來，才看得到它掉下來
-	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Forest.ground(v.x, v.y), "rock": null, "near": rock and _by_cam(v), "show": extra or h.get("show", false),
+	_add("fall", {"by": by, "c": c, "p": p, "h": h, "a": a, "done": false, "g": Land.ground(v.x, v.y), "rock": null, "near": rock and _by_cam(v), "show": extra or h.get("show", false),
 		"s": h.get("size", 1.0) * (randf_range(0.55, 0.95) if extra else 1.0), "t": -randf() * 0.12 if extra else -h.get("wait", 0.0)})
 	if h.get("what", "") == "meteor" and h.get("size", 1.0) >= 2.0:      # 大隕石：愈來愈近的呼嘯，錄音的頂點在 1.4 秒，調到剛好落地
 		Sfx.at("meteor", _l.fall[-1].g, clampf(1.4 / (h.get("wait", 0.0) + h.get("down", 0.34)), 0.45, 2.0), -2.0)
@@ -197,20 +197,20 @@ func shot(by, c: Dictionary, proj: String, from: Vector3, v: Vector3, h: Diction
 ## 地刺：l 是 [位置, 等幾秒] 的清單
 func spikes(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 	for q in l:
-		if h.get("show", false) and (_by_cam(q[0]) or absf(Forest.height(q[0].x, q[0].y) - by.y) > 0.8):
+		if h.get("show", false) and (_by_cam(q[0]) or absf(Land.height(q[0].x, q[0].y) - by.y) > 0.8):
 			continue
-		_add("spike", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "a": randf() * TAU, "g": Forest.ground(q[0].x, q[0].y), "done": false, "rock": null, "out": q[2] if q.size() > 2 else Vector2.ZERO, "s": h.get("size", 1.0) * randf_range(0.85, 1.15)})
+		_add("spike", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "a": randf() * TAU, "g": Land.ground(q[0].x, q[0].y), "done": false, "rock": null, "out": q[2] if q.size() > 2 else Vector2.ZERO, "s": h.get("size", 1.0) * randf_range(0.85, 1.15)})
 
 func pillars(by, c: Dictionary, l: Array, h: Dictionary) -> void:
 	for q in l:
-		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Forest.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false, "d": q[2] if q.size() > 2 else by.dir})
+		_add("pillar", {"by": by, "c": c, "p": q[0], "h": h, "t": -q[1], "g": Land.ground(q[0].x, q[0].y), "pts": _pts(q[0], h.r, 18), "tick": 0.0, "on": false, "d": q[2] if q.size() > 2 else by.dir})
 
 func field(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 	var s: Array = []
 	for i in int(6 + h.r * 4.0):
 		var q: Vector2 = p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r * 0.92
-		s.append([Forest.ground(q.x, q.y), randf()])
-	_add("field", {"by": by, "c": c, "p": p, "h": h, "g": Forest.ground(p.x, p.y), "pts": _pts(p, h.r), "seed": s, "tick": 0.0})
+		s.append([Land.ground(q.x, q.y), randf()])
+	_add("field", {"by": by, "c": c, "p": p, "h": h, "g": Land.ground(p.x, p.y), "pts": _pts(p, h.r), "seed": s, "tick": 0.0})
 
 func wall(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	_add("wall", {"by": by, "c": c, "p": p, "d": d, "h": h, "rocks": [], "hit": []})
@@ -246,7 +246,7 @@ func rend(by, c: Dictionary, p: Vector2, d: Vector2, h: Dictionary) -> void:
 	var n := int(h.d / 0.7) + 1
 	for i in n:
 		var q := p + d * i * 0.7 + Vector2(-d.y, d.x) * (randf_range(-0.22, 0.22) if i > 0 else 0.0)
-		var g := Forest.ground(q.x, q.y) + Vector3(0, 0.08, 0)
+		var g := Land.ground(q.x, q.y) + Vector3(0, 0.08, 0)
 		if i > 0 and absf(g.y - l[-1].y) > 0.8:      # 碰到陡壁就停，裂痕不會沿著牆往上爬
 			break
 		l.append(g)
@@ -287,7 +287,7 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 		for i in n + 1:
 			var x := lerpf(-1.0, 1.0, float(i) / n)
 			var q: Vector2 = p + d.rotated(x * c[1] + 0.06) * (c[0] + randf_range(-0.04, 0.04))
-			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			var b := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if i > 0 and absf(b.y - a.y) < 0.6:
 				l.append([a, b, c[2] * (1.0 if c[1] > 3.0 else pow(maxf(0.03, 1.0 - x * x), 0.7)), maxf(0.0, c[0] - 3.0) / v + absf(x) * 0.04])
 			a = b
@@ -296,11 +296,11 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 		var dd := d.rotated(lerpf(-c[1], c[1], (i + randf()) / h.crack) * 0.95)
 		var q: Vector2 = p + dd * c[0] * randf_range(0.90, 0.98)
 		var way := dd.rotated(randf_range(-0.9, 0.9)) * (1.0 if randf() < 0.65 else -1.0)
-		var a := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+		var a := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 		for k in 3:
 			way = way.rotated(randf_range(-0.7, 0.7))
 			q += way * randf_range(0.28, 0.55)
-			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			var b := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if absf(b.y - a.y) > 0.6:
 				break
 			l.append([a, b, c[2] * [0.55, 0.38, 0.20][k], 0.10 + 0.03 * k])
@@ -315,7 +315,7 @@ func scar(p: Vector2, d: Vector2, h: Dictionary) -> void:
 		var m := maxi(3, int(far / 0.7))
 		for k in m + 1:
 			var q: Vector2 = from + dd * far * k / m
-			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			var b := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if k > 0:
 				if absf(b.y - a.y) > 0.6:
 					break
@@ -357,7 +357,7 @@ func _hung(dt: float) -> void:
 		if o.go >= 0.0 and o.go <= dt:
 			hung.remove_at(i)
 			var c: Vector2 = Vector2(o.p.x, o.p.z) + o.d * o.h.r * 0.6
-			world.fx.shock(Forest.ground(c.x, c.y), o.h.r, vec(EL.moon[0]))
+			world.fx.shock(Land.ground(c.x, c.y), o.h.r, vec(EL.moon[0]))
 			o.by.snd("moon_cut", 0.9, -1.0)
 			o.by.quake(0.25)
 			for e in world.enemies:
@@ -375,7 +375,7 @@ func _plates(dt: float) -> void:
 	for i in range(plates.size() - 1, -1, -1):
 		var o: Dictionary = plates[i]
 		o.t += dt
-		var g := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.10 + maxf(0.0, 1.2 * sin(minf(o.t / 0.5, 1.0) * PI)), 0)
+		var g := Land.ground(o.p.x, o.p.y) + Vector3(0, 0.10 + maxf(0.0, 1.2 * sin(minf(o.t / 0.5, 1.0) * PI)), 0)
 		var x := Vector3(cos(o.a), 0.12, sin(o.a)) * 0.24
 		gm.flat(g - x, g + x, 0.30, Color("8f99a6"), 1.0)
 		gm.flat(g - x * 0.8, g + x * 0.8, 0.16, Color("dfe6ee"), 0.6 + 0.4 * sin(o.t * 5.0))
@@ -390,7 +390,7 @@ func _plates(dt: float) -> void:
 ## 影子留在原地，T 秒後炸開。ring 是炸開時往四面八方放出去的劍氣
 func shade(by, c: Dictionary, p: Vector2, h: Dictionary) -> void:
 	world.fx.after_image(by, el(h)[0], h.T + 0.15)
-	_add("shade", {"by": by, "c": c, "p": p, "h": h, "g": Forest.ground(p.x, p.y)})
+	_add("shade", {"by": by, "c": c, "p": p, "h": h, "g": Land.ground(p.x, p.y)})
 
 func _shades() -> void:
 	var l: Array = _l.shade
@@ -463,7 +463,7 @@ func _crown(p, u: float) -> void:
 	var g: Vector3 = p.ground()
 	var side := Vector3(-p.dir.y, 0, p.dir.x)
 	# 腳邊這麼小一圈當成斜面就好，四個點量出坡度，不用每一節都去查地形
-	var tilt := Vector2(Forest.height(g.x + 1.0, g.z) - Forest.height(g.x - 1.0, g.z), Forest.height(g.x, g.z + 1.0) - Forest.height(g.x, g.z - 1.0)) * 0.5
+	var tilt := Vector2(Land.height(g.x + 1.0, g.z) - Land.height(g.x - 1.0, g.z), Land.height(g.x, g.z + 1.0) - Land.height(g.x, g.z - 1.0)) * 0.5
 	for i in 4:
 		var z: float = p.t - 0.10 - 0.16 * i
 		if z <= 0.0 or z >= 0.5:
@@ -708,9 +708,9 @@ func _waves(dt: float) -> void:
 			if o.cut <= 0.0:
 				o.cut = h.gap
 				o.hit.clear()
-		var g := Forest.height(o.p.x, o.p.z)
+		var g := Land.height(o.p.x, o.p.z)
 		o.p.y = maxf(o.p.y, g + 0.75) if g < o.p.y + 0.4 else o.p.y
-		if g > o.p.y + 0.3 or world.forest.blocked(Vector2(o.p.x, o.p.z), o.p.y):
+		if g > o.p.y + 0.3 or world.land.blocked(Vector2(o.p.x, o.p.z), o.p.y):
 			world.fx.sparks(o.p, 8)
 			if h.has("boom"):
 				boom(o.by, o.c, o.p, h.boom)
@@ -789,7 +789,7 @@ func _tide(o: Dictionary, h: Dictionary, a: float, col: Array) -> void:
 	for k in n + 1:
 		var u := k * 2.0 / n - 1.0
 		var q: Vector3 = o.p + s * u * h.size - f * u * u * 0.9
-		q.y = Forest.height(q.x, q.z) + 0.05
+		q.y = Land.height(q.x, q.z) + 0.05
 		var tall: float = h.get("tall", 2.3) * (1.0 - 0.45 * u * u) * (0.9 + 0.12 * sin(o.t * 13.0 + k * 1.3))
 		var top := q + Vector3(0, tall, 0) - f * 0.2
 		gm.tongue(q - f * 0.5, top, 0.46, col[0], col[0].lerp(col[1], 0.4), 0.85 * a)
@@ -808,14 +808,14 @@ func _gales(dt: float) -> void:
 		var h: Dictionary = o.h
 		if o.t > h.T:
 			if h.has("boom"):
-				boom(o.by, o.c, Forest.ground(o.p.x, o.p.y), h.boom)
+				boom(o.by, o.c, Land.ground(o.p.x, o.p.y), h.boom)
 			l.remove_at(i)
 			continue
 		if h.get("hunt", false):
 			var e = _prey(o)
 			if e != null and e.pos.distance_to(o.p) > 0.4:
 				o.d = o.d.slerp((e.pos - o.p).normalized(), 1.0 - exp(-3.0 * dt)).normalized()
-		o.p = world.walk(o.p, o.p + o.d * h.v * dt, Forest.height(o.p.x, o.p.y), 0.4)[0]
+		o.p = world.walk(o.p, o.p + o.d * h.v * dt, Land.height(o.p.x, o.p.y), 0.4)[0]
 		o.tick -= dt
 		var hit: bool = o.tick <= 0.0
 		if hit:
@@ -837,7 +837,7 @@ func _gales(dt: float) -> void:
 				_hurt(o, e, o.d, h, true, true)
 			if h.get("pop", false) and v.length() < 0.7 + e.radius:      # 碰到第一隻就炸
 				o.t = h.T + 1.0
-		var g := Forest.height(o.p.x, o.p.y)
+		var g := Land.height(o.p.x, o.p.y)
 		var a := clampf(o.t / 0.25, 0.0, 1.0) * clampf((h.T - o.t) / 0.4, 0.0, 1.0)
 		var col := el(h)
 		if h.has("drop"):      # 經過的地方留下一塊一塊的地面區域
@@ -1010,17 +1010,17 @@ func _shots(dt: float) -> void:
 					break
 			if done or o.back != home:
 				break
-			if not home and (o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y)):
+			if not home and (o.p.y < Land.height(o.p.x, o.p.z) + 0.03 or world.land.blocked(p2, o.p.y)):
 				if h.has("fuse"):
 					knives.stick(o, null)
 					done = true
 					break
-				if h.get("back", false) and o.proj == "dagger" and not world.forest.blocked(p2, o.p.y + 0.6):      # 迴刃擦到地，貼著地繼續飛，不會插進土裡
-					o.p.y = Forest.height(o.p.x, o.p.z) + 0.5
+				if h.get("back", false) and o.proj == "dagger" and not world.land.blocked(p2, o.p.y + 0.6):      # 迴刃擦到地，貼著地繼續飛，不會插進土裡
+					o.p.y = Land.height(o.p.x, o.p.z) + 0.5
 					o.v.y = 0.0
 					continue
 				if h.has("hang") and not o.has("hung"):      # 撞到東西就停在那裡轉
-					o.p.y = maxf(o.p.y, Forest.height(o.p.x, o.p.z) + 0.6)
+					o.p.y = maxf(o.p.y, Land.height(o.p.x, o.p.z) + 0.6)
 					o.t = 99.0
 					break
 				if h.has("field"):
@@ -1063,8 +1063,8 @@ func _pin(o: Dictionary, e) -> void:
 ## 丟出去的刀鞘彈開，平躺在旁邊的地上
 func _lay(o: Dictionary) -> void:
 	var p := Vector2(o.p.x, o.p.z)
-	p = world.walk(p, p - Vector2(o.v.x, o.v.z).normalized().rotated(randf_range(-0.9, 0.9)) * 0.9, Forest.height(p.x, p.y), 0.2)[0]
-	o.p = Forest.ground(p.x, p.y) + Vector3(0, 0.06, 0)
+	p = world.walk(p, p - Vector2(o.v.x, o.v.z).normalized().rotated(randf_range(-0.9, 0.9)) * 0.9, Land.height(p.x, p.y), 0.2)[0]
+	o.p = Land.ground(p.x, p.y) + Vector3(0, 0.06, 0)
 	o.stuck = o.h.T
 	o.x = Transform3D(Basis(Vector3.UP, randf() * TAU), o.p)
 	Sfx.at("tick", o.p, 0.6)
@@ -1188,11 +1188,11 @@ func _traps() -> void:
 		var o: Dictionary = l[i]
 		var h: Dictionary = o.h
 		var hit := false
-		var g := Forest.ground(o.p.x, o.p.y)
+		var g := Land.ground(o.p.x, o.p.y)
 		if h.get("what", "rope") == "rope":
 			var s: Vector2 = Vector2(-o.d.y, o.d.x) * h.r
-			var a := Forest.ground(o.p.x - s.x, o.p.y - s.y)
-			var b := Forest.ground(o.p.x + s.x, o.p.y + s.y)
+			var a := Land.ground(o.p.x - s.x, o.p.y - s.y)
+			var b := Land.ground(o.p.x + s.x, o.p.y + s.y)
 			for q in [a, b]:
 				gm.line(q, q + Vector3(0, 0.45, 0), 0.05, Color(0.62, 0.46, 0.28), 1.0)
 			gm.line(a + Vector3(0, 0.32, 0), b + Vector3(0, 0.32, 0), 0.022, Color(0.95, 0.86, 0.62), 1.0)
@@ -1214,7 +1214,7 @@ func _traps() -> void:
 	l = _l.mine
 	for i in range(l.size() - 1, -1, -1):
 		var o: Dictionary = l[i]
-		var c := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.12, 0)
+		var c := Land.ground(o.p.x, o.p.y) + Vector3(0, 0.12, 0)
 		var k: float = o.t / o.fuse
 		var on := fmod(o.t * lerpf(4.0, 12.0, k), 1.0) < 0.5
 		gm.disc(c, 0.26, Color(1.0, 0.45, 0.2) if on else Color(0.5, 0.36, 0.24), 1.0)
@@ -1458,7 +1458,7 @@ func _pillars(dt: float) -> void:
 			continue
 		if h.has("drift"):      # 整道火牆往前推
 			o.p += o.d * h.drift * dt
-			o.g = Forest.ground(o.p.x, o.p.y)
+			o.g = Land.ground(o.p.x, o.p.y)
 			o.pts = _pts(o.p, h.r, 18)
 		o.tick -= dt
 		if o.tick <= 0.0:
@@ -1497,10 +1497,10 @@ func _fields(dt: float) -> void:
 		if h.get("follow", false) and o.p.distance_to(o.by.pos) > 0.05:
 			var mv: Vector2 = o.by.pos - o.p
 			o.p = o.by.pos
-			o.g = Forest.ground(o.p.x, o.p.y)
+			o.g = Land.ground(o.p.x, o.p.y)
 			for k in o.pts.size():
 				var q: Vector3 = o.pts[k] + Vector3(mv.x, 0, mv.y)
-				o.pts[k] = Vector3(q.x, Forest.height(q.x, q.z) + 0.07, q.z)
+				o.pts[k] = Vector3(q.x, Land.height(q.x, q.z) + 0.07, q.z)
 			for s in o.seed:
 				s[0] += Vector3(mv.x, 0, mv.y)
 		o.tick -= dt
@@ -1589,37 +1589,37 @@ func _walls(dt: float) -> void:
 					world.fx.dust(q.x, q.y, 3, 0.4)
 					continue
 				var r := _rock("slab")
-				r.n.position = Forest.ground(q.x, q.y)
+				r.n.position = Land.ground(q.x, q.y)
 				r.n.rotation = Vector3(0, atan2(o.d.x, o.d.y) + randf_range(-0.08, 0.08), 0)
 				o.rocks.append(r)
 				world.fx.dust(q.x, q.y, 5, 0.5)
-			Sfx.at("slam" if spear else "rock_rise", Forest.ground(o.p.x, o.p.y), 0.8)
+			Sfx.at("slam" if spear else "rock_rise", Land.ground(o.p.x, o.p.y), 0.8)
 			o.by.quake(0.35)
 		if o.t > h.T:
 			for r in o.rocks:
 				world.fx.dust(r.n.position.x, r.n.position.z, 5, 0.5)
 				_free_rock(r)
 			if h.has("boom"):
-				boom(o.by, o.c, Forest.ground(o.p.x, o.p.y), h.boom)
+				boom(o.by, o.c, Land.ground(o.p.x, o.p.y), h.boom)
 			l.remove_at(i)
 			continue
 		if spear:      # 一排斜插的槍，尖端朝外
 			var k1 := smoothstep(0.0, 0.10, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
 			for k in n * 2:
 				var q: Vector2 = o.p + side * (k - (n * 2 - 1) / 2.0) * 0.5
-				var g := Forest.ground(q.x, q.y)
+				var g := Land.ground(q.x, q.y)
 				var tip := g + Vector3(o.d.x, 1.05 + 0.12 * (k % 3), o.d.y) * 1.25 * k1
 				if k1 > 0.02:
 					spears._draw(tip, (tip - g).normalized())
 		if h.has("drift") and not o.has("stop"):      # 整面往前推，碰到陡坡就停
 			var on: Vector2 = o.p + o.d * h.drift * dt
-			if absf(Forest.height(on.x, on.y) - Forest.height(o.p.x, o.p.y)) > 0.6 or world.forest.blocked(on, Forest.height(on.x, on.y) + 0.5):
+			if absf(Land.height(on.x, on.y) - Land.height(o.p.x, o.p.y)) > 0.6 or world.land.blocked(on, Land.height(on.x, on.y) + 0.5):
 				o.stop = true
 			else:
 				o.p = on
 				for k in o.rocks.size():
 					var q: Vector2 = o.p + side * (k - (n - 1) / 2.0) * 0.95
-					o.rocks[k].n.position = Forest.ground(q.x, q.y)
+					o.rocks[k].n.position = Land.ground(q.x, q.y)
 					if randf() < 14.0 * dt:
 						world.fx.dust(q.x, q.y, 2, 0.5)
 		var up := smoothstep(0.0, 0.12, o.t) * (1.0 - smoothstep(h.T - 0.3, h.T, o.t))
@@ -1630,7 +1630,7 @@ func _walls(dt: float) -> void:
 		var b: Vector2 = o.p + side * n * 0.48
 		for e in world.enemies:
 			var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.pos, a, b)
-			if not e.alive() or e.flying or absf(e.y - Forest.height(q.x, q.y)) > 2.0:
+			if not e.alive() or e.flying or absf(e.y - Land.height(q.x, q.y)) > 2.0:
 				continue
 			var v: Vector2 = e.pos - q
 			if v.length() > e.radius + 0.35:
@@ -1715,13 +1715,13 @@ func _rends(_dt: float) -> void:
 		var tip: Vector2 = o.p + o.d * o.at
 		if o.at > was:
 			world.fx.dust(tip.x, tip.y, 2, 0.5)
-			spray(Forest.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
+			spray(Land.ground(tip.x, tip.y) + Vector3(0, 0.2, 0), 3, 3.5, col, -7.0)
 			o.by.quake(0.22)
 		for e in world.enemies:
 			if h.get("show", false) or not e.alive() or o.hit.has(e) or o.at <= 0.0:
 				continue
 			var near: Vector2 = Geometry2D.get_closest_point_to_segment(e.pos, o.p, tip)
-			if near.distance_to(e.pos) < h.w + e.radius and absf(e.y - Forest.height(near.x, near.y)) < 2.6:
+			if near.distance_to(e.pos) < h.w + e.radius and absf(e.y - Land.height(near.x, near.y)) < 2.6:
 				o.hit.append(e)
 				if not _shared(o, e, "rend"):
 					_hurt(o, e, o.d)
@@ -1795,7 +1795,7 @@ func _rings() -> void:
 		var a := smoothstep(0.0, 0.2, o.t) * (1.0 - smoothstep(o.T - 0.2, o.T, o.t))
 		if not o.stay:
 			o.p = o.by.pos
-		var g := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.07, 0)
+		var g := Land.ground(o.p.x, o.p.y) + Vector3(0, 0.07, 0)
 		var r: float = o.r * (0.7 + 0.3 * smoothstep(0.0, 0.4, o.t))
 		var pts := _pts(o.p, r, 24)
 		gm.hoop(pts, g, 0.07, o.col[1], a)
@@ -1870,7 +1870,7 @@ func _marks() -> void:
 				var an: float = o.a + k * TAU / o.n
 				var f := Vector3(cos(an), 0, sin(an))
 				var q: Vector3 = o.p + f * far
-				q.y = maxf(q.y, Forest.height(q.x, q.z) + 0.3)
+				q.y = maxf(q.y, Land.height(q.x, q.z) + 0.3)
 				var s := Vector3(-f.z, 0, f.x)
 				var t := (f + Vector3.UP * 0.5).normalized()
 				var w: float = minf(o.r * 0.46, far * PI / o.n * 1.5)

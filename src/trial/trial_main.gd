@@ -115,7 +115,7 @@ func _go(f: String) -> void:
 	cam.step(0.0, player, view.cam, 0.0, true)
 	touch.release_all()
 	touch.enabled = true
-	_home = false
+	_here = world.land.place(player.pos, "")
 
 func _open_tab(t: String) -> void:
 	if not playing:

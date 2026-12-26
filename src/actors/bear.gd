@@ -29,7 +29,7 @@ func _init(w, p: Vector2, _index: int) -> void:
 	radius = 1.25
 	xp = 400
 	state = "sleep"
-	y = Forest.height(p.x, p.y)
+	y = Land.height(p.x, p.y)
 	q = Quad.new("e_", 0.16, 0.30)
 	q.f0 = 0.55
 	q.f1 = 0.12
@@ -139,7 +139,7 @@ func foresee() -> Array:
 		var l := far if state == "tele" else maxf(1.0, far - run)
 		for i in range(1, 5):
 			var p := pos + facing() * l * i / 4.0
-			o.append({"at": Vector3(p.x, Forest.height(p.x, p.y), p.y), "yaw": yaw, "k": i / 4.0})
+			o.append({"at": Vector3(p.x, Land.height(p.x, p.y), p.y), "yaw": yaw, "k": i / 4.0})
 	elif state == "slam" and t < 0.95:
 		o.append({"at": at() + Vector3(facing().x, 0, facing().y) * 0.8, "yaw": yaw, "k": 0.6})
 	elif state == "swipe" and t < _wind():

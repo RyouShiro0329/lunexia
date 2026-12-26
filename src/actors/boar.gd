@@ -21,7 +21,7 @@ func _init(w, p: Vector2, index: int) -> void:
 	cd = 0.6 + 0.3 * index
 	height = 1.25
 	radius = 0.6
-	y = Forest.height(p.x, p.y)
+	y = Land.height(p.x, p.y)
 	q = Quad.new("b_", 0.05, 0.08)
 	q.f0 = 1.1
 	q.f1 = 0.17
@@ -76,7 +76,7 @@ func foresee() -> Array:
 		var far := 11.0 if state == "tele" else maxf(1.0, charge_dist - run)
 		for i in range(1, n + 1):
 			var p := pos + facing() * far * i / n
-			o.append({"at": Vector3(p.x, Forest.height(p.x, p.y), p.y), "yaw": yaw, "k": float(i) / n})
+			o.append({"at": Vector3(p.x, Land.height(p.x, p.y), p.y), "yaw": yaw, "k": float(i) / n})
 	elif state == "gore" and t < 0.44:
 		var p := pos + facing() * 1.1
 		o.append({"at": Vector3(p.x, y, p.y), "yaw": yaw + 0.4, "k": 0.4})

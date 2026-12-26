@@ -76,7 +76,7 @@ func _draw(o: Dictionary) -> void:
 			q1 += side * h.get("lean", 0.30) * full * (1.0 if ring == 0 else 0.4)
 			for q in 2:      # 不要埋進土裡
 				var v: Vector3 = [q0, q1][q]
-				var y := Forest.height(v.x, v.z) + 0.08
+				var y := Land.height(v.x, v.z) + 0.08
 				if v.y < y:
 					if q == 0: q0.y = y
 					else: q1.y = y

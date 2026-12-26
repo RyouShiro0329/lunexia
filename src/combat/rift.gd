@@ -347,7 +347,7 @@ func _sweep(been: Array, tip: Vector3, o: Vector3, s: Vector3, f: Vector3, r: fl
 static func _meet(c: Vector3, v: Vector3, far: float) -> float:
 	var gap := func(k: float) -> float:
 		var q := c + v * k
-		return q.y - Forest.height(q.x, q.z) - 0.05
+		return q.y - Land.height(q.x, q.z) - 0.05
 	var last := 0.0
 	for i in range(1, 25):
 		var k := far * i / 24.0
@@ -367,13 +367,13 @@ static func _lay(c: Vector3, d: Vector3) -> Array:
 	for k in [1.0, 0.7, 0.45, 0.25]:
 		var a: Vector3 = c - d * k
 		var b: Vector3 = c + d * k
-		a.y = Forest.height(a.x, a.z)
-		b.y = Forest.height(b.x, b.z)
+		a.y = Land.height(a.x, a.z)
+		b.y = Land.height(b.x, b.z)
 		var up := 0.0
 		var sag := 0.0      # 中間凹下去（河、橋邊）線就會懸空
 		for i in range(1, 12):
 			var q := a.lerp(b, i / 12.0)
-			var h := Forest.height(q.x, q.z) - q.y
+			var h := Land.height(q.x, q.z) - q.y
 			up = maxf(up, h)
 			sag = maxf(sag, -h)
 		if up < 0.12 and up + sag < 0.3 and absf(a.y - b.y) < d.length() * k * 0.7:
@@ -517,7 +517,7 @@ func step(dt: float) -> void:
 func _shade(p, q: Array) -> void:
 	var e: Vector3 = q[0] + q[1].normalized() * randf_range(1.6, 3.0) * (1.0 if _beat % 2 else -1.0)
 	var at: Vector2 = Vector2(e.x, e.z) - p.dir * randf_range(0.2, 1.4)
-	var h := Forest.height(at.x, at.y)
+	var h := Land.height(at.x, at.y)
 	if absf(h - p.y) > 4.0:
 		return
 	p.body.reset_pose(Vector3(at.x, h + (randf_range(0.0, 1.1) if _beat % 3 == 0 else 0.0), at.y), atan2(q[0].x - e.x, q[0].z - e.z) + randf_range(-0.5, 0.5))

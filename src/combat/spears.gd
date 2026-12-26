@@ -88,7 +88,7 @@ func _fence(o: Dictionary) -> void:
 	var v: Vector2 = by.pos - o.p
 	var s: float = v.dot(o.d)
 	var was: float = o.get("was", s)
-	var high: bool = by.y - Forest.height(by.pos.x, by.pos.y) > 0.9
+	var high: bool = by.y - Land.height(by.pos.x, by.pos.y) > 0.9
 	if not high and absf(v.dot(Vector2(-o.d.y, o.d.x))) < o.h.get("n", 3) * 0.48 + by.radius and (absf(s) < FENCE or s * was < 0.0 and absf(was) < 6.0):
 		var k := FENCE if was >= 0.0 else -FENCE
 		by.pos = fx.world.walk(by.pos, by.pos + o.d * (k - s), by.y, by.radius)[0]
@@ -106,7 +106,7 @@ func toss(by, c: Dictionary, h: Dictionary) -> void:
 	var to: Vector2 = e.pos + e.velocity() * 0.08 if e != null else by.pos + by.dir * h.get("f", 5.0)
 	var a: Vector3 = by.ground() + Vector3(by.dir.x * 0.4, 1.4, by.dir.y * 0.4)
 	var d: Vector2 = (to - by.pos).normalized() if to.distance_to(by.pos) > 0.05 else by.dir
-	var b := Forest.ground(to.x, to.y)
+	var b := Land.ground(to.x, to.y)
 	javs.append({"by": by, "c": c, "h": h, "t": 0.0, "a": a, "b": b, "p": a, "from": by.pos, "d": d, "f": (b - a).normalized(), "T": maxf(0.05, a.distance_to(b) / h.get("v", 60.0)), "down": false, "e": null, "off": Vector3.ZERO, "back": -1.0})
 	by.snd("swing_pole", 0.8, 2.0)
 
@@ -191,7 +191,7 @@ func _flag(o: Dictionary, dt: float) -> bool:
 	if h.get("worn", false):
 		o.p = by.pos
 	for q in fx.world.players:
-		if q.remote or not q.alive() or q.pos.distance_to(o.p) > h.r or absf(q.y - Forest.height(o.p.x, o.p.y)) > 4.0:
+		if q.remote or not q.alive() or q.pos.distance_to(o.p) > h.r or absf(q.y - Land.height(o.p.x, o.p.y)) > 4.0:
 			continue
 		if q is Hero:
 			q.buffs[h.k] = maxf(q.buffs.get(h.k, 0.0), 0.3)
@@ -208,7 +208,7 @@ func _cloth(o: Dictionary) -> void:
 	var col: Array = ArtFx.EL.red if h.k == "warflag" else ArtFx.EL.gold
 	var a := clampf(o.t / 0.2, 0.0, 1.0) * clampf((h.T - o.t) / 0.4, 0.0, 1.0)
 	var back: Vector2 = -o.by.facing() * 0.25 if h.get("worn", false) else Vector2.ZERO
-	var g := Forest.ground(o.p.x, o.p.y) + Vector3(back.x, o.by.y - Forest.height(o.p.x, o.p.y) if h.get("worn", false) else 0.0, back.y)
+	var g := Land.ground(o.p.x, o.p.y) + Vector3(back.x, o.by.y - Land.height(o.p.x, o.p.y) if h.get("worn", false) else 0.0, back.y)
 	var top := g + Vector3(0, 2.9 * a, 0)
 	fx.gm.spindle(g - Vector3(0, 0.4, 0), top + Vector3(0, 0.25, 0), 0.05, Color(0.45, 0.32, 0.20), a)
 	var side := Vector3(cos(0.6), 0, sin(0.6))
@@ -219,7 +219,7 @@ func _cloth(o: Dictionary) -> void:
 		var c := Color(col[0].darkened(0.25 + 0.15 * sin(o.t * 6.0 - u * 5.0)), 0.92 * a)
 		fx.gm.quad(last, last - Vector3(0, 0.85, 0), q - Vector3(0, 0.85 - 0.12 * u, 0), q, c, c)
 		last = q
-	fx.gm.hoop(fx._pts(o.p, h.r, 36), Forest.ground(o.p.x, o.p.y), 0.07, col[0], 0.55 * a)
+	fx.gm.hoop(fx._pts(o.p, h.r, 36), Land.ground(o.p.x, o.p.y), 0.07, col[0], 0.55 * a)
 
 # ---------- 插滿地面的槍 ----------
 func strew(by, c: Dictionary, h: Dictionary) -> void:
@@ -228,7 +228,7 @@ func strew(by, c: Dictionary, h: Dictionary) -> void:
 	var l: Array = []
 	for i in h.n:
 		var q: Vector2 = p + Vector2.from_angle(i * 2.4) * h.r * sqrt((i + 0.5) / h.n)
-		l.append([Forest.ground(q.x, q.y), Vector3(randf_range(-0.28, 0.28), -1.0, randf_range(-0.28, 0.28)).normalized(), h.get("fill", 1.9) * i / h.n])
+		l.append([Land.ground(q.x, q.y), Vector3(randf_range(-0.28, 0.28), -1.0, randf_range(-0.28, 0.28)).normalized(), h.get("fill", 1.9) * i / h.n])
 	l.shuffle()
 	for i in l.size():
 		l[i][2] = h.get("fill", 1.9) * i / l.size()
@@ -239,7 +239,7 @@ func strew(by, c: Dictionary, h: Dictionary) -> void:
 func _bed(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
 	var by = o.by
-	var g := Forest.ground(o.p.x, o.p.y)
+	var g := Land.ground(o.p.x, o.p.y)
 	if o.up >= 0.0:      # 全部從地底下往上再刺一輪
 		o.up += dt
 		var k := smoothstep(0.0, 0.08, o.up) * (1.0 - smoothstep(0.35, 0.6, o.up))
@@ -271,7 +271,7 @@ func uproot(by, c: Dictionary, h: Dictionary) -> void:
 			o.up = 0.0
 			p = o.p
 			r = o.h.r
-	var g := Forest.ground(p.x, p.y)
+	var g := Land.ground(p.x, p.y)
 	fx.world.fx.shock(g, r, ArtFx.vec(ArtFx.EL.gold[0]))
 	fx.world.fx.dust(p.x, p.y, 24, 1.0)
 	Sfx.at("rock_fall", g, 0.9, 1.0)
@@ -301,7 +301,7 @@ func _row(o: Dictionary, dt: float) -> bool:
 	var f := Vector3(by.dir.x, 0.10 if o.go >= 0.0 else 0.42, by.dir.y).normalized()
 	for i in o.h.n:
 		var p := _post(o, i)
-		var g := Forest.ground(p.x, p.y)
+		var g := Land.ground(p.x, p.y)
 		var s: Vector3 = g + Vector3(0, 1.05, 0) + f * (out - 0.7)
 		fx.gm.spindle(s, s + f * 2.9, 0.055, ArtFx.EL.gold[0], a)
 		fx.gm.spindle(s + f * 2.2, s + f * 3.0, 0.10, ArtFx.EL.gold[1], a)
@@ -318,7 +318,7 @@ func volley(by, c: Dictionary, h: Dictionary) -> void:
 		o.go = 0.0
 		for i in o.h.n:
 			var p := _post(o, i)
-			var a := Forest.ground(p.x, p.y) + Vector3(0, 1.0, 0)
+			var a := Land.ground(p.x, p.y) + Vector3(0, 1.0, 0)
 			fx.beam(a, a + Vector3(by.dir.x, 0, by.dir.y) * h.d, h.w * 0.35, ArtFx.EL.gold[0])
 			for e in fx.world.enemies:
 				if e.alive() and not ate.has(e) and absf(e.y + e.hover * 0.5 - by.y) < 2.4 and Geometry2D.get_closest_point_to_segment(e.pos, p, p + by.dir * h.d).distance_to(e.pos) < h.w + e.radius:

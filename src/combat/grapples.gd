@@ -140,14 +140,14 @@ func _grasp(e, by, dt: float) -> void:
 	var x := Basis(o.q)
 	var to: Vector3 = -(x * hold)
 	if ground:
-		var g := Forest.ground(e.pos.x, e.pos.y)
+		var g := Land.ground(e.pos.x, e.pos.y)
 		to = g + (up * s[3] - x * Vector3(0, (s[0] + s[1]) * 0.5, 0) if by.cur.clasp == "side" else up * 0.05 - x * Vector3(0, s[0], 0)) - m
 	o.off = o.off.lerp(to, k)
 	var at: Vector3 = m + o.off
 	var sink := 0.0               # 砸到地面就停住，不會穿進土裡
 	for c in [Vector3(0, s[0], s[2]), Vector3(0, s[0], -s[2]), Vector3(0, s[1] * 0.5, s[2]), Vector3(0, s[1] * 0.5, -s[2]), Vector3(s[3], s[1], 0), Vector3(-s[3], s[1], 0)]:
 		var c1: Vector3 = at + x * c
-		sink = maxf(sink, Forest.height(c1.x, c1.z) - c1.y)
+		sink = maxf(sink, Land.height(c1.x, c1.z) - c1.y)
 	e.root().transform = Transform3D(x, at + up * sink)
 
 ## 摔在地上：側躺著，暈的時間快過完才翻起來。浮在半空的時候不管（往上拋、被丟出去有自己的翻法）
@@ -385,7 +385,7 @@ func _quake(o: Dictionary, _dt: float) -> bool:
 		return true
 	_quaking = true
 	fx.rubble._break(o.by, o.p, 1.4, 5, 1.0)
-	fx.world.fx.shock(Forest.ground(o.p.x, o.p.y), 3.0, Vector3(1.0, 0.93, 0.78))
+	fx.world.fx.shock(Land.ground(o.p.x, o.p.y), 3.0, Vector3(1.0, 0.93, 0.78))
 	o.by.around(o.p, {"r": 3.0, "dmg": o.v, "blunt": true, "heavy": true, "stun": 1.2, "ground": true}, o.e, o.by.moonlight(["quake"]))
 	_quaking = false
 	return false

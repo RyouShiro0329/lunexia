@@ -43,7 +43,7 @@ func _home() -> void:
 	_away = 0.0
 	camped = false
 	_seen = {"camp1": true} if _seen.has("camp1") else {}      # 村裡的營火記過就不再提示
-	checkpoint = world.forest.start
+	checkpoint = world.land.start
 	check_yaw = 0.0
 
 # ---------- 委託 ----------
@@ -137,9 +137,11 @@ func from_dict(d: Dictionary) -> void:
 	stage = Saved.num(d, "stage", 0)
 	count = Saved.num(d, "count", 0)
 	checkpoint = Vector2(Saved.real(d, "x", checkpoint.x), Saved.real(d, "z", checkpoint.y))
+	if not d.has("map") and checkpoint.x > 140.0 and checkpoint.x < Cave.X0:      # 0.23 以前礦坑擺在比較近的地方
+		checkpoint.x += Cave.DX
 	check_yaw = Saved.real(d, "yaw", 0.0)
 	ready = Saved.flag(d, "ready", true)
-	camped = Saved.flag(d, "camped", not Village.inside(checkpoint))
+	camped = Saved.flag(d, "camped", not Land.safe(checkpoint))
 	for k in Saved.list(d, "seen"):
 		_seen[k] = true
 	if Saved.flag(d, "chest"):
@@ -190,16 +192,16 @@ func _to_house(me, in_cave: bool) -> Vector3:
 		if stage >= 4 and me.pos.y > 8.5:
 			return Vector3(Cave.GATE.x, 1.5, Cave.GATE.y)
 		return Vector3(Cave.EXIT.x, 1.5, Cave.EXIT.y)
-	return Vector3(Forest.HOUSE.x - 3.6, 2.0, Forest.HOUSE.y - 0.7)
+	return Vector3(world.land.house.x - 3.6, 2.0, world.land.house.y - 0.7)
 
 ## 目前要去的地方；null 表示不用指引
 func marker() -> Variant:
 	var me = world.players[0]
 	var in_cave: bool = me.pos.x > Cave.X0
 	if contract == "":
-		return null if not Village.inside(me.pos) else Vector3(Village.BOARD.x, 2.0, Village.BOARD.y)
+		return null if not Land.safe(me.pos) else Vector3(world.land.board.x, 2.0, world.land.board.y)
 	if stage == 0 and not ready:
-		return Vector3(Village.COUNTER.x, 2.0, Village.COUNTER.y)
+		return Vector3(world.land.counter.x, 2.0, world.land.counter.y)
 	if met():
 		return _to_house(me, in_cave)
 	if contract != "source":
@@ -219,11 +221,11 @@ func marker() -> Variant:
 				return _to_portal(me)
 			if me.pos.distance_to(Cave.ARENA) < 17.0:
 				return _prey("bear", true) if stage == 4 else null
-			if me.pos.x > 199.0 or me.pos.y > 8.0:      # 晶洞以後
+			if me.pos.x > 199.0 + Cave.DX or me.pos.y > 8.0:      # 晶洞以後
 				if me.pos.y < 3.4 and me.y < 1.0:
 					return Vector3(Cave.WALL.c.x, 0.0, Cave.WALL.c.y)
 				return Vector3(Cave.SEAL.x, 2.0, Cave.SEAL.y)
-			return Vector3(201.5, 0.0, -7.6)
+			return Vector3(201.5 + Cave.DX, 0.0, -7.6)
 	return null
 
 # ---------- 主線階段 ----------
@@ -300,12 +302,12 @@ func _check(id: String, at: Vector2, r: float, yaw: float) -> void:
 			checkpoint = at + Vector2(sin(yaw), cos(yaw)) * 1.2
 			for s in [1.7, -1.7]:      # 站到營火側邊，鏡頭才不會隔著火看主角
 				var q: Vector2 = at + Vector2(cos(yaw), -sin(yaw)) * s + Vector2(sin(yaw), cos(yaw)) * 0.8
-				var h := Forest.height(q.x, q.y)
-				if absf(h - Forest.height(at.x, at.y)) < 0.5 and world.forest.collide(q, 0.5, h)[1] == null:
+				var h := Land.height(q.x, q.y)
+				if absf(h - Land.height(at.x, at.y)) < 0.5 and world.land.collide(q, 0.5, h)[1] == null:
 					checkpoint = q
 					break
 			check_yaw = yaw
-			camped = not Village.inside(at)
+			camped = not Land.safe(at)
 			world.banner("已記錄營火", 2.0)
 			Sfx.play("quest", 1.0, -8.0)
 			save()
@@ -315,14 +317,14 @@ func _step_home(dt: float) -> void:
 	if world.net != null:
 		return
 	var me = world.players[0]
-	if not Village.inside(me.pos, 1.0):
+	if not Land.safe(me.pos, 1.0):
 		_away += dt
-	elif _away > AWAY and me.alive() and Village.inside(me.pos, -1.5):
+	elif _away > AWAY and me.alive() and Land.safe(me.pos, -1.5):
 		go_home()
 
 ## 營火：[代號, 位置, 多近算到了, 記錄之後面向哪裡]
 func _fires() -> Array:
-	return [["camp1", world.forest.camp, 3.0, 0.2], ["camp2", Forest.CAMP2, 3.6, 0.0], ["mine", Vector2(174.0, -19.0), 5.0, 1.2], ["gate", Vector2(199.0, 23.0), 3.5, -0.9]]
+	return world.land.fires() + [["mine", Cave.at(174.0, -19.0), 5.0, 1.2], ["gate", Cave.at(199.0, 23.0), 3.5, -0.9]]
 
 ## 療養所還沒做好：走回村裡先當作都治好了，不收錢。在營火旁站著不動 REST 秒算休息過：
 ## I、II 級的傷治好，III 級先穩住，生命不會補
@@ -330,7 +332,7 @@ func _mend(p, dt: float) -> void:
 	var w: Wounds = p.wounds
 	if w.all().is_empty():
 		_rest = 0.0
-	elif Village.inside(p.pos, -1.5):
+	elif Land.safe(p.pos, -1.5):
 		w.cure()
 		world.banner("回到村裡，傷都治好了", 2.5)
 	elif p.state == "idle" and w.all().keys().any(func(k): return not w.held(k)) and _fires().any(func(f): return p.pos.distance_to(f[1]) < f[2]):
@@ -346,7 +348,7 @@ func step(dt: float) -> void:
 	for f in _fires():
 		_check(f[0], f[1], f[2], f[3])
 	_step_home(dt)
-	if not ready and contract != "" and not Village.inside(world.players[0].pos, 1.0):      # 沒去補給處就出門，也算出發了
+	if not ready and contract != "" and not Land.safe(world.players[0].pos, 1.0):      # 沒去補給處就出門，也算出發了
 		ready = true
 	if stage == 2 and world.boss != null:
 		_advance(3)
@@ -356,7 +358,7 @@ func step(dt: float) -> void:
 			continue
 		_mend(p, dt)
 		# 出入礦坑
-		if p.pos.x < Cave.X0 and p.y > 5.0 and p.pos.distance_to(Forest.PORTAL) < 1.25:
+		if p.pos.x < Cave.X0 and p.y > 5.0 and p.pos.distance_to(world.land.portal) < 1.25:
 			world.travel_asked.emit(p, true)
 		elif p.pos.x > Cave.X0 and p.pos.distance_to(Cave.EXIT) < 1.3:
 			world.travel_asked.emit(p, false)
@@ -373,7 +375,7 @@ func step(dt: float) -> void:
 				world.fx.sparks(Vector3(Cave.CHEST.x, p.y + 0.7, Cave.CHEST.y), 16)
 				save()
 		# 交付
-		if met() and not done and p.pos.distance_to(Vector2(Forest.HOUSE.x - 3.4, Forest.HOUSE.y - 0.7)) < 1.8:
+		if met() and not done and p.pos.distance_to(Vector2(world.land.house.x - 3.4, world.land.house.y - 0.7)) < 1.8:
 			_turn_in()
 	if chest_open and chest < 2.0:
 		chest += dt
@@ -386,7 +388,7 @@ func _chat(dt: float) -> void:
 		return
 	var me = world.players[0]
 	var cave: bool = me.pos.x > Cave.X0
-	var out: bool = not Village.inside(me.pos, 1.0)
+	var out: bool = not Land.safe(me.pos, 1.0)
 	if stage == 0 and not cave and me.pos.y > Village.GATE_Z + 3.0:
 		world.remark("boar")
 	if contract != "" and out and Items.weight(me.profile.supplies()) == 0:
@@ -401,7 +403,7 @@ func _chat(dt: float) -> void:
 		world.remark("enough")
 	if not cave and me.pos.distance_to(Vector2(Forest.PX, Forest.PZ)) < 11.0 and me.y < 3.0:
 		world.remark("wall")
-	elif cave and me.pos.distance_to(Vector2(214, -6)) < 9.0:
+	elif cave and me.pos.distance_to(Cave.at(214, -6)) < 9.0:
 		world.remark("crystal")
 	elif cave:
 		world.remark("mine")

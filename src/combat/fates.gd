@@ -40,7 +40,7 @@ func wound(by, c: Dictionary, h: Dictionary) -> void:
 
 ## 在 p 留一道，s 是刀痕的方向
 func put(by, c: Dictionary, h: Dictionary, p: Vector2, s: Vector2) -> void:
-	cuts.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "y": Forest.height(p.x, p.y) + 1.05, "s": s, "tilt": randf_range(0.5, 1.0) * (1.0 if randf() < 0.5 else -1.0)})
+	cuts.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "y": Land.height(p.x, p.y) + 1.05, "s": s, "tilt": randf_range(0.5, 1.0) * (1.0 if randf() < 0.5 else -1.0)})
 	var own := cuts.filter(func(o): return o.by == by and o.c.id == c.id)
 	if own.size() > h.get("cap", 3):      # 留太多，最舊的先散掉
 		cuts.erase(own[0])
@@ -164,9 +164,9 @@ func mire(by, c: Dictionary, h: Dictionary) -> void:
 	fx.field(by, c, p, {"r": h.r, "T": h.T, "el": "earth"})
 	var f: Dictionary = fx._l.field[-1]
 	f.t = -h.get("wait", 0.3)
-	mires.append({"by": by, "c": c, "h": h, "t": f.t, "p": p, "y": Forest.height(p.x, p.y), "f": f, "seen": {}, "tick": 0.0})
+	mires.append({"by": by, "c": c, "h": h, "t": f.t, "p": p, "y": Land.height(p.x, p.y), "f": f, "seen": {}, "tick": 0.0})
 	fx.world.fx.dust(p.x, p.y, 10, 0.5)
-	Sfx.at("earth_cast", Forest.ground(p.x, p.y), 0.9, -2.0)
+	Sfx.at("earth_cast", Land.ground(p.x, p.y), 0.9, -2.0)
 
 func _inside(o: Dictionary, r: float) -> Array:
 	return fx.world.enemies.filter(func(e): return e.alive() and not e.flying and absf(e.y - o.y) < 2.6 and e.pos.distance_to(o.p) < r + e.radius * 0.5)
@@ -201,8 +201,8 @@ func _close(o: Dictionary) -> void:
 	var h: Dictionary = o.h
 	var by = o.by
 	_jaws(o, h.r, 14)
-	fx.world.fx.shock(Forest.ground(o.p.x, o.p.y), h.r, ArtFx.vec(ArtFx.EL.earth[0]))
-	Sfx.at("quake", Forest.ground(o.p.x, o.p.y), 1.0, 1.0)
+	fx.world.fx.shock(Land.ground(o.p.x, o.p.y), h.r, ArtFx.vec(ArtFx.EL.earth[0]))
+	Sfx.at("quake", Land.ground(o.p.x, o.p.y), 1.0, 1.0)
 	by.quake(1.0)
 	for e in _inside(o, h.r):
 		by.hurt(e, h.close, (o.p - e.pos).normalized() if e.pos.distance_to(o.p) > 0.05 else by.dir, o.c, true)
@@ -224,7 +224,7 @@ func harden(by, c: Dictionary, h: Dictionary) -> int:
 		mires.erase(o)
 		var r: float = o.h.r + h.get("more", 0.0)
 		_jaws(o, o.h.r, 8)
-		var g := Forest.ground(o.p.x, o.p.y)
+		var g := Land.ground(o.p.x, o.p.y)
 		fx.world.fx.shock(g, r, ArtFx.vec(ArtFx.EL.earth[0]))
 		fx.world.fx.dust(o.p.x, o.p.y, 14, 0.8)
 		fx.spray(g + Vector3(0, 0.3, 0), 18, 4.0, ArtFx.EL.earth)

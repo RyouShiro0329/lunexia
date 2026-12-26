@@ -458,7 +458,7 @@ func _more_lines() -> Array:
 	var pf := player.profile
 	var over := pf.over() > 0.0
 	var l := [["%s熟練 %d" % ["" if size.x > 560 * fs / 12.0 else "等級 %d　" % pf.level, pf.growth.lv()], UiTheme.BODY]]
-	l.append(["負重 %d／%d%s" % [pf.weight(), Items.CAP, "　太重了" if over else ("　" + Contracts.coin(pf.coin) if Village.inside(player.pos) else "")], UiTheme.RED if over else UiTheme.BODY])
+	l.append(["負重 %d／%d%s" % [pf.weight(), Items.CAP, "　太重了" if over else ("　" + Contracts.coin(pf.coin) if Land.safe(player.pos) else "")], UiTheme.RED if over else UiTheme.BODY])
 	var free: Array = []
 	if pf.attr_pts > 0:
 		free.append("屬性點 %d" % pf.attr_pts)

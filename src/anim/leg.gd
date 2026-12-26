@@ -42,7 +42,7 @@ func cycle(dt: float, q0: float, beta: float, period: float, root: Vector3, vel:
 			down = true
 			landed = true
 			t = 1.0
-		p.y = Forest.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
+		p.y = Land.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
 		pitch = lerpf(pitch, smoothstep(0.5, 1.0, q / beta) * 0.9 * kick, 1.0 - exp(-30.0 * dt))
 		# 根轉向或被推開太遠時跟上，避免腿被拉直
 		var home := _home(root, ry)
@@ -60,7 +60,7 @@ func cycle(dt: float, q0: float, beta: float, period: float, root: Vector3, vel:
 			fy = yaw
 		var left := (1.0 - u) * (1.0 - beta) * period
 		var to := _home(root, ry) + vel * (left + beta * period * 0.5)
-		to.y = Forest.height(to.x, to.z)
+		to.y = Land.height(to.x, to.z)
 		if absf(to.y - root.y) > 0.6:
 			to.y = root.y
 		var e := u * u * (3.0 - 2.0 * u)
@@ -86,13 +86,13 @@ func stand(dt: float, root: Vector3, vel: Vector3, ry: float, want: Vector2, tur
 			dur = step_t
 			lift = clampf(d * 0.35, 0.04, 0.12)
 		else:
-			p.y = Forest.height(p.x, p.z)
+			p.y = Land.height(p.x, p.z)
 			if absf(p.y - root.y) > 0.6:
 				p.y = root.y
 	if not down:
 		t = minf(1.0, t + dt / dur)
 		to += vel * (1.0 - t) * dur
-		to.y = Forest.height(to.x, to.z)
+		to.y = Land.height(to.x, to.z)
 		if absf(to.y - root.y) > 0.6:
 			to.y = root.y
 		var e := t * t * (3.0 - 2.0 * t)

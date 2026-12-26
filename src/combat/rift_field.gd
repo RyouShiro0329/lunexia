@@ -59,11 +59,11 @@ func step(dt: float) -> void:
 
 ## 地面上的一點（相對於中心）
 func _at(q: Vector2, up: float) -> Vector3:
-	return Vector3(q.x, clampf(Forest.height(_o.x + q.x, _o.z + q.y) - _o.y, -3.0, 3.0) + up, q.y)
+	return Vector3(q.x, clampf(Land.height(_o.x + q.x, _o.z + q.y) - _o.y, -3.0, 3.0) + up, q.y)
 
 ## 地形本身的高度（不算木橋，橋邊的落差不是牆）
 func _soil(q: Vector2) -> float:
-	return Forest.height(_o.x + q.x, _o.z + q.y) if _o.x > Cave.X0 else Forest.terrain(_o.x + q.x, _o.z + q.y)
+	return Land.height(_o.x + q.x, _o.z + q.y) if _o.x > Cave.X0 else Land.terrain(_o.x + q.x, _o.z + q.y)
 
 ## 往 way 這個方向最遠能鋪到幾公尺：碰到岩壁或懸崖就停在牆腳，不爬上去也不垂下去
 func _foot(way: Vector2) -> float:

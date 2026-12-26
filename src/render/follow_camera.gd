@@ -107,7 +107,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 	_d = far if snap or far < _d - 0.02 and far < 2.0 and g.x > Cave.X0 else lerpf(_d, far, 1.0 - exp(-(14.0 if far < _d or p.state == "iai" else pull) * dt))
 	var cp := _target + dir * _d
 	if g.x <= Cave.X0:
-		cp.y = maxf(cp.y, Forest.height(cp.x, cp.z) + 0.4)
+		cp.y = maxf(cp.y, Land.height(cp.x, cp.z) + 0.4)
 	var sh := shake * shake * 0.85 * Game.ratio("shake")
 	cam.position = cp + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), randf_range(-sh, sh))
 	cam.look_at(_target + Vector3(0, 0.12, 0) + Vector3(-cos(yw), 0, sin(yw)) * _cine[4])

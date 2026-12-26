@@ -26,6 +26,12 @@ static func wall_z(x: float) -> float:
 static func inside(p: Vector2, m: float = 0.0) -> bool:
 	return p.y < wall_z(p.x) + m and p.x < Cave.X0
 
+## 第 i 間農舍的煙囪口
+static func chimney(i: int) -> Vector3:
+	var h: Array = HOMES[i]
+	var o := Basis(Vector3.UP, h[2]) * Vector3(1.0, 0, -h[4] * 0.5)
+	return Land.ground(h[1].x + o.x, h[1].y + o.z) + Vector3(0, 5.9 if h[0] == "cottageA" else 5.1, 0)
+
 ## 不長草的地方：建築底下與廣場
 static func bare(x: float, z: float) -> bool:
 	for h in HOMES:

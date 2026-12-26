@@ -9,6 +9,7 @@ const TapCases := preload("res://tools/tap_cases.gd")
 
 var main
 var arg := ""
+var CX: float = (load("res://src/world/cave.gd") as GDScript).get_script_constant_map().get("DX", 0.0)      ## 礦坑往東移了多少。畫面比對時這支也會拿去跑舊版，舊版沒有這個常數
 var out := "user://"
 var events := {}
 var side := false       ## 姿勢檢查用：把鏡頭擺到角色側前方
@@ -303,17 +304,17 @@ func _cave() -> void:
 	main.world.remove_buddies()
 	main._set_zone(true)
 	var spots := [
-		["c_in", Vector2(166.2, -46.5), Vector2(170.5, -32.0), 1.9, 1.4],
-		["c_hall", Vector2(172.5, -26.0), Vector2(178.0, -14.0), 2.2, 1.0],
-		["c_hall2", Vector2(182.0, -14.0), Vector2(171.0, -22.0), 2.4, 1.4],
-		["c_chest", Vector2(167.0, -15.0), Vector2(161.0, -12.6), 1.8, 0.8],
-		["c_crys", Vector2(205.0, -7.0), Vector2(219.0, -10.0), 2.4, 1.6],
-		["c_pool", Vector2(214.5, -6.5), Vector2(226.0, -14.0), 2.0, 2.4],
-		["c_wall", Vector2(212.5, -5.0), Vector2(213.5, 4.0), 2.0, 3.2],
-		["c_ledge", Vector2(210.0, 10.5), Vector2(204.0, 17.0), 2.0, 1.4],
-		["c_boss", Vector2(192.0, 27.5), Vector2(184.0, 38.0), 2.6, 1.6],
-		["c_boss2", Vector2(177.0, 47.0), Vector2(188.0, 33.0), 2.6, 2.2],
-		["c_short", Vector2(171.5, 4.5), Vector2(171.2, 12.0), 1.8, 1.4],
+		["c_in", Vector2(166.2 + CX, -46.5), Vector2(170.5 + CX, -32.0), 1.9, 1.4],
+		["c_hall", Vector2(172.5 + CX, -26.0), Vector2(178.0 + CX, -14.0), 2.2, 1.0],
+		["c_hall2", Vector2(182.0 + CX, -14.0), Vector2(171.0 + CX, -22.0), 2.4, 1.4],
+		["c_chest", Vector2(167.0 + CX, -15.0), Vector2(161.0 + CX, -12.6), 1.8, 0.8],
+		["c_crys", Vector2(205.0 + CX, -7.0), Vector2(219.0 + CX, -10.0), 2.4, 1.6],
+		["c_pool", Vector2(214.5 + CX, -6.5), Vector2(226.0 + CX, -14.0), 2.0, 2.4],
+		["c_wall", Vector2(212.5 + CX, -5.0), Vector2(213.5 + CX, 4.0), 2.0, 3.2],
+		["c_ledge", Vector2(210.0 + CX, 10.5), Vector2(204.0 + CX, 17.0), 2.0, 1.4],
+		["c_boss", Vector2(192.0 + CX, 27.5), Vector2(184.0 + CX, 38.0), 2.6, 1.6],
+		["c_boss2", Vector2(177.0 + CX, 47.0), Vector2(188.0 + CX, 33.0), 2.6, 2.2],
+		["c_short", Vector2(171.5 + CX, 4.5), Vector2(171.2 + CX, 12.0), 1.8, 1.4],
 	]
 	for s in spots:
 		main.player.pos = s[1] * 0.45 + s[2] * 0.55
@@ -550,7 +551,7 @@ func _cost() -> void:
 func _perf() -> void:
 	main.set_process(false)
 	main.world.remove_buddies()
-	for s in [["起點", Vector2(Forest.path_x(-36.0), -36.0), 0.0], ["河邊", Vector2(0, -3), 0.4], ["林間", Vector2(5, 20), 2.6], ["崖下", Vector2(-1.2, 34), 0.0], ["高台", Vector2(-1.2, 46), PI], ["礦坑入口", Vector2(166, -44), 0.2], ["坑木場", Vector2(172, -26), 0.4], ["晶洞", Vector2(205, -7), 1.6], ["頭目", Vector2(192, 28), -0.8]]:
+	for s in [["起點", Vector2(Forest.path_x(-36.0), -36.0), 0.0], ["河邊", Vector2(0, -3), 0.4], ["林間", Vector2(5, 20), 2.6], ["崖下", Vector2(-1.2, 34), 0.0], ["高台", Vector2(-1.2, 46), PI], ["礦坑入口", Vector2(166 + CX, -44), 0.2], ["坑木場", Vector2(172 + CX, -26), 0.4], ["晶洞", Vector2(205 + CX, -7), 1.6], ["頭目", Vector2(192 + CX, 28), -0.8]]:
 		var p: PlayerActor = main.player
 		p.pos = s[1]
 		p.warp()
@@ -904,9 +905,9 @@ func _film() -> void:
 	var arms := arg.get_slice("=", 4) if arg.count("=") > 3 else "dao"
 	var S := {"hunt": [Vector2(Forest.path_x(-9.0) + 3.0, -11.0), 0.0, [Vector2(Forest.path_x(16.0), 16.0)]], "heavy": [Vector2(Forest.path_x(-9.0) + 3.0, -11.0), 0.0, [Vector2(Forest.path_x(16.0), 16.0)]],
 		"wolf": [Vector2(Forest.path_x(-9.0) + 3.0, -11.0), 0.0, [Vector2(Forest.path_x(16.0), 16.0)]],
-		"cave": [Vector2(168.0, -36.0), 0.4, [Vector2(171.5, -27), Vector2(174.5, -19), Vector2(181, -15.8), Vector2(187, -14.4), Vector2(195, -9), Vector2(203, -7.4)]],
-		"crystal": [Vector2(203.0, -7.4), 1.6, [Vector2(210.5, -4.0), Vector2(213.5, 2.2), Vector2(213.3, 7.0), Vector2(209, 13), Vector2(199, 22.5)]],
-		"boss": [Vector2(192.0, 29.0), -0.8, [Vector2(184, 37)]],
+		"cave": [Vector2(168.0 + CX, -36.0), 0.4, [Vector2(171.5 + CX, -27), Vector2(174.5 + CX, -19), Vector2(181 + CX, -15.8), Vector2(187 + CX, -14.4), Vector2(195 + CX, -9), Vector2(203 + CX, -7.4)]],
+		"crystal": [Vector2(203.0 + CX, -7.4), 1.6, [Vector2(210.5 + CX, -4.0), Vector2(213.5 + CX, 2.2), Vector2(213.3 + CX, 7.0), Vector2(209 + CX, 13), Vector2(199 + CX, 22.5)]],
+		"boss": [Vector2(192.0 + CX, 29.0), -0.8, [Vector2(184 + CX, 37)]],
 		"climb": [Vector2(Forest.PX, 36.0), 0.0, [Vector2(Forest.PX, 39.8), Vector2(Forest.PX, 44.5), Forest.PORTAL]],
 		"river": [Vector2(Forest.path_x(-6.0), -8.0), 0.3, [Forest.BR - Forest.BR_D * 5.6, Forest.BR + Forest.BR_D * 5.6, Vector2(Forest.path_x(16.0), 16.0)]]}
 	var s: Array = S[spot]
@@ -969,9 +970,9 @@ func _play() -> void:
 	for z in [16.0, 24.0, 31.0]:
 		road.append(Vector2(Forest.path_x(z), z))
 	road.append_array([Vector2(Forest.PX, 39.6), Vector2(Forest.PX, 44.5), Forest.PORTAL,
-		Vector2(166.5, -40), Vector2(171.5, -27), Vector2(174.5, -19), Vector2(181, -15.8), Vector2(187, -14.4), Vector2(195, -9), Vector2(203, -7.4), Vector2(210.5, -4.0), Vector2(213.5, 2.2), Vector2(213.3, 7.0),
-		Vector2(209, 13), Vector2(199, 22.5), Vector2(191.5, 29.5), Vector2(184, 37)])
-	var back := [Vector2(177, 27), Vector2(174, 21.5), Vector2(171.2, 10), Vector2(173.6, -6.5), Vector2(174.5, -19), Vector2(171.5, -27), Vector2(166.5, -40), Cave.EXIT, Vector2(Forest.PX, 46), Vector2(Forest.PX, 40.2), Vector2(Forest.PX, 38.0)]
+		Vector2(166.5 + CX, -40), Vector2(171.5 + CX, -27), Vector2(174.5 + CX, -19), Vector2(181 + CX, -15.8), Vector2(187 + CX, -14.4), Vector2(195 + CX, -9), Vector2(203 + CX, -7.4), Vector2(210.5 + CX, -4.0), Vector2(213.5 + CX, 2.2), Vector2(213.3 + CX, 7.0),
+		Vector2(209 + CX, 13), Vector2(199 + CX, 22.5), Vector2(191.5 + CX, 29.5), Vector2(184 + CX, 37)])
+	var back := [Vector2(177 + CX, 27), Vector2(174 + CX, 21.5), Vector2(171.2 + CX, 10), Vector2(173.6 + CX, -6.5), Vector2(174.5 + CX, -19), Vector2(171.5 + CX, -27), Vector2(166.5 + CX, -40), Cave.EXIT, Vector2(Forest.PX, 46), Vector2(Forest.PX, 40.2), Vector2(Forest.PX, 38.0)]
 	for z in [31.0, 24.0, 16.0]:
 		back.append(Vector2(Forest.path_x(z), z))
 	back.append_array([B + Forest.BR_D * 5.6, B - Forest.BR_D * 5.6, Vector2(Forest.path_x(-14.0), -14.0), Vector2(Forest.path_x(-22.0), -22.0), Vector2(Forest.HOUSE.x - 3.4, Forest.HOUSE.y - 0.7)])
@@ -996,7 +997,7 @@ func _play() -> void:
 				i = 0
 				if p.pos.x > Cave.X0:
 					i = 12
-				if p.pos.x > 190.0:
+				if p.pos.x > 190.0 + CX:
 					i = road.size() - 2
 			continue
 		var goal := Vector2.INF
@@ -1172,7 +1173,7 @@ func _trap() -> void:
 func _resume() -> void:
 	var w: GameWorld = main.world
 	var bad := 0
-	for c in [["打完一頭豬", 0, 1, w.forest.start], ["準備爬牆", 1, 3, Forest.CAMP2], ["礦坑入口", 2, 3, Vector2(174.0, -19.0)], ["頭目戰前", 3, 3, Vector2(199.0, 23.0)], ["頭目已倒", 4, 3, Vector2(199.0, 23.0)]]:
+	for c in [["打完一頭豬", 0, 1, w.forest.start], ["準備爬牆", 1, 3, Forest.CAMP2], ["礦坑入口", 2, 3, Vector2(174.0 + CX, -19.0)], ["頭目戰前", 3, 3, Vector2(199.0 + CX, 23.0)], ["頭目已倒", 4, 3, Vector2(199.0 + CX, 23.0)]]:
 		w.quest.contract = "source"
 		w.quest.stage = c[1]
 		w.quest.count = c[2]
@@ -1523,7 +1524,7 @@ func _crew() -> void:
 		x.gone = true
 		x.state = "dead"
 	var bear: Enemy = w.add_enemy(w.make_enemy("bear", Cave.ARENA + Vector2(0, 3.5), 0))
-	_stand(Vector2(199.0, 23.0), 0.0)
+	_stand(Vector2(199.0 + CX, 23.0), 0.0)
 	b.command("hold")
 	m.pos = bear.pos + Vector2(5, -5)
 	m.warp()
@@ -1904,7 +1905,7 @@ func _loop() -> void:
 		var bat = w.enemies.filter(func(e): return e.alive() and e.kind == "bat")[0]
 		for e in w.enemies:
 			if e != bat and e.alive():      # 其他敵人移遠，免得一直來打斷
-				e.pos = Vector2(171.5, 5.0) if bat.pos.distance_to(Vector2(171.5, 5.0)) > 25.0 else Vector2(216.0, -5.0)
+				e.pos = Vector2(171.5 + CX, 5.0) if bat.pos.distance_to(Vector2(171.5 + CX, 5.0)) > 25.0 else Vector2(216.0 + CX, -5.0)
 				e.set_state("roam")
 		_stand(bat.pos + Vector2(0, 0.9), PI)
 		bat.hp = 1.0

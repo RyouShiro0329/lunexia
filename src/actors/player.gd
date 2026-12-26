@@ -566,7 +566,7 @@ func set_state(s: String) -> void:
 
 func respawn(p: Vector2, face: float = 0.0) -> void:
 	pos = p
-	y = Forest.height(p.x, p.y)
+	y = Land.height(p.x, p.y)
 	yaw = face
 	dir = facing()
 	hp = top()
@@ -581,7 +581,7 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 
 ## 瞬間移動後重設所有連續狀態
 func warp() -> void:
-	y = Forest.height(pos.x, pos.y)
+	y = Land.height(pos.x, pos.y)
 	vel = Vector2.ZERO
 	vcur = Vector2.ZERO
 	vnow = Vector2.ZERO
@@ -823,7 +823,7 @@ func step(dt: float) -> void:
 				dir = mvn
 				move_dir = dir
 				sp = run_speed() * m
-			if melee and (_buf_light > 0.0 or _buf_heavy > 0.0) and y - Forest.height(pos.x, pos.y) > 0.5 and st > 0.0:
+			if melee and (_buf_light > 0.0 or _buf_heavy > 0.0) and y - Land.height(pos.x, pos.y) > 0.5 and st > 0.0:
 				arm(true, true)
 				_melee(Weapons.PLUNGE)
 			elif t > 0.1:
@@ -838,7 +838,7 @@ func step(dt: float) -> void:
 			pos = _mfrom.lerp(_mfrom - wall.n * 1.15, smoothstep(0.35, 1.0, u))
 			if t >= MANTLE_T:
 				wall = null
-				y = Forest.height(pos.x, pos.y)
+				y = Land.height(pos.x, pos.y)
 				set_state("idle")
 		"hurt":
 			if t > Grit.HURT[hurt_lv]:
@@ -934,7 +934,7 @@ func _move(dt: float) -> void:
 			var dv: Vector2 = pos - o.pos
 			if dv.length() < 0.6 and dv.length() > 0.01:
 				pos = world.walk(pos, o.pos + dv.normalized() * 0.6, y, radius)[0]
-	var gy := Forest.height(pos.x, pos.y)
+	var gy := Land.height(pos.x, pos.y)
 	if on_ground:
 		if gy < y - 0.5:      # 走下斷崖
 			on_ground = false
@@ -1098,7 +1098,7 @@ func _step_tend(_mvn: Vector2) -> void:
 ## 腳踩下去：腳步聲與揚塵
 func on_step(p: Vector3) -> void:
 	if world.wading(pos, y):
-		world.fx.splash(Vector3(p.x, (Cave.pool_y if in_cave() else Forest.WATER) + 0.05, p.z), 4)
+		world.fx.splash(Vector3(p.x, Land.water(p.x, p.z) + 0.05, p.z), 4)
 	Sfx.at(world.surface(Vector2(p.x, p.z)), p, 1.0, -9.0 if spd > 3.0 else -14.0)
 	if spd > 3.5 and randf() < 0.5:
 		world.fx.dust(p.x, p.z, 1, 0.16)
@@ -1154,7 +1154,7 @@ func _try_climb(mvn: Vector2, m: float, dt: float) -> void:
 	if m < 0.4 or st < 5.0:
 		_push_t = 0.0
 		return
-	var w = Forest.climb_at(pos, y)
+	var w = Land.climb_at(pos, y)
 	if w == null or mvn.dot(-w.n) < 0.55:
 		_push_t = 0.0
 		return
@@ -1214,8 +1214,8 @@ func _step_climb(dt: float) -> void:
 		cu = y
 		set_state("mantle")
 		Sfx.play("grab", 1.0, -4.0)
-	elif y <= Forest.height(pos.x, pos.y) + 0.02 and up < 0.0:
-		y = Forest.height(pos.x, pos.y)
+	elif y <= Land.height(pos.x, pos.y) + 0.02 and up < 0.0:
+		y = Land.height(pos.x, pos.y)
 		wall = null
 		on_ground = true
 		set_state("idle")

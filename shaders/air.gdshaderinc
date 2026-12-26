@@ -1,17 +1,18 @@
 #include "res://shaders/common.gdshaderinc"
 // 共用：空氣遠近、植物與地面的上色
 const vec3 SUN_DIR = vec3(-0.614, 0.733, -0.297);
-// 空氣：遠處變成藍紫色，往太陽的方向偏粉。回傳 rgb 顏色、a 濃度。礦坑（x 大於 100）是冷色薄霧
+global uniform vec4 haze;             // 每張地圖的空氣：從幾公尺開始、多濃、多陡、最濃到多少
+// 空氣：遠處變成藍紫色，往太陽的方向偏粉。回傳 rgb 顏色、a 濃度。礦坑（x 大於 2960，見 cave.gd 的 DX）是冷色薄霧
 vec4 air(vec3 w, vec3 cam) {
 	vec3 v = w - cam;
 	float d = length(v);
-	if (w.x > 100.0) return vec4(0.020, 0.052, 0.075, 1.0 - exp(-d * 0.015));
-	float k = 1.0 - exp(-pow(max(d - 5.0, 0.0) * 0.0168, 1.30));
+	if (w.x > 2960.0) return vec4(0.020, 0.052, 0.075, 1.0 - exp(-d * 0.015));
+	float k = 1.0 - exp(-pow(max(d - haze.x, 0.0) * haze.y, haze.z));
 	k *= mix(1.0, 0.72, smoothstep(2.0, 26.0, w.y));
 	float s = max(dot(normalize(v.xz + 1e-4), normalize(SUN_DIR.xz)), 0.0);
 	vec3 c = mix(vec3(0.34, 0.45, 0.62), vec3(0.62, 0.69, 0.86), smoothstep(0.15, 0.95, k));
 	c = mix(c, vec3(0.82, 0.72, 0.83), s * s * 0.50);
-	return vec4(c, min(k, 0.94));
+	return vec4(c, min(k, haze.w));
 }
 // 不用內建的 FOG：相容渲染模式把太陽光另外疊一次，自訂的霧色會跟著加兩次，遠處變成一片慘白
 #define AIR(P, K) { vec4 f_ = air(P, CAMERA_POSITION_WORLD); f_.a *= K; ALBEDO *= 1.0 - f_.a; EMISSION = EMISSION * (1.0 - f_.a) + f_.rgb * f_.a; }

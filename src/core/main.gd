@@ -15,7 +15,7 @@ var hud: Hud
 var coach := Coach.new()
 var pack_page: PackPage
 var board_page: BoardPage
-var _home := true                ## 目前在村莊裡
+var _here := ""                  ## 目前所在地的名字，走到別處才跳出地名
 var act_btn: Button              ## 站在公告欄或補給處前面才出現
 var menu: Menu
 var update_page: UpdatePage
@@ -123,8 +123,8 @@ func _ready() -> void:
 	Game.settings_changed.connect(_layout)
 	Game.tuned.connect(func(k): if k == "cam_dist": cam.refit())
 	get_tree().root.size_changed.connect(_layout)
-	for i in Village.FOLK.size():
-		world.folk.append(Villager.new(world, Village.FOLK[i], i))
+	for i in world.land.folk.size():
+		world.folk.append(Villager.new(world, world.land.folk[i], i))
 	world.reset()
 	cam.step(0.0, player, view.cam, 0.0, true)
 	_layout()
@@ -448,7 +448,7 @@ func _title_scene() -> void:
 		world.remove_buddies()
 		world.add_buddy()
 	world.net = null
-	var c: Vector2 = world.forest.camp
+	var c: Vector2 = world.land.camp
 	for e in [[player, c + Vector2(-1.5, -1.0), 3.5], [world.buddies[0].me, c + Vector2(1.5, 0.5), 3.9]]:
 		var p: PlayerActor = e[0]
 		p.pos = e[1]
@@ -459,10 +459,10 @@ func _title_scene() -> void:
 
 func _title_cam(dt: float) -> void:
 	_orbit += dt
-	var c: Vector2 = world.forest.camp
+	var c: Vector2 = world.land.camp
 	var k := sin(_orbit * 0.16)
-	var from := Forest.ground(c.x - 3.3 + 0.35 * k, c.y - 4.4) + Vector3(0, 0.95 + 0.08 * sin(_orbit * 0.23), 0)
-	var to := Forest.ground(c.x + 1.0, c.y + 1.2) + Vector3(0, 1.35, 0)
+	var from := Land.ground(c.x - 3.3 + 0.35 * k, c.y - 4.4) + Vector3(0, 0.95 + 0.08 * sin(_orbit * 0.23), 0)
+	var to := Land.ground(c.x + 1.0, c.y + 1.2) + Vector3(0, 1.35, 0)
 	view.cam.position = from
 	view.cam.look_at(to)
 	view.cam.fov = view.base_fov() * 0.92
@@ -580,8 +580,8 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	hud.visible = true
 	bag_btn.visible = true
 	playing = true
-	_home = Village.inside(player.pos)
-	hud.zone("廢礦坑" if inside else ("獵場村" if _home else "針葉林獵場"))
+	_here = world.land.place(player.pos, "")
+	hud.zone("廢礦坑" if inside else _here)
 	if world.buddy_of("maggie") != null and saved.is_empty():
 		world.buddy_of("maggie").say("start")
 
@@ -596,7 +596,7 @@ func _open_menu(t: String = "") -> void:
 		return
 	touch.release_all()
 	touch.enabled = false
-	menu.home = Village.inside(player.pos)
+	menu.home = Land.safe(player.pos)
 	_brief()
 	menu.open(player.profile, _fs, t)
 
@@ -611,9 +611,9 @@ func _at_stall() -> bool:
 
 ## 站在哪個可以辦事的地方：board 公告欄、pack 補給處，都不是就空的。多人連線只有主線，不用挑委託
 func _spot() -> String:
-	if player.pos.distance_to(Village.COUNTER) < 2.2:
+	if player.pos.distance_to(world.land.counter) < 2.2:
 		return "pack"
-	if world.net == null and player.pos.distance_to(Village.BOARD) < 2.6:
+	if world.net == null and player.pos.distance_to(world.land.board) < 2.6:
 		return "board"
 	return ""
 
@@ -765,7 +765,7 @@ func _on_travel(p, cave: bool) -> void:
 func _set_zone(cave: bool) -> void:
 	Game.in_cave = cave
 	view.set_zone(cave)
-	world.forest.visible = not cave
+	world.land.visible = not cave
 	world.cave.visible = cave
 
 func _on_player_event(p, what: String) -> void:
@@ -816,12 +816,13 @@ func _step_mood(dt: float) -> void:
 	var water := 0.0
 	var fire := 9e9
 	if p.x > Cave.X0:
-		water = clampf(1.0 - p.distance_to(Vector2(224.5, -12.6)) / 30.0, 0.0, 1.0)
+		water = clampf(1.0 - p.distance_to(Cave.FALL) / 30.0, 0.0, 1.0)
 		for t in world.fx._torches:
 			fire = minf(fire, Vector2(t.x, t.z).distance_to(p) * 1.4)
 	else:
-		water = maxf(clampf(1.0 - absf(p.y - Forest.river_z(p.x)) / 15.0, 0.0, 1.0) * 0.45, clampf(1.0 - p.distance_to(Vector2(-44, 1)) / 34.0, 0.0, 1.0))
-		fire = minf(p.distance_to(world.forest.camp), p.distance_to(Forest.CAMP2))
+		water = world.land.splash_at(p)
+		for f in world.land.fires():
+			fire = minf(fire, p.distance_to(f[1]))
 	Sfx.near(water * water, clampf(1.0 - fire / 8.0, 0.0, 1.0))
 
 ## 切到別的 App 時放開所有按鍵，免得回來後角色自己一直跑
@@ -857,7 +858,7 @@ func _process(delta: float) -> void:
 		cam.step(0.0, player, view.cam, 0.0, true)
 		view.fade(0.0)
 		touch.enabled = true
-		hud.zone("廢礦坑" if to else "北側高台")
+		hud.zone("廢礦坑" if to else world.land.portal_name)
 	var spot := _spot()
 	act_btn.visible = spot != "" and playing and page == null and not menu.visible and not _at_stall() and not touch.editing and player.alive()
 	if act_btn.visible:
@@ -869,10 +870,11 @@ func _process(delta: float) -> void:
 		net.step(dt)
 		cam.step(dt, player, view.cam, world.shake)
 		world.clear_view(view.cam.global_position, dt)
-		var home := Village.inside(player.pos, 0.8 if _home else -0.8)      # 進出村莊各留一點餘裕，站在門口不會一直跳字
-		if home != _home and player.pos.x < Cave.X0:
-			_home = home
-			hud.zone("獵場村" if home else "針葉林獵場")
+		var here := world.land.place(player.pos, _here)
+		if here != _here and player.pos.x < Cave.X0:
+			_here = here
+			if here != "":
+				hud.zone(here)
 		_hints(dt)
 		hud.step(dt)
 		_step_mood(dt)

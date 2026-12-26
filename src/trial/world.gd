@@ -30,13 +30,13 @@ func _init() -> void:
 func _open_view() -> void:
 	var c := center()
 	var gone := {}
-	for k in forest._cols:
-		forest._cols[k] = forest._cols[k].filter(func(q):
+	for k in land._cols:
+		land._cols[k] = land._cols[k].filter(func(q):
 			if q.kind != "tree" or absf(q.x - c.x) > 6.0 or q.z > c.y or q.z < c.y - 13.0:
 				return true
 			gone[Vector2(q.x, q.z)] = true
 			return false)
-	for m in forest.find_children("*", "MultiMeshInstance3D", true, false):
+	for m in land.find_children("*", "MultiMeshInstance3D", true, false):
 		for i in m.multimesh.instance_count:
 			var t: Transform3D = m.multimesh.get_instance_transform(i)
 			var at: Vector3 = m.position + t.origin      # 每一塊的位置是相對於那一塊的中心

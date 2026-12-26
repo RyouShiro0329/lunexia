@@ -21,7 +21,7 @@ func _init(w, def: Array, i: int) -> void:
 	me.dir = me.facing()
 	me.hide_weapons()
 	me.warp()
-	w.forest.add_child(me.body.root)
+	w.land.add_child(me.body.root)
 	me.present(0.016)
 
 func reset() -> void:
