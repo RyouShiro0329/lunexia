@@ -3,6 +3,9 @@ extends RefCounted
 
 static func run(d, ck: Callable) -> void:
 	# 減少閃光：打開才有那兩張小畫面，關掉要收乾淨
+	Game.settings.calm = false      # 前一項測試可能把它打開後存了檔，從關著開始才量得準
+	await d.get_tree().process_frame
+	await d.get_tree().process_frame
 	var had: int = d.main.view.get_child_count()
 	d.main._open_menu()
 	d.main.menu._open_tab("set")
