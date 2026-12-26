@@ -1,0 +1,120 @@
+{
+ "at": 0,
+ "profile": {
+  "attr_pts": 4,
+  "attrs": {
+   "dex": 0,
+   "end": 0,
+   "spi": 0,
+   "str": 1,
+   "vit": 1
+  },
+  "bag": {
+   "arrow": 1,
+   "balm": 1,
+   "bearskin": 1,
+   "bow": 1,
+   "char": 1,
+   "claw": 1,
+   "core": 1,
+   "dao": 1,
+   "fang": 1,
+   "flask": 1,
+   "hide": 1,
+   "moss": 1,
+   "pelt": 1,
+   "splint": 1,
+   "tonic": 1,
+   "tusk": 1,
+   "wing": 1
+  },
+  "coin": 67,
+  "growth": {
+   "data": {
+    "dao": {
+     "core": "",
+     "got": {
+      "iai": 1
+     },
+     "job": -1,
+     "lv": 5,
+     "off": "",
+     "pick": {},
+     "rev": 0,
+     "set": 0,
+     "sets": [
+      {},
+      {},
+      {}
+     ],
+     "slots": [
+      "iai",
+      "",
+      "",
+      ""
+     ],
+     "xp": 11
+    }
+   },
+   "known": [],
+   "main": "dao"
+  },
+  "level": 3,
+  "made": {},
+  "name": "舊存檔",
+  "notes": {
+   "moss": [
+    "bog",
+    "thong"
+   ],
+   "tonic": [
+    "horn",
+    "honey",
+    "salt"
+   ]
+  },
+  "wounds": {},
+  "xp": 17
+ },
+ "quest": {
+  "camped": false,
+  "chest": false,
+  "contract": "boar",
+  "count": 1,
+  "dead": [],
+  "kills": 5,
+  "ready": false,
+  "seen": [],
+  "stage": 1,
+  "time": 0.0,
+  "x": 0.768127858638763,
+  "yaw": 0.0,
+  "z": -36.0
+ },
+ "settings": {
+  "assist": true,
+  "buddy": true,
+  "buzz": true,
+  "calm": false,
+  "cam_dist": 100,
+  "cam_speed": 100,
+  "cap": 60,
+  "flip_y": false,
+  "fps": true,
+  "hero": "ryohaku",
+  "hints": [],
+  "key_alpha": 100,
+  "keys": {},
+  "landscape": true,
+  "layout": {},
+  "mute": false,
+  "pack": {},
+  "px": 0,
+  "shake": 100,
+  "vol_all": 100,
+  "vol_amb": 100,
+  "vol_music": 100,
+  "vol_sfx": 100
+ },
+ "version": "0.23.0"
+}
