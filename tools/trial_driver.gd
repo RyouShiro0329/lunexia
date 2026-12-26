@@ -38,6 +38,7 @@ var out := OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "
 
 func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
+	seed(20261226)      # 引擎每次開機的亂數都不同：眨眼、閒晃這些在開場就抽好的時間會跟著變，測試中途多抽一次，後面的落點就全部不一樣
 	main._start(false)
 	await get_tree().process_frame
 	main.set_process(false)
