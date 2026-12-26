@@ -753,6 +753,26 @@ func _case_tones() -> void:
 	for a in heard:
 		for b in heard:
 			ok(a >= b or heard[a] != heard[b], "%s 和 %s 聽起來一樣" % [a, b])
+	# 刀的風招要聽得到刀鋒：每一招的刀聲至少響一次，而且不比風聲少。風聲低沉，蓋過刀聲就只剩敵人被砍中的聲音
+	var keen := 0
+	for id in Arts.W.dao.arts:
+		if not ("wind" in Arts.art("dao", id).get("tag", []) and Arts.node("dao", id).get("kind", "") in ["a", "c"]):
+			continue
+		keen += 1
+		use("dao", id, 10)
+		go()
+		tick(4)
+		Sfx.ear(p.ground(), Vector3.RIGHT)
+		var before := Sfx.log.duplicate()
+		cast(id)
+		tick(300)
+		var l: Dictionary = rang.call(before)
+		var edge: int = ["swing", "iai_go", "iai_charge"].reduce(func(a, n): return a + l.get(n, 0), 0)
+		var air: int = ["gust", "gale", "wind_cut", "burst_wind"].reduce(func(a, n): return a + l.get(n, 0), 0)
+		ok(Tones.keen(p) and edge >= 1 and edge >= air, "%s 的刀聲被風聲蓋過：%s" % [id, l])
+		if id == "d-string":      # 揮刀那一下之外，每一道刀氣飛出去也要有自己的刀聲
+			ok(l.get("swing", 0) >= 1 + l.get("wind_cut", 0), "風弦的刀氣飛出去時沒有刀聲：%s" % l)
+	ok(keen >= 10, "刀的風招只找到 %d 招" % keen)
 
 func _cases() -> void:
 	main.world.sandbox.even = true

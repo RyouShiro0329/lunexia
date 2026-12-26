@@ -12,6 +12,7 @@ const ACT := {        ## 動作 -> [名稱, 音高, 分貝]，名稱空著就用
 	"stomp": ["swing_fist", 0.8, 0.0], "knee": ["swing_fist", 1.1, 0.0], "elbow": ["swing_fist", 1.15, 0.0], "palm": ["swing_fist", 0.95, 0.0], "upper": ["swing_fist", 0.9, 0.0],
 	"up": ["", 1.1, 0.0], "l2": ["", 1.05, 0.0], "l3": ["", 0.92, 0.0], "sweep": ["", 0.88, 1.0], "hv": ["", 0.85, 1.0], "plunge": ["", 0.85, 1.0], "haul": ["", 0.8, 2.0], "haulback": ["", 0.85, 2.0], "heave": ["", 0.8, 2.0], "hoist": ["", 0.95, 1.0],
 }
+const KEEN := ["dao"]      ## 這些武器的招式要聽得到刀鋒：刀聲照原本的在前面，屬性的聲音退到後面當一層。風聲低沉，單獨放會只剩敵人被砍中的聲音
 const PIERCE := ["stab", "poke", "half", "plunge"]      ## 這些動作是刺進去，不是砍
 const SHIELD := ["bash", "edge", "scoop"]              ## 拿盾打的
 const EL := {         ## 屬性 -> 詠唱、射出去、炸開、打在身上。打在身上沒寫的照武器算
@@ -36,6 +37,10 @@ static func swing(by, a: Dictionary = {}) -> Array:
 	var s: Array = ACT.get(a.get("anim", ""), ["", 1.0, 0.0])
 	var n: String = s[0] if s[0] != "" else SWING.get(by.weapon_id(), "swing")
 	return [n, s[1] * ({"dagger": 1.25, "spear": 0.88, "greatsword": 0.95}.get(by.weapon_id(), 1.05) if n == "thrust" else 1.0) * (0.92 if a.get("heavy", false) else 1.0), s[2]]
+
+## 這個人的招式是不是刀鋒在前
+static func keen(by) -> bool:
+	return by is PlayerActor and by.weapon_id() in KEEN
 
 ## 屬性 el 做 what 這件事的聲音，沒有就用 other
 static func of(el: String, what: String, other: String = "") -> String:

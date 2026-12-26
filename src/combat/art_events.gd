@@ -182,13 +182,19 @@ static func run(p: Hero, what: String, a) -> void:
 			for i in n:
 				var x := i - (n - 1) / 2.0
 				w.fxs.wave(p, p.ctx, g + Vector3(-d.y, 0, d.x) * x * o.get("side", 0.0) + Vector3(0, up, 0), d.rotated(x * o.get("fan", 0.0)), h)
-			p.snd("cleave" if o.get("el", "") == "steel" else Tones.of(o.get("el", ""), "shot", "wind_cut"), 1.0, -2.0)
+			var shot: String = "cleave" if o.get("el", "") == "steel" else Tones.of(o.get("el", ""), "shot", "wind_cut")
+			if Tones.keen(p):      # 刀氣：先聽到刀，屬性墊在後面
+				p.snd("cut", 0.7, -4.0)
+				p.snd("swing", 0.6)
+			p.snd(shot, 1.0, -8.0 if Tones.keen(p) else -2.0)
 		"gale":
 			var n: int = o.get("n", 1)
 			for i in n:
 				var dd := d.rotated((i - (n - 1) / 2.0) * o.get("fan", 0.6))
 				w.fxs.gale(p, p.ctx, spot(p, "foe", 5.0) if o.has("at") else p.pos + dd * o.get("f", 1.5), dd, o)
-			p.snd({"fire": "fire_burn", "dark": "grav"}.get(o.get("el", ""), "gale"))
+			if Tones.keen(p):
+				p.snd("swing", 0.5)
+			p.snd({"fire": "fire_burn", "dark": "grav"}.get(o.get("el", ""), "gale"), 1.0, -5.0 if Tones.keen(p) else 0.0)
 		"moon":
 			w.fxs.moonrise(p, o.T, o.get("el", "moon"))
 		"fall":      # 只落一個（寫 n 就接連落幾個，每個重新看準）
@@ -289,7 +295,7 @@ static func run(p: Hero, what: String, a) -> void:
 			swap(p, o)
 		"weasel":    # 會自己找人的風
 			w.fxs.gusts.weasel(p, p.ctx, o)
-			p.snd("gust", 1.1)
+			p.snd("swing", 0.5)
 		"rive":      # 看準一隻，隔空裂開
 			w.fxs.gusts.rive(p, p.ctx, o)
 		"mist":      # 蓋住身形的白霧

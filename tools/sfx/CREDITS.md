@@ -146,6 +146,7 @@
 
 [FSD50K](https://huggingface.co/datasets/Fhrozen/FSD50k)（Fonseca 等人，2020）整理了 Freesound 的錄音並附上每一段的授權，這裡只用其中標示 CC0 的。
 
+- [wind1.wav](https://freesound.org/s/29530/)，eliasheuninck
 - [flamewind.wav](https://freesound.org/s/33943/)，scarbelly25
 - [slashkut.wav](https://freesound.org/s/35213/)，Abyssmal
 - [Swosh Sword Swing](https://freesound.org/s/59992/)，qubodup
@@ -163,7 +164,6 @@
 - [23 FIACCOLA PASS.aiff](https://freesound.org/s/124372/)，lollosound
 - [Leather.wav](https://freesound.org/s/127555/)，romulofs
 - [Explosion and Rubble/Debris](https://freesound.org/s/132929/)，CkSned
-- [Necksnap_build.wav](https://freesound.org/s/134025/)，danielrutterfilms
 - [ice2.wav](https://freesound.org/s/135445/)，jwb4
 - [Medium Splash 1.aif](https://freesound.org/s/148317/)，timgormly
 - [Crunch 1.wav](https://freesound.org/s/152746/)，sribubba
@@ -186,7 +186,6 @@
 - [Kung Fu punch 4](https://freesound.org/s/209627/)，peridactyloptrix
 - [Kung Fu punch 5](https://freesound.org/s/210897/)，peridactyloptrix
 - [HQ Flamethrower - Burning](https://freesound.org/s/214456/)，Quaker540
-- [Whistling Wind.wav](https://freesound.org/s/218386/)，Motion_S
 - [Furious sea-waves hit coast's rocks](https://freesound.org/s/222468/)，theodoros_mix
 - [Pig - Scream 5 - 96kHz.wav](https://freesound.org/s/233151/)，JarredGibb
 - [Breaking Glass #1.wav](https://freesound.org/s/233607/)，Agaxly
@@ -200,6 +199,7 @@
 - [Ice Crack 1](https://freesound.org/s/262635/)，j_p_higgins
 - [Short-Fireball-Woosh.flac](https://freesound.org/s/267887/)，wjl
 - [Woosh 2.mp3](https://freesound.org/s/268226/)，XxChr0nosxX
+- [Swing.mp3](https://freesound.org/s/268227/)，XxChr0nosxX
 - [Windchime C3 b.wav](https://freesound.org/s/273886/)，beskhu
 - [Windchime D3 b.wav](https://freesound.org/s/273888/)，beskhu
 - [double squeak 2.wav](https://freesound.org/s/273934/)，sforsman
@@ -213,7 +213,6 @@
 - [Ice cracking](https://freesound.org/s/342546/)，timbreknight
 - [Body fall_04.wav](https://freesound.org/s/346692/)，Adam_N
 - [Body fall_03.wav](https://freesound.org/s/346693/)，Adam_N
-- [Crack #7.wav](https://freesound.org/s/348937/)，Agaxly
 - [GLEAM-GLOW-SFX-CHIME.wav](https://freesound.org/s/351408/)，newagesoup
 - [Bone Crunch.wav](https://freesound.org/s/355052/)，GreatNate98
 - [Fantasy SFX 006.wav](https://freesound.org/s/360835/)，tec studios
@@ -233,6 +232,7 @@
 - [Small Knife Whoosh.wav](https://freesound.org/s/389690/)，meggiepie
 - [thump- cloth](https://freesound.org/s/389999/)，morganveilleux
 - [RockScrape03.wav](https://freesound.org/s/390858/)，nickyg11p
+- [Single Clean Light Sword Whoosh](https://freesound.org/s/394877/)，deleted_user_6479820
 - [Woosh 10](https://freesound.org/s/395336/)，ihitokage
 - [Woosh 4](https://freesound.org/s/395339/)，ihitokage
 - [Woosh 7](https://freesound.org/s/395342/)，ihitokage
@@ -247,15 +247,16 @@
 - [Simple Swoosh_06.wav](https://freesound.org/s/402245/)，s-cheremisinov
 - [Water splash](https://freesound.org/s/404829/)，nilbul
 - [Wind_Arctic_Storm_Breeze-020.wav](https://freesound.org/s/407021/)，erothebest
+- [Roar.wav](https://freesound.org/s/410343/)，waxsocks
 - [Knife Stab.wav](https://freesound.org/s/411743/)，neilsher
 - [Energy impact 1](https://freesound.org/s/413219/)，ihitokage
 - [Energy explosion 1](https://freesound.org/s/413220/)，ihitokage
 - [wind12.m4a](https://freesound.org/s/420293/)，tonik-95
-- [wind21.m4a](https://freesound.org/s/420313/)，tonik-95
 - [Metal pipe Swing-1.wav](https://freesound.org/s/421094/)，Deathscyp
 - [SFXWind.wav](https://freesound.org/s/422974/)，dkiller2204
 - [Little Whoosh 1](https://freesound.org/s/423792/)，ch_ase
 - [Bubbling](https://freesound.org/s/423959/)，Infernus2
+- [Woosh_High_Short_01.wav](https://freesound.org/s/425694/)，moogy73
 - [Woosh_Low_Long02.wav](https://freesound.org/s/425701/)，moogy73
 - [Big impact.wav](https://freesound.org/s/430977/)，AudioPapkin
 - [Short Increasing Rumble](https://freesound.org/s/431390/)，epicdude959

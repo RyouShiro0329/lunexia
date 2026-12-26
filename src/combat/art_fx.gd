@@ -820,7 +820,13 @@ func _gales(dt: float) -> void:
 		var hit: bool = o.tick <= 0.0
 		if hit:
 			o.tick = h.get("gap", 0.28)
-			Sfx.at({"fire": "fire_shot", "dark": "dark"}.get(h.get("el", ""), "gust"), Vector3(o.p.x, 0, o.p.y), 1.2, -8.0)
+			var wind: String = {"fire": "fire_shot", "dark": "dark"}.get(h.get("el", ""), "gust")
+			if Tones.keen(o.by):      # 刀捲起來的旋風：每一圈是刀在割，風聲隔一秒多才補一次
+				Sfx.at("swing", Vector3(o.p.x, 0, o.p.y), 0.55, -6.0)
+				if fmod(o.t, 1.1) < o.tick:
+					Sfx.at(wind, Vector3(o.p.x, 0, o.p.y), 1.2, -10.0)
+			else:
+				Sfx.at(wind, Vector3(o.p.x, 0, o.p.y), 1.2, -8.0)
 		for e in world.enemies:
 			var v: Vector2 = o.p - e.pos
 			if not e.alive() or v.length() > h.r + 1.2 + e.radius:
@@ -1650,7 +1656,9 @@ func _orbits(dt: float) -> void:
 					if h.out.has("fan"):      # 不往四周，全部往前面射
 						out = o.by.dir.rotated(lerpf(-h.out.fan, h.out.fan, k / maxf(1.0, h.get("n", 4) - 1.0)))
 					wave(o.by, o.c, c + Vector3(out.x, 0, out.y) * (h.r - 0.9), out, o.by.hone(h.out, o.c))
-				Sfx.at(Tones.of(h.out.get("el", h.get("el", "")), "shot", "wind_cut"), c, 1.0, -2.0)
+				if Tones.keen(o.by):
+					Sfx.at("swing", c, 0.6)
+				Sfx.at(Tones.of(h.out.get("el", h.get("el", "")), "shot", "wind_cut"), c, 1.0, -8.0 if Tones.keen(o.by) else -2.0)
 			if h.has("sling") and o.by.alive():
 				relics.sling(o.by, o.c, h.sling, h.get("n", 4), h.r, o.t * h.get("v", 5.5))
 			if h.has("boom") and o.by.alive():
