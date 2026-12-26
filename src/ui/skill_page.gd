@@ -336,6 +336,13 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 		"arrow": cost.append("用一支箭")
 	cost.append("傷害 %d%%（每級 +6%%）" % roundi(Arts.power(maxi(1, lv)) * 100))
 	v.add_child(UiTheme.label("　".join(cost), UiTheme.DIM))
+	var alt := growth.extra(id) if peek < 0 else 0      # 按法照現在選的變化寫
+	var touch := Holds.kind_of(growth.main, id, Arts.tier(maxi(1, lv)), alt)
+	if touch != "":
+		v.add_child(UiTheme.label("按法：" + Holds.HOW[touch], UiTheme.LIT))
+	var re := Holds.again(a, alt)
+	if not re.is_empty():
+		v.add_child(UiTheme.label("第二段：" + Holds.AGAIN % re.get("name", "發動"), UiTheme.LIT))
 	for e in [[5, a.t2 if own else ("核心量表 85% 就能放" if n.kind == "c" else "冷卻縮短 15%")], [10, a.get("t3", "")], [15, a.get("t4", "")]]:
 		if e[1] != "" and e[0] <= n.top:
 			v.add_child(UiTheme.label("第 %d 級：%s" % e, UiTheme.LIT if lv >= e[0] else UiTheme.DIM))

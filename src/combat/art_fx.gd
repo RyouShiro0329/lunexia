@@ -260,6 +260,12 @@ func strike(by, c: Dictionary, e, h: Dictionary, delay: float, how: String = "")
 func circle(by, r: float, col: String, secs: float, stay: bool = false) -> void:
 	_add("ring", {"by": by, "r": r, "col": EL[col], "T": secs, "stay": stay, "id": by.art, "p": by.pos})
 
+## 咒唸完了還扣著不放：腳下的魔法陣跟著留著
+func keep_circle(by) -> void:
+	for o in _l.ring:
+		if o.by == by and not o.stay:
+			o.t = minf(o.t, o.T - 0.25)
+
 func _mark(o: Dictionary) -> void:
 	_l.mark.append(o)
 

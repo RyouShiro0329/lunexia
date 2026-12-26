@@ -730,7 +730,7 @@ func _cast() -> bool:
 	for i in 4:
 		var id: String = p.profile.growth.slots()[i]
 		if id != "" and p.blocked(id) == "":
-			main.input.art = i
+			p.press_slot(i)      # 電腦不會按住：照舊跑完整個動作（見 Holds）
 			return true
 	return false
 
