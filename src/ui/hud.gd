@@ -20,10 +20,12 @@ var _sta_a := 0.0
 var _boss = null
 var _boss_a := 0.0
 var _hp_lag := 100.0
+var _top := 1.0                  ## 生命條的外框畫到幾成：受傷吃掉上限時，框慢慢縮短
 var _time := 0.0
 var _title := ""
 var _title_t := 0.0
 var _pen: UiPaint
+var wound_at := Rect2()          ## 受傷圖示畫在哪裡，點下去開傷勢頁
 var cine := 0.0                  ## 大招的電影黑邊，介面同時淡出
 var move_a := 0.0                ## 招式名稱
 var hint := ""                   ## 操作提示，由 Coach 給
@@ -39,9 +41,14 @@ const FRAME := Color(0.030, 0.028, 0.025)
 const BLUE := Color("6ba3c4")
 const GEM := Color("b89cf0")
 const CREAM := UiTheme.INK
-const BLOOD := Color("b5473a")
+const BLOOD := Color("b5382e")
+const RIM := Color("8f7444")     ## 血條外框的古銅色
 const HOT := Color("ff8a2a")
 const ALLY := Color("9fd0e8")
+const SMALL := Color("b8ad98")   ## 小傷
+const LIGHT := Color("e8c27a")   ## 中傷
+const GRAVE := Color("ea4a3a")   ## 重傷
+const HELD := Color("a9b795")    ## 穩住的重傷
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -116,6 +123,7 @@ func step(dt: float) -> void:
 	_sta_a = move_toward(_sta_a, 0.0 if full else 1.0, dt * (1.6 if full else 8.0))
 	_boss_a = move_toward(_boss_a, 1.0 if world.boss != null else 0.0, dt * 1.5)
 	_hp_lag = maxf(player.hp, _hp_lag - dt * 34.0)
+	_top = move_toward(_top, clampf(player.top() / player.profile.max_hp(), 0.05, 1.0), dt * 0.5)
 	for e in world.enemies:
 		var k: int = e.id
 		_lag[k] = maxf(e.hp, _lag.get(k, e.hp) - dt * e.max_hp * 0.45)
@@ -130,13 +138,29 @@ func _card() -> bool:
 func _ink(pos: Vector2, s: String, col: Color, z: int = 0, center: bool = false, a: float = 1.0) -> float:
 	return _pen.text(pos, s, fs if z == 0 else z, col, center, a)
 
-## 細框的橫條
+## 條的外框：陰影、古銅邊、深色的底
+func _shell(r: Rect2, u: float, a: float = 1.0) -> void:
+	_pen.rect(r.grow(2.0 * u), Color(0.0, 0.0, 0.0, 0.34 * a))
+	_pen.gloss(r.grow(1.0 * u), Color(RIM, a))
+	_pen.rect(r, Color(0.052, 0.044, 0.040, 0.96 * a))
+
+## 橫條：底、慢慢追上的淡色殘量、有光澤的填色
 func _bar(r: Rect2, k: float, lag: float, col: Color, a: float = 1.0) -> void:
-	var u := fs / 12.0
-	_pen.rect(r.grow(1.0 * u), Color(UiTheme.LINE, 0.75 * a))
-	_pen.rect(r, Color(0.05, 0.045, 0.04, 0.9 * a))
+	_shell(r, fs / 12.0, a)
 	_pen.rect(Rect2(r.position, Vector2(r.size.x * clampf(lag, 0, 1), r.size.y)), Color(CREAM, 0.75 * a))
-	_pen.rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), Color(col, a))
+	_pen.gloss(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), Color(col, a))
+
+## 條兩端的菱形
+func _stud(c: Vector2, half: Vector2, a: float = 1.0) -> void:
+	_pen.diamond(c, half * 1.7, Color(FRAME, 0.9 * a))
+	_pen.diamond(c, half, Color(UiTheme.GOLD, a))
+
+## 直接寫在場景上的一行字，底下墊一條兩頭淡出的暗帶
+func _plaque(c: Vector2, s: String, col: Color, a: float = 1.0, z: int = 0) -> void:
+	var n := fs if z == 0 else z
+	var w := UiPaint.width(s, n) + n * 5.0
+	_pen.fade(Rect2(c.x - w / 2, c.y - n * 1.05, w, n * 1.5), Color(FRAME, 0.62 * a))
+	_ink(c, s, col, z, true, a)
 
 func _paint() -> void:
 	_pen.begin()
@@ -210,8 +234,8 @@ func _draw_stamina() -> void:
 	var c: Vector2 = pr[0] + Vector2(34 * u, -h / 2)
 	var k: float = clampf(player.st / player.profile.max_st(), 0, 1)
 	var low := player.st < 16.0
-	_pen.rect(Rect2(c, Vector2(w, h)).grow(1 * u), Color(UiTheme.LINE, 0.8 * _sta_a))
-	_pen.rect(Rect2(c, Vector2(w, h)), Color(FRAME, 0.9 * _sta_a))
+	_shell(Rect2(c, Vector2(w, h)), u, _sta_a)
+	_stud(c + Vector2(w / 2, -1 * u), Vector2(2.6, 2.6) * u, _sta_a)
 	var col := UiTheme.RED if low and fmod(_time, 0.3) < 0.15 else UiTheme.LIT
 	_pen.rect(Rect2(c + Vector2(0, h * (1.0 - k)), Vector2(w, h * k)), Color(col, _sta_a))
 
@@ -292,29 +316,123 @@ func _draw_floats() -> void:
 		_pen.text(r.position + Vector2(0, r.size.y * 0.85), f.s, int(r.size.y), col, false, clampf((1.0 - f.t) * 3.0, 0, 1), FRAME, 1.0 + 0.6 * maxf(0.0, 1.0 - f.b * 9.0))
 
 # ---------- 固定在畫面上的東西 ----------
+## 左上角：武器徽章（外圈是經驗，下面是等級）、生命、魔力，再來是受傷與幾行字
 func _draw_status() -> void:
 	var u := fs / 12.0
 	var S := size
 	var pf := player.profile
-	var x := 14 * u
-	var y := 12 * u
-	var w := minf(160 * u, S.x * 0.24)
-	_bar(Rect2(x, y, w, 7 * u), player.hp / pf.max_hp(), _hp_lag / pf.max_hp(), BLOOD)
-	_bar(Rect2(x, y + 13 * u, w * 0.66, 3.5 * u), player.mp / 100.0, 0.0, BLUE)
+	var roomy := S.x > 560 * u      # 直拿時中間的目標與頭目血條會碰到，不放徽章，字往下讓一行
+	var x := (11 if roomy else 14) * u
+	var y := 11 * u
+	var bx := x
+	if roomy:
+		_pen.fade(Rect2(0, 3 * u, 250 * u, 56 * u), Color(FRAME, 0.46), true)
+		_draw_badge(Vector2(x + 20 * u, y + 20 * u), u)
+		bx += 48 * u
+	var w := minf(168 * u, S.x * (0.25 if roomy else 0.21))
+	_draw_life(Rect2(bx, y + 4 * u, w, 10 * u), u)
+	var mr := Rect2(bx, y + 19 * u, w * 0.66, 4 * u)
+	_bar(mr, player.mp / 100.0, 0.0, BLUE)
 	if player.weapon_id() == "relic":      # 魔石：滿的亮，正在充的那一格慢慢填滿
 		var most := int(player.gem_max())
 		var step := w * 0.66 / most
 		for i in most:
 			var fill := clampf(player.gems - i, 0.0, 1.0)
-			_bar(Rect2(x + i * step, y + 19 * u, step - 2.5 * u, 4 * u), fill, 0.0, GEM if fill >= 1.0 else GEM.darkened(0.45))
-	y += (33 if S.x > 560 * u else 57) * u      # 直拿時往下讓一行，才不會碰到上面的目標與頭目血條
-	_wide = x + w
-	for l in _status_lines():
-		_wide = maxf(_wide, x + _ink(Vector2(x, y), l[0], l[1]))
+			_bar(Rect2(bx + i * step, y + 26.5 * u, step - 3 * u, 3 * u), fill, 0.0, GEM if fill >= 1.0 else GEM.darkened(0.45))
+	_wide = 0.0 if roomy else bx + w      # 公告要讓開多寬。有徽章時公告在血條和職業那一行的下面，只要讓開更底下的
+	var l := _status_lines()
+	if roomy:
+		_ink(Vector2(bx, y + 42 * u), l[0][0], l[0][1])
+		_end = y + 42 * u
+		l = l.slice(1)
+		y += 59 * u
+	else:
+		y += 58 * u
+	wound_at = Rect2()
+	if not player.wounds.all().is_empty():
+		_draw_wounds(x, y + (1 if roomy else 0) * u, u)
+		y += 52 * u
+		_end = y - 15 * u
+	for e in l:
+		_wide = maxf(_wide, x + _ink(Vector2(x, y), e[0], e[1]))
 		_end = y
 		y += 15 * u
 	if Game.settings.get("fps", true) and fps_text != "":
-		_ink(Vector2(x, S.y - 5 * u), fps_text, Color(UiTheme.DIM, 0.8))
+		_ink(Vector2(14 * u, S.y - 5 * u), fps_text, Color(UiTheme.DIM, 0.8))
+
+## 武器徽章：外圈是角色經驗，下面的小牌子是等級
+func _draw_badge(c: Vector2, u: float) -> void:
+	var pf := player.profile
+	_pen.disc(c, 23 * u, Color(0.0, 0.0, 0.0, 0.36))
+	_pen.ring(c, 20.5 * u, 2.5 * u, Color(FRAME, 0.95))
+	_pen.ring(c, 20.5 * u, 1.5 * u, UiTheme.GOLD, clampf(float(pf.xp) / Skills.xp_need(pf.level), 0.0, 1.0))
+	_pen.icon("hud-" + Arts.W[pf.growth.main].icon, c, 17.5 * u, Color.WHITE)
+	_pen.icon("_ring", c, 19.5 * u, Color.WHITE)
+	_ink(c + Vector2(0, 24 * u), str(pf.level), UiTheme.LIT, 0, true)
+
+## 生命條。受傷吃掉上限時外框跟著縮短，縮掉的那一段只留一條細細的暗軌，看得出原本有多長。
+## 淡紅的一段是還緩得回來，或正在慢慢補的
+func _draw_life(r: Rect2, u: float) -> void:
+	var pf := player.profile
+	var most := pf.max_hp()
+	var mid := r.position.y + r.size.y / 2.0
+	var full := r.end.x
+	if _top < 0.995:
+		_pen.rect(Rect2(r.position.x + r.size.x * _top, mid - 2 * u, r.size.x * (1.0 - _top), 4 * u), Color(0.0, 0.0, 0.0, 0.40))
+		_pen.rect(Rect2(r.position.x + r.size.x * _top, mid - 1 * u, r.size.x * (1.0 - _top), 2 * u), Color("5c2a24"))
+		_pen.diamond(Vector2(full, mid), Vector2(3, 3) * u, Color("8a4a3c"))
+	r.size.x *= _top
+	var hp: float = clampf(player.hp / most / _top, 0.0, 1.0)
+	var beat := 0.0
+	if player.alive() and player.hp < player.top() * 0.25:      # 快沒命了，慢慢地一亮一暗
+		beat = 0.5 + 0.5 * sin(_time * 7.0)
+		_pen.rect(r.grow(3.0 * u), Color(GRAVE, 0.40 * beat))
+	_shell(r, u)
+	_pen.rect(Rect2(r.position, Vector2(r.size.x * clampf(_hp_lag / most / _top, 0.0, 1.0), r.size.y)), Color(CREAM, 0.7))
+	var back: float = clampf((player.hp + player.hot + (0.0 if player.wounds.clotted() else player.wounds.fresh)) / most / _top, 0.0, 1.0)
+	if player.alive() and back > hp:
+		_pen.gloss(Rect2(r.position.x + r.size.x * hp, r.position.y, r.size.x * (back - hp), r.size.y), Color("a8766c"))
+	_pen.gloss(Rect2(r.position, Vector2(r.size.x * hp, r.size.y)), BLOOD.lerp(GRAVE, beat))
+	if hp > 0.01 and hp < 0.995:
+		_pen.rect(Rect2(r.position.x + r.size.x * hp - 1 * u, r.position.y, 1 * u, r.size.y), Color(1.0, 0.80, 0.70, 0.85))
+	_stud(Vector2(r.end.x + 1 * u, mid), Vector2(3.4, 5.0) * u)
+	var cap := roundi(player.top())
+	var text := "%d／%d" % [maxi(0, ceili(player.hp)), cap]
+	_ink(Vector2(r.end.x - UiPaint.width(text, fs) - 7 * u, r.end.y - 0.5 * u), text, CREAM if _top > 0.995 else LIGHT)
+
+static func wound_col(w: Wounds, k: String) -> Color:
+	return HELD if w.held(k) else [SMALL, LIGHT, GRAVE][w.lv(k) - 1]
+
+const BIG := 4                   ## 受傷的大圖示最多畫幾個，再多的縮小
+
+## 受傷的圖示：黃圈是 II 級，紅圈是 III 級，灰綠是穩住了，下面寫名字和級數，重的排前面；
+## I 級多半會自己好，縮小放在後面，不寫字。不顯示還有多久會變
+func _draw_wounds(x: float, y: float, u: float) -> void:
+	var w := player.wounds
+	var hurt: Array = []
+	for n in [Wounds.GRAVE, Wounds.MID, Wounds.SMALL]:
+		hurt.append_array(Wounds.DEFS.keys().filter(func(k): return w.lv(k) == n))
+	var big: int = mini(BIG, hurt.filter(func(k): return w.lv(k) > Wounds.SMALL).size())
+	var at := x
+	for i in hurt.size():
+		var k: String = hurt[i]
+		var col := wound_col(w, k)
+		if i < big:
+			var wide: float = maxf(44 * u, UiPaint.width(w.title(k), fs) + 8 * u)
+			var c := Vector2(at + wide / 2.0 - 5 * u, y + 6 * u)
+			_pen.disc(c, 18.5 * u, Color(FRAME, 0.72))
+			_pen.icon("hud-" + w.icon(k), c, 15 * u, Color.WHITE)
+			_pen.ring(c, 16 * u, 2.4 * u, col)
+			_ink(c + Vector2(0, 29 * u), w.title(k), col, 0, true)
+			at += wide
+		else:
+			var c := Vector2(at + 11 * u, y + 6 * u)
+			_pen.disc(c, 11.5 * u, Color(FRAME, 0.6))
+			_pen.icon("hud-" + w.icon(k), c, 9.5 * u, Color(0.85, 0.85, 0.85, 0.9))
+			_pen.ring(c, 10 * u, 1.2 * u, Color(col, 0.8))
+			at += 26 * u
+	wound_at = Rect2(x, y - 12 * u, at - x, 50 * u)
+	_wide = maxf(_wide, wound_at.end.x)
 
 ## 左上角的幾行字：[內容, 顏色]
 func _status_lines() -> Array:
@@ -323,20 +441,24 @@ func _status_lines() -> Array:
 	var d: Dictionary = Arts.W[g.main]
 	var arms: String = d.name + ("＋" + Arts.OFFS[pf.off()].name if pf.off() != "" else "")
 	var job := Arts.job_name(g.main, g.job())
-	var l := [["%s%s" % [job + "　" if job != "" else "", arms], CREAM]]
+	if job != "" and size.x > 560 * fs / 12.0:      # 旁邊的徽章已經是武器的圖，只寫職業與副手
+		arms = job + ("　" + Arts.OFFS[pf.off()].name if pf.off() != "" else "")
+	elif job != "":
+		arms = job + "　" + arms
+	var l := [[arms, CREAM]]
 	if player.buffs.is_empty():      # 有增益時讓位給它。橫拿時第六行就會碰到按鍵
 		l.append_array(_more_lines())
 	if world.net != null:
 		l.append([world.net.label(), ALLY])
 	for k in player.buffs:
 		l.append(["%s　%d 秒" % [Arts.BUFF[k].name, ceili(player.buffs[k])], UiTheme.LIT])
-	return l.slice(0, 5)
+	return l.slice(0, 4 if player.wounds.all().is_empty() else 2)
 
 func _more_lines() -> Array:
 	var pf := player.profile
 	var over := pf.over() > 0.0
-	var l := [["等級 %d　熟練 %d" % [pf.level, pf.growth.lv()], UiTheme.DIM]]
-	l.append(["負重 %d／%d%s" % [pf.weight(), Items.CAP, "　太重了" if over else ("　" + Contracts.coin(pf.coin) if Village.inside(player.pos) else "")], UiTheme.RED if over else UiTheme.DIM])
+	var l := [["%s熟練 %d" % ["" if size.x > 560 * fs / 12.0 else "等級 %d　" % pf.level, pf.growth.lv()], UiTheme.BODY]]
+	l.append(["負重 %d／%d%s" % [pf.weight(), Items.CAP, "　太重了" if over else ("　" + Contracts.coin(pf.coin) if Village.inside(player.pos) else "")], UiTheme.RED if over else UiTheme.BODY])
 	var free: Array = []
 	if pf.attr_pts > 0:
 		free.append("屬性點 %d" % pf.attr_pts)
@@ -357,8 +479,10 @@ func _draw_compass() -> void:
 	var W := minf(size.x * 0.34, 330 * u)
 	var c := Vector2(size.x / 2, 15 * u)
 	var span := 1.35      # 羅盤涵蓋的半角（弧度）
-	_pen.rect(Rect2(c.x - W / 2, c.y - 7 * u, W, 14 * u), Color(FRAME, 0.50))
-	_pen.rect(Rect2(c.x - W / 2, c.y + 6.5 * u, W, 1 * u), Color(CREAM, 0.35))
+	_pen.fade(Rect2(c.x - W / 2, c.y - 8 * u, W, 16 * u), Color(FRAME, 0.66))
+	_pen.fade(Rect2(c.x - W / 2, c.y - 8 * u, W, 1 * u), Color(RIM, 0.55))
+	_pen.fade(Rect2(c.x - W / 2, c.y + 7 * u, W, 1 * u), Color(RIM, 0.95))
+	_stud(Vector2(c.x, c.y + 7.5 * u), Vector2(2.6, 2.6) * u)
 	var yaw := player.input.cam_yaw
 	for i in 24:
 		var a := i * TAU / 24.0
@@ -398,7 +522,7 @@ func _draw_compass() -> void:
 			_pen.diamond(pr[0] + Vector2(0, sin(_time * 3.0) * 3 * u), Vector2(4.4, 6.0) * u, Color(UiTheme.LIT, 0.95))
 			_ink(pr[0] + Vector2(0, 20 * u), "%d 公尺" % roundi(v.length()), UiTheme.LIT, 0, true, 0.9)
 	if _boss_a <= 0.0:
-		_ink(Vector2(c.x, c.y + 23 * u), world.quest.title(), CREAM, 0, true, 0.92)
+		_plaque(Vector2(c.x, c.y + 24 * u), world.quest.title(), CREAM)
 
 func _draw_boss() -> void:
 	if _boss_a <= 0.0 or _boss == null:
@@ -406,10 +530,13 @@ func _draw_boss() -> void:
 	var u := fs / 12.0
 	var W := minf(size.x * 0.42, 420 * u)
 	var y := 42 * u
-	_ink(Vector2(size.x / 2, y), _boss.name, CREAM, 0, true, _boss_a)
-	_bar(Rect2(size.x / 2 - W / 2, y + 7 * u, W, 6 * u), _boss.hp / _boss.max_hp, _lag.get(_boss.id, 0.0) / _boss.max_hp, BLOOD, _boss_a)
+	_plaque(Vector2(size.x / 2, y), _boss.name, UiTheme.LIT, _boss_a)
+	var r := Rect2(size.x / 2 - W / 2, y + 8 * u, W, 7 * u)
+	_bar(r, _boss.hp / _boss.max_hp, _lag.get(_boss.id, 0.0) / _boss.max_hp, BLOOD, _boss_a)
+	for x in [r.position.x - 1 * u, r.end.x + 1 * u]:
+		_stud(Vector2(x, r.position.y + r.size.y / 2.0), Vector2(4.5, 6.5) * u, _boss_a)
 	var pk: float = clampf(_boss.poise / 260.0, 0, 1)
-	_pen.rect(Rect2(size.x / 2 - W / 2 * pk, y + 16 * u, W * pk, 1.5 * u), Color(UiTheme.LIT, _boss_a))
+	_pen.rect(Rect2(size.x / 2 - W / 2 * pk, y + 19 * u, W * pk, 1.5 * u), Color(UiTheme.LIT, _boss_a))
 
 ## 換行後的每一行。行數不變的前提下各行盡量一樣長，最後一行才不會只剩一個字
 func _fold(s: String, z: int, w: float) -> Array:
@@ -438,9 +565,11 @@ func _speech(y: float, w: float, who: String, s: String, col: Color, a: float = 
 	var h := (l.size() - 1) * 15 * u
 	var top := y - h if _low else y
 	var x := (size.x - wide) / 2
-	_pen.rect(Rect2(x - 9 * u, top - 15 * u, wide + 18 * u, h + 22 * u), Color(FRAME, 0.72 * a))
+	_pen.rect(Rect2(x - 9 * u, top - 15 * u, wide + 18 * u, h + 22 * u), Color(FRAME, 0.74 * a))
+	for e in [top - 15 * u, top + h + 6 * u]:
+		_pen.fade(Rect2(x - 9 * u, e, wide + 18 * u, 1 * u), Color(GOLD if who == "" else RIM, a))
 	if who == "":
-		_pen.rect(Rect2(x - 9 * u, top + h + 7 * u, wide + 18 * u, 1 * u), GOLD)
+		_stud(Vector2(size.x / 2, top + h + 6.5 * u), Vector2(2.6, 2.6) * u, a)
 	for i in l.size():
 		var at := Vector2(x, top + i * 15 * u)
 		var t: String = l[i]
@@ -456,11 +585,12 @@ func _draw_words() -> void:
 	if _card():
 		var a := clampf(minf((3.2 - _title_t) * 2.0, _title_t), 0, 1)
 		var w := UiPaint.width(_title, fs * 3)
-		_ink(Vector2(S.x / 2, S.y * 0.34), _title, CREAM, fs * 3, true, a)
-		var lw := w * 0.75
-		_pen.rect(Rect2(S.x / 2 - lw / 2 * a, S.y * 0.34 + 9 * u, lw * a, 2 * u), Color(GOLD, a))
+		_plaque(Vector2(S.x / 2, S.y * 0.34), _title, CREAM, a, fs * 3)
+		var lw := w * 1.5
+		_pen.fade(Rect2(S.x / 2 - lw / 2 * a, S.y * 0.34 + 13 * u, lw * a, 1.5 * u), Color(GOLD, a))
+		_stud(Vector2(S.x / 2, S.y * 0.34 + 13.7 * u), Vector2(4, 4) * u, a)
 	elif _banner_t > 0.0:
-		var y := S.y * 0.25 if _low else maxf(S.y * 0.25, _end + 34 * u)
+		var y := maxf(S.y * 0.25, 76 * u if _low else _end + 34 * u)
 		for t in _fold(_banner, fs * 2, S.x - (_wide + 12 * u if _low else 12 * u) * 2):
 			_ink(Vector2(S.x / 2, y), t, UiTheme.LIT, fs * 2, true, clampf(_banner_t * 2.0, 0, 1))
 			y += 28 * u

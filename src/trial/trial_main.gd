@@ -6,6 +6,7 @@ const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
 const TrialMenu := preload("res://src/trial/menu.gd")
 
+var _taught := {}
 var quick := HBoxContainer.new()     ## 右上角：武器、技能、試招場
 
 func _ready() -> void:
@@ -20,10 +21,11 @@ func _ready() -> void:
 	p.growth.touch()
 	quick.alignment = BoxContainer.ALIGNMENT_END
 	super()
-	touch.skip = ["item", "eye", "order", "use"]
+	touch.skip = ["eye", "order", "use"]
+	p.stash = true
 	ui.add_child(quick)
 	ui.move_child(quick, menu.get_index())
-	for e in [["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
+	for e in [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
 	menu.go.connect(_go)
@@ -50,7 +52,7 @@ func _layout() -> void:
 	super()
 	var u := _fs / 12.0
 	for b in quick.get_children():
-		b.custom_minimum_size = Vector2(_fs * 4.0, _fs * 2.5)
+		b.custom_minimum_size = Vector2(_fs * 3.6, _fs * 2.5)
 	quick.reset_size()
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
@@ -58,10 +60,12 @@ func _title_lines() -> Array:
 	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["九種武器都換了新的技能樹：\n每個職業兩條路線，滿級只走得完一條。\n上場帶一把：四招加一顆核心技能。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
-	return 2 if _area.x > _area.y else 1
+	if _area.x < _area.y:
+		return 1
+	return 3 if _area.y < _fs * 30 and _area.x > _fs * 48 else 2      # 又寬又扁的手機，三排會超出畫面
 
 func _title_buttons() -> Array:
-	var l := [["全部學會，直接試", _begin.bind(0)], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
+	var l := [["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
@@ -73,6 +77,15 @@ func _begin(n: int) -> void:
 	_start(false)
 	if n > 0:
 		_open_tab("skill")
+
+## 會受傷的試法：給一套補給和材料，直接進狼群
+func _begin_hurt() -> void:
+	menu.profile = player.profile
+	menu._rule(0)
+	world.sandbox.god = false
+	world.stock(true)
+	world.field = "wolf"
+	_start(false)
 
 func _show_title() -> void:
 	quick.visible = false
@@ -108,10 +121,12 @@ func _open_tab(t: String) -> void:
 		return
 	touch.release_all()
 	touch.enabled = false
+	_brief()
+	menu.calm = true      # 試招場的稻草野豬、還沒殺過來的敵人都不算
 	menu.open(player.profile, _fs, t)
 
-func _open_menu() -> void:
-	_open_tab(menu.tab)
+func _open_menu(t: String = "") -> void:
+	_open_tab(t if t != "" else menu.tab)
 
 func _set_buddy(_on: bool) -> void:
 	pass
@@ -126,8 +141,26 @@ func _on_finished(_win: bool) -> void:
 	pass
 
 func _process(delta: float) -> void:
-	coach.reset()
 	super(delta)
 	bag_btn.visible = false
 	quick.modulate.a = 1.0 - world.rift.bars
 	quick.visible = playing and not menu.visible and not touch.editing
+
+func _hints(_dt: float) -> void:
+	hud.hint = _teach()
+	touch.marks = ["item"] if hud.hint != "" else []
+
+## 第一次受傷、第一次快沒命的時候教一次藥品鍵
+func _teach() -> String:
+	if not playing or world.sandbox.god or not player.alive():
+		return ""
+	var todo: Array = player.wounds.plan(true)
+	if player.state == "tend":
+		_taught.tend = true
+	if player.hot > 0.0:
+		_taught.sip = true
+	if not _taught.has("tend") and not todo.is_empty() and todo[1] != "":
+		return "%s：按住藥品鍵，用%s%s" % [player.wounds.title(todo[0]), Items.name_of(todo[1]), Wounds.DEFS[todo[0]].act]
+	if not _taught.has("sip") and player.hp < player.top() * 0.6 and player.profile.count("tonic") > 0:
+		return "點一下藥品鍵，喝蜜鹽角補生命"
+	return ""

@@ -104,4 +104,14 @@ for x in range(-7,7):
     top=int(19+1.8*math.sin(x*.9)+rr.integers(-1,2)); w=2 if abs(x)<6 else 1
     v.box(x,x+1,-3,top,-w,w,lambda x,y,z:RT(0,0,0) if y>=top-1 else (RD(0,0,0) if y<1 or y%5==0 and rr.random()<.7 else RK(0,0,0)))
 mesh('slab',v,.075)
+HO=shade([0xcdb894,0xd9c7a6,0xbda680]); HD=shade([0x4a3a2c,0x3d2f24,0x584636])
+v=V()                         # 蜜鹽角：杯口朝 +z，角尖往上翹，握在中段
+for i in range(60):
+    k=i/59; z=5-15*k; y=7.5*k**2.1; q=2.7*(1-k)**.75+.45
+    for x in range(-3,4):
+        for j in range(-3,4):
+            if math.hypot(x,j)<=q: v.set(x,round(y)+j,round(z),HD(0,0,0) if k>.72 or k<.07 else HO(0,0,0))
+for x in range(-1,2):
+    for j in range(-1,2): v.set(x,j,5,c(0xd98a2b))      # 裡面的蜂蜜鹽水
+mesh('horn',v,.029,(0,0,0),(-.5,-.5,-.5))
 save('weapons.json'); print(len(P))

@@ -34,9 +34,9 @@ func ear(p: Vector3, right: Vector3) -> void:
 
 func play(name: String, pitch: float = 1.0, db: float = 0.0, pan: float = 0.0) -> void:
 	log[name] = log.get(name, 0) + 1
+	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速。要在下面那一行之前抽：有沒有被擋掉看的是真實時間，抽在後面的話，同一段測試每次抽亂數的次數會不一樣
 	if _crowded(name, db_to_linear(db), Time.get_ticks_msec()):
 		return
-	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
 	_t(["play", name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0])
 	if _out != null and not Game.settings.mute:
 		_out.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)

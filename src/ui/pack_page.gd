@@ -9,7 +9,7 @@ var _d := {}                     ## 打算帶的補給，按下「付錢帶走�
 var _rows := {}
 var _head: WrapLabel
 var _sum: Label
-var _bar: ColorRect
+var _bar: HBoxContainer
 
 func open(p: PlayerProfile, fs: int) -> void:
 	profile = p
@@ -27,9 +27,9 @@ func _close(ok: bool) -> void:
 	visible = false
 	done.emit(ok)
 
-## 補給要補多少差額。放回去的照原價退
+## 補給要補多少差額。放回去的，買來的照原價退，自己做的退三分之一
 func _cost() -> int:
-	return Items.price(_d) - Items.price(profile.supplies())
+	return profile.pack_cost(_d)
 
 func _load() -> int:
 	return profile.gear_weight() + Items.weight(_d)
@@ -38,13 +38,8 @@ func _build() -> void:
 	_rows.clear()
 	_frame(tab)
 	_head = UiTheme.title_bar(head, "補給處", "", _fs, [_button("關閉", func(): _close(false), 5.0)])
-	var back := ColorRect.new()
-	back.color = Color(0.05, 0.045, 0.04, 0.9)
-	back.custom_minimum_size.y = 4 * _fs / 12.0
-	head.add_child(back)
-	_bar = ColorRect.new()
-	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
-	back.add_child(_bar)
+	_bar = HBoxContainer.new()
+	head.add_child(_bar)
 	_tabs([["pack", "補給"], ["gear", "武器"], ["sell", "賣戰利品"]], tab, func(t): tab = t; _build())
 	match tab:
 		"pack": _tab_pack()
@@ -133,7 +128,7 @@ func _buy(k: String) -> void:
 
 ## 帶得動也付得起才行
 func _fits(t: Dictionary) -> bool:
-	return profile.gear_weight() + Items.weight(t) <= Items.CAP and Items.price(t) - Items.price(profile.supplies()) <= profile.coin
+	return profile.gear_weight() + Items.weight(t) <= Items.CAP and profile.pack_cost(t) <= profile.coin
 
 ## 一次放好整套；錢或負重不夠時，照表列順序能帶多少算多少
 func _load_kit(d: Dictionary) -> void:
@@ -164,8 +159,8 @@ func _step(k: String, s: int) -> void:
 func _show() -> void:
 	var w := _load()
 	_head.tell("錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
-	_bar.anchor_right = clampf(float(w) / Items.CAP, 0.0, 1.0)
-	_bar.color = UiTheme.RED if w > Items.CAP else UiTheme.LIT
+	UiTheme.empty(_bar)
+	_bar.add_child(UiTheme.meter(_fs, float(w) / Items.CAP, UiTheme.RED if w > Items.CAP else UiTheme.GOLD))
 	if tab != "pack":
 		return
 	var c := _cost()

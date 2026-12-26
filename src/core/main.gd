@@ -21,6 +21,7 @@ var menu: Menu
 var update_page: UpdatePage
 var loader := Preloader.new()
 var bag_btn: TextureButton
+var wound_btn := Button.new()    ## 蓋在受傷圖示上，點了看傷勢
 var page: Control                ## 標題、結算等覆蓋畫面
 var page_kind := ""
 var _redraw: Callable            ## 版面變了，用這個把現在的畫面重排一次
@@ -67,10 +68,21 @@ func _ready() -> void:
 	bag_btn = TextureButton.new()
 	bag_btn.ignore_texture_size = true
 	bag_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	bag_btn.texture_normal = UiTheme.tex("bag")
+	bag_btn.texture_normal = UiTheme.tex("hud-bag")
+	var rim := TextureRect.new()      # 和戰鬥按鍵同一種金屬框
+	rim.texture = UiTheme.tex("_ring")
+	rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -2)
+	bag_btn.add_child(rim)
 	bag_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bag_btn.pressed.connect(_open_menu)
 	ui.add_child(bag_btn)
+	wound_btn.flat = true
+	wound_btn.focus_mode = Control.FOCUS_NONE
+	wound_btn.pressed.connect(_open_menu.bind("wound"))
+	ui.add_child(wound_btn)
 	menu = _make_menu()
 	menu.closed.connect(_close_menu)
 	menu.request_fullscreen.connect(_fullscreen)
@@ -269,7 +281,7 @@ func _overlay(kind: String, head: String, sub: String, lines: Array, buttons: Ar
 		return v
 	page.add_child(cc)
 	var frame := PanelContainer.new()      # 字一律放在面板上，不直接壓在場景上
-	frame.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GLASS, UiTheme.LINE, maxi(1, _fs / 12), int(12 * u)))
+	frame.add_theme_stylebox_override("panel", UiTheme.skin("win", maxi(1, _fs / 12), int(12 * u)))
 	cc.add_child(frame)
 	frame.add_child(v)
 	_line(v, head, _fs * 3, UiTheme.INK, 0)
@@ -375,7 +387,7 @@ func _show_title() -> void:
 		var b := _btn(e[0], e[1])
 		b.disabled = e[1] == _show_net and not net.link.usable()
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.custom_minimum_size = Vector2(_fs * 16, _fs * 2.7)
+		b.custom_minimum_size = Vector2(_fs * (16 if box.columns < 3 else 13), _fs * 2.7)
 		if box.get_child_count() == 0:
 			UiTheme.primary(b, _fs)
 			b.custom_minimum_size.y = _fs * 3.4
@@ -578,13 +590,19 @@ func _fullscreen() -> void:
 	if Game.settings.landscape:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
-func _open_menu() -> void:
+func _open_menu(t: String = "") -> void:
 	if not playing or _travel != null or _at_stall():
 		return
 	touch.release_all()
 	touch.enabled = false
 	menu.home = Village.inside(player.pos)
-	menu.open(player.profile, _fs)
+	_brief()
+	menu.open(player.profile, _fs, t)
+
+## 告訴選單角色現在的樣子：身上的傷、附近有沒有敵人
+func _brief() -> void:
+	menu.hero = player
+	menu.calm = world.nearest_enemy(player.pos, 14.0) == null
 
 ## 正在看公告欄或補給處的面板
 func _at_stall() -> bool:
@@ -644,7 +662,8 @@ func go_back() -> void:
 	if touch.editing:
 		touch._finish_edit()
 	elif menu.visible:
-		menu.close()
+		if not menu.back():
+			menu.close()
 	elif pack_page.visible:
 		pack_page._close(false)
 	elif board_page.visible:
@@ -811,6 +830,12 @@ func _notification(what: int) -> void:
 	if touch != null and (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
 		touch.release_all()
 
+## 操作提示與要亮起來的按鍵。試玩版換成自己的
+func _hints(dt: float) -> void:
+	coach.step(dt, player)
+	hud.hint = coach.text
+	touch.marks = coach.marks
+
 # ---------- 每格 ----------
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
@@ -847,9 +872,7 @@ func _process(delta: float) -> void:
 		if home != _home and player.pos.x < Cave.X0:
 			_home = home
 			hud.zone("獵場村" if home else "針葉林獵場")
-		coach.step(dt, player)
-		hud.hint = coach.text
-		touch.marks = coach.marks
+		_hints(dt)
 		hud.step(dt)
 		_step_mood(dt)
 	elif not playing:
@@ -874,6 +897,9 @@ func _process(delta: float) -> void:
 	var cover: bool = menu.visible or _at_stall() or page != null      # 有面板打開時，後面只留場景，按鍵和大字都收起來
 	touch.modulate.a = 0.0 if cover else 1.0 - world.rift.bars
 	bag_btn.modulate.a = touch.modulate.a
+	wound_btn.visible = playing and not cover and not touch.editing and hud.wound_at.has_area()
+	wound_btn.position = hud.wound_at.position
+	wound_btn.size = hud.wound_at.size
 	hud.modulate.a = 0.0 if cover and world.net == null else 1.0      # 多人連線時世界不會停，留著血條
 	hud.quiet = cover
 	bag_btn.disabled = world.rift.bars > 0.3

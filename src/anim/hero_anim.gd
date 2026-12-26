@@ -220,7 +220,25 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				wr = Vector2(-2.8, -4.4) * U
 				clip = "iai_out" if t < 0.40 else "iai_in"
 				blend = 0.01 if t < 0.40 else 0.20
-		"heal":
+		"heal":      # 舉起獸角仰頭喝，腳下還能慢慢走。拿弓的左手沒空，改用右手
+			_loco(p, b, g, style, spd, vf, vs, time, dt)
+			var u := smoothstep(0.0, 0.30, t) * (1.0 - smoothstep(0.86, 1.0, t))
+			var tip := smoothstep(0.25, 0.80, t)
+			var lip := v(0.8, 8.4 + 1.2 * tip, 6.6)
+			var way := IK.aim(Vector3(-0.10, -0.10 - 0.50 * tip, -0.90), Vector3.UP)
+			g.ne *= IK.eul(-(6.0 + 20.0 * tip) * u, 0, 0)
+			if style == "bow":
+				g.r = g.r.lerp(lip * Vector3(-1, 1, 1), u)
+				g.rq = g.rq.slerp(way, u)
+				g.rp = g.rp.lerp(Vector3(-1.0, -0.4, 0.0), u)
+			else:
+				g.l = g.l.lerp(lip, u)
+				g.lq = g.lq.slerp(way, u)
+				g.lp = g.lp.lerp(Vector3(1.0, -0.4, 0.0), u)
+			walking = true
+			clip = "heal"
+			blend = 0.12
+		"tend":      # 蹲下，左手壓著傷口，右手纏
 			var u := sin(t * 11.0)
 			g.hp = v(0, -4.6, -0.4)
 			g.hr = IK.eul(6, -6, 0)
@@ -231,7 +249,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			g.rq = IK.aim(Vector3(-0.4, -0.6, 0.6), Vector3.UP)
 			wl = Vector2(2.6, 4.6) * U
 			wr = Vector2(-2.6, -4.2) * U
-			clip = "heal"
+			clip = "tend"
 			blend = 0.18
 		"carve":      # 蹲低，左手按住屍體，右手的小刀來回割
 			var u := sin(t * 8.0)

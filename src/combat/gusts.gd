@@ -1,7 +1,7 @@
 class_name Gusts
 extends RefCounted
 ## 刀用的風與霧。
-##   weasel 鐮鼬：會自己找人的風 {T 幾秒, v 每秒幾公尺, gap 同一隻隔幾秒才再割, n 幾陣, 命中欄位, first／second 前兩陣換掉的命中欄位, heal 最後一陣回到身邊補幾成生命}
+##   weasel 鐮鼬：會自己找人的風 {T 幾秒, v 每秒幾公尺, gap 同一隻隔幾秒才再割, n 幾陣, 命中欄位, first／second 前兩陣換掉的命中欄位, heal 最後一陣回到身邊收回幾成剛失去的生命}
 ##   rive   隔空裂開：看準 d 公尺內的一隻，delay 秒後那個位置整塊裂開 {d, r 多大, delay, a 切口斜幾弧度, 命中欄位, suck 裂口把附近的吸過去 {r, m}}
 ##   mist   白霧 {r, T, slow 走進來的慢幾秒, hide 自己站在裡面敵人就看不見（剛出手的那一下除外）, at, f}
 ##          短劍的煙也用它：murky 是灰的、blind 裡面的敵人看不見（頭目只有前半段）、dim 自己在裡面也看不遠、cover 自己在裡面時身上有哪個增益

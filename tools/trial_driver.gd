@@ -7,13 +7,16 @@ extends Node
 ##   --trial=grit          只測硬直三級
 ##   --trial=cases         以前出過的毛病，確認沒有再犯（含下一行五棵樹的逐招測試）
 ##   --trial=dao、ryohaku、staff、relic、sword、bow   只測那一棵樹：說明寫的段數、範圍、變化、被動，逐招對過
+##   --trial=med           受傷、補生命、處理傷口、合成、退貨的規則
+##   --trial=medui         上一行的畫面：喝蜜鹽角與處理傷口的動作、血條、傷勢頁、合成頁
 ##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
-##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次
+##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次；KIT=3 是帶 3 個蜜鹽角與各一份霜苔、洗塵囊、鯨骨夾，會找空檔喝、找空檔處理
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
 ##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
 ##   --trial=pages         每一頁在各種手機尺寸都放得下（含下一行）
 ##   --trial=taps[:寬x高]  點了之後頁面不能自己捲走：四種大小，真的送點擊進去
+##   --trial=drags         每一頁能捲的地方都用手指從各種位置拖一遍
 ##   --trial=gear          技能頁最下面那排格子裝招的規則
 ##   --trial=ui            介面截圖
 
@@ -26,6 +29,8 @@ const RING := [["w-fwall", 1], ["p-hedge", 1]]
 
 static var TREES: Array = Arts.ORDER + Arts.CAST      ## 九種武器加上特殊角色的樹
 
+const MedCases := preload("res://tools/med_cases.gd")
+
 var main
 var arg := ""
 var bad := 0
@@ -33,6 +38,7 @@ var out := OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "
 
 func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
+	reseed()      # 引擎每次開機的亂數都不同：眨眼、閒晃這些在開場就抽好的時間會跟著變，測試中途多抽一次，後面的落點就全部不一樣
 	main._start(false)
 	await get_tree().process_frame
 	main.set_process(false)
@@ -60,8 +66,11 @@ func _ready() -> void:
 		"sets": _case_sets()
 		"gear": _case_gear()
 		"taps": await _taps(rest)
+		"drags": await _drags()
 		"bow": _case_bow()
 		"fist": _case_fist()
+		"med": MedCases.run(self)
+		"medui": await _med_ui(rest)
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -70,11 +79,16 @@ func _ready() -> void:
 		"pages":
 			await _pages()
 			await _taps()
+			await _drags()
 		"ui": await _ui()
 		"hold": _case_hold()
 		"holdui": await _hold_ui()
-	print("［試玩版］問題 %d 件" % bad)
+	print("［試玩版］問題 %d 件　亂數檢查碼 %d" % [bad, randi() % 100000])      # 同一份程式每次跑、每台電腦跑，檢查碼都要一樣；不一樣就是有東西跟著時間或機器在變
 	get_tree().quit(1 if bad > 0 else 0)
+
+## 測試用固定的亂數種子，結果才會每次一樣。SEED=數字 可以換一組，用來找「剛好抽到才會過」的測試
+func reseed() -> void:
+	seed(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 20261226)
 
 func ok(c: bool, s: String) -> void:
 	if not c:
@@ -810,6 +824,7 @@ func _cases() -> void:
 	_case_borrow()
 	_case_lunge()
 	_case_traps()
+	MedCases.run(self)
 	_edge(["dao", "sword", "greatsword", "dagger"])
 
 ## 硬直三級：打斷比得上抵抗就打斷，抵抗三級什麼都打不斷，撐住照樣扣血
@@ -2015,7 +2030,7 @@ func _case_rift() -> void:
 	for k in 90:
 		tick()
 	ok(Sfx.log.get("cut", 0) + Sfx.log.get("cut2", 0) > cuts, "三連雷步打中了卻沒有命中聲")
-	randomize()
+	reseed()      # 原本是 randomize()：後面沒有自己設種子的測試每次抽到的都不同，箭雨、刀痕落點剛好偏一點就會沒過
 
 ## 蓄力的地面範圍：空地鋪滿 15 公尺，碰到岩壁停在牆腳，不能爬上去
 func _case_field() -> void:
@@ -3836,8 +3851,9 @@ func _case_relic() -> void:
 	set_up.call("r-charm", 15)
 	shoot.call("r-charm", a, 10)
 	p.hp = 50.0
+	p.wounds.fresh = 30.0
 	bash.call(a[0])
-	ok(p.hp > 50.0 + p.profile.max_hp() * 0.09 and p.inv > 0.9, "護符第 15 級：該回一成生命、一秒打不到（%.0f、%.1f）" % [p.hp, p.inv])
+	ok(p.hp > 50.0 + p.profile.max_hp() * 0.09 and p.inv > 0.9, "護符第 15 級：該收回一成生命、一秒打不到（%.0f、%.1f）" % [p.hp, p.inv])
 	set_up.call("r-charm", 10, {}, 0)
 	shoot.call("r-charm", a, 10)
 	ok(R.charms.size() == 2, "雙符：只有自己時該貼兩張（%d）" % R.charms.size())
@@ -3906,8 +3922,10 @@ func _case_relic() -> void:
 	a.assign(put.call([["boar", 9.0]]))
 	shoot.call("r-dome", a, 12)
 	p.hp = 50.0
-	wait.call(a, 60)
-	ok(p.hp > 50.0 + p.profile.max_hp() * 0.017, "結界第 15 級：站在裡面沒有回血（%.1f）" % p.hp)
+	p.wounds.fresh = 30.0
+	p.wounds.calm = 0.0
+	wait.call(a, 60)      # 兩秒：平常要等三秒才開始緩
+	ok(p.hp > 51.0, "結界第 15 級：站在裡面沒有早一點緩過來（%.1f）" % p.hp)
 	w.sandbox.god = true
 
 	# ---- 七曜 ----
@@ -3977,9 +3995,10 @@ func _case_relic() -> void:
 	a.assign(put.call([["boar", 6.0]]))
 	shoot.call("r-dome", a, 12)
 	p.hp = 60.0
+	p.wounds.fresh = 30.0
 	for i in 5:
 		bash.call(a[0], {"dmg": 100.0, "kind": "wave"})
-	ok(near.call(p.bank, 200.0, 0.01) and p.hp > 60.0 + p.profile.max_hp() * 0.09, "蓄盾滿級上限該是兩百、堅守每擋一次回 2%%（%.0f、%.0f）" % [p.bank, p.hp])
+	ok(near.call(p.bank, 200.0, 0.01) and p.hp > 60.0 + p.profile.max_hp() * 0.09, "蓄盾滿級上限該是兩百、堅守每擋一次收回 2%%（%.0f、%.0f）" % [p.bank, p.hp])
 	w.sandbox.god = true
 	var seven := func(v: float) -> int:
 		set_up.call("r-seven", 1)
@@ -5668,10 +5687,12 @@ func _case_spear() -> void:
 	send("p-flag")
 	wait.call(a, -1)
 	p.hp = 40.0
+	p.wounds.fresh = 30.0
+	p.wounds.calm = 0.0
 	w.sandbox.god = false
-	tick(95)
+	tick(75)      # 兩秒半：平常要等三秒才開始緩
 	w.sandbox.god = true
-	ok(p.hp > 40.0 + p.profile.max_hp() * 0.025 and p.hp < 40.0 + p.profile.max_hp() * 0.05, "插旗十五級：三秒回復了 %.1f" % (p.hp - 40.0))
+	ok(p.hp > 43.0 and p.hp < 45.0, "插旗十五級：站在旗下兩秒半緩回了 %.1f" % (p.hp - 40.0))
 
 	# ---- 萬槍 ----
 	for q in [[1, 8.0, 6.0], [15, 11.0, 7.2]]:
@@ -7087,12 +7108,13 @@ func _case_bow() -> void:
 			for i in a.size():
 				r[i].append_array(s[i])
 			if not s[0].is_empty():
-				first = k if first < 0 else first
 				end = k
 			for o in f._l.fall:
 				if not o.show and not o.has("seen"):
 					o.seen = true
 					falls += 1
+				if first < 0 and not o.show and o.done:      # 第一支真的箭落地的那一格。落不落在第一隻狼身上是抽的，箭幕前六支全落空的機會有一成
+					first = k
 		by[q] = r[0]
 		ok(falls == (3 if q[1] == 0 else 45 if q[1] == 1 else 9 if q[0] == 1 else 18), "曲射 %s：落下 %d 支" % [q, falls])
 		ok(first > 40 and first < 70 and r[0].size() >= 1 and r[0].size() <= (3 if q[1] == 0 else 12 if q[1] == 1 else 5) and f._l.shot.is_empty(), "曲射 %s：第 %d 格落下、%s" % [q, first, r])
@@ -7852,9 +7874,9 @@ func _case_bow() -> void:
 		send("b-rain")
 		wait.call(a, 30)
 		ok(has.call(a[0], "slow") == (lv == 15), "連珠箭 %d 級：慢 %s" % [lv, ail.call(a[0], "slow")])
-	seed(3)
 	set_up.call("b-rain", 15, 2)      # 覺醒：跳上半空，四面八方；落地補最重的一箭；不能走
 	a.assign(put.call([["wolf", 4.0], ["wolf", -4.0], ["wolf", 0.0, 4.5], ["wolf", 13.0]]))
+	seed(3)      # 緊貼在出手前：前面的擺設抽了幾次亂數都不影響這四十支箭怎麼分
 	send("b-rain")
 	home0 = p.pos
 	p.input.move = Vector2(1, 0)
@@ -8540,7 +8562,9 @@ func _case_ryohaku() -> void:
 	# ---- 次元斬 ----
 	var rift := func(lv: int, alt: int, d: float, held: int = 50) -> float:
 		set_up.call("rift", lv, {}, alt)
-		var l: Array = put.call("boar", [d])
+		# 覺醒留下的 12 道刀痕，範圍裡不到四隻時有幾道會隨機落在主角四周（Hero._iai_left），偶爾剛好落在靶子身上。
+		# 排滿四隻、每隻隔三公尺，12 道就全部有主，每隻剛好 3 道
+		var l: Array = put.call("boar", [d, d + 3.0, d + 6.0, d + 9.0] if alt == 2 else [d])
 		main.input.ult = true
 		wait.call(l, held)
 		main.input.ult = false
@@ -8968,6 +8992,7 @@ func _case_dao() -> void:
 		for e in w.enemies:
 			e.hp = 60.0
 		p.hp = p.profile.max_hp() * 0.3
+		p.wounds.fresh = 60.0      # 回血的招只收得回剛失去的生命
 		var l: Array = w.enemies.duplicate()
 		send("d-gut")
 		run.call()
@@ -9057,6 +9082,8 @@ func _case_dao() -> void:
 	set_up.call("d-weasel", 1, {}, 2)
 	a = put.call("boar", [4.0, 5.0])
 	p.hp = p.profile.max_hp() * 0.4
+	p.wounds.calm = -99.0      # 不要自己緩回來，才看得出是風收回來的
+	p.wounds.fresh = 60.0
 	send("d-weasel")
 	var most := 0
 	for k in 330:
@@ -10690,9 +10717,12 @@ func _case_blade() -> void:
 		var l: Array = put.call("boar", [7.0, 5.0])      # 正前方放一隻給他瞄
 		l[0].pos += Vector2(-p.dir.y, p.dir.x) * 4.4
 		var at: Vector2 = l[0].pos
+		var front: Vector2 = l[1].pos      # 給他瞄的那一隻也要釘住：放著牠會繞著走，第二段重新瞄的時候劈的方向就跟著偏
+		pin.call(l[1], front)
 		send("g-cleave")
 		while p.art != "":
 			pin.call(l[0], at)
+			pin.call(l[1], front)
 			tick()
 		return lost.call([l[0]])
 	var s0: float = side.call(-1)
@@ -11348,6 +11378,8 @@ func _case_things() -> void:
 		e.apply_hit(5, {"dir": Vector2(0, 1), "src": p, "heavy": true, "remote": true})
 		ok(w._hold == 0.0 and w.shake == 0.0, "別人打中%s，自己的畫面頓了 %.2f 秒、晃 %.2f" % [e.kind, w._hold, w.shake])
 
+const PAGES := ["item", "craft", "筆記", "wound", "weapon", "skill", "cards", "field", "set"]
+
 ## 每一頁在各種手機尺寸都要放得下
 func _pages() -> void:
 	Game.settings.landscape = false
@@ -11356,13 +11388,14 @@ func _pages() -> void:
 		get_tree().root.size = Vector2i(s[0], s[1])
 		await get_tree().process_frame
 		var no: Array = []
-		for t in ["標題", "場上", "weapon", "skill", "field", "set"]:
+		for t in ["標題", "場上", "item", "craft", "筆記", "wound", "weapon", "skill", "field", "set"]:
 			main.menu.visible = false
+			main.menu.bench.notes = t == "筆記"
 			main._start(false)
 			if t == "標題":
 				main._show_title()
 			elif t != "場上":
-				main._open_tab(t)
+				main._open_tab("craft" if t == "筆記" else t)
 			for i in 3:
 				await get_tree().process_frame
 			for e in FitCheck.bad(main.ui, main._area):
@@ -11443,6 +11476,8 @@ func _bear(ws: Array) -> void:
 			var wins := 0
 			var secs := 0.0
 			var left := 0.0
+			var hurt := [0.0, 0.0, 0.0]      # I、II、III 級
+			var kept := 0.0
 			var from := {}      # 哪一招打掉多少、放了幾次、還手幾次（WHO=1 才印）
 			var used := {}
 			for r in rounds:
@@ -11455,6 +11490,10 @@ func _bear(ws: Array) -> void:
 				ok(e != null, "%s 找不到巨熊" % m)
 				if e == null:
 					break
+				var kit := int(OS.get_environment("KIT"))
+				for k in Wounds.DEFS.values().map(func(o): return o.fix).reduce(func(x, y): return x + y, []):
+					p.profile.bag[k] = int(kit > 0 and k != "stick")
+				p.profile.bag["tonic"] = kit
 				var n := 0
 				var tired := false      # 耐力見底就停手，回到一半再打
 				var wait := g.slots().filter(func(k): return k != "" and (Arts.art(m, k).seq[0].has("guard") and not Arts.art(m, k).seq[0].has("dmg") or k in ["y-omen", "y-sever"]))      # 反擊招看到預警才按，不會拿來亂揮
@@ -11554,6 +11593,18 @@ func _bear(ws: Array) -> void:
 						p.press_off()
 					elif n % 45 == 30 and e.warning():
 						p.input.roll = 0.28
+					var gap: bool = not e.warning() and to.length() > 5.5 or e.state in ["rest", "stagger", "stun"]      # 趁牠喘氣或離得遠
+					if kit > 0 and p.art == "" and p.hot <= 0.0 and p.hp < p.top() * 0.6 and p.profile.count("tonic") > 0:
+						p.input.attack = false
+						if gap and p.state in ["idle", "run"]:
+							p.input.item = 0.2
+						elif to.length() < 6.0:
+							p.input.move = Vector2(0.5, -1.0)
+					var cure: Array = p.wounds.plan() if kit > 0 else []
+					p.input.tend = not cure.is_empty() and cure[1] != "" and p.art == "" and p.state != "heal" and gap
+					if p.input.tend:
+						p.input.attack = false
+						p.input.move = Vector2.ZERO
 					var was: float = e.hp
 					var before: int = p.serial
 					tick()
@@ -11566,10 +11617,14 @@ func _bear(ws: Array) -> void:
 					from[p.art] = from.get(p.art, 0.0) + (was - e.hp) / rounds
 				p.input.attack = false
 				p.input.block = false
+				p.input.tend = false
+				for k in p.wounds.all():
+					hurt[p.wounds.lv(k) - 1] += 1.0 / rounds
+				kept += float(p.profile.count("tonic")) / rounds
 				wins += int(not e.alive())
 				secs += n / 30.0 / rounds
 				left += e.hp / rounds
-			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f" % [m, build, rounds, wins, secs, left])
+			print("巨熊 %-10s %s：%d 場打倒 %d 場，平均 %.0f 秒，巨熊平均剩 %.0f，打完身上 I 級 %.2f、II 級 %.2f、III 級 %.2f 種，剩 %.1f 個蜜鹽角" % ([m, build, rounds, wins, secs, left] + hurt + [kept]))
 			if OS.get_environment("WHO") != "":
 				print("　　", from.keys().map(func(k): return "%s %d" % [k if k != "" else "普攻", from[k]]), "　帶的 ", g.slots(), " ", g.core(), "　%d 場共放 " % rounds, used)
 			ok(left < 1200.0, "%s 打不動巨熊" % build)
@@ -11869,6 +11924,40 @@ func _case_sets() -> void:
 	ok(find.call("一　")[0].disabled and not find.call("二　")[0].disabled, "不在村裡還能換一組")
 	page.queue_free()
 
+## 能捲的地方要真的拖得動（主人說這個老問題一再發生）。直拿、橫拿，還有直拿手機但畫面自己轉成橫的
+func _drags() -> void:
+	main.set_process(true)
+	var g := grow()
+	var n := 0
+	for s in [[1080, 2340, false], [2340, 1080, false], [1080, 2340, true], [720, 1600, false], [915, 412, false]]:
+		Game.settings.landscape = s[2]
+		Input.emulate_touch_from_mouse = s[2]      # 畫面自己轉向只在有觸控的裝置上做
+		get_tree().root.size = Vector2i(s[0], s[1])
+		await get_tree().process_frame
+		main._layout()
+		var no: Array = []
+		for t in PAGES:
+			main.menu.visible = false
+			main._start(false)
+			if t == "cards":
+				g.pick("staff")
+				main.menu.skill.tab = "job"
+				main.menu.skill.cards = true
+			main.menu.bench.notes = t == "筆記"
+			main._open_tab({"cards": "skill", "筆記": "craft"}.get(t, t))
+			for i in 4:
+				await get_tree().process_frame
+			for e in FitCheck.drags(main.menu):
+				no.append("%s：%s" % [t, e])
+			n += 1
+			main.menu.skill.cards = false
+		ok(no.is_empty(), "%d×%d%s：\n    %s" % [s[0], s[1], "（畫面轉橫）" if s[2] else "", "\n    ".join(no)])
+	Game.settings.landscape = false
+	Input.emulate_touch_from_mouse = false
+	main._layout()
+	main.menu.visible = false
+	print("拖了 %d 頁" % n)
+
 ## 點了之後頁面不能自己捲走。真的送點擊進去，之後每一格畫出來的位置都要和點之前一樣；
 ## 說明欄裡的按鈕、裝招的格子、武器頁也一樣
 func _taps(only: String = "") -> void:
@@ -11885,6 +11974,7 @@ func _taps(only: String = "") -> void:
 				return c
 		return null
 	var click := func(at: Vector2) -> void:
+		FitCheck.hover(main.menu)
 		for down in [true, false]:
 			var ev := InputEventMouseButton.new()
 			ev.button_index = MOUSE_BUTTON_LEFT
@@ -12067,6 +12157,78 @@ func profile_free(w: String, j: int) -> void:
 	main.menu._rule(0)
 	main.player.profile.equip(w)
 	grow().choose(j)
+
+## 受傷與醫療的畫面
+## 醫療與合成的畫面。only 是 pose 只拍動作，是 page 只拍畫面
+func _med_ui(only: String = "") -> void:
+	main.touch.visible = false
+	main.hud.visible = false
+	main.quick.visible = false
+	main.world.go("dummy")
+	main.world.stock(true)
+	var p = main.player
+	for w in ["dao", "sword", "bow", "greatsword"] if only != "page" else []:      # 動作：上排喝，下排處理傷口
+		p.profile.equip(w)
+		var sheet := Image.create(380 * 5, 300 * 2, false, Image.FORMAT_RGB8)
+		for row in 2:
+			tick(20)
+			p.set_state("heal" if row == 0 else "idle")
+			if row == 1:
+				p.wounds.worsen("bleed")
+				p._ask_tend = true
+				p.input.tend = true
+				p._tend()
+			for i in 5:
+				tick(5 if row == 0 else 6)
+				var f: Vector2 = p.facing()
+				var c: Vector3 = p.ground() + Vector3(0, 0.8, 0)
+				main.view.cam.position = c + Vector3(f.x, 0, f.y).rotated(Vector3.UP, 0.75) * 5.6 + Vector3(0, 0.5, 0)
+				main.view.cam.look_at(c)
+				RenderingServer.global_shader_parameter_set("player_pos", p.ground())
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var im := get_viewport().get_texture().get_image()
+				im.convert(Image.FORMAT_RGB8)
+				im = im.get_region(Rect2i(im.get_width() / 2 - 190, im.get_height() / 2 - 150, 380, 300))
+				sheet.blit_rect(im, Rect2i(0, 0, 380, 300), Vector2i(i * 380, row * 300))
+			p.wounds.cure()
+			p.set_state("idle")
+		sheet.save_png(out + "/med_pose_" + w + ".png")
+	if only == "pose":
+		return
+	main.touch.visible = true
+	main.hud.visible = true
+	main.set_process(true)
+	main._show_title()
+	await wait(0.6)
+	await _shot("med_title")
+	main._begin_hurt()
+	main.world.sandbox.god = true
+	await wait(1.0)
+	await _shot("med_play")
+	for q in [["bleed", 2], ["bone", 3], ["burn", 2], ["infect", 1], ["blunt", 1], ["poison", 1]]:
+		p.wounds.put(q[0], q[1])
+	p.wounds.fresh = 20.0
+	p.hp = p.top() * 0.45
+	p.hot = 20.0
+	await wait(1.6)      # 等生命條縮完再拍
+	await _shot("med_hurt")
+	for t in ["item", "craft", "wound"]:
+		main._open_menu(t)
+		await wait(0.3)
+		await _shot("med_" + t)
+	main._open_menu("craft")
+	for e in [[["bog", "salt"], "near"], [["horn", "berry", "salt"], "make"]]:
+		main.menu.bench.mix = e[0]
+		main.menu.bench.look = e[0][-1]
+		main.menu._refresh()
+		await wait(0.3)
+		await _shot("med_" + e[1])
+	main.menu.bench.notes = true
+	main.menu._refresh()
+	await wait(0.3)
+	await _shot("med_notes")
+	main.menu.close()
 
 func _ui() -> void:
 	main.set_process(true)

@@ -11,6 +11,10 @@ var attr_pts := 0
 var attrs := {"vit": 0, "end": 0, "str": 0, "dex": 0, "spi": 0}
 var growth: Growth = null
 var bag := {}                    ## 物品 id -> 數量
+var made := {}                   ## 補給品裡有幾個是自己做的：用的時候先用這些，退錢時只退三分之一
+var notes := {"moss": ["bog", "thong"], "tonic": ["horn", "honey", "salt"]}      ## 合成筆記：做得出來的東西 -> 上次放了什麼。前兩樣是老獵人教的
+var wounds := {}                 ## 身上的傷：哪一種 -> [幾級, 穩住了沒, 放了幾秒, 滿幾秒會變]，見 Wounds
+var stash := false               ## 材料放在村裡的箱子裡，不算負重（試玩版用）
 var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
@@ -61,7 +65,46 @@ func count(id: String) -> int:
 
 func add(id: String, n: int = 1) -> void:
 	bag[id] = max(0, count(id) + n)
+	if n < 0 and made.has(id):
+		made[id] += n
+	_tidy()
 	changed.emit()
+
+## 自己做的不會比身上有的多，用完就不用記了
+func _tidy() -> void:
+	for k in made.keys():
+		made[k] = mini(made[k], count(k))
+		if made[k] <= 0:
+			made.erase(k)
+
+## 再做一份這個，帶得下嗎
+func fits(id: String) -> bool:
+	return not Items.PACK.has(id) or count(id) + Craft.RECIPES[id].n <= Items.PACK[id].max
+
+## 照格子裡的材料做一份。回傳做出什麼，做不成是空的，材料也不會少
+func craft(mix: Array) -> String:
+	var id: String = Craft.check(mix).get("make", "")
+	if id == "" or not Craft.enough(mix, bag) or not fits(id):
+		return ""
+	for k in mix:
+		bag[k] -= 1
+	var n: int = Craft.RECIPES[id].n
+	bag[id] = count(id) + n
+	if Items.PACK.has(id):
+		made[id] = made.get(id, 0) + n
+	notes[id] = mix.duplicate()
+	changed.emit()
+	return id
+
+## 撿到補給品，多的帶不走
+func give(id: String, n: int) -> void:
+	add(id, clampi(Items.PACK[id].max - count(id), 0, n))
+
+## 用掉一份醫療物品，裝東西的角和囊會留下
+func use(id: String) -> void:
+	add(id, -1)
+	if Items.CARE[id].has("left"):
+		add(Items.CARE[id].left, 1)
 
 ## 目前帶著的補給品數量
 func supplies() -> Dictionary:
@@ -73,7 +116,17 @@ func supplies() -> Dictionary:
 func set_supplies(d: Dictionary) -> void:
 	for k in Items.PACK:
 		bag[k] = int(d.get(k, 0))
+	_tidy()      # 退貨先退買來的，剩下的才是自己做的
 	changed.emit()
+
+## 補給從現在的樣子換成 d 要付多少錢。買來的照原價退，自己做的退三分之一
+func pack_cost(d: Dictionary) -> int:
+	var n := 0
+	for k in Items.PACK:
+		var more := int(d.get(k, 0)) - count(k)
+		var own := maxi(0, mini(made.get(k, 0), count(k)) - int(d.get(k, 0)))      # 退到只剩這麼少，得動到自己做的幾個
+		n += (more + own) * Items.PACK[k].price - own * Items.PACK[k].price / Items.BACK
+	return n
 
 ## 身上的戰利品：物品 id -> 數量，沒有的不列
 func loot() -> Dictionary:
@@ -83,16 +136,18 @@ func loot() -> Dictionary:
 			d[k] = count(k)
 	return d
 
-## 隨身武器、副手、戰利品的重量（不含補給）
+## 隨身武器、副手、戰利品、材料的重量（不含補給）
 func gear_weight() -> int:
 	var w := 0
 	for id in carried():
 		w += Items.GEAR[id].w
 	if off() != "" and off() != weapon():
 		w += Items.GEAR[off()].w
+	if stash:
+		return w
 	for k in Items.LOOT:
 		w += count(k) * Items.LOOT[k].w
-	return w
+	return w + Items.mats_weight(bag)
 
 ## 目前的負重
 func weight() -> int:
@@ -168,7 +223,7 @@ func equip_off(id: String) -> void:
 		growth.set_off(id)
 
 func to_dict() -> Dictionary:
-	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "coin": coin, "growth": growth.to_dict()}
+	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "made": made, "notes": notes, "wounds": wounds, "coin": coin, "growth": growth.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
 	old = false
@@ -185,6 +240,23 @@ func from_dict(d: Dictionary) -> void:
 			bag[k] = maxi(0, Saved.num(has, k, count(k)))
 		elif Items.REFUND.has(k):
 			back += Items.REFUND[k] * maxi(0, Saved.num(has, k, 0))
+	var mine := Saved.map(d, "made")
+	made = {}
+	for k in mine:
+		if Items.PACK.has(k):
+			made[k] = maxi(0, Saved.num(mine, k, 0))
+	_tidy()
+	var learnt := Saved.map(d, "notes")
+	for k in learnt:
+		if learnt[k] is Array and Craft.check(learnt[k]).get("make", "") == k:      # 配方改過的，照新的規則對不上就不留
+			notes[k] = learnt[k]
+	wounds.clear()
+	var hurt := Saved.map(d, "wounds")
+	for k in hurt:
+		var id: String = Wounds.OLD.get(k, k)
+		var w := Wounds.read(id, hurt[k])
+		if not w.is_empty():
+			wounds[id] = w
 	if not Weapons.DEFS.keys().any(owns):      # 不會有空手的人
 		bag.dao = 1
 	if d.has("coin"):

@@ -45,6 +45,10 @@ const RISING_BY := {"fist": {"name": "起身掃腿", "anim": "round", "spin": 1.
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
 var buffs := {}                  ## 增益 -> 剩幾秒
+var wounds := Wounds.new(self)
+var tending := []                ## 正在處理 [哪種傷, 用什麼]
+var _ask_tend := false
+var _was_tend := false
 var sneak := false               ## 連線中的別人：他自己說正藏著
 var art := ""                    ## 正在用的招式，空的是沒有
 var lv := 1
@@ -174,7 +178,7 @@ func style() -> String:
 	return "half" if armed and _half else super()
 
 func run_speed() -> float:
-	return super() * (1.0 + _buff("spd") / 100.0) * (0.55 if bog > 0.0 else 1.0)
+	return super() * wounds.run_mul() * (1.0 + _buff("spd") / 100.0) * (0.55 if bog > 0.0 else 1.0)
 
 ## 輕身：起跳高四成
 func spring() -> float:
@@ -281,6 +285,7 @@ func refresh_equipment() -> void:
 		_paused = {}
 
 func respawn(p: Vector2, face: float = 0.0) -> void:
+	wounds.cure()      # 療養所還沒做好：回到村裡先當作都治好了
 	super(p, face)
 	cds.clear()
 	buffs.clear()
@@ -1220,6 +1225,10 @@ func step(dt: float) -> void:
 		_aura(dt)
 		return
 	_count_down(dt)
+	wounds.step(dt)
+	if input.tend != _was_tend:      # 按下去之後先記著，出招收完就開始處理
+		_was_tend = input.tend
+		_ask_tend = input.tend
 	if input.art >= 0:
 		press_slot(input.art, true)
 		input.art = -1
@@ -1357,7 +1366,7 @@ func _roll(mvn: Vector2) -> void:
 	super(mvn)
 
 func roll_cost() -> float:
-	return super() * (0.5 if _second else 1.0) * (1.5 if buffs.has("grit") else 1.0)
+	return super() * wounds.roll_mul() * (0.5 if _second else 1.0) * (1.5 if buffs.has("grit") else 1.0)
 
 # ---------- 架式 ----------
 ## 學過哪幾種架式
@@ -1438,12 +1447,61 @@ func fetch(id: String) -> void:
 	if Arts.tier(profile.growth.level(id)) >= 4:
 		st = minf(profile.max_st(), st + 20.0)
 
-## 補回幾成生命
+## 收回幾成生命：只收得回剛失去、還緩得過來的那一段，傷口不會因此好起來
 func mend(k: float) -> void:
-	var v := minf(profile.max_hp() - hp, profile.max_hp() * k)
-	if v > 0.0 and alive():
-		hp += v
+	regain(profile.max_hp() * k)
+
+func regain(v: float) -> void:
+	v = wounds.regain(v) if alive() else 0.0
+	if v >= 0.5:
 		_say("+%d" % roundi(v), "g")
+
+# ---------- 傷口 ----------
+func top() -> float:
+	return wounds.cap()
+
+func drink_mul() -> float:
+	return wounds.drink_mul()
+
+func st_rate() -> float:
+	return super() * wounds.st_mul()
+
+func use_t(id: String) -> float:
+	return super(id) * wounds.slow_mul()
+
+func _tends() -> bool:
+	return _ask_tend
+
+## 處理傷口：照 Wounds.DEFS 的順序，先止血、解毒，再沖洗、敷藥，最後固定骨頭。缺東西的先跳過
+func _tend() -> void:
+	_ask_tend = false
+	var p: Array = wounds.plan()
+	if p.is_empty():
+		var k := wounds.stuck()
+		_say("%s要到營火旁休息" % wounds.title(k) if k != "" else "沒有要處理的傷", "d")
+	elif p[1] == "":
+		_say("沒有%s" % Items.DEFS[Wounds.DEFS[p[0]].fix[0]].name, "d")
+	else:
+		tending = p
+		set_state("tend")
+		snd("grab", 0.9, -8.0)
+
+func _step_tend(mvn: Vector2) -> void:
+	charge = clampf(t / use_t(tending[1]), 0.0, 1.0)
+	if input.roll > 0.0 and st > 0.0:
+		_roll(mvn)
+	elif not input.tend:      # 放開就停，東西還沒用掉
+		set_state("idle")
+	elif charge >= 1.0:
+		var k: String = tending[0]
+		profile.use(tending[1])
+		_say("%s 穩住了" % wounds.title(k) if wounds.lv(k) == Wounds.GRAVE else Wounds.DEFS[k].act + "好了", "g")
+		wounds.treat(k)
+		Sfx.play("heal")
+		set_state("idle")
+		var next := wounds.plan(true)
+		if not next.is_empty() and next[1] != "":      # 還按著就接著處理下一種。I 級不接，免得把東西用在會自己好的傷上
+			_tend()
 
 ## 戰吼・號令：被隊友的氣勢帶起來
 func cheer(secs: float) -> void:
@@ -1451,7 +1509,7 @@ func cheer(secs: float) -> void:
 	_say("號令", "y")
 
 func mp_rate() -> float:
-	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + (perk("mp") + _buff("mpr")) / 100.0)
+	return 1.8 * (1.0 + 0.03 * profile.attrs.spi + (perk("mp") + _buff("mpr")) / 100.0) * wounds.mp_mul()
 
 func buff(k: String, secs: float) -> void:
 	buffs[k] = secs * (1.0 + perk("buff_t") / 100.0)
@@ -1852,6 +1910,7 @@ func scald(v: float) -> void:
 	hp = maxf(1.0, hp - v)
 	rig_flash = 0.5
 	_say("燙 %d" % roundi(v), "r")
+	wounds.scorch()
 
 ## 算出打在 e 身上的這一擊：招式倍率、被動、增益、會心與附帶的異常狀態
 func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, soft: bool = false) -> Dictionary:
@@ -2057,9 +2116,7 @@ func killed(e) -> void:
 	for k in cds:
 		if not k.begins_with("off:"):
 			cds[k][0] -= perks("killcd", def_of(k).get("tag", []))
-	if perk("hp") > 0.0 and alive() and hp < profile.max_hp():
-		hp = minf(profile.max_hp(), hp + perk("hp"))
-		_say("+%d" % int(perk("hp")), "g")
+	regain(perk("hp"))
 
 # ---------- 挨打 ----------
 ## 手上正在做的事有哪些標籤
@@ -2097,9 +2154,10 @@ func take_hit(info: Dictionary) -> String:
 	var cut := minf(75.0, perk("cut") + _buff("cut") + _sum("armor", tags) + (perk("halocut") if buffs.has("halo") else 0.0) + (perk("ward") if buffs.has("ward") else 0.0) + (perk("gritcut") if buffs.has("grit") else 0.0) + (perk("crowdcut") if perk("crowdcut") > 0.0 and _crowd() >= 3 else 0.0) + (perk("perchcut") if perch != null else 0.0) + (perk("last") if hp < profile.max_hp() * 0.3 else 0.0))
 	info = info.duplicate()
 	var full: float = info.dmg
-	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0)
+	info.dmg = 0.0 if world.sandbox.god else info.dmg * (1.0 - cut / 100.0) * wounds.sore_mul()
 	var was := hp
 	var r := super(info)
+	wounds.hit(was - hp, info, r == "block")
 	if r in ["hit", "block"] and buffs.has("aegis"):
 		shielded(full * Arts.BUFF.aegis.cut / 100.0)
 	if r in ["hit", "block"] and buffs.has("curse") and info.get("src") != null:
@@ -2288,6 +2346,7 @@ func _guarded(info: Dictionary) -> String:
 				return _damage(got, d, 2)
 			if not world.sandbox.god:
 				hp -= got
+				wounds.hit(got, info, false)
 			dir = to
 			inv = 0.15
 			ctx.soak += info.dmg
@@ -2308,7 +2367,9 @@ func _guarded(info: Dictionary) -> String:
 			ctx.soak += got
 			inv = 0.12
 			if not world.sandbox.god:
+				var was := hp
 				hp = maxf(1.0, hp - got * 0.25)
+				wounds.hit(was - hp, info, true)
 			Sfx.play("block", 0.75)
 			world.add_shake(0.25)
 			_say("吸收 %d" % roundi(ctx.soak), "y")

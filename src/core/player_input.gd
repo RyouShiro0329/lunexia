@@ -7,11 +7,12 @@ var cam_yaw := 0.0
 var attack := false          ## 攻擊鍵是否按住
 var block := false           ## 格擋鍵是否按住
 var roll := 0.0              ## 以下幾個是按下後保留的緩衝秒數
-var item := 0.0
+var item := 0.0              ## 藥品鍵點一下：喝蜜鹽角
 var swap := 0.0
 var jump := 0.0
 var use := 0.0               ## 剝取腳邊的屍體
 var pose := 0.0              ## 長按副手鍵：換架式
+var tend := false            ## 藥品鍵按住：處理傷口
 var eye := 0.0               ## 魔眼（按一下開、再按一下關）
 
 var ult := false             ## 核心技能鍵是否按住

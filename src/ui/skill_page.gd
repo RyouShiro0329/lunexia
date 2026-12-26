@@ -203,7 +203,7 @@ func _cards(to: Control) -> void:
 		var p := PanelContainer.new()
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.SEL if on else UiTheme.PANEL, UiTheme.GOLD if on else UiTheme.FINE, maxi(1, _fs / 12), _fs * 2 / 3))
+		p.add_theme_stylebox_override("panel", UiTheme.skin("on" if on else "card", maxi(1, _fs / 12), _fs * 2 / 3))
 		row.add_child(p)
 		var box := VBoxContainer.new()
 		p.add_child(box)

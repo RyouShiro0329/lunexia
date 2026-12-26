@@ -66,6 +66,19 @@ func go(f: String) -> void:
 	p.arm(true, true)
 	_fill()
 
+## 補滿：補給至少有一套，all 是連材料一起
+const KIT := {"tonic": 3, "moss": 2, "flask": 1, "splint": 1, "char": 1, "balm": 1}
+const STUFF := {"bog": 5, "twig": 4, "bark": 5, "resin": 3, "berry": 5, "hide": 2, "pelt": 1, "tusk": 3, "salt": 8, "honey": 3, "bone": 2, "bladder": 1, "horn": 2, "thong": 2}
+
+func stock(all: bool) -> void:
+	var bag: Dictionary = players[0].profile.bag
+	for k in KIT:
+		bag[k] = maxi(bag.get(k, 0), KIT[k])
+	if all:
+		for k in STUFF:
+			bag[k] = maxi(bag.get(k, 0), STUFF[k])
+	players[0].profile.changed.emit()
+
 func _fill() -> void:
 	var c := center()
 	for q in FIELDS[field][2]:
@@ -116,9 +129,10 @@ func step(dt: float) -> void:
 		_down -= dt
 		if _down <= 0.0:
 			go(field)
+			stock(false)
 		return
 	if sandbox.god and p.alive():
-		p.hp = p.profile.max_hp()
+		p.hp = p.top()
 	if auto and enemies.all(func(e): return not e.alive()):
 		if _wait < 0.0:
 			_wait = 2.4

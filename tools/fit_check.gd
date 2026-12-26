@@ -36,6 +36,117 @@ static func steady(root: Node, act: Callable, only: String = "") -> Array:
 	tree.process_frame.disconnect(see)
 	return no
 
+## 每一塊能捲的都真的用手指拖拖看：從按鈕、格子、文字、空白處開始都要拖得動，而且拖完不能變成按到按鈕；
+## 手指按下去抖一下的不算拖，按鈕要照樣按得到。回傳哪一塊從哪裡拖不動
+static func drags(root: Control) -> Array:
+	var no: Array = []
+	var was := Input.emulate_touch_from_mouse
+	Input.emulate_touch_from_mouse = true      # 沒有觸控螢幕的機器上，捲動框才肯理手指
+	for c in root.find_children("*", "ScrollContainer", true, false):
+		if not c.is_visible_in_tree():
+			continue
+		var bar: VScrollBar = c.get_v_scroll_bar()
+		var most := int(bar.max_value - bar.page)
+		var fs: float = c.get_theme_font_size("font_size", "Label")
+		if most < 3:
+			continue
+		var hits := [0]
+		var count := func(): hits[0] += 1
+		var l: Array = c.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree())
+		var calls := {}      # 拖的時候先把按鈕原本要做的事拿掉，只數按到幾次
+		for b in l:
+			calls[b] = b.pressed.get_connections().map(func(o): return o.callable)
+			for f in calls[b]:
+				b.pressed.disconnect(f)
+			b.pressed.connect(count)
+		var far := mini(most, int(fs * 4))
+		var key: String = c.key if c is HoldScroll and c.key != "" else str(c.name)
+		var dead: Array = []
+		var tried := 0
+		var y := fs * 0.7
+		while y < c.size.y - fs * 0.5:
+			for k in [0.04, 0.2, 0.36, 0.5, 0.64, 0.8, 0.93]:
+				c.scroll_vertical = 0
+				var at := Vector2(c.size.x * k, y)
+				var xf: Transform2D = c.get_global_transform_with_canvas()
+				_finger(root, xf * at, func(i): return xf * (at - Vector2(0, float(far + 40) * i / 8.0)))
+				tried += 1
+				if c.scroll_vertical < far * 0.6:
+					var over: Array = _top_at(c, c.get_global_transform() * at)
+					dead.append(over[0] if not over.is_empty() else "空白")
+			y += fs * 1.6
+		c.scroll_vertical = 0
+		if not dead.is_empty():
+			var kinds := {}
+			for d in dead:
+				kinds[d] = kinds.get(d, 0) + 1
+			no.append("%s 拖不動（%d／%d 個位置）：%s" % [key, dead.size(), tried, kinds])
+		if hits[0] > 0:
+			no.append("%s 拖的時候按到按鈕 %d 次" % [key, hits[0]])
+		hits[0] = 0
+		var see: Array = l.filter(func(b): return not b.disabled and c.get_global_rect().encloses(b.get_global_rect()))
+		for b in see.slice(0, 3):      # 按下去手指抖了一點點
+			var xf: Transform2D = b.get_global_transform_with_canvas()
+			_finger(root, xf * (b.size / 2.0), func(i): return xf * (b.size / 2.0 + Vector2(0, fs * 0.25 * i / 8.0)))
+		if hits[0] < mini(3, see.size()):
+			no.append("%s 手指抖一下就按不到按鈕（%d／%d）" % [key, hits[0], mini(3, see.size())])
+		for b in c.find_children("*", "Slider", true, false):      # 滑桿：往旁邊拖調數字、頁面不動；往上下拖捲頁、數字不動
+			c.scroll_vertical = 0
+			if not c.get_global_rect().encloses(b.get_global_rect()):
+				continue
+			var xf: Transform2D = b.get_global_transform_with_canvas()
+			var v: float = b.value
+			var mid: Vector2 = b.size / 2.0
+			_finger(root, xf * mid, func(i): return xf * (mid - Vector2(0, float(far + 40) * i / 8.0)))
+			if b.value != v:
+				no.append("%s 往上拖的時候動到滑桿（%s → %s）" % [key, v, b.value])
+			c.scroll_vertical = 0
+			_finger(root, xf * mid, func(i): return xf * (mid + Vector2(b.size.x * 0.4 * (1 if v < 50 else -1) * i / 8.0, 0)))
+			if b.value == v or c.scroll_vertical != 0:
+				no.append("%s 滑桿往旁邊拖沒有反應" % key)
+			b.value = v
+		c.scroll_vertical = 0
+		for b in l:
+			b.pressed.disconnect(count)
+			for f in calls[b]:
+				b.pressed.connect(f)
+	Input.emulate_touch_from_mouse = was
+	return no
+
+## 無畫面時引擎沒有「手指進到按鈕上面」這件事，按鈕會不理點擊，所以送點擊之前先告訴每一顆
+static func hover(root: Control) -> void:
+	for b in root.find_children("*", "BaseButton", true, false):
+		b.notification(Control.NOTIFICATION_MOUSE_ENTER)
+
+## 一根手指：按下、分八步移動、放開。to 是第幾步到哪裡（螢幕座標）
+static func _finger(root: Control, from: Vector2, to: Callable) -> void:
+	var vp := root.get_viewport()
+	var send := func(down: bool, at: Vector2) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		vp.push_input(ev)
+	hover(root)
+	send.call(true, from)
+	var last := from
+	for i in range(1, 9):
+		var ev := InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev.position = to.call(i)
+		ev.global_position = ev.position
+		ev.relative = ev.position - last
+		last = ev.position
+		vp.push_input(ev)
+	send.call(false, last)
+
+## 那一點最上面的東西叫什麼（給測試看的）
+static func _top_at(c: Control, at: Vector2) -> Array:
+	var l: Array = c.find_children("*", "Control", true, false).filter(func(k): return k.is_visible_in_tree() and k.mouse_filter == Control.MOUSE_FILTER_STOP and k.get_global_rect().has_point(at))
+	return [l[-1].get_class()] if not l.is_empty() else []
+
 ## 戰鬥畫面上的字：把最長的提示、台詞、公告、地名和頭目血條一起放上去，不能超出畫面、互相蓋住、壓到按鍵
 static func words(main) -> Array:
 	var hud: Hud = main.hud
@@ -142,7 +253,7 @@ static func floats(main) -> Array:
 static func labels(main) -> Array:
 	var t: TouchControls = main.touch
 	var fs: float = main._fs
-	var say := {"off": "槍尾掃", "order": "進攻", "item": "繃帶 8", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
+	var say := {"off": "槍尾掃", "order": "進攻", "item": "蜜鹽角 6", "eye": "魔眼", "use": "剝取", "attack": "60 支"}
 	var l: Array = []
 	var r := {}
 	for k in t._btn:

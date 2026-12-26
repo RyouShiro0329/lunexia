@@ -7,10 +7,26 @@ var world
 
 func _init() -> void:
 	super()
-	tabs = [["weapon", "武器"], ["skill", "技能"], ["field", "試招場"], ["set", "設定"]]
+	tabs = [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"], ["set", "設定"]]
 	tab = "weapon"
 	note = "名稱、數值都還可以改"
 	skill.plans = true
+
+## 不用真的挨打，也能試每一種傷
+func _more_wound(v: VBoxContainer) -> void:
+	UiTheme.section(v, "試玩版專用　按一次是 I 級，再按會加重", _fs)
+	var r := HFlowContainer.new()
+	v.add_child(r)
+	var w := hero.wounds
+	for k in Wounds.DEFS:
+		r.add_child(_button(Wounds.DEFS[k].name, func(): w.worsen(k); _refresh(), w.lv(k) < Wounds.GRAVE or w.held(k)))
+	r.add_child(_button("過 5 分鐘", func(): w.age(300.0); _refresh(), w.all().keys().any(func(k): return w.lv(k) < Wounds.GRAVE)))
+	r.add_child(_button("生命剩一半", func(): hero.hp = minf(hero.hp, hero.top() * 0.5); _refresh()))
+	r.add_child(_button("坐營火休息", func(): w.rest(); _refresh()))
+	r.add_child(_button("回村治療", func(): w.cure(); hero.hp = hero.top(); _refresh()))
+	r.add_child(_button("物品和材料補滿", func(): world.stock(true); _refresh()))
+	if world.sandbox.god:
+		v.add_child(_label("「不會受傷」現在開著，敵人打不傷你。要試實戰，到試招場把它關掉。", UiTheme.LIT))
 
 func _page(v: VBoxContainer) -> void:
 	if tab == "field":

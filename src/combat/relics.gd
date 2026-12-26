@@ -6,7 +6,7 @@ extends RefCounted
 ##   flips  反轉 {wait 幾秒後浮起來, r, up 多高, hang 停多久, 命中欄位是摔下來那一下, wave 落地時波及旁邊的命中欄位}
 ##   holes  黑星 {T, r, pull, tick, 命中欄位, boom 放開時的命中欄位}
 ##   ties   鎖印 {n 幾隻, T, k 分擔幾成, far 離多遠會斷, yoke 拉到一起撞的命中欄位}
-##   domes  結界 {T, r, follow 跟著人走, fence 敵人也進不來, heal 每秒回復幾成生命}
+##   domes  結界 {T, r, follow 跟著人走, fence 敵人也進不來, soothe 站在裡面挨打後更快緩過來}
 ##   charms 護符 {n 幾張, T, mend 擋下時回復幾成生命, inv 擋下後幾秒打不到, boom 碎掉時炸攻擊者}
 ##   hexes  貼在敵人身上的逆咒：牠一出手就炸
 ##   covers 合盾：罩住旁邊的同伴 {r, T}
@@ -444,10 +444,10 @@ func _dome(o: Dictionary, dt: float) -> bool:
 		o.p = o.by.pos
 	o.ping = maxf(0.0, o.ping - dt * 3.0)
 	_shell(o.p, h.r, smoothstep(0.0, 0.25, o.t) * clampf((h.T - o.t) / 0.5, 0.0, 1.0), o.t, o.ping)
-	if h.has("heal"):
+	if h.get("soothe", false):
 		for p in fx.world.players:
-			if fx.world.is_local(p) and p.alive() and p.pos.distance_to(o.p) < h.r:
-				p.hp = minf(p.profile.max_hp(), p.hp + p.profile.max_hp() * h.heal * dt)
+			if p is Hero and p.pos.distance_to(o.p) < h.r:
+				p.wounds.soothe = 0.3
 	if h.get("fence", false):
 		for e in _in(o.p, h.r + 0.3):
 			var v: Vector2 = e.pos - o.p
@@ -506,8 +506,8 @@ func guards(p, info: Dictionary) -> String:
 		p._say("護符擋下", "y")
 		fx.spray(p.ground() + Vector3(0, 1.2, 0), 18, 4.0, ArtFx.EL.gold, -2.0)
 		Sfx.at("ward", p.ground(), 1.2, 0.0)
-		if o.h.get("mend", 0.0) > 0.0:
-			p.hp = minf(p.profile.max_hp(), p.hp + p.profile.max_hp() * o.h.mend)
+		if p is Hero:
+			p.mend(o.h.get("mend", 0.0))
 		_saved(p, o.by, info.dmg)
 		var src = info.get("src")
 		if o.h.has("boom") and src != null and src.has_method("measure") and src.alive():

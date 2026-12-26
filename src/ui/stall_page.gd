@@ -45,7 +45,7 @@ func _frame(key: String) -> void:
 func _tabs(l: Array, now: String, pick: Callable) -> void:
 	var row := HBoxContainer.new()
 	for e in l:
-		row.add_child(UiTheme.choice(e[1], _fs, now == e[0], func(): pick.call(e[0]), 7.0))
+		row.add_child(UiTheme.tab(e[1], _fs, now == e[0], func(): pick.call(e[0]), 7.0))
 	head.add_child(row)
 
 ## 一列：左邊兩段文字，右邊放按鈕。a_w 是第一段在寬畫面佔幾個字；窄畫面兩段疊起來。pic 是最左邊的圖示

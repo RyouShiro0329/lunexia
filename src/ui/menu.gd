@@ -1,6 +1,7 @@
 class_name Menu
 extends Control
 ## 背包、武器、技能、能力、設定五個分頁。打開時遊戲暫停。
+## 合成與傷勢從背包頁進去，各自是單獨一整頁，沒有分頁列，左上角返回背包。
 
 signal closed
 signal request_fullscreen
@@ -11,11 +12,18 @@ signal request_buddy(on: bool)
 var profile: PlayerProfile
 var tabs := [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
 var tab := "bag"
+const BAG := {"item": "背包", "craft": "合成", "wound": "傷勢"}
+var part := "item"               ## 背包分頁裡看的是哪一頁
+var picked := ""                 ## 背包頁點了哪一格
+var hero: Hero                   ## 傷勢要看角色現在的樣子，由主程式給
+var calm := true                 ## 附近沒有敵人，可以合成
+var bench := CraftPage.clean()   ## 合成的格子裡放了什麼
 var home := true                 ## 人在村裡，可以更換武器與副手
 var skill := SkillPage.new()     ## 一直留著，才記得看到哪一頁、捲到哪裡
 var note := ""                   ## 分頁列中間的一句話
 var _body: Control
-var _tabs: HBoxContainer
+var _tabs: HBoxContainer         ## 最上面一列：分頁，或單獨一頁的標題
+var _head := ""                  ## 最上面那一列現在是給哪一頁的
 var _late := false               ## 已經排好等一下要補畫
 var _at := {}                    ## 背包、武器、能力、設定頁捲到哪裡，重畫之後停在原來的地方
 var _fs := 12
@@ -37,8 +45,12 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 		_wait_key = ""
 	profile = p
 	_fs = fs
-	if t != "":
+	if BAG.has(t):
+		tab = "bag"
+		part = t
+	elif t != "":
 		tab = t
+		part = "item"
 	visible = true
 	if not profile.changed.is_connected(_on_changed):
 		profile.changed.connect(_on_changed)
@@ -46,6 +58,7 @@ func open(p: PlayerProfile, fs: int, t: String = "") -> void:
 
 func close() -> void:
 	_wait_key = ""
+	bench.t = -1.0
 	visible = false
 	closed.emit()
 
@@ -70,27 +83,59 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 6 * u)
 	panel.add_child(v)
 	_tabs = HBoxContainer.new()
+	_head = ""
 	v.add_child(_tabs)
-	var tight := tall()
-	for e in tabs:
-		var b := UiTheme.choice(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), 3.4 if tight else 5.0)
-		b.set_meta("tab", e[0])
-		_tabs.add_child(b)
-	var l := UiTheme.label(note if wide() > _fs * 44 else "", UiTheme.DIM, false)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tabs.add_child(l)
-	_tabs.add_child(UiTheme.button("關閉", _fs, close, true, 3.4 if tight else 5.0))
 	v.add_child(UiTheme.rule(_fs))
 	_body = VBoxContainer.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_body)
 	_refresh()
 
+## 現在是不是單獨一整頁（合成、傷勢）
+func alone() -> bool:
+	return tab == "bag" and part != "item"
+
+## 最上面一列。一般是五個分頁；合成與傷勢是「返回背包」和頁名
+func _fill_head() -> void:
+	var now := part if alone() else "tabs"
+	if _head != now:
+		_head = now
+		UiTheme.empty(_tabs)
+		var w := 3.4 if tall() else 5.0
+		if alone():
+			_tabs.add_child(UiTheme.button("返回背包", _fs, back, true, 5.6))
+			_tabs.add_child(UiTheme.head(BAG[part], _fs, UiTheme.LIT))
+		else:
+			for e in tabs:
+				var b := UiTheme.tab(e[1], _fs, tab == e[0], _open_tab.bind(e[0]), w)
+				b.set_meta("tab", e[0])
+				_tabs.add_child(b)
+		var l := UiTheme.label(note if wide() > _fs * 44 and not alone() else "", UiTheme.DIM, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tabs.add_child(l)
+		_tabs.add_child(UiTheme.button("關閉", _fs, close, true, w))
+	for b in _tabs.get_children():
+		if b.has_meta("tab"):
+			b.button_pressed = b.get_meta("tab") == tab
+
+## 返回一層：從合成、傷勢回到背包。已經在分頁上就回傳 false
+func back() -> bool:
+	if not alone():
+		return false
+	bench.t = -1.0
+	_go("item")
+	return true
+
+func _go(p: String) -> void:
+	part = p
+	_refresh()
+
 func _open_tab(t: String) -> void:
 	_keys_open = false
 	_wait_key = ""
 	tab = t
+	part = "item"
 	_refresh()
 
 func _button(text: String, cb: Callable, enabled: bool = true) -> Button:
@@ -126,9 +171,7 @@ func _refresh() -> void:
 	if not visible or _body == null:
 		return
 	HoldScroll.note(_body, _at)
-	for b in _tabs.get_children():
-		if b.has_meta("tab"):
-			b.button_pressed = b.get_meta("tab") == tab
+	_fill_head()
 	if skill.get_parent() != null:
 		skill.get_parent().remove_child(skill)
 	UiTheme.empty(_body)
@@ -145,6 +188,8 @@ func _refresh() -> void:
 			skill.home = home
 			skill.vertical = tall()
 			skill.setup(profile, _fs, wide())
+		"bag":
+			_bag_page()
 		_:
 			var v := UiTheme.column(_body)
 			v.get_parent().back("keys" if _keys_open and tab == "set" else tab, _at)
@@ -152,35 +197,42 @@ func _refresh() -> void:
 
 func _page(v: VBoxContainer) -> void:
 	match tab:
-		"bag": _bag(v)
 		"attr": _attr(v)
 		"set": _settings(v)
 
-func _bag(v: VBoxContainer) -> void:
-	var p := profile
-	v.add_child(_label("負重 %d／%d%s　　錢 %s" % [p.weight(), Items.CAP, "（太重，跑不快）" if p.over() > 0.0 else "", Contracts.coin(p.coin)], UiTheme.RED if p.over() > 0.0 else UiTheme.LIT))
-	var gear := [p.weapon()]
-	if p.off() != "" and p.off() != p.weapon():
-		gear.append(p.off())
-	v.add_child(_label("帶在身上：" + "、".join(gear.map(func(k): return "%s（重 %d）" % [Items.name_of(k), Items.GEAR[k].w])), UiTheme.GOLD))
-	var rest := Items.GEAR.keys().filter(func(k): return p.owns(k) and not k in gear)
-	v.add_child(_label("放在村裡：" + ("、".join(rest.map(func(k): return Items.name_of(k))) if not rest.is_empty() else "沒有"), UiTheme.DIM))
-	UiTheme.section(v, "物品（補給只能在村莊的補給處買，戰利品也在那裡賣）", _fs)
-	for id in Items.DEFS:
-		var d: Dictionary = Items.DEFS[id]
-		if d.kind in ["weapon", "offhand"] or p.count(id) <= 0:
-			continue
-		if Items.LOOT.has(id):
-			_item(v, id, "%s ×%d（一個重 %d）" % [d.name, p.count(id), Items.LOOT[id].w], d.get("desc", "")).add_child(_button("丟掉一個", func(): p.add(id, -1)))
-		else:
-			_item(v, id, "%s ×%d" % [d.name, p.count(id)], d.get("desc", ""))
+func _bag_page() -> void:
+	if part == "item":
+		var b := BagPage.new()
+		b.at = _at
+		b.go.connect(_go)
+		b.to_tab.connect(_open_tab)
+		b.look.connect(func(id): picked = id; _refresh())
+		b.mix.connect(func(id): bench.merge(CraftPage.clean().merged({"mix": [id], "look": id, "notes": false}, true), true); _go("craft"))
+		_body.add_child(b)
+		b.setup(profile, hero, _fs, tall(), picked)
+		return
+	if part == "craft":
+		var c := CraftPage.new()
+		c.vertical = tall()
+		c.bench = bench
+		c.calm = calm
+		c.at = _at
+		_body.add_child(c)
+		c.setup(profile, _fs, wide())
+		return
+	var v := UiTheme.column(_body)
+	v.get_parent().back(part, _at)
+	var w := WoundPage.new()
+	v.add_child(w)
+	w.setup(hero, _fs)
+	_more_wound(v)
+	var g := WoundPage.new()
+	v.add_child(g)
+	g.guide(_fs)
 
-## 背包的一列：圖、名稱、說明
-func _item(v: Control, id: String, name: String, say: String) -> HBoxContainer:
-	var h := UiTheme.card(v, _fs)
-	h.add_child(UiTheme.picture(Items.icon_of(id), _fs * 2.8, Color.WHITE))
-	h.add_child(_two(name, say))
-	return h
+## 試玩版在現有的傷底下多放幾顆測試用的按鈕
+func _more_wound(_v: VBoxContainer) -> void:
+	pass
 
 ## 上面名稱、下面說明的兩行字
 func _two(name: String, say: String) -> VBoxContainer:

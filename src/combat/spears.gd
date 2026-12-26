@@ -3,7 +3,7 @@ extends RefCounted
 ## 長槍的招式留在場上的東西。
 ##   javs   擲出去的槍 {range 找多遠的敵人, f 沒有敵人就丟到前方幾公尺, v 飛多快, stay 插著幾秒才飛回來, far 貫穿到後面幾公尺（整串釘住）, 命中欄位, boom 落地時炸開的命中欄位（deep 坑有多大）}
 ##          槍不在手上時 Hero._bare 是真的：不能擋、不能打，別的招式也放不出來
-##   flags  插旗 {T, r, k 旗下的人有哪一種增益, heal 每秒回復幾成生命, worn 背在身上跟著走}
+##   flags  插旗 {T, r, k 旗下的人有哪一種增益, soothe 旗下的人挨打後更快緩過來, worn 背在身上跟著走}
 ##   beds   插滿地面的槍 {T, r, n 幾把, slow 踩進去走不快, call 還能再叫起來（增益 myriad）}
 ##   rows   架槍時站在背後的一排槍影 {n 幾個, side 隔多遠}，volley 一起往前刺 {d 多長, w 多粗, 命中欄位}
 ## 槍陣（wall 的 what "spear"）也算自己佈置的東西：自己一樣走不過去，要用跳的（_fence）。
@@ -181,7 +181,7 @@ func _stick(o: Dictionary) -> void:
 # ---------- 旗 ----------
 func plant(by, c: Dictionary, h: Dictionary) -> void:
 	flags = flags.filter(func(o): return o.by != by)
-	flags.append({"by": by, "c": c, "h": h, "t": 0.0, "p": by.pos + by.dir * 0.8, "beat": 1.0})
+	flags.append({"by": by, "c": c, "h": h, "t": 0.0, "p": by.pos + by.dir * 0.8})
 
 func _flag(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -190,17 +190,13 @@ func _flag(o: Dictionary, dt: float) -> bool:
 		return false
 	if h.get("worn", false):
 		o.p = by.pos
-	o.beat -= dt
-	var beat: bool = o.beat <= 0.0
-	if beat:
-		o.beat = 1.0
 	for q in fx.world.players:
 		if q.remote or not q.alive() or q.pos.distance_to(o.p) > h.r or absf(q.y - Forest.height(o.p.x, o.p.y)) > 4.0:
 			continue
 		if q is Hero:
 			q.buffs[h.k] = maxf(q.buffs.get(h.k, 0.0), 0.3)
-			if beat and h.get("heal", 0.0) > 0.0:
-				q.mend(h.heal)
+			if h.get("soothe", false):
+				q.wounds.soothe = 0.3
 		elif Arts.BUFF[h.k].has("cut"):
 			q.shelter(Arts.BUFF[h.k].cut / 100.0)
 	_cloth(o)
