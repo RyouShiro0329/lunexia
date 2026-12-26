@@ -159,7 +159,7 @@
 - `src/combat/rift_field.gd`：蓄力時地面往外變暗的範圍，碰到岩壁停在牆腳。著色器是 `shaders/rift_field`。
 - `src/combat/iai_combo.gd`：收刀後的 12 下傷害，每 `GAP` 秒扣一次血。總傷害由 `Enemy.measure` 算一次，再照 `PART` 的百分比拆成 12 份；前 11 下不會讓敵人倒下。每隻敵人只有一個往上累加的數字，敵人身上不留傷痕。
 
-收尾只響「喀」和碎開各一聲：碎開後 `Rift.quiet` 秒內，命中、哀號、倒下與拔刀都不出聲；碎開聲由 `Sfx.stop` 平滑衰減，約 1.4 秒聽不見（`TAIL`）。`native_audio.gd` 和 `audio.js` 的 `stop` 要維持同一條曲線。
+收尾只響「喀」和碎開各一聲：碎開後 `Rift.quiet` 秒內，命中、哀號、倒下與拔刀都不出聲；碎開聲由 `Sfx.stop` 平滑衰減，約 1.4 秒聽不見（`Sfx.TAIL`）；其他招式用到碎開聲時也一樣收尾。`native_audio.gd` 和 `audio.js` 的 `stop` 要維持同一條曲線。
 
 核心鍵只認「按下去」那一刻，但只要還按著就一直算數：受擊、收招時按下，恢復後馬上蓄力。被打斷或翻滾取消後要放開重按。
 
@@ -167,7 +167,15 @@
 
 ## 聲音
 
-戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）與 `mix_world.py`（腳步、野獸、弓槍、碰撞）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
+戰鬥與動作音效是真實錄音：`tools/sfx/mix.py`（刀劍、次元斬）、`mix_world.py`（腳步、野獸、弓槍、碰撞）與 `mix_arts.py`（招式、屬性、魔物倒下）把 CC0 錄音混成 `tools/web/sfx/*.mp3`，並產生段落表 `tools/web/sfx.js`；來源在 `tools/sfx/CREDITS.md`。同一種聲音有數個版本，輪流播放。錄音載入失敗時退回合成版。拉弓（`bow_draw`）是跟著動作走的長聲音，離開該狀態時由 `PlayerActor.set_state` 收掉。
+
+哪個動作用哪個聲音，分兩層。共用的查 `src/data/tones.gd`（`Tones`）：每種武器的揮動（刺、踢、頂盾另外算）、每種屬性的詠唱、射出、炸開、打中，以及射出去的東西。某一招特別的聲音寫在 `src/data/arts/` 的 `sfx` 事件。新的武器或屬性先補 `Tones`，沒寫的會退回揮刀聲。金色只有魔導具當成咒印，其他武器的金色只是光的顏色（`Tones.el`）。魔物倒下播 `die_<種類>`，`Enemy.FALL` 過幾秒後再播身體著地；新增魔物兩邊都要補。
+
+刀的招式是**刀聲在前，屬性在後**（`Tones.KEEN`、`Tones.keen`）：刀氣、旋風這些共用的效果，刀拿著的時候先播原本的揮刀聲，屬性的聲音降 5 分貝以上墊在後面；刀自己的 `sfx` 事件也照這樣寫。風的錄音大半是 400Hz 以下的悶響，單獨放會只剩敵人被砍中的聲音，`mix_arts.py` 混風聲時要濾掉低音。`--trial=tones` 會檢查刀的每一招風招，刀聲至少響一次、而且不比風聲少。
+
+量音效、找錄音的工具（Earshot、Openverse）與用法在 `tools/sfx/README.md`。
+
+同時響的聲音有三道限制：同一種聲音在 0.06 秒內最多 3 個（`Sfx.CROWD`，明顯更大聲的照響）；腳步最多 5 個；全部最多 22 個，滿了就換掉最小聲的。後兩道在 `audio.js` 和 `native_audio.gd` 各有一份，改一邊要改另一邊。`Sfx.log` 記的是有沒有觸發，不受這些限制影響。
 
 介面、魔法、環境音、配樂由 `tools/web/audio.js` 在瀏覽器裡即時合成。遊戲端只透過 `Sfx` 發號施令。
 

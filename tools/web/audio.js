@@ -208,8 +208,13 @@ window.LunAudio = (() => {
   }
   bake(1);
   const LEVEL = { step_grass: .5, step_dirt: .55, step_stone: .55, step_wood: .7, step_water: .6, ui: .5, leaf: .5, swing: .55, squeak: .35, screech: .5, howl: .55, roar: 1.0, gun: 1.0, crash: .95, parry: .8, heal: .5, level: .6, quest: .7, draw: .6, sheath: .55, jump: .5, eye: .8, dodge: .7, iai_charge: .8, iai_ready: .5, iai_go: .95, iai_cuts: .80, iai_slide: .27, iai_click: 1.0, iai_break: 1.15 };
-  const REC_LV = { step_grass: 0.75, step_dirt: 0.64, step_stone: 0.78, step_wood: 0.72, step_water: 1.24, grunt: 0.72, squeal: 1.48, growl: 0.62, howl: 0.58, bark: 0.49, yelp: 0.77, squeak: 0.47, screech: 0.51, roar: 1.05, gun: 0.83, reload: 0.96, bow: 0.8, xbow: 0.8, bow_draw: 0.58, xbow_load: 0.5, xbow_lock: 0.42, arrow_hit: 1.2, thud: 0.85, stomp: 0.66, crash: 0.66, roll: 1.0, jump: 0.87, hurt: 0.6, paw: 1.18, leaf: 0.83, grab: 1.0, shatter: 0.76, chest: 1.66,
-    swing: .62, cut: .46, cut2: .75, draw: .62, sheath: .68, parry: .8, block: .75, iai_charge: .55, iai_go: .75, iai_cuts: .82, iai_slide: .26, iai_click: .85, iai_break: 1.55 };      // 錄音版的音量
+  const REC_LV = { step_grass: 0.75, step_dirt: 0.64, step_stone: 0.78, step_wood: 0.72, step_water: 1.24, grunt: 0.72, squeal: [1.33, .90, 1.33, .87], growl: 0.62, howl: 0.58, bark: 0.49, yelp: 0.77, squeak: 0.47, screech: 0.51, roar: 1.05, gun: 0.83, reload: 0.96, bow: 0.8, xbow: 0.8, bow_draw: 0.58, xbow_load: 0.5, xbow_lock: 0.42, arrow_hit: 1.2, thud: 0.85, stomp: 0.66, crash: 0.66, roll: 1.0, jump: 0.87, hurt: 0.6, paw: 1.18, leaf: 0.83, grab: 1.0, shatter: 0.76, chest: 1.66,
+    swing: .62, cut: .46, cut2: .75, draw: .62, sheath: .68, parry: .8, block: .75, iai_charge: .55, iai_go: .75, iai_cuts: .82, iai_slide: .26, iai_click: .85, iai_break: 1.55,
+    swing_great: 0.8, swing_sword: 0.59, swing_pole: 0.93, swing_fast: 0.7, swing_fist: 0.58, thrust: 0.88, throw: 0.64, cleave: 0.73, spin: 0.67, punch: 1.03, punch_heavy: 0.88, slam: 1.11, bone: 1.54, stab_hit: 0.65, shield_hit: 0.6, trap: 0.63,
+    chain: 0.51, rope: 0.41, smoke: 0.78, sand: 0.65, horn: 0.59, warcry: 0.71, charge_might: 0.45, buff: 0.43, steel_up: 0.56, burst_steel: 1.11, fire_cast: 0.6, fire_shot: 0.79, fire_burst: 1.18, fire_burn: 0.86, zap: 0.8, bolt_cast: 1,
+    thunder: 1.51, water_cast: 0.56, water_shot: 1.02, water_burst: 1.07, water_wave: 0.88, bubble: 0.5, ice_form: 1.25, ice_break: 0.78, gust: 0.53, gale: 0.33, wind_cut: 0.75, burst_wind: 0.93, earth_cast: 0.55, rock_rise: 0.95, rock_fall: 0.89, quake: 0.83,
+    dark_cast: 0.45, dark: 0.55, grav: 0.7, burst_dark: 1.01, gold_cast: 0.41, rune: 0.31, ward: 0.4, burst_gold: 1.26, beam: 1, moon_cast: 0.34, moon_cut: 0.67, burst_moon: 0.98, meteor: 0.76, die_wolf: 0.54, die_boar: 0.76, die_bat: 0.53,
+    die_bear: 1.12 };      // 錄音版的音量。寫成一串的是每個版本各自的音量
   const WET = { iai_charge: .22, iai_go: .30, iai_cuts: .16, iai_slide: .30, iai_click: .22, iai_break: .45 };      // 這些聲音要有空間感，不分場地
   function impulse(sec, bright, pre) {
     const r = ctx.sampleRate, n = sec * r | 0, b = ctx.createBuffer(2, n, r);      // 殘響的取樣率必須和音訊系統相同
@@ -228,19 +233,25 @@ window.LunAudio = (() => {
     const nb = ctx.createBuffer(2, SR * 4, SR); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = nz(); } noiseBuf = nb;
     makeInstruments(); makeAmbience(); ready = true;
   }
-  let voices = 0, feet = 0; const live = {}, turn = {};
+  const on = new Set(), live = {}, turn = {};      // on：正在響的，v 是音量
   function play(name, pitch, vol, pan, cave) {
-    if (!ready || ctx.state !== 'running' || voices > 22) return;
+    if (!ready || ctx.state !== 'running') return;
     if (!buf[name] && recorded.has(name)) return;      // 錄音還在解碼
     const foot = name.startsWith('step');
-    if (foot && (vol < .05 || feet > 4)) return;      // 遠處的、太多隻一起跑的腳步不必每一下都播
-    let b = buf[name] || buf.step_dirt;
-    if (Array.isArray(b)) { let i = Math.random() * b.length | 0; if (b.length > 1 && i === turn[name]) i = (i + 1) % b.length; turn[name] = i; b = b[i]; }      // 同一種聲音輪流用不同的錄音
+    if (foot && (vol < .05 || [...on].filter((q) => q.foot).length > 4)) return;      // 遠處的、太多隻一起跑的腳步不必每一下都播
+    let b = buf[name] || buf.step_dirt, lv = (Array.isArray(b) ? REC_LV : LEVEL)[name] || .75;
+    if (Array.isArray(b)) { let i = Math.random() * b.length | 0; if (b.length > 1 && i === turn[name]) i = (i + 1) % b.length; turn[name] = i; b = b[i]; if (Array.isArray(lv)) lv = lv[i]; }      // 同一種聲音輪流用不同的錄音
+    const v = clamp(vol, 0, 2) * lv;
+    if (on.size > 22) {      // 位置滿了：換掉最小聲的，新的更小聲就不播
+      let q = null; for (const x of on) if (!q || x.v < q.v) q = x;
+      if (q.v >= v) return;
+      on.delete(q); q.s.stop();
+    }
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(pitch, .3, 3);
-    const g = gain(clamp(vol, 0, 2) * ((Array.isArray(buf[name]) ? REC_LV[name] : LEVEL[name]) || .75)), p = ctx.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1);
+    const g = gain(v), p = ctx.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1);
     s.connect(g); g.connect(p); p.connect(sfx); const w = gain(Math.max(cave ? .30 : .05, (WET[name] || 0) * (Array.isArray(buf[name]) ? .35 : 1)), sfxS); p.connect(w);
     live[name] = { s, g };
-    voices++; if (foot) feet++; s.onended = () => { voices--; if (foot) feet--; p.disconnect(); w.disconnect(); }; s.start();
+    const e = { s, v, foot }; on.add(e); s.onended = () => { on.delete(e); p.disconnect(); w.disconnect(); }; s.start();
   }
 
   // 中途收掉一個聲音（蓄力放開、被打斷時用）
@@ -401,5 +412,5 @@ window.LunAudio = (() => {
     for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown']) window.addEventListener(e, wake, { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   }
-  return { play, stop, mood, volume, duck, near: (w, f) => { near = [w, f]; }, _raw: raw, _rec: () => rec, _tick: tick, _init: init, _song: SONG, _bus: () => ({ mus, out, amb, send }), _dump: () => ({ buf, lp, noise: LEVEL, rec: REC_LV }), _state: () => ({ state: ctx && ctx.state, mood: cur && cur.name, voices }) };
+  return { play, stop, mood, volume, duck, near: (w, f) => { near = [w, f]; }, _raw: raw, _rec: () => rec, _tick: tick, _init: init, _song: SONG, _bus: () => ({ mus, out, amb, send }), _dump: () => ({ buf, lp, noise: LEVEL, rec: REC_LV }), _state: () => ({ state: ctx && ctx.state, mood: cur && cur.name, voices: on.size }) };
 })();

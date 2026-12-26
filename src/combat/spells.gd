@@ -86,8 +86,7 @@ func _strike(o: Dictionary, p: Vector2, h: Dictionary, k: float = 1.0) -> void:
 		fx.beam(top, g, 0.35 * k, ArtFx.EL.bolt[1])
 	fx.world.fx.shock(g, h.r, ArtFx.vec(ArtFx.EL.bolt[0]))
 	fx.spray(g + Vector3(0, 0.2, 0), int(6 + 6 * k), 4.0 + k, ArtFx.EL.bolt, -7.0)
-	Sfx.at("iai_go", g, 0.55 / k, 0.0 if k > 1.0 else -4.0)
-	Sfx.at("crash", g, 1.3 / k, 2.0 if k > 1.0 else -7.0)
+	Sfx.at("thunder", g, 0.85 if k > 1.0 else 1.15, 2.0 if k > 1.0 else -4.0)
 	o.by.quake(0.2 * k + 0.1 * h.r)
 	if h.get("show", false):
 		return
@@ -158,7 +157,7 @@ func frost(by, c: Dictionary, h: Dictionary) -> void:
 	fx.spray(g + Vector3(0, 0.3, 0), 18, 4.0, ArtFx.EL.ice, -7.0)
 	var n := int(5 + h.r * 2.0)
 	fx.spikes(by, c, range(n).map(func(i): return [p + Vector2.from_angle(i * 2.4) * h.r * 0.9 * sqrt((i + 1.0) / n), i * 0.012, Vector2.ZERO]), {"show": true, "size": 0.55, "T": 0.7, "el": "ice"})
-	Sfx.at("shatter", g, 1.5, -2.0)
+	Sfx.at("ice_form", g, 0.9, 2.0)
 	by.quake(0.3)
 	var l: Array = _in(p, h.r)
 	for e in l:
@@ -179,7 +178,7 @@ func _ice(o: Dictionary, _dt: float) -> bool:
 			fx.gm.spindle(q - Vector3(0, 0.2, 0), q + Vector3(-cos(an) * 0.25, e.height * (0.75 + 0.25 * sin(k * 2.7)), -sin(an) * 0.25), 0.17, ArtFx.EL.ice[k % 2], 0.75)
 		return true
 	fx.spray(c + Vector3(0, e.height * 0.5, 0), 14, 4.0, ArtFx.EL.ice, -9.0)
-	Sfx.at("shatter", c, 1.2, -3.0)
+	Sfx.at("ice_break", c, 1.0, -1.0)
 	if o.h.get("shatter", 0.0) > 0.0:
 		o.by.hurt(e, {"dmg": o.h.shatter, "heavy": true, "el": "ice"}, _away(e, o.by.pos, o.by), o.c, true)
 	return false
@@ -199,7 +198,7 @@ func jail(by, c: Dictionary, h: Dictionary) -> void:
 		jails.append({"by": by, "c": c, "h": h, "e": q, "t": 0.0, "tick": CHOKE})
 		by.hurt(q, h.merged({"slow": h.T + 1.0} if q.boss else {"jail": h.T, "thin": 1.0 if h.get("thin", false) else 0.0}, true), _away(q, by.pos, by), c, true)
 		fx.spray(q.at() + Vector3(0, q.height * 0.5, 0), 14, 3.0, ArtFx.EL.water, -6.0)
-		Sfx.at("step_water", q.at(), 0.6, 5.0)
+		Sfx.at("bubble", q.at(), 0.9, 3.0)
 
 func _jail(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -210,7 +209,7 @@ func _jail(o: Dictionary, dt: float) -> bool:
 	if o.t >= h.T:
 		fx.world.fx.splash(e.at(), 16)
 		fx.world.fx.shock(Forest.ground(e.pos.x, e.pos.y), h.pop.r, ArtFx.vec(ArtFx.EL.water[0]))
-		Sfx.at("step_water", c, 0.45, 8.0)
+		Sfx.at("water_burst", c, 1.0, 1.0)
 		o.by.quake(0.4)
 		if fx.world.ails.of.has(e):      # 先放出來再炸，不然自己的水牢會把這一下擋掉一半
 			fx.world.ails.of[e].jail = 0.0
@@ -245,7 +244,7 @@ func grove(by, c: Dictionary, h: Dictionary) -> void:
 		l.append([k, d])
 		fx.world.fx.dust(q.x, q.y, 6, 0.6)
 	groves.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "l": l, "met": [], "down": false})
-	Sfx.at("crash", Forest.ground(p.x, p.y), 0.7, 1.0)
+	Sfx.at("rock_rise", Forest.ground(p.x, p.y), 0.8, 1.0)
 	_hit({"by": by, "c": c}, p, h.merged({"r": h.r + 0.4}, true), false)
 
 func _grove(o: Dictionary, dt: float) -> bool:
@@ -266,7 +265,7 @@ func _grove(o: Dictionary, dt: float) -> bool:
 		fx.world.fx.shock(g, h.fall.r, ArtFx.vec(ArtFx.EL.earth[0]))
 		fx.world.fx.dust(o.p.x, o.p.y, 18, 0.9)
 		fx.spray(g + Vector3(0, 0.4, 0), 20, 5.0, ArtFx.EL.earth, -9.0)
-		Sfx.at("crash", g, 0.5, 4.0)
+		Sfx.at("rock_fall", g, 0.8, 2.0)
 		o.by.quake(0.8)
 		_hit(o, o.p, h.fall, false, not h.get("fence", false))
 		if h.get("spill", false):
@@ -318,7 +317,7 @@ func _pull(o: Dictionary, dt: float) -> bool:
 	else:
 		fx.world.fx.shock(g, h.r * 0.6, ArtFx.vec(col[1]))
 		fx.spray(g + Vector3(0, 1.0, 0), 34, 8.0, col, -4.0)
-		Sfx.at("crash", g, 0.5, 4.0)
+		Sfx.at(Tones.of(h.get("el", ""), "burst", "rock_fall"), g, 0.8)
 	_hit(o, o.p, h, true, true)
 	return false
 
@@ -371,6 +370,6 @@ func _link(o: Dictionary, _dt: float) -> bool:
 		var col := ArtFx.el(o.h, "bolt")
 		fx.bolt(o.a, b, col[0])
 		fx.bolt(o.a, b, col[1])
-		Sfx.at("iai_go" if o.h.el == "bolt" else "step_water", b, 1.5, -8.0)
+		Sfx.at("zap" if o.h.el == "bolt" else "water_shot", b, 1.2, -5.0)
 		o.by.hurt(e, o.h, Vector2(b.x - o.a.x, b.z - o.a.z).normalized(), o.c, true)
 	return false

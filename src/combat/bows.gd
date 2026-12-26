@@ -232,7 +232,7 @@ func _caught(o: Dictionary, _dt: float) -> bool:
 func unfurl(by, c: Dictionary, p: Vector2, h: Dictionary, hit = null, all: bool = false) -> void:
 	var trap: bool = c.tags.has("trap")
 	fx.field(by, c, p, {"r": h.net, "T": 0.7, "el": "steel", "web": true})
-	Sfx.at("swing", Forest.ground(p.x, p.y), 0.6, -4.0)
+	Sfx.at("rope", Forest.ground(p.x, p.y), 0.8, 0.0)
 	fx.world.fx.dust(p.x, p.y, 8, 0.5)
 	var g := Forest.height(p.x, p.y)
 	for e in fx.world.enemies:
@@ -275,7 +275,7 @@ func jaw(o: Dictionary, g: Vector3) -> bool:
 			on = e
 	if on == null:
 		return false
-	Sfx.at("parry", g, 0.8)
+	Sfx.at("trap", g, 1.1, 3.0)
 	fx.spray(g + Vector3(0, 0.3, 0), 8, 3.0, ArtFx.EL.steel)
 	_use(o)
 	o.by.hurt(on, h, _way(on.pos - o.p), o.c, true)
@@ -318,7 +318,7 @@ func rearm(by, big: float = 1.0, k: float = 1.0) -> int:
 			n += 1
 			fx.trap(by, o.c, o.p, o.d, _grown(o.h, big, k))
 			fx.world.fx.dust(o.p.x, o.p.y, 6, 0.4)
-			Sfx.at("parry", Forest.ground(o.p.x, o.p.y), 0.6, -8.0)
+			Sfx.at("trap", Forest.ground(o.p.x, o.p.y), 0.8, -5.0)
 	return n
 
 func _grown(h: Dictionary, big: float, k: float) -> Dictionary:
@@ -405,7 +405,7 @@ func _blaze(o: Dictionary) -> void:
 		var p: Vector2 = o.a.lerp(o.b, float(i) / n)
 		fx.world.fx.flare.explode(Forest.ground(p.x, p.y), z.r * 0.8)
 		fx.knives.kindle(p, z.r)
-	Sfx.at("gun", Forest.ground(o.b.x, o.b.y), 0.7, -3.0)
+	Sfx.at("fire_burst", Forest.ground(o.b.x, o.b.y), 0.9, -2.0)
 	o.by.quake(0.5)
 	for e in fx.world.enemies:
 		var q := Geometry2D.get_closest_point_to_segment(e.pos, o.a, o.b)

@@ -166,7 +166,7 @@ func mire(by, c: Dictionary, h: Dictionary) -> void:
 	f.t = -h.get("wait", 0.3)
 	mires.append({"by": by, "c": c, "h": h, "t": f.t, "p": p, "y": Forest.height(p.x, p.y), "f": f, "seen": {}, "tick": 0.0})
 	fx.world.fx.dust(p.x, p.y, 10, 0.5)
-	Sfx.at("crash", Forest.ground(p.x, p.y), 0.55, -8.0)
+	Sfx.at("earth_cast", Forest.ground(p.x, p.y), 0.9, -2.0)
 
 func _inside(o: Dictionary, r: float) -> Array:
 	return fx.world.enemies.filter(func(e): return e.alive() and not e.flying and absf(e.y - o.y) < 2.6 and e.pos.distance_to(o.p) < r + e.radius * 0.5)
@@ -202,7 +202,7 @@ func _close(o: Dictionary) -> void:
 	var by = o.by
 	_jaws(o, h.r, 14)
 	fx.world.fx.shock(Forest.ground(o.p.x, o.p.y), h.r, ArtFx.vec(ArtFx.EL.earth[0]))
-	Sfx.at("crash", Forest.ground(o.p.x, o.p.y), 0.5, 4.0)
+	Sfx.at("quake", Forest.ground(o.p.x, o.p.y), 1.0, 1.0)
 	by.quake(1.0)
 	for e in _inside(o, h.r):
 		by.hurt(e, h.close, (o.p - e.pos).normalized() if e.pos.distance_to(o.p) > 0.05 else by.dir, o.c, true)
@@ -228,7 +228,7 @@ func harden(by, c: Dictionary, h: Dictionary) -> int:
 		fx.world.fx.shock(g, r, ArtFx.vec(ArtFx.EL.earth[0]))
 		fx.world.fx.dust(o.p.x, o.p.y, 14, 0.8)
 		fx.spray(g + Vector3(0, 0.3, 0), 18, 4.0, ArtFx.EL.earth)
-		Sfx.at("crash", g, 0.8)
+		Sfx.at("rock_rise", g, 0.8)
 		by.quake(0.6)
 		for e in _inside(o, r):
 			by.hurt(e, h, (e.pos - o.p).normalized() if e.pos.distance_to(o.p) > 0.05 else by.dir, c, true)

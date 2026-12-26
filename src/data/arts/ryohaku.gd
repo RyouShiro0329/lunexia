@@ -69,7 +69,7 @@ const ARTS := {
 		{"pose": "dash", "aim": "foe", "dur": 0.26, "inv": [0.0, 0.32], "slip": true, "ev": [[0.0, "dash", {"d": 2.4, "T": 0.18, "to": "side", "keep": true, "plain": true, "el": "steel", "x2": {"d": 3.5}}]]},
 		{"anim": "elbow", "plain": true, "aim": "foe", "dur": 0.46, "a0": 0.1, "a1": 0.22, "dmg": 46, "blunt": true, "stun": 1.0, "reach": 2.0, "arc": 1.2, "lunge": 12.0, "heavy": true, "x3": {"most": {"dmg": 92}}}]},
 	"y-sweep": {"cd": 7.0, "st": 12, "tag": "body", "t2": "掃的範圍更大", "t3": "倒得更久：兩秒四", "seq": [
-		{"pose": "kick", "aim": "foe", "dur": 0.6, "cancel": 0.46, "ev": [[0.12, "sfx", ["swing", 0.9]], [0.24, "hit", {"r": 2.2, "dmg": 36, "blunt": true, "heavy": true, "leg": 1.6, "trip": 1.6, "x2": {"r": 3.0}, "x3": {"leg": 2.4, "trip": 2.4}}], [0.24, "dust", {"n": 6}]]}]},
+		{"pose": "kick", "aim": "foe", "dur": 0.6, "cancel": 0.46, "ev": [[0.12, "sfx", ["swing_fist", 0.95]], [0.24, "hit", {"r": 2.2, "dmg": 36, "blunt": true, "heavy": true, "leg": 1.6, "trip": 1.6, "x2": {"r": 3.0}, "x3": {"leg": 2.4, "trip": 2.4}}], [0.24, "dust", {"n": 6}]]}]},
 	# ---------- 因果 ----------
 	"y-cut": {"cd": 5.0, "st": 14, "tag": "iai fate", "t2": "刀痕留得更久：十四秒", "t3": "裂開時，敵人流血四秒", "t4": "最多多留兩道", "seq": [
 		{"anim": "l2", "aim": "foe", "dur": 0.5, "a0": 0.12, "a1": 0.24, "cancel": 0.34, "dmg": 34, "reach": 2.4, "arc": 1.4, "lunge": 2.0, "ev": [[0.0, "sfx", ["iai_go", 1.4, -8.0]],
@@ -90,7 +90,7 @@ const ARTS := {
 		"xx": {"left": {"n": 12, "r": 1.3, "T": 6.0, "cap": 12, "dmg": 36, "heavy": true, "el": "red"}}, "hit": {"heavy": true, "back": 1.0, "stun": 2.2, "x4": {"crack": 6.0}}},
 	# ---------- 盧恩 ----------
 	"y-stone": {"cd": 6.0, "st": 10, "mp": 8, "tag": "earth body", "t2": "石塊更大，也更痛", "t3": "砸中的敵人暈一秒六", "t4": "砸中時碎開，旁邊的也打得到", "seq": [
-		{"anim": "stomp", "plain": true, "aim": "foe", "dur": 0.34, "a0": 0.14, "a1": 0.24, "cancel": 9.0, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "ev": [[0.18, "spike", {"shape": "line", "n": 1, "d": 1.0, "size": 0.7, "T": 0.3, "show": true, "el": "earth"}], [0.18, "dust", {"n": 6, "f": 0.9}], [0.18, "sfx", ["crash", 1.4, -8.0]],
+		{"anim": "stomp", "plain": true, "aim": "foe", "dur": 0.34, "a0": 0.14, "a1": 0.24, "cancel": 9.0, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "ev": [[0.18, "spike", {"shape": "line", "n": 1, "d": 1.0, "size": 0.7, "T": 0.3, "show": true, "el": "earth"}], [0.18, "dust", {"n": 6, "f": 0.9}], [0.18, "sfx", ["rock_rise", 1.3, -4.0]],
 			[0.18, "wall", {"f": 1.5, "n": 3, "T": 5.0, "dmg": 40, "heavy": true, "blunt": true, "el": "earth", "x2": {"n": 4}, "x3": {"stun": 1.6}, "x4": {"boom": {"r": 3.0, "dmg": 60, "blunt": true, "heavy": true, "el": "earth"}}}, "b"]]},
 		{"anim": "fkick", "plain": true, "only": "-b", "aim": "foe", "dur": 0.5, "a0": 0.12, "a1": 0.24, "cancel": 0.36, "dmg": 20, "blunt": true, "reach": 1.9, "arc": 0.9, "lunge": 2.0, "ev": [[0.12, "sfx", ["thud", 1.1]],
 			[0.14, "fire", {"proj": "rock", "dmg": 78, "speed": 22.0, "size": 1.1, "wide": 0.2, "blunt": true, "heavy": true, "el": "earth", "x2": {"size": 1.6, "dmg": 92, "wide": 0.4}, "x3": {"stun": 1.6}, "x4": {"boom": {"r": 2.6, "dmg": 40, "blunt": true, "heavy": true, "el": "earth"}}}, "-a"],
@@ -99,16 +99,16 @@ const ARTS := {
 		{"pose": "throw", "left": true, "end": true, "aim": "foe", "dur": 0.38, "cancel": 0.26, "ev": [[0.12, "fire", {"proj": "dagger", "dmg": 44, "speed": 30.0, "skull": 0.8, "heavy": true, "pin": true, "T": 5.0, "x3": {"T": 9.0}, "xa": {"n": 3, "fan": 0.36, "dmg": 27}}]]},
 		{"pose": "dash", "through": true, "dur": 0.2, "inv": [0.0, 0.24], "ev": [[0.0, "yank", {"d": 16.0, "T": 0.16, "el": "steel"}], [0.0, "sfx", ["iai_go", 1.5, -8.0]]]},
 		{"anim": "up", "aim": "foe", "dur": 0.56, "a0": 0.08, "a1": 0.22, "cancel": 0.4, "dmg": 104, "reach": 2.6, "arc": 1.6, "lunge": 2.0, "heavy": true, "x2": {"bleed": 5.0},
-			"ev": [[0.06, "unpin"], [0.08, "sfx", ["cut2", 1.2]], [0.1, "gain", {"st": 20.0}, 4], [0.12, "burst", {"r": 3.2, "dmg": 74, "blunt": true, "heavy": true, "lift": 4.4, "el": "earth"}, "b"]]}]},
+			"ev": [[0.06, "unpin"], [0.08, "sfx", ["stab_hit", 1.1]], [0.1, "gain", {"st": 20.0}, 4], [0.12, "burst", {"r": 3.2, "dmg": 74, "blunt": true, "heavy": true, "lift": 4.4, "el": "earth"}, "b"]]}]},
 	"y-mire": {"cd": 10.0, "mp": 18, "st": 6, "tag": "earth", "t2": "範圍更大：三公尺半", "t3": "陷住更久：兩秒四", "t4": "爛泥留更久：九秒", "xb": {"cd": 5.0}, "seq": [
 		{"anim": "ground", "plain": true, "aim": "foe", "dur": 0.66, "a0": 0.2, "a1": 0.32, "cancel": 0.46, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "xb": {"dur": 0.5, "cancel": 0.34},
-			"ev": [[0.22, "sfx", ["crash", 0.8, -6.0]], [0.24, "mire", {"r": 2.6, "T": 5.0, "wait": 0.35, "dmg": 46, "root": 1.5, "trip": 2.0, "el": "earth", "x2": {"r": 3.5}, "x3": {"root": 2.4}, "x4": {"T": 9.0}, "xa": {"pull": 1.8, "root": 0.0, "slow": 2.0}, "xb": {"r": 1.6, "wait": 0.08, "x2": {"r": 2.1}}}]]}]},
+			"ev": [[0.22, "sfx", ["earth_cast", 0.8, 2.0]], [0.24, "mire", {"r": 2.6, "T": 5.0, "wait": 0.35, "dmg": 46, "root": 1.5, "trip": 2.0, "el": "earth", "x2": {"r": 3.5}, "x3": {"root": 2.4}, "x4": {"T": 9.0}, "xa": {"pull": 1.8, "root": 0.0, "slow": 2.0}, "xb": {"r": 1.6, "wait": 0.08, "x2": {"r": 2.1}}}]]}]},
 	"y-set": {"cd": 14.0, "mp": 16, "st": 10, "tag": "earth", "t2": "爛泥外圈一公尺也夾得到", "t3": "夾住的敵人暈兩秒半", "t4": "自己也裹上岩殼：四秒內受傷減少四成五，抵抗升到二級", "seq": [
-		{"anim": "ground", "plain": true, "aim": "foe", "dur": 0.8, "a0": 0.24, "a1": 0.36, "cancel": 0.58, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "ev": [[0.0, "sfx", ["swing", 0.7]],
+		{"anim": "ground", "plain": true, "aim": "foe", "dur": 0.8, "a0": 0.24, "a1": 0.36, "cancel": 0.58, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "ev": [[0.0, "sfx", ["earth_cast", 1.1]],
 			[0.28, "harden", {"dmg": 250, "heavy": true, "blunt": true, "stun": 1.2, "el": "earth", "x2": {"more": 1.0}, "x3": {"stun": 2.5}, "xa": {"vein": {"dmg": 70, "size": 1.1, "hit_r": 1.0, "T": 0.8, "blunt": true, "heavy": true, "most": 1, "el": "earth"}}, "xb": {"crack": 6.0, "dmg": 175}}],
 			[0.3, "buff", {"k": "rock", "T": 4.0}, 4]]}]},
 	"y-sink": {"tag": "earth", "t2": "範圍更大：七公尺", "t3": "夾碎之後暈得更久", "t4": "合上之後留下碎石，走過去的都會變慢", "seq": [
-		{"anim": "ground", "plain": true, "aim": "foe", "dur": 1.1, "a0": 0.44, "a1": 0.58, "cancel": 0.86, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "gloom": 0.45, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["iai_charge", 0.7, -3.0]], [0.5, "sfx", ["crash", 0.6, 2.0]], [0.5, "shake", {"k": 0.7}],
+		{"anim": "ground", "plain": true, "aim": "foe", "dur": 1.1, "a0": 0.44, "a1": 0.58, "cancel": 0.86, "dmg": 0, "reach": 1.6, "arc": 3.2, "lunge": 0.0, "gloom": 0.45, "inv": [0.0, 0.8], "ev": [[0.0, "sfx", ["earth_cast", 0.7, 2.0]], [0.5, "sfx", ["rock_fall", 0.8, 1.0]], [0.5, "shake", {"k": 0.7}],
 			[0.5, "mire", {"r": 5.6, "T": 3.0, "wait": 0.1, "dmg": 60, "slow": 2.0, "pull": 1.6, "el": "earth", "close": {"dmg": 480, "heavy": true, "blunt": true, "stun": 2.2, "el": "earth"}, "x2": {"r": 7.0}, "x3": {"close": {"dmg": 480, "heavy": true, "blunt": true, "stun": 3.4, "el": "earth"}},
 				"x4": {"rubble": {"r": 5.0, "T": 6.0, "slow": 1.0, "el": "earth"}}, "xx": {"r": 8.6, "again": {"dmg": 130, "size": 1.7, "hit_r": 1.8, "T": 1.0, "blunt": true, "heavy": true, "most": 2, "el": "earth"}}}]]}]},
 }

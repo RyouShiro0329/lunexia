@@ -99,21 +99,21 @@ const ARTS := {
 	"r-press": {"cd": 7.0, "gem": 1, "tag": "grav", "t2": "壓得更大一圈", "t3": "最後再重重壓一下，敵人暈一秒四", "t4": "多撐一秒", "seq": [
 		{"pose": "stake", "go": 0.12, "aim": "foe", "dur": 0.52, "cancel": 0.34, "ev": [[0.16, "field", {"at": "foe", "f": 4.0, "r": 3.2, "T": 3.0, "tick": 0.4, "dmg": 14, "slow": 1.0, "blunt": true, "air": true, "bog": true, "el": "dark",
 			"x2": {"r": 4.0}, "x3": {"boom": {"r": 3.6, "dmg": 50, "stun": 1.4, "blunt": true, "heavy": true, "el": "dark"}}, "x4": {"T": 4.0},
-			"xa": {"r": 2.1, "T": 2.0, "pull": 6.0, "dmg": 17, "x2": {"r": 2.7}, "x4": {"T": 3.0}}, "xb": {"at": "self", "follow": true}}], [0.16, "sfx", ["crash", 0.6, -4.0]]]}]},
+			"xa": {"r": 2.1, "T": 2.0, "pull": 6.0, "dmg": 17, "x2": {"r": 2.7}, "x4": {"T": 3.0}}, "xb": {"at": "self", "follow": true}}], [0.16, "sfx", ["grav", 1.1, -3.0]]]}]},
 	"r-well": {"cd": 9.0, "gem": 1, "tag": "grav", "t2": "吸得更遠", "t3": "吸得更用力", "t4": "最後炸開時把敵人拋上半空", "seq": [
 		{"pose": "point", "aim": "foe", "dur": 0.48, "cancel": 0.28, "ev": [[0.10, "gale", {"what": "well", "f": 1.2, "v": 2.6, "T": 4.0, "r": 2.6, "gap": 0.35, "pull": 4.0, "dmg": 9, "blunt": true, "el": "dark", "boom": {"r": 3.0, "dmg": 62, "blunt": true, "heavy": true, "el": "dark"},
 			"x2": {"r": 3.4}, "x3": {"pull": 6.0}, "x4": {"boom": {"r": 3.4, "dmg": 62, "lift": 6.5, "blunt": true, "heavy": true, "el": "dark"}},
 			"xa": {"at": "foe", "v": 0.0, "pull": 8.0, "x3": {"pull": 12.0}}, "xb": {"v": 9.0, "pull": 0.0, "dmg": 0, "pop": true, "ball": 0.34, "boom": {"r": 3.0, "dmg": 128, "blunt": true, "heavy": true, "el": "dark"}, "x4": {"boom": {"r": 3.4, "dmg": 128, "lift": 6.5, "blunt": true, "heavy": true, "el": "dark"}}}}],
-			[0.10, "sfx", ["eye", 0.6, -4.0]]]}]},
+			[0.10, "sfx", ["dark_cast", 1.0, 1.0]]]}]},
 	"r-light": {"cd": 14.0, "gem": 1, "tag": "grav", "t2": "冷卻縮短 15%", "t3": "維持更久：十五秒", "t4": "挨打不會再飛得很遠", "xb": {"recast": {"buff": "plummet", "at": 1, "T": 10.0, "name": "砸落"}, "air": true}, "seq": [
 		{"pose": "focus", "dur": 0.32, "cancel": 0.16, "end": true, "ev": [[0.06, "buff", {"k": "airy", "T": 10.0, "x3": {"T": 15.0}, "xa": {"k": "floaty"}, "xb": {"k": "plummet"}}], [0.06, "glow", {"el": "dark", "n": 16}]]},
 		{"anim": "plunge", "only": "b", "aim": "foe", "dive": 16.0, "sink": 0.0, "dur": 0.95, "a0": 0.22, "a1": 0.40, "keep": 2.8, "blunt": true, "heavy": true, "inv": [0.0, 0.42], "cancel": 0.70, "plain": true, "ev": [[0.0, "unbuff", {"k": "plummet"}],
 			[0.40, "burst", {"r": 3.4, "dmg": 120, "stun": 1.4, "knock": 4.0, "blunt": true, "heavy": true, "el": "dark", "pitch": 0.7, "shake": 1.0}]]}]},
 	"r-flip": {"cd": 14.0, "gem": 2, "tag": "grav", "t2": "範圍更大", "t3": "摔下來的敵人再暈一秒六", "t4": "摔下來時把旁邊的也震到", "seq": [
 		{"pose": "invoke", "aim": "foe", "dur": 0.60, "cancel": 0.40, "ev": [[0.18, "invert", {"at": "foe", "f": 5.0, "r": 3.4, "wait": 1.0, "up": 2.2, "hang": 1.2, "fall": 9.0, "dmg": 125, "blunt": true, "heavy": true, "el": "dark", "x2": {"r": 4.4}, "x3": {"stun": 1.6}, "x4": {"wave": {"r": 2.2, "dmg": 34, "knock": 5.0, "blunt": true, "heavy": true, "el": "dark"}},
-			"xa": {"wait": 0.5, "hang": 0.25, "fall": 16.0, "dmg": 158}, "xb": {"hang": 3.5, "fall": 0.0, "dmg": 0, "x4": {"wave": {"r": 0.0, "dmg": 0}}}}], [0.18, "sfx", ["iai_charge", 0.7, -4.0]]]}]},
+			"xa": {"wait": 0.5, "hang": 0.25, "fall": 16.0, "dmg": 158}, "xb": {"hang": 3.5, "fall": 0.0, "dmg": 0, "x4": {"wave": {"r": 0.0, "dmg": 0}}}}], [0.18, "sfx", ["grav", 0.8]]]}]},
 	"r-black": {"tag": "grav", "t2": "吸得更遠：七公尺", "t3": "炸開的敵人暈得更久", "t4": "吸的時候多痛五成", "seq": [
-		{"pose": "invoke", "aim": "foe", "dur": 0.7, "armor": 3, "gloom": 0.7, "ev": [[0.0, "sfx", ["iai_charge", 0.6]], [0.5, "gleam"]]},
+		{"pose": "invoke", "aim": "foe", "dur": 0.7, "armor": 3, "gloom": 0.7, "ev": [[0.0, "sfx", ["dark_cast", 0.7, 3.0]], [0.5, "gleam"]]},
 		{"pose": "invoke", "dur": 4.1, "armor": 3, "gloom": 0.78, "aim": "keep", "ev": [[0.0, "hole", {"at": "there", "f": 6.0, "r": 6.0, "T": 4.0, "pull": 5.5, "tick": 0.4, "dmg": 26, "slow": 0.6, "blunt": true, "el": "dark", "boom": {"r": 5.0, "dmg": 270, "stun": 1.6, "blunt": true, "heavy": true, "el": "dark"},
 			"x2": {"r": 7.0}, "x3": {"boom": {"r": 5.0, "dmg": 270, "stun": 2.8, "blunt": true, "heavy": true, "el": "dark"}}, "x4": {"dmg": 39}, "xx": {"boom": {"r": 6.0, "dmg": 270, "stun": 2.8, "knock": 9.0, "blunt": true, "heavy": true, "el": "dark"}}}]]},
 		{"pose": "roar", "dur": 0.9, "cancel": 0.6, "armor": 3, "gloom": 0.4, "aim": "keep", "xx": {"dur": 1.6, "cancel": 1.3, "gloom": 0.7}, "ev": [[0.6, "pull", {"at": "there", "f": 6.0, "r": 8.0, "to": 0.8, "dmg": 330, "stun": 2.8, "blunt": true, "heavy": true, "el": "dark"}, "x"], [0.9, "shake", {"k": 1.4}, "x"]]}]},
@@ -122,29 +122,29 @@ const ARTS := {
 		{"pose": "point", "aim": "foe", "dur": 0.46, "cancel": 0.28, "ev": [[0.10, "fire", {"proj": "rock", "range": 11.0, "fly": 7.5, "dmg": 40, "speed": 21.0, "size": 1.3, "y": 1.3, "blunt": true, "heavy": true, "el": "earth", "boom": {"r": 1.8, "dmg": 26, "blunt": true, "el": "earth"},
 			"x2": {"boom": {"r": 2.8, "dmg": 26, "blunt": true, "el": "earth"}}, "x3": {"stun": 1.2}, "x4": {"boom": {"r": 2.8, "dmg": 26, "blunt": true, "bleed": 4.0, "el": "earth"}},
 			"xa": {"n": 3, "fan": 0.22, "size": 0.9, "dmg": 20, "boom": {"r": 1.5, "dmg": 13, "blunt": true, "el": "earth"}, "x2": {"boom": {"r": 2.2, "dmg": 13, "blunt": true, "el": "earth"}}, "x4": {"boom": {"r": 2.2, "dmg": 13, "blunt": true, "bleed": 4.0, "el": "earth"}}},
-			"xb": {"speed": 13.0, "size": 2.3, "dmg": 66, "fell": 1.5, "knock": 4.0}}], [0.10, "sfx", ["thud", 0.8, -2.0]]]}]},
+			"xb": {"speed": 13.0, "size": 2.3, "dmg": 66, "fell": 1.5, "knock": 4.0}}], [0.10, "sfx", ["earth_cast", 1.2]]]}]},
 	"r-hail": {"cd": 7.0, "gem": 1, "tag": "star", "t2": "多落兩顆", "t3": "落得更快", "t4": "砸得更開，敵人站不穩", "seq": [
 		{"pose": "invoke", "aim": "foe", "dur": 0.52, "cancel": 0.34, "ev": [[0.16, "rain", {"at": "foe", "f": 5.0, "r": 0.45, "n": 5, "T": 1.1, "aim": 0.0, "most": 9, "what": "meteor", "size": 0.62, "down": 0.30, "hit_r": 1.0, "dmg": 27, "blunt": true, "el": "fire", "x2": {"n": 7}, "x3": {"T": 0.75}, "x4": {"hit_r": 1.6, "lv": 2},
 			"xa": {"r": 4.5, "aim": 1.0, "dmg": 16}, "xb": {"r": 4.0, "aim": 0.12, "n": 9, "T": 1.5, "dmg": 22, "x2": {"n": 11}}}]]}]},
 	"r-ring": {"cd": 16.0, "gem": 3, "tag": "star spin", "t2": "轉得更久：十秒", "t3": "多兩塊石頭", "t4": "轉完的時候炸開", "seq": [
 		{"pose": "roar", "dur": 0.55, "cancel": 0.38, "ev": [[0.22, "orbit", {"what": "boulder", "n": 6, "r": 2.1, "T": 8.0, "tick": 0.4, "v": 4.6, "dmg": 17, "knock": 1.5, "blunt": true, "el": "fire", "x2": {"T": 10.0}, "x3": {"n": 8, "dmg": 21}, "x4": {"boom": {"r": 3.4, "dmg": 80, "blunt": true, "heavy": true, "el": "earth"}},
 			"xa": {"T": 4.0, "v": 9.5, "tick": 0.2, "x2": {"T": 5.0}},
-			"xb": {"T": 1.3, "sling": {"dmg": 21, "speed": 24.0, "size": 1.2, "home": 3.0, "blunt": true, "heavy": true, "el": "earth"}, "x2": {"T": 1.3, "sling": {"dmg": 25, "speed": 24.0, "size": 1.2, "home": 3.0, "blunt": true, "heavy": true, "el": "earth"}}}}], [0.22, "sfx", ["crash", 0.9, -4.0]]]}]},
+			"xb": {"T": 1.3, "sling": {"dmg": 21, "speed": 24.0, "size": 1.2, "home": 3.0, "blunt": true, "heavy": true, "el": "earth"}, "x2": {"T": 1.3, "sling": {"dmg": 25, "speed": 24.0, "size": 1.2, "home": 3.0, "blunt": true, "heavy": true, "el": "earth"}}}}], [0.22, "sfx", ["rock_rise", 0.9, -2.0]]]}]},
 	"r-fall": {"cd": 14.0, "gem": 2, "tag": "star", "t2": "砸得更大", "t3": "砸中的敵人倒地", "t4": "落地之後，地面再燒四秒", "seq": [
 		{"pose": "invoke", "aim": "foe", "dur": 0.62, "cancel": 0.42, "ev": [[0.18, "fall", {"at": "foe", "f": 6.0, "what": "meteor", "size": 2.2, "wait": 1.5, "down": 0.5, "warn": 3.0, "hit_r": 3.0, "dmg": 200, "stun": 1.6, "burn": 3.0, "blunt": true, "heavy": true, "el": "fire", "x2": {"warn": 3.8, "hit_r": 3.8}, "x3": {"fell": 2.0}, "x4": {"field": {"r": 2.6, "T": 4.0, "tick": 0.5, "dmg": 11, "burn": 1.5, "el": "fire"}},
-			"xa": {"n": 2, "gap": 0.6, "apart": 1.0, "dmg": 120}, "xb": {"wait": 0.35, "dmg": 130}}], [0.18, "sfx", ["iai_charge", 0.8, -4.0]]]}]},
+			"xa": {"n": 2, "gap": 0.6, "apart": 1.0, "dmg": 120}, "xb": {"wait": 0.35, "dmg": 130}}], [0.18, "sfx", ["fire_cast", 1.2, -2.0]]]}]},
 	"r-comet": {"drain": true, "tag": "star", "t2": "蓋得更廣", "t3": "每一顆砸得更開", "t4": "每顆魔石多落一顆", "seq": [
-		{"pose": "invoke", "aim": "foe", "dur": 1.0, "armor": 3, "gloom": 0.66, "ev": [[0.0, "sfx", ["iai_charge", 0.6]], [0.8, "gleam"]]},
+		{"pose": "invoke", "aim": "foe", "dur": 1.0, "armor": 3, "gloom": 0.66, "ev": [[0.0, "sfx", ["dark_cast", 0.6, 3.0]], [0.8, "gleam"]]},
 		{"pose": "invoke", "dur": 2.6, "cancel": 2.0, "armor": 3, "gloom": 0.7, "aim": "keep", "inv": [0.0, 1.2], "xx": {"dur": 3.6, "cancel": 3.3}, "ev": [[0.0, "rain", {"at": "there", "f": 6.0, "r": 5.0, "n": 4, "per": 2, "T": 2.6, "aim": 0.55, "most": 8, "what": "meteor", "size": 1.3, "down": 0.42, "hit_r": 1.9, "dmg": 72, "burn": 3.0, "blunt": true, "heavy": true, "el": "fire", "x2": {"r": 6.2}, "x3": {"hit_r": 2.5, "size": 1.5}, "x4": {"per": 3}}],
-			[0.2, "fall", {"at": "there", "f": 6.0, "what": "meteor", "size": 6.0, "wait": 2.2, "down": 0.8, "warn": 7.0, "shadow": true, "hit_r": 7.0, "dmg": 420, "stun": 2.8, "fell": 2.4, "burn": 6.0, "blunt": true, "heavy": true, "el": "fire"}, "x"], [3.2, "shake", {"k": 1.8}, "x"], [3.2, "sfx", ["crash", 0.4, 6.0], "x"]]}]},
+			[0.2, "fall", {"at": "there", "f": 6.0, "what": "meteor", "size": 6.0, "wait": 2.2, "down": 0.8, "warn": 7.0, "shadow": true, "hit_r": 7.0, "dmg": 420, "stun": 2.8, "fell": 2.4, "burn": 6.0, "blunt": true, "heavy": true, "el": "fire"}, "x"], [3.2, "shake", {"k": 1.8}, "x"], [3.2, "sfx", ["quake", 0.8, 4.0], "x"]]}]},
 	# ---------- 咒印 ----------
 	"r-ray": {"cd": 4.0, "gem": 1, "tag": "rune", "t2": "照得更遠：二十公尺", "t3": "光束更粗", "t4": "咒印炸開時波及更大一圈", "seq": [
 		{"pose": "kame", "only": "-b", "go": 0.16, "aim": "foe", "dur": 0.62, "cancel": 0.42, "ev": [[0.20, "beam", {"d": 14.0, "w": 0.40, "dmg": 50, "heavy": true, "flash": 0.12, "shake": 0.3, "pitch": 1.0, "el": "gold", "rune": {"dmg": 46, "r": 1.8, "el": "gold"}, "x2": {"d": 20.0}, "x3": {"w": 0.8}, "x4": {"rune": {"dmg": 46, "r": 3.2, "el": "gold"}},
 			"xa": {"n": 3, "fan": 0.30, "dmg": 30}}]]},
-		{"pose": "kame", "only": "b", "go": 0.16, "aim": "foe", "dur": 1.75, "cancel": 1.55, "pan": 1.3, "ev": [[0.18, "sfx", ["iai_go", 0.7, -4.0]]], "tick": [0.18, "beam", {"d": 14.0, "w": 0.34, "dmg": 10, "soft": true, "flash": 0.0, "shake": 0.05, "pitch": 1.7, "db": -14.0, "el": "gold", "rune": {"dmg": 46, "r": 1.8, "el": "gold"}, "x2": {"d": 20.0}, "x3": {"w": 0.65}, "x4": {"rune": {"dmg": 46, "r": 3.2, "el": "gold"}}}]}]},
+		{"pose": "kame", "only": "b", "go": 0.16, "aim": "foe", "dur": 1.75, "cancel": 1.55, "pan": 1.3, "ev": [[0.18, "sfx", ["gold_cast", 1.2]]], "tick": [0.18, "beam", {"d": 14.0, "w": 0.34, "dmg": 10, "soft": true, "flash": 0.0, "shake": 0.05, "pitch": 1.7, "db": -14.0, "el": "gold", "rune": {"dmg": 46, "r": 1.8, "el": "gold"}, "x2": {"d": 20.0}, "x3": {"w": 0.65}, "x4": {"rune": {"dmg": 46, "r": 3.2, "el": "gold"}}}]}]},
 	"r-seal": {"cd": 6.0, "gem": 1, "tag": "rune", "t2": "刻得更遠：九公尺", "t3": "印撐得更久：十二秒", "t4": "被刻上印的敵人三秒走不快", "seq": [
 		{"pose": "point", "aim": "foe", "dur": 0.44, "cancel": 0.24, "ev": [[0.10, "tag", {"r": 6.0, "n": 3, "dmg": 10, "mark": 8.0, "el": "gold", "x2": {"r": 9.0}, "x3": {"mark": 12.0}, "x4": {"slow": 3.0},
-			"xa": {"n": 1, "deep": 8.0, "x3": {"mark": 12.0, "deep": 12.0}}, "xb": {"n": 99, "r": 9.0, "mark": 5.0, "x2": {"r": 12.0}, "x3": {"mark": 7.5}}}], [0.10, "sfx", ["iai_click", 0.8]]]}]},
+			"xa": {"n": 1, "deep": 8.0, "x3": {"mark": 12.0, "deep": 12.0}}, "xb": {"n": 99, "r": 9.0, "mark": 5.0, "x2": {"r": 12.0}, "x3": {"mark": 7.5}}}], [0.10, "sfx", ["rune", 0.8, 3.0]]]}]},
 	"r-pass": {"cd": 9.0, "gem": 1, "tag": "rune", "t2": "傳得更遠：九公尺", "t3": "傳過去的那一下和本體一樣痛", "t4": "被打的那一隻暈一秒二", "seq": [
 		{"pose": "point", "aim": "foe", "dur": 0.46, "cancel": 0.28, "ev": [[0.10, "pass", {"range": 13.0, "hop": 6.0, "n": 2, "k": 0.5, "secs": 8.0, "dmg": 56, "heavy": true, "el": "gold", "x2": {"hop": 9.0}, "x3": {"k": 1.0}, "x4": {"stun": 1.2}, "xa": {"n": 4}}, "-b"],
 			[0.10, "reclaim", {"range": 13.0, "dmg": 34, "heavy": true, "el": "gold", "x2": {"range": 17.0}, "x3": {"dmg": 56}, "x4": {"stun": 1.2}}, "b"]]}]},
@@ -152,10 +152,10 @@ const ARTS := {
 		{"pose": "grab", "aim": "foe", "dur": 0.52, "cancel": 0.32, "ev": [[0.14, "tether", {"range": 13.0, "n": 2, "k": 0.35, "far": 8.0, "T": 8.0, "dmg": 30, "heavy": true, "el": "gold", "x2": {"far": 12.0}, "x3": {"T": 12.0}, "x4": {"slow": 5.0},
 			"xa": {"n": 3, "k": 0.25}, "xb": {"T": 4.0, "yoke": {"dmg": 80, "stun": 1.6, "blunt": true, "heavy": true, "el": "gold"}, "x3": {"T": 6.0}}}]]}]},
 	"r-burst": {"tag": "rune", "t2": "身邊那一圈更大", "t3": "炸開的敵人暈兩秒", "t4": "每個印波及更大一圈", "seq": [
-		{"pose": "invoke", "dur": 0.8, "armor": 3, "gloom": 0.6, "aim": "foe", "ev": [[0.0, "sfx", ["iai_charge", 0.8]], [0.6, "gleam"]]},
+		{"pose": "invoke", "dur": 0.8, "armor": 3, "gloom": 0.6, "aim": "foe", "ev": [[0.0, "sfx", ["gold_cast", 0.8, 2.0]], [0.6, "gleam"]]},
 		{"pose": "stake", "go": 0.12, "aim": "keep", "dur": 1.1, "cancel": 0.8, "armor": 3, "gloom": 0.5, "inv": [0.0, 0.8], "xx": {"dur": 1.7, "cancel": 1.4, "inv": [0.0, 1.4]}, "ev": [
 			[0.16, "burst", {"r": 4.0, "dmg": 130, "knock": 6.0, "heavy": true, "el": "gold", "x2": {"r": 5.5}, "x3": {"stun": 2.0}}], [0.18, "detonate", {"range": 14.0, "r": 2.6, "dmg": 230, "heavy": true, "el": "gold", "x3": {"stun": 2.0}, "x4": {"r": 4.0}, "xx": {"keep": true}}], [0.18, "shake", {"k": 1.0}],
-			[0.95, "detonate", {"range": 14.0, "r": 3.2, "dmg": 230, "heavy": true, "stun": 2.0, "el": "gold", "x4": {"r": 4.5}}, "x"], [0.95, "shake", {"k": 1.3}, "x"], [0.95, "sfx", ["iai_break", 0.7, 0.0], "x"]]}]},
+			[0.95, "detonate", {"range": 14.0, "r": 3.2, "dmg": 230, "heavy": true, "stun": 2.0, "el": "gold", "x4": {"r": 4.5}}, "x"], [0.95, "shake", {"k": 1.3}, "x"], [0.95, "sfx", ["burst_gold", 0.8, 2.0], "x"]]}]},
 	# ---------- 護盾 ----------
 	"r-aegis": {"cd": 12.0, "gem": 1, "tag": "ward", "t2": "撐得更久：十秒", "t3": "撞開的敵人暈一秒二", "t4": "靠近的敵人被彈得更遠，也會受傷", "xa": {"cd": 9.0}, "seq": [
 		{"pose": "roar", "dur": 0.52, "cancel": 0.36, "armor": 2, "ev": [[0.22, "burst", {"r": 2.8, "dmg": 59, "knock": 10.0, "blunt": true, "heavy": true, "el": "gold", "pitch": 1.3, "x3": {"stun": 1.2}, "xa": {"dmg": 119}, "xb": {"dmg": 30}}],
@@ -170,7 +170,7 @@ const ARTS := {
 	"r-dome": {"cd": 18.0, "gem": 2, "tag": "ward", "t2": "撐得更久：十秒", "t3": "罩得更大", "t4": "站在裡面，挨打後更快緩過來", "seq": [
 		{"pose": "stake", "go": 0.12, "dur": 0.52, "cancel": 0.34, "ev": [[0.16, "dome", {"r": 3.5, "T": 8.0, "x2": {"T": 10.0}, "x3": {"r": 4.5}, "x4": {"soothe": true}, "xa": {"fence": true, "T": 4.0, "x2": {"T": 5.0}}, "xb": {"follow": true, "r": 2.2, "x3": {"r": 2.8}}}]]}]},
 	"r-seven": {"tag": "ward", "t2": "光柱更粗", "t3": "最後一下炸得更開", "t4": "光柱多燒一輪", "seq": [
-		{"pose": "invoke", "dur": 0.7, "armor": 3, "gloom": 0.6, "aim": "foe", "ev": [[0.0, "sfx", ["iai_charge", 0.9]], [0.5, "gleam"]]},
+		{"pose": "invoke", "dur": 0.7, "armor": 3, "gloom": 0.6, "aim": "foe", "ev": [[0.0, "sfx", ["gold_cast", 0.7, 3.0]], [0.5, "gleam"]]},
 		{"pose": "invoke", "dur": 2.4, "cancel": 2.1, "armor": 3, "gloom": 0.55, "aim": "keep", "inv": [0.0, 2.1], "xx": {"dur": 3.6, "cancel": 3.3, "inv": [0.0, 3.3]}, "ev": [
 			[0.0, "pillar", {"at": "ring", "n": 7, "ring": 2.7, "turn": 0.2, "r": 1.25, "T": 0.7, "tick": 0.4, "warn": 0.2, "dmg": 62, "lift": 4.5, "heavy": true, "tall": 4.0, "slim": 0.5, "el": "gold", "x2": {"r": 1.6}, "x4": {"T": 1.1}, "xx": {"T": 2.9, "tick": 0.5, "drift": 1.3, "dmg": 34, "turn": 0.08, "x4": {"T": 3.2}}}],
 			[1.7, "burst", {"r": 4.0, "dmg": 250, "soak": 1.0, "stun": 2.0, "knock": 8.0, "heavy": true, "el": "gold", "pitch": 0.6, "shake": 1.4, "x3": {"r": 5.4}}, "-x"],

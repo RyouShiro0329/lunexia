@@ -20,7 +20,7 @@ const inPage = async ({ kind, name, RATE }) => {
   const chans = (b) => Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i));
   if (kind === 'sfx') {
     open(1); await A._rec(); const d = A._dump(), res = [];
-    for (const k in d.buf) { const rec = Array.isArray(d.buf[k]), l = rec ? d.buf[k] : [d.buf[k]]; res.push({ name: k, level: .8 * ((rec ? d.rec : d.noise)[k] || .75), list: l.map((b) => ({ rate: b.sampleRate, ch: b.numberOfChannels, pcm: b64(chans(b)) })) }); }
+    for (const k in d.buf) { const rec = Array.isArray(d.buf[k]), l = rec ? d.buf[k] : [d.buf[k]], lv = (rec ? d.rec : d.noise)[k] || .75, top = Math.max(...[].concat(lv)); res.push({ name: k, level: .8 * top, list: l.map((b, i) => ({ rate: b.sampleRate, ch: b.numberOfChannels, pcm: b64(chans(b).map((c) => c.map((v) => v * (Array.isArray(lv) ? lv[i] / top : 1)))) })) }); }
     return res;
   }
   if (kind === 'song') {      // 連續彈兩遍，取第二遍：開頭就帶著前一遍的餘音

@@ -104,7 +104,7 @@ const ARTS := {
 		{"pose": "bow", "draw": 0.6, "dur": 0.92, "ev": [[0.0, "sfx", ["bow_draw", 1.0]], [0.68, "fire", {"dmg": 72, "speed": 62.0, "pierce": 12, "skull": 1.1, "size": 1.3, "el": "steel", "heavy": true, "x2": {"wide": 0.6}, "x3": {"crack": 4.0}, "x4": {"swell": 0.15},
 			"xa": {"dmg": 58, "knock": 11.0}, "xb": {"dmg": 40, "n": 3, "fan": 0.10}}], [0.68, "gust", {"k": 0.9, "w": 0.5}, "a"]]}]},
 	"b-gaze": {"cd": 22.0, "st": 6, "tag": "", "t2": "延長到十二秒", "t3": "拉弓再快一截", "t4": "三公尺內都不會散", "seq": [
-		{"pose": "focus", "dur": 0.6, "cancel": 0.42, "ev": [[0.0, "sfx", ["eye", 1.0]], [0.3, "gaze", {"k": "focus", "T": 8.0, "r": 1.5, "x2": {"T": 12.0}, "x3": {"k": "focus2"}, "x4": {"r": 3.0}, "xa": {"k": "stroll", "r": 0.0, "x3": {"k": "stroll2"}}, "xb": {"k": "onebreath", "r": 0.0}}], [0.3, "shock", {"r": 1.8, "el": "gold"}], [0.3, "gleam"]]}]},
+		{"pose": "focus", "dur": 0.6, "cancel": 0.42, "ev": [[0.0, "sfx", ["gold_cast", 1.1, -3.0]], [0.3, "gaze", {"k": "focus", "T": 8.0, "r": 1.5, "x2": {"T": 12.0}, "x3": {"k": "focus2"}, "x4": {"r": 3.0}, "xa": {"k": "stroll", "r": 0.0, "x3": {"k": "stroll2"}}, "xb": {"k": "onebreath", "r": 0.0}}], [0.3, "shock", {"r": 1.8, "el": "gold"}], [0.3, "gleam"]]}]},
 	"b-lob": {"cd": 9.0, "st": 16, "need": "arrow", "tag": "shot", "t2": "落下的箭多一倍", "t3": "打中的敵人走不快四秒", "t4": "範圍更大：四公尺", "seq": [
 		{"pose": "bow", "draw": 0.36, "dur": 0.66, "ev": [[0.0, "sfx", ["bow_draw", 1.2]], [0.42, "sfx", ["bow", 0.9]], [0.42, "glow", {"y": 1.6, "n": 6, "v": 5.0}],
 			[0.5, "fall", {"at": "ahead", "f": 8.0, "what": "arrow", "size": 0.4, "wait": 1.0, "warn": 2.8, "show": true, "el": "gold", "x4": {"warn": 4.0}, "xa": {"warn": 1.0}}],
@@ -117,8 +117,8 @@ const ARTS := {
 			[0.65, "fire", {"y": 0.34, "dmg": 119, "speed": 95.0, "skull": 1.1, "size": 1.4, "el": "gold", "heavy": true, "x3": {"stun": 1.5}, "x4": {"pierce": 4}}], [0.68, "encore", {"k": "lying", "most": 3, "T": 1.4}]]},
 		{"pose": "tumble", "only": "b", "aim": "keep", "dur": 0.42, "inv": [0.0, 0.36], "ev": [[0.0, "dash", {"d": 3.6, "T": 0.38, "to": "side", "plain": true}]]}]},
 	"b-sun": {"need": "arrow", "tag": "shot", "t2": "光束更粗", "t3": "打完再炸一次", "t4": "打中的敵人暈得更久", "seq": [
-		{"pose": "bow", "draw": 2.0, "aim": "foe", "dur": 2.6, "gloom": 0.7, "waver": 0.15, "ev": [[0.0, "sfx", ["iai_charge", 0.7]], [0.4, "glow", {"f": 0.6, "y": 1.2, "n": 14, "v": 2.5}], [0.9, "glow", {"f": 0.6, "y": 1.2, "n": 18, "v": 3.0}], [1.4, "glow", {"f": 0.6, "y": 1.2, "n": 22, "v": 3.5}], [1.8, "gleam"],
-			[2.05, "beam", {"d": 32.0, "w": 1.2, "dmg": 340, "skull": 1.4, "heavy": true, "stun": 2.8, "knock": 7.0, "el": "gold", "x2": {"w": 2.2}, "x4": {"stun": 4.5}}], [2.05, "sear", {"d": 32.0, "w": 0.9, "T": 2.0, "gap": 0.4, "dmg": 36, "burn": 2.0, "el": "gold"}, "x"], [2.05, "sfx", ["iai_break", 1.0]], [2.05, "shake", {"k": 1.2}], [2.05, "kick", {"k": 8.0}],
+		{"pose": "bow", "draw": 2.0, "aim": "foe", "dur": 2.6, "gloom": 0.7, "waver": 0.15, "ev": [[0.0, "sfx", ["gold_cast", 0.75, 2.0]], [0.4, "glow", {"f": 0.6, "y": 1.2, "n": 14, "v": 2.5}], [0.9, "glow", {"f": 0.6, "y": 1.2, "n": 18, "v": 3.0}], [1.4, "glow", {"f": 0.6, "y": 1.2, "n": 22, "v": 3.5}], [1.8, "gleam"],
+			[2.05, "beam", {"d": 32.0, "w": 1.2, "dmg": 340, "skull": 1.4, "heavy": true, "stun": 2.8, "knock": 7.0, "el": "gold", "x2": {"w": 2.2}, "x4": {"stun": 4.5}}], [2.05, "sear", {"d": 32.0, "w": 0.9, "T": 2.0, "gap": 0.4, "dmg": 36, "burn": 2.0, "el": "gold"}, "x"], [2.05, "sfx", ["burst_gold", 1.0, 2.0]], [2.05, "shake", {"k": 1.2}], [2.05, "kick", {"k": 8.0}],
 			[2.35, "rend", {"d": 20.0, "w": 1.4, "v": 60.0, "T": 0.8, "dmg": 90, "heavy": true, "el": "gold"}, 3]]}]},
 	# ---------- 獵人・弱點 ----------
 	"b-twin": {"cd": 5.0, "st": 12, "need": "arrow", "tag": "shot", "t2": "箭更快，頭骨也擋不住", "t3": "第三支箭跟著補上", "t4": "打中弱點時，這一招的冷卻少兩秒", "seq": [
@@ -141,21 +141,21 @@ const ARTS := {
 			[0.1, "fire", {"dmg": 72, "speed": 52.0, "skull": 1.0, "heavy": true, "el": "gold", "nigh": {"k": 1.5, "from": 2.6, "to": 5.0, "knock": 12.0}, "x2": {"nigh": {"k": 1.5, "from": 2.6, "to": 5.0, "knock": 12.0, "stun": 1.0}},
 				"x3": {"nigh": {"k": 1.5, "from": 2.6, "to": 5.0, "knock": 12.0, "stun": 1.0, "rebuke": true}}, "x4": {"nigh": {"k": 1.5, "from": 2.6, "to": 5.0, "knock": 12.0, "stun": 1.0, "rebuke": true, "gain": 14.0}}}]]}]},
 	"b-snipe": {"need": "arrow", "tag": "shot", "t2": "暈得更久", "t3": "打中弱點時，必定會心", "t4": "打中之後破甲八秒", "seq": [
-		{"pose": "bow", "draw": 0.95, "dur": 1.35, "gloom": 0.6, "cam": [1.32, 0.02, -1.9, -17.0, 5.0, 0.45], "ev": [[0.0, "sfx", ["iai_charge", 1.2, -8.0]], [0.9, "gleam"],
+		{"pose": "bow", "draw": 0.95, "dur": 1.35, "gloom": 0.6, "cam": [1.32, 0.02, -1.9, -17.0, 5.0, 0.45], "ev": [[0.0, "sfx", ["bow_draw", 0.7, 2.0]], [0.9, "gleam"],
 			[1.1, "fire", {"push": 1.6, "dmg": 270, "speed": 110.0, "skull": 1.3, "size": 1.3, "el": "gold", "heavy": true, "stun": 2.4, "x2": {"stun": 3.6}, "x3": {"vital": true}, "x4": {"crack": 8.0}}, "-x"],
 			[1.1, "fire", {"push": 1.6, "y": 1.35, "dmg": 108, "speed": 110.0, "skull": 1.3, "size": 1.3, "el": "gold", "heavy": true, "stun": 2.4, "x2": {"stun": 3.6}, "x3": {"vital": true}, "x4": {"crack": 8.0}}, "x"],
 			[1.1, "fire", {"y": 1.05, "fan": 0.03, "dmg": 108, "speed": 108.0, "skull": 1.3, "size": 1.3, "el": "red", "heavy": true, "bleed": 8.0, "x3": {"vital": true}}, "x"], [1.1, "fire", {"y": 0.75, "dmg": 108, "speed": 106.0, "skull": 1.3, "size": 1.3, "el": "steel", "heavy": true, "slow": 6.0, "leg": 2.0, "x3": {"vital": true}}, "x"],
-			[1.1, "sfx", ["iai_go", 1.2, -4.0]], [1.1, "shake", {"k": 0.7}]]}]},
+			[1.1, "sfx", ["thrust", 0.8, -1.0]], [1.1, "shake", {"k": 0.7}]]}]},
 	# ---------- 巡林者・陷阱 ----------
 	"b-trap": {"cd": 8.0, "st": 8, "tag": "trap", "t2": "定住更久：七秒", "t3": "夾住的敵人流血六秒", "t4": "最多可以放六個", "seq": [
-		{"pose": "plant", "dur": 0.55, "cancel": 0.42, "xb": {"dur": 1.15, "cancel": 1.05}, "ev": [[0.34, "sfx", ["parry", 0.6, -8.0]],
+		{"pose": "plant", "dur": 0.55, "cancel": 0.42, "xb": {"dur": 1.15, "cancel": 1.05}, "ev": [[0.34, "sfx", ["rope", 0.9, -3.0]],
 			[0.36, "trap", {"what": "jaw", "f": 1.4, "r": 0.7, "dmg": 74, "root": 5.0, "slow": 5.0, "heavy": true, "T": 40.0, "x2": {"root": 7.0, "slow": 7.0}, "x3": {"bleed": 6.0}, "x4": {"cap": 6}, "xa": {"dmg": 44, "root": 3.0, "slow": 3.0, "x2": {"root": 4.0, "slow": 4.0}}}, "-b"],
 			[0.4, "trap", {"what": "jaw", "f": 2.9, "r": 0.7, "dmg": 44, "root": 3.0, "slow": 3.0, "heavy": true, "T": 40.0, "x2": {"root": 4.0, "slow": 4.0}, "x3": {"bleed": 6.0}, "x4": {"cap": 6}}, "a"], [0.44, "trap", {"what": "jaw", "f": 4.4, "r": 0.7, "dmg": 44, "root": 3.0, "slow": 3.0, "heavy": true, "T": 40.0, "x2": {"root": 4.0, "slow": 4.0}, "x3": {"bleed": 6.0}, "x4": {"cap": 6}}, "a"],
 			[0.98, "trap", {"what": "jaw", "f": 1.8, "r": 1.4, "dmg": 126, "poise": 2.0, "root": 5.0, "slow": 5.0, "heavy": true, "T": 40.0, "x2": {"root": 7.0, "slow": 7.0}, "x3": {"bleed": 6.0}, "x4": {"cap": 6}}, "b"]]}]},
 	"b-net": {"cd": 13.0, "st": 12, "need": "arrow", "tag": "shot trap", "t2": "網更大：五公尺", "t3": "困得更久：五秒半", "t4": "網裡的敵人一直流血", "xb": {"need": ""}, "seq": [
 		{"pose": "bow", "only": "-b", "draw": 0.32, "dur": 0.58, "ev": [[0.0, "sfx", ["bow_draw", 1.0]], [0.4, "fire", {"dmg": 24, "speed": 36.0, "root": 4.0, "slow": 6.0, "net": 3.5, "blunt": true, "x2": {"net": 5.0}, "x3": {"root": 5.5}, "x4": {"bleed": 6.0},
 			"xa": {"root": 2.0, "field": {"r": 3.5, "T": 6.0, "el": "fire", "oil": {"r": 3.5, "T": 4.0, "tick": 0.5, "dmg": 16, "burn": 1.0, "el": "fire"}}, "x2": {"field": {"r": 5.0, "T": 6.0, "el": "fire", "oil": {"r": 5.0, "T": 4.0, "tick": 0.5, "dmg": 16, "burn": 1.0, "el": "fire"}}}, "x3": {"root": 2.8}}}]]},
-		{"pose": "throw", "only": "b", "dur": 0.5, "cancel": 0.38, "ev": [[0.16, "sfx", ["swing", 0.7]], [0.2, "castnet", {"dmg": 24, "root": 4.0, "slow": 6.0, "net": 4.0, "blunt": true, "x2": {"net": 5.0}, "x3": {"root": 5.5}, "x4": {"bleed": 6.0}}]]}]},
+		{"pose": "throw", "only": "b", "dur": 0.5, "cancel": 0.38, "ev": [[0.16, "sfx", ["throw", 0.6, -3.0]], [0.2, "castnet", {"dmg": 24, "root": 4.0, "slow": 6.0, "net": 4.0, "blunt": true, "x2": {"net": 5.0}, "x3": {"root": 5.5}, "x4": {"bleed": 6.0}}]]}]},
 	"b-fire": {"cd": 8.0, "st": 12, "need": "arrow", "tag": "shot fire", "t2": "爆炸範圍更大：四公尺", "t3": "留下一片火，燒四秒", "t4": "一起炸開的夾子威力多五成", "xb": {"cd": 5.6}, "seq": [
 		{"pose": "bow", "draw": 0.3, "dur": 0.56, "ev": [[0.0, "sfx", ["bow_draw", 1.3]], [0.38, "fire", {"dmg": 24, "speed": 44.0, "el": "fire", "boom": {"r": 3.0, "dmg": 80, "stun": 1.2, "knock": 7.0, "heavy": true, "burn": 3.0, "el": "fire"}, "x2": {"boom": {"r": 4.0, "dmg": 80, "stun": 1.2, "knock": 7.0, "heavy": true, "burn": 3.0, "el": "fire"}},
 			"x3": {"field": {"r": 2.6, "T": 4.0, "tick": 0.5, "dmg": 8, "burn": 1.0, "el": "fire"}}, "x4": {"boom": {"r": 4.0, "dmg": 80, "stun": 1.2, "knock": 7.0, "heavy": true, "burn": 3.0, "el": "fire", "rigged": 1.5}},
@@ -163,9 +163,9 @@ const ARTS := {
 			"xb": {"boom": {"r": 1.8, "dmg": 80, "stun": 1.2, "heavy": true, "burn": 3.0, "el": "fire"}, "x3": {"field": {"r": 1.8, "T": 4.0, "tick": 0.5, "dmg": 8, "burn": 1.0, "el": "fire"}}, "x4": {"boom": {"r": 1.8, "dmg": 80, "stun": 1.2, "heavy": true, "burn": 3.0, "el": "fire", "rigged": 1.5}}}}]]}]},
 	"b-cord": {"cd": 14.0, "st": 10, "tag": "trap", "t2": "線更長：十八公尺", "t3": "碰到線的敵人倒地一秒半", "t4": "同一條線可以用三次", "recast": {"buff": "strung", "at": 1, "T": 10.0, "name": "拉線"}, "seq": [
 		{"pose": "plant", "end": true, "dur": 0.48, "cancel": 0.34, "ev": [[0.24, "pegline", {"T": 10.0, "len": 12.0, "x2": {"len": 18.0}}], [0.24, "sfx", ["thud", 1.2]]]},
-		{"pose": "plant", "dur": 0.48, "cancel": 0.34, "ev": [[0.24, "string", {"T": 40.0, "dmg": 40, "stun": 1.2, "blunt": true, "range": 5.0, "uses": 1, "x3": {"floor": 1.5}, "x4": {"uses": 3}, "xa": {"uses": 1, "blaze": {"dmg": 96, "r": 1.8, "burn": 3.0, "stun": 1.2, "heavy": true, "el": "fire"}}, "xb": {"range": 0.0, "stun": 0.0, "floor": 0.0, "noose": 3.0}}], [0.24, "sfx", ["xbow_lock", 0.9]]]}]},
+		{"pose": "plant", "dur": 0.48, "cancel": 0.34, "ev": [[0.24, "string", {"T": 40.0, "dmg": 40, "stun": 1.2, "blunt": true, "range": 5.0, "uses": 1, "x3": {"floor": 1.5}, "x4": {"uses": 3}, "xa": {"uses": 1, "blaze": {"dmg": 96, "r": 1.8, "burn": 3.0, "stun": 1.2, "heavy": true, "el": "fire"}}, "xb": {"range": 0.0, "stun": 0.0, "floor": 0.0, "noose": 3.0}}], [0.24, "sfx", ["rope", 1.0]]]}]},
 	"b-hour": {"need": "arrow", "tag": "shot", "t2": "箭雨落得更密", "t3": "延長到十八秒", "t4": "聽見嘯聲的敵人走不快四秒", "seq": [
-		{"pose": "roar", "dur": 0.8, "cancel": 0.6, "gloom": 0.4, "inv": [0.0, 0.8], "ev": [[0.22, "sfx", ["roar", 1.7, -3.0]], [0.24, "buff", {"k": "hunt", "T": 12.0, "x3": {"T": 18.0}}], [0.24, "shock", {"r": 5.0, "el": "gold"}], [0.24, "shake", {"k": 0.7}],
+		{"pose": "roar", "dur": 0.8, "cancel": 0.6, "gloom": 0.4, "inv": [0.0, 0.8], "ev": [[0.22, "sfx", ["horn", 1.0]], [0.24, "buff", {"k": "hunt", "T": 12.0, "x3": {"T": 18.0}}], [0.24, "shock", {"r": 5.0, "el": "gold"}], [0.24, "shake", {"k": 0.7}],
 			[0.24, "hit", {"r": 5.0, "dmg": 20, "blunt": true, "stun": 1.6, "knock": 5.0}], [0.26, "hit", {"r": 30.0, "top": 12.0, "dmg": 0.0, "soft": true, "slow": 4.0}, 4], [0.3, "rearm", {}, "-x"], [0.3, "rearm", {"big": 2.0, "k": 1.5}, "x"], [0.32, "clatter", {"r": 30.0}],
 			[0.4, "rain", {"at": "self", "r": 9.0, "n": 24, "T": 2.4, "aim": 0.85, "more": 2, "what": "arrow", "hit_r": 1.0, "dmg": 24, "most": 12, "skull": 0.9, "bleed": 3.0, "el": "gold", "x2": {"n": 36}}]]}]},
 	# ---------- 巡林者・遊射 ----------

@@ -1287,7 +1287,7 @@ func _melee(a: Dictionary, charged: bool = false) -> bool:
 	if e == null:
 		e = world.nearest_enemy(pos, 3.2)
 	dir = (e.pos - pos).normalized() if e != null else want
-	Sfx.play("swing", 0.7 if a.get("heavy", false) else 1.0)
+	_swish(a)
 	return true
 
 ## 完美格擋後的自動反擊
@@ -1297,7 +1297,11 @@ func _auto(a: Dictionary, enemy) -> void:
 	stomp = false
 	set_state("atk")
 	dir = (enemy.pos - pos).normalized()
-	Sfx.play("swing", 1.2)
+	_swish(a)
+
+func _swish(a: Dictionary) -> void:
+	var s := Tones.swing(self, a)
+	Sfx.play(s[0], s[1], s[2])
 
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 	for e in world.enemies:

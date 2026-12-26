@@ -119,6 +119,7 @@ func _crack(o: Dictionary, dt: float) -> bool:
 		fx.spray(c, 12, 3.4, col, -2.0)
 		fx.world.fx.dust(o.p.x, o.p.y, 6, 0.5)
 		Sfx.at("cut2", c, 1.2)
+		Sfx.at("wind_cut", c, 1.1, -6.0)
 		o.by.quake(0.25)
 		for e in fx.world.enemies:
 			if e.alive() and e.pos.distance_to(o.p) < h.r + e.radius and absf(e.y + e.hover + e.height * 0.5 - o.y) < 2.4:

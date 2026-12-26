@@ -3,7 +3,12 @@ extends Node
 ## 網頁版是瀏覽器端的 audio.js（原始檔在 tools/web）；Android 版是 NativeAudio，播放事先算好的檔案。
 ## 無畫面測試時沒有聲音，只記錄播過哪些，方便檢查。
 
+const CROWD := 3                 ## 同一種聲音在 CROWD_MS 毫秒內最多響幾個。一招打出十幾道時，全部一起響只會又大又糊
+const CROWD_MS := 60
+const TAIL := 1.65               ## 碎開聲衰減的快慢：從碎開那一刻就平滑變小，大約 1.4 秒聽不見，沒有突然收掉的轉折
+
 var _out = null
+var _last := {}                  ## 名稱 -> 剛剛響過的 [[毫秒, 音量]…]
 var _ear := Vector3.ZERO
 var _right := Vector3.RIGHT
 var log := {}                    ## 名稱 -> 播放次數（測試用）
@@ -29,10 +34,23 @@ func ear(p: Vector3, right: Vector3) -> void:
 
 func play(name: String, pitch: float = 1.0, db: float = 0.0, pan: float = 0.0) -> void:
 	log[name] = log.get(name, 0) + 1
+	if _crowded(name, db_to_linear(db), Time.get_ticks_msec()):
+		return
 	var p := pitch if name.begins_with("iai") else pitch * randf_range(0.95, 1.05)      # 次元斬要對準畫面，不能變速
 	_t(["play", name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0])
 	if _out != null and not Game.settings.mute:
 		_out.play(name, p, db_to_linear(db), pan, 1.0 if Game.in_cave else 0.0)
+	if name == "iai_break":
+		stop(name, TAIL)
+
+## 同一瞬間已經響夠多個了。明顯比前面的都大聲就照響，免得遠的先響、眼前的反而沒聲音
+func _crowded(name: String, vol: float, now: int) -> bool:
+	var l: Array = _last.get(name, []).filter(func(q): return now - q[0] < CROWD_MS)
+	_last[name] = l
+	if l.size() >= CROWD and vol < l.map(func(q): return q[1]).max() * 1.4:
+		return true
+	l.append([now, vol])
+	return false
 
 ## 中途收掉一個聲音，sec 秒內淡出
 func stop(name: String, sec := 0.05) -> void:

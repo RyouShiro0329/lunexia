@@ -108,7 +108,7 @@ func toss(by, c: Dictionary, h: Dictionary) -> void:
 	var d: Vector2 = (to - by.pos).normalized() if to.distance_to(by.pos) > 0.05 else by.dir
 	var b := Forest.ground(to.x, to.y)
 	javs.append({"by": by, "c": c, "h": h, "t": 0.0, "a": a, "b": b, "p": a, "from": by.pos, "d": d, "f": (b - a).normalized(), "T": maxf(0.05, a.distance_to(b) / h.get("v", 60.0)), "down": false, "e": null, "off": Vector3.ZERO, "back": -1.0})
-	by.snd("swing", 0.6, 2.0)
+	by.snd("swing_pole", 0.8, 2.0)
 
 ## 槍插在哪裡（人要落到上面）。沒有就是 null
 func at(by):
@@ -274,7 +274,7 @@ func uproot(by, c: Dictionary, h: Dictionary) -> void:
 	var g := Forest.ground(p.x, p.y)
 	fx.world.fx.shock(g, r, ArtFx.vec(ArtFx.EL.gold[0]))
 	fx.world.fx.dust(p.x, p.y, 24, 1.0)
-	Sfx.at("crash", g, 0.7, 4.0)
+	Sfx.at("rock_fall", g, 0.9, 1.0)
 	by.quake(0.9)
 	for e in _in(p, r + 0.3):
 		by.hurt(e, h, _way(e, p, by.dir), c, true)

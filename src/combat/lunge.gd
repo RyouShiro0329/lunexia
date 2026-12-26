@@ -221,7 +221,7 @@ func _erupt(o: Dictionary) -> bool:
 		return false
 	if z >= 0.0 and not o.has("lit"):
 		o.lit = true
-		by.snd("iai_break", 0.8, 0.0)
+		by.snd("burst_moon", 0.85, 2.0)
 		by.snd("crash", 0.7, -2.0)
 		by.quake(0.6)
 	if z >= 0.0 and not by.remote and z * RUN < line[-1][1] + 2.0:

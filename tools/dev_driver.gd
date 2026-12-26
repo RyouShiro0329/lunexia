@@ -1573,7 +1573,7 @@ func _sound() -> void:
 	var a := NativeAudio.new()
 	add_child(a)
 	var ms := Time.get_ticks_msec() - t0
-	var rx := RegEx.create_from_string("(?:Sfx\\.(play|at|stop|mood)\\(|\"sfx\", \\[)\"([a-z_0-9]+)\"")
+	var rx := RegEx.create_from_string("(?:Sfx\\.(play|at|stop|mood)\\(|\\bsnd\\(|\"sfx\", \\[)\"([a-z_0-9]+)\"[,)\\]]")
 	var lack: Array = []
 	var used := 0
 	var dirs := ["res://src"]
@@ -1641,6 +1641,39 @@ func _sound() -> void:
 	var none: float = await hit.call()
 	ck.call("配樂與音效的音量分開調", hush < 0.003 and loud > 0.02 and tune > 0.02 and none < 0.003, "只留音效 %.4f、播一聲 %.4f；只留配樂 %.4f；都關 %.4f" % [hush, loud, tune, none])
 	a.volume(1.0, 1.0, 1.0, 1.0)
+	var on := func(k: String) -> int:      # 這種聲音正在響幾個
+		return a._pool.filter(func(p): return p.playing and p.stream in a._bank[k].parts).size()
+	var hush_all := func() -> void:
+		for p in a._pool:
+			p.stop()
+	hush_all.call()
+	for i in 15:
+		a.play("step_grass", 1.0, 1.0, 0.0, 0.0)
+	ck.call("腳步不會占滿播放位置", on.call("step_grass") == NativeAudio.FEET, "15 步響 %d 個" % on.call("step_grass"))
+	for i in 30:
+		a.play("howl", 1.0, 0.1, 0.0, 0.0)
+	var full: bool = a._pool.all(func(p): return p.playing)
+	a.play("level", 1.0, 1.0, 0.0, 0.0)
+	a.play("tick", 1.0, 0.01, 0.0, 0.0)
+	ck.call("位置滿了，大聲的換掉小聲的，更小聲的不播", full and on.call("level") == 1 and on.call("tick") == 0)
+	hush_all.call()
+	Sfx._out = a
+	for i in 16:
+		Sfx.play("gun", 1.0, -6.0)
+	var many: int = on.call("gun")
+	Sfx.play("gun")
+	ck.call("同一瞬間同一種聲音只響幾個，明顯更大聲的照響", many == Sfx.CROWD and on.call("gun") == many + 1, "16 個響 %d 個" % many)
+	hush_all.call()
+	Sfx.play("iai_break", 3.0)      # 變快就會比淡出先播完
+	await get_tree().create_timer(1.0).timeout
+	var faded: float = a._pool.filter(func(p): return p.stream in a._bank["iai_break"].parts)[0].volume_linear
+	await get_tree().create_timer(0.5).timeout
+	for i in NativeAudio.VOICES:
+		a.play("level", 1.0, 1.0, 0.0, 0.0)
+	await get_tree().create_timer(0.3).timeout
+	ck.call("碎開聲會收尾，而且不會拖累下一個聲音", faded < 0.3 and a._pool.all(func(p): return is_equal_approx(p.volume_linear, a._bank["level"].level)), "收到 %.2f" % faded)
+	hush_all.call()
+	Sfx._out = null
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 func _loop() -> void:

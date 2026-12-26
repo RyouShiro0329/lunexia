@@ -432,7 +432,7 @@ func charge_gem(n: float, say: bool = false) -> void:
 	gems = minf(gem_max(), gems + n)
 	if say:
 		_say("魔石 +%s" % Arts.num(n), "g")
-		snd("iai_click", 1.5, -6.0)
+		snd("rune", 1.2, -2.0)
 
 ## 自己慢慢回充。魔導具留守在外面的時候充不了
 func _recharge(dt: float) -> void:
@@ -443,7 +443,7 @@ func _recharge(dt: float) -> void:
 		var full := int(gems)
 		gems = minf(gem_max(), gems + dt / GEM_T * (1.0 + perk("gem") / 100.0))
 		if int(gems) > full and weapon_id() == "relic":
-			snd("iai_click", 1.9, -16.0)
+			snd("rune", 1.6, -10.0)
 
 ## 盾與護符擋掉了多少：存起來留給下一次核心技能
 func shielded(v: float) -> void:
@@ -721,7 +721,7 @@ func _enter() -> void:
 	if cur.has("chant"):
 		cur.dur = cur.dur / (1.0 + cast_speed(ctx.tags) / 100.0)
 		world.fxs.circle(self, cur.get("r", 1.1), cur.get("el", "moon"), cur.dur)
-		snd("eye", 0.8, -6.0)
+		snd(Tones.of(cur.get("el", "moon"), "cast", "eye"), clampf(0.9 / cur.dur, 0.8, 1.4), -2.0)      # 唸得愈久，漲起來愈慢
 	if cur.has("anim"):
 		atk = {"st": 0, "lunge": 0.0, "arc": 1.0, "reach": 2.0, "dmg": 0, "auto": true}.merged(cur, true)
 		combo_n += 1
@@ -729,7 +729,8 @@ func _enter() -> void:
 		_quaked = false
 		arm(true, true)
 		set_state("atk")
-		snd("swing", 0.7 if cur.get("heavy", false) else 1.05)
+		var s := Tones.swing(self, cur)
+		snd(s[0], s[1], s[2])
 	else:
 		if cur.pose == "noto":      # 收刀：先握在手上，喀的那一聲才歸鞘
 			cur.click = 0.3
@@ -1404,7 +1405,7 @@ func next_pose() -> void:
 	st_t = 0.5
 	buffs[k] = perk("grit") if k == "grit" else 120.0
 	_say(Arts.BUFF[k].name, "y")
-	snd("eye", {"grit": 0.6, "ward": 0.8, "fury": 1.1}[k], -4.0)
+	snd({"grit": "charge_might", "ward": "steel_up", "fury": "fire_cast"}[k], 1.2, 0.0)
 	world.fxs.spray(ground() + Vector3(0, 0.9, 0), 14, 2.4, ArtFx.EL[{"grit": "red", "ward": "steel", "fury": "fire"}[k]], 0.0)
 
 ## 納刀：收進鞘裡，八秒內的下一次輕擊變成拔刀
@@ -1867,7 +1868,7 @@ func hurt(e, h: Dictionary, d: Vector2, c: Dictionary = {}, ranged: bool = false
 		_moon_t = 0.5
 		if moons.size() < 3:
 			moons.append(8.0)
-			snd("eye", 1.5, -8.0)
+			snd("moon_cast", 1.4, -4.0)
 		else:
 			moons[moons.find(moons.min())] = 8.0
 	if buffs.has("shade") and not c.get("echo", false):      # 影子跟著補一下
@@ -1900,7 +1901,7 @@ func flicked(e, h: Dictionary, c: Dictionary) -> void:
 	for i in 1 + int(perk("fifthn")):
 		var to: Vector3 = (e.at() + Vector3(0, e.height * (0.5 + 0.2 * i), 0) - from).normalized()
 		world.fxs.shot(self, c2, "dagger", from, to.rotated(Vector3.UP, 0.25 * (i * 2 - 1) * perk("fifthn")) * 38.0, {"dmg": h.dmg * perk("fifth") / 100.0, "home": 16.0, "prey": e, "lv": 1}, 0.0)
-	snd("swing", 1.7, -6.0)
+	snd("throw", 1.1, -5.0)
 
 ## 踩進自己放的火裡：會燙，但是不會被打斷，也燙不死人
 func scald(v: float) -> void:
@@ -2312,7 +2313,7 @@ func _guarded(info: Dictionary) -> String:
 		"spear":
 			dir = to
 			inv = 0.35
-			Sfx.play("crash", 1.2)
+			Sfx.play("stab_hit", 0.8, 3.0)
 			var k := rammed(src)
 			_say("撞上槍尖" + ("！" if k > 1.5 else ""), "y")
 			var tip := res(cur.tip)
