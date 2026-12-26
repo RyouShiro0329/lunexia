@@ -1357,7 +1357,7 @@ func _tend() -> void:
 	var p: Array = wounds.plan()
 	if p.is_empty():
 		var k := wounds.stuck()
-		_say("%s要坐營火休息" % wounds.title(k) if k != "" else "沒有要處理的傷", "d")
+		_say("%s要到營火旁休息" % wounds.title(k) if k != "" else "沒有要處理的傷", "d")
 	elif p[1] == "":
 		_say("沒有%s" % Items.DEFS[Wounds.DEFS[p[0]].fix[0]].name, "d")
 	else:

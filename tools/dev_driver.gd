@@ -1805,12 +1805,24 @@ func _loop() -> void:
 	main._retry(false)
 	await _wait(1.2)
 	ck.call("回到營火", p.pos.distance_to(Forest.CAMP2) < 4.0 and p.alive(), p.pos)
+	# 在營火旁站著不動三秒：I、II 級治好，III 級穩住，生命不會補
+	p.wounds.put("bleed", Wounds.MID)
+	p.wounds.put("head", Wounds.SMALL)
+	p.wounds.put("bone", Wounds.GRAVE)
+	p.hp = 40.0
+	await _wait(1.5)
+	ck.call("營火旁還沒站滿三秒，傷還在", p.wounds.all().size() == 3, p.wounds.all())
+	await _wait(2.0)
+	ck.call("營火旁休息：I、II 級好了，III 級穩住，生命沒有補", p.wounds.all().keys() == ["bone"] and p.wounds.held("bone") and p.hp <= 41.0, "%s 生命 %.0f" % [p.wounds.all(), p.hp])
+	await _wait(3.5)
+	ck.call("穩住以後繼續站著，不會一直重來", p.wounds.all().keys() == ["bone"] and q._rest == 0.0, "%s %.1f" % [p.wounds.all(), q._rest])
 	# 出門夠久再回村
 	w.dead_ids.append(1)
 	q._away = Quest.AWAY + 1.0
 	_stand(w.forest.start, 0.0)
 	await _wait(0.3)
 	ck.call("出門夠久再回村，野獸補上、營火重算", w.dead_ids.is_empty() and not q.camped)
+	ck.call("走回村裡，傷都治好了", p.wounds.all().is_empty(), p.wounds.all())
 	# 交付
 	pf.bag["tusk"] = 4
 	coin = pf.coin

@@ -4,6 +4,7 @@ class_name Quest
 
 const HUNT := 3
 const AWAY := 45.0               ## 離村超過這麼多秒再回來，外面的野獸就會補上
+const REST := 3.0                ## 身上有傷時，在營火旁站著不動幾秒算休息過
 var world
 var contract := ""               ## 目前接的委託（Contracts.DEFS 的鍵），空的是沒接
 var stage := 0                   ## 只有主線用
@@ -11,6 +12,7 @@ var count := 0
 var checkpoint := Vector2.ZERO
 var check_yaw := 0.0
 var camped := false              ## 這趟出門有沒有在營火停過
+var _rest := 0.0                 ## 在營火旁站著不動幾秒了
 var chest := 0.0
 var chest_open := false
 var done := false
@@ -318,11 +320,31 @@ func _step_home(dt: float) -> void:
 	elif _away > AWAY and me.alive() and Village.inside(me.pos, -1.5):
 		go_home()
 
+## 營火：[代號, 位置, 多近算到了, 記錄之後面向哪裡]
+func _fires() -> Array:
+	return [["camp1", world.forest.camp, 3.0, 0.2], ["camp2", Forest.CAMP2, 3.6, 0.0], ["mine", Vector2(174.0, -19.0), 5.0, 1.2], ["gate", Vector2(199.0, 23.0), 3.5, -0.9]]
+
+## 療養所還沒做好：走回村裡先當作都治好了，不收錢。在營火旁站著不動 REST 秒算休息過：
+## I、II 級的傷治好，III 級先穩住，生命不會補
+func _mend(p, dt: float) -> void:
+	var w: Wounds = p.wounds
+	if w.all().is_empty():
+		_rest = 0.0
+	elif Village.inside(p.pos, -1.5):
+		w.cure()
+		world.banner("回到村裡，傷都治好了", 2.5)
+	elif p.state == "idle" and w.all().keys().any(func(k): return not w.held(k)) and _fires().any(func(f): return p.pos.distance_to(f[1]) < f[2]):
+		_rest += dt
+		if _rest >= REST:
+			_rest = 0.0
+			w.rest(false)
+			world.banner("在營火旁休息過，傷好多了", 2.5)
+	else:
+		_rest = 0.0
+
 func step(dt: float) -> void:
-	_check("camp1", world.forest.camp, 3.0, 0.2)
-	_check("camp2", Forest.CAMP2, 3.6, 0.0)
-	_check("mine", Vector2(174.0, -19.0), 5.0, 1.2)
-	_check("gate", Vector2(199.0, 23.0), 3.5, -0.9)
+	for f in _fires():
+		_check(f[0], f[1], f[2], f[3])
 	_step_home(dt)
 	if not ready and contract != "" and not Village.inside(world.players[0].pos, 1.0):      # 沒去補給處就出門，也算出發了
 		ready = true
@@ -332,6 +354,7 @@ func step(dt: float) -> void:
 	for p in world.players:
 		if p.bot or not world.is_local(p) or not p.alive():
 			continue
+		_mend(p, dt)
 		# 出入礦坑
 		if p.pos.x < Cave.X0 and p.y > 5.0 and p.pos.distance_to(Forest.PORTAL) < 1.25:
 			world.travel_asked.emit(p, true)

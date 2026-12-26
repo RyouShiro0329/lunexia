@@ -273,7 +273,7 @@ func tool(k: String) -> String:
 			return id
 	return ""
 
-## 沒有隨身物品可以處理、只能坐營火休息的傷裡，最重的一種（II 級以上）；沒有是空的
+## 沒有隨身物品可以處理、只能到營火旁休息的傷裡，最重的一種（II 級以上）；沒有是空的
 func stuck() -> String:
 	var l := DEFS.keys().filter(func(k): return lv(k) >= MID and not held(k) and DEFS[k].fix.is_empty())
 	l.sort_custom(func(a, b): return lv(a) > lv(b))
@@ -286,12 +286,13 @@ func treat(k: String) -> void:
 	else:
 		all().erase(k)
 
-## 坐在營火旁休息過：I 級和 II 級都好，III 級穩住，生命回到上限
-func rest() -> void:
+## 在營火旁休息過：I 級和 II 級都好，III 級穩住。fill 是生命也回到上限（試玩版的按鈕才會）
+func rest(fill: bool = true) -> void:
 	for k in all().keys():
 		treat(k)
-	by.hp = cap()
-	fresh = 0.0
+	if fill:
+		by.hp = cap()
+		fresh = 0.0
 	chill = 0.0
 	heat = 0.0
 
