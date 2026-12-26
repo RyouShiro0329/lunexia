@@ -4,7 +4,7 @@
 用法：
   tools/verify.py                   全部跑一遍（建置網頁版、瀏覽器試玩、check.yml 的每一項）
   tools/verify.py --shots hud,tour  另外拍遊戲畫面（劇本名稱見 tools/dev_driver.gd 開頭；試玩版用 trial:shots:招式編號）
-  tools/verify.py --visual          畫面比對：改之前、現在各拍一組固定畫面，列出哪幾張變了（多花約 3 分鐘）
+  tools/verify.py --visual          畫面比對：改之前、現在各拍一組固定畫面，列出哪幾張變了（多花約 3 分鐘；有差一點點的會再重拍，每組約多一分鐘）
   tools/verify.py --visual hud,stall  只比這幾組；沒寫就是 look,menu,hud，另外可以加 stall、party
   tools/verify.py --only 自動對戰    只跑名稱含這些字的項目（逗號分隔），修好之後重跑用；加 --shots 就只另外拍照
   tools/verify.py --list            列出所有項目
@@ -14,7 +14,8 @@
 
 畫面比對（做法取自《往日餘暉》與《零號病例・即時版》的 visual.sh）：測試全過但畫面是錯的那種問題，靠這個找出來。
 「改之前」是這個分支從 main 分出來的那個提交，另外取出一份到暫存資料夾，換上現在的拍照劇本來拍，
-所以差別只來自遊戲本身；兩邊都在這台機器上拍，不用在倉庫裡放基準圖。同一份程式拍兩次會完全相同。
+所以差別只來自遊戲本身；兩邊都在這台機器上拍，不用在倉庫裡放基準圖。機器不忙時，同一份程式拍兩次會完全相同；
+和測試擠在一起拍，偶爾有萬分之幾的像素不同，所以差一點點的那幾組，會等其他項目都跑完再重拍一次，還是不同就列出來。
 只提醒，不算沒過：畫面本來就會改。看到「不同」要打開差異圖（桃紅色是不同的地方），確認是不是這次要改的。
 """
 import argparse, io, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
@@ -31,7 +32,7 @@ BAD = re.compile(r"SCRIPT ERROR|SHADER ERROR|Parse Error|Compile Error")
 SHOT_MAX = 900      # 一個拍照劇本最多幾秒
 WEB_BUILD, WEB_PLAY = "建置網頁版", "瀏覽器試玩"
 VISUAL = "look,menu,hud"      # --visual 沒寫劇本時比這幾組：場景與每個角色、選單五頁、戰鬥畫面
-VIS_MAX = 0.0005      # 不同的像素超過萬分之五就列出來。同一份程式通常一個像素都不差，機器很忙時量到過萬分之二
+VIS_SURE = 0.0005      # 不同的像素超過萬分之五，不用重拍就算不同。低於這個可能是機器忙造成的（量到過萬分之三），也可能是真的（熟練度錯一個數字只有萬分之一）
 DRIVER = "tools/dev_driver.gd"
 
 
@@ -144,8 +145,15 @@ def base_tree(env):
     """取出「改之前」的遊戲，回傳（資料夾、提交、是不是用舊版自己的拍照劇本）。"""
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, capture_output=True)
     base = git("merge-base", "HEAD", "origin/main").strip() or git("rev-parse", "origin/main").strip()
-    d = Path(tempfile.mkdtemp(prefix="lunexia-base-"))
-    subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)      # 上次跑到一半被中斷留下的
+    for p in Path(tempfile.gettempdir()).glob("lunexia-base-*"):      # 上次跑到一半被中斷留下的；檔名裡的編號還在執行就是別人正在用
+        try:
+            os.kill(int(p.name.split("-")[2]), 0)
+        except (ProcessLookupError, ValueError):
+            shutil.rmtree(p, ignore_errors=True)
+        except PermissionError:
+            pass
+    subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
+    d = Path(tempfile.mkdtemp(prefix=f"lunexia-base-{os.getpid()}-"))
     subprocess.run(["git", "worktree", "add", "-q", "--detach", str(d), base], cwd=ROOT, check=True, capture_output=True)
     go = lambda *a: subprocess.run(["godot", "--headless", *a], cwd=d, env=env, text=True, errors="replace", timeout=600,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
@@ -158,16 +166,19 @@ def base_tree(env):
     return d, base[:7], own
 
 
-def vshot(old, tree, name, env):
+def vshot(old, tree, name, env, again=""):
     d = OUT / "visual" / ("old" if old else "new") / name
+    shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     # 一定要 --fixed-fps：每一格走固定的時間，風吹的樹、水面才會每次都停在同一個樣子
-    cmd = f"{tree}/tools/run_local.sh {SHOT_MAX} --fixed-fps 30 -- --dev={name}; ls {d}/*.png >/dev/null"
-    return run(f"畫面比對 {name}（{'改之前' if old else '現在'}）", cmd, dict(env, SHOT_DIR=str(d), STILL="1"))
+    # 劇本跑到最後才會印亂數檢查碼。拍到一半當掉或時間到，已經拍好的圖還在，只看有沒有圖會誤以為過了
+    cmd = (f"{tree}/tools/run_local.sh {SHOT_MAX} --fixed-fps 30 -- --dev={name} | tee /dev/stderr | grep 亂數檢查碼 >/dev/null"
+           f" || {{ echo 沒拍完：遊戲中途停掉或時間到; exit 1; }}; ls {d}/*.png >/dev/null")
+    return run(f"畫面比對 {name}（{'改之前' if old else '現在'}{again}）", cmd, dict(env, SHOT_DIR=str(d), STILL="1"))
 
 
 def vdiff(name, env):
-    """一張圖：回傳（名稱、不同的像素比例；改之前沒有這張就是 None）。完全相同的檔案不用算。"""
+    """一張圖：回傳（名稱、不同的像素比例；改之前沒有這張就是 None）。只有每個位元組都相同才是 0。"""
     new, old, diff = (OUT / "visual" / k / name for k in ("new", "old", "diff"))
     if not old.exists():
         return name, None
@@ -177,10 +188,12 @@ def vdiff(name, env):
     out = subprocess.run(["godot", "--headless", "-s", "res://tools/visual_diff.gd", "--", str(old), str(new), str(diff)],
                          cwd=ROOT, env=env, capture_output=True, text=True, errors="replace").stdout
     m = re.search(r"^比對 ([\d.]+) ", out, re.M)
-    r = float(m[1]) if m else 1.0      # 大小不同、讀不到：當成整張不同
-    if r <= VIS_MAX:
-        diff.unlink(missing_ok=True)
-    return name, r
+    return name, max(float(m[1]), 1e-6) if m else 1.0      # 大小不同、讀不到：當成整張不同
+
+
+def vcompare(looks, pool, env):
+    new = OUT / "visual/new"
+    return list(pool.map(lambda p: vdiff(str(p.relative_to(new)), env), sorted(p for s in looks for p in (new / s).glob("*.png"))))
 
 
 def shot(name, env):
@@ -233,10 +246,16 @@ def main():
                     jobs += [pool.submit(vshot, False, ROOT, s, env) for s in looks]
                     done += [j.result() for j in jobs]
                     lost = [s for s, j in zip(looks, olds) if not j.result()[1]]      # 改之前拍不到不算沒過，只是沒得比
+                    vis = vcompare([s for s in looks if s not in lost], pool, env)
+                    for s in sorted({n.split("/")[0] for n, r in vis if r and r <= VIS_SURE}):      # 測試都跑完了，機器閒著，一次只重拍一組
+                        old, new = [pool.submit(vshot, o, t, s, env, "，重拍") for o, t in ((True, tree), (False, ROOT))]
+                        done.append(new.result())
+                        if not old.result()[1]:
+                            lost.append(s)
+                        vis = [v for v in vis if v[0].split("/")[0] != s] + ([] if s in lost else vcompare([s], pool, env))
                 finally:
                     subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=ROOT, capture_output=True)
                     shutil.rmtree(tree, ignore_errors=True)
-                vis = list(pool.map(lambda p: vdiff(str(p.relative_to(OUT / "visual/new")), env), sorted((OUT / "visual/new").rglob("*.png"))))
             else:
                 done += [j.result() for j in jobs]
     ran = {d[0] for d in done}
@@ -246,14 +265,17 @@ def main():
         notes.append("驗證途中有檔案被重新產生（多半是字表或 .uid、.import），看過 git status 再一起提交。")
     pics = sorted(p for p in OUT.rglob("*.png") if OUT / "visual" not in p.parents)
     if looks and done[0][1]:
-        diff = [(n, r) for n, r in vis if r is not None and r > VIS_MAX]
-        fresh = [n for n, r in vis if r is None and n.split("/")[0] not in lost]
-        notes.append(f"畫面比對：和 main 的 {base} 比，{len(vis)} 張裡 {sum(r is not None and r <= VIS_MAX for _, r in vis)} 張一致。"
+        diff = [(n, r) for n, r in vis if r]
+        fresh = [n for n, r in vis if r is None]
+        gone = sorted({f"{p.parent.name}/{p.stem}" for p in (OUT / "visual/old").rglob("*.png") if p.parent.name not in lost} - {n[:-4] for n, _ in vis})
+        notes.append(f"畫面比對：和 main 的 {base} 比，{len(vis)} 張裡 {sum(r == 0 for _, r in vis)} 張完全相同。"
                      + ("改之前那一份用的是舊版自己的拍照劇本（現在的劇本在舊版編譯不過），鏡位可能不同。" if own else ""))
         if diff:
-            notes.append("畫面不同（確認是不是這次要改的）：" + "、".join(f"{n[:-4]} {r:.2%}" for n, r in diff))
+            notes.append("畫面不同（確認是不是這次要改的）：" + "、".join(f"{n[:-4]} {f'{r:.2%}' if r >= 0.0001 else '不到 0.01%'}" for n, r in diff))
         if fresh:
             notes.append("新的畫面（改之前沒有）：" + "、".join(n[:-4] for n in fresh))
+        if gone:
+            notes.append("改之前有、現在沒拍到（確認是不是故意拿掉的）：" + "、".join(gone))
         if lost:
             notes.append("改之前拍不到，沒得比：" + "、".join(lost) + "（記錄在 export/verify/畫面比對_*改之前*.log）")
         pics += [OUT / "visual" / k / n for n, _ in diff for k in ("diff", "new")]

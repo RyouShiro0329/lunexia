@@ -14,7 +14,7 @@ description: Use when 露涅希亞（lunexia）的 PR 剛開好、還沒向主�
 | 這個 PR 改了什麼 | 審查 |
 |---|---|
 | 新系統、核心規則（傷害、成長、存檔）、刪內容 | 完整 |
-| 測試與檢查：`.github/workflows/`、`tools/` 裡 `check.yml` 或 `tools/verify.py` 會執行到的檔案（`*_driver.gd`、`*_test.*`、`verify*`、`check*.sh`、`fit_check.gd`、`med_cases.gd`、`text_rules.py`、`visual_diff.gd`） | 完整 |
+| 測試與檢查：`.github/workflows/`、`tools/` 裡 `check.yml`、`release.yml` 或 `tools/verify.py` 會執行到的每一支，包括它們再呼叫的（不確定就用檔名搜這三個檔）。例如 `*_driver.gd`、`*_test.*`、`verify*`、`check*.sh`、`load_all.gd`、`run_local.sh`、`version.sh`、`build_*.sh`、`fit_check.gd`、`med_cases.gd`、`text_rules.py`、`visual_diff.gd` | 完整 |
 | 規則文件：`AGENTS.md`、`docs/RULES.md`、`docs/WORLD.md`、`docs/UI_STYLE.md`、`docs/WRITING_STYLE.md`、`.claude/skills/` | 完整 |
 | 其他 | 輕量 |
 

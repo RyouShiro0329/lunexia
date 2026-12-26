@@ -2,7 +2,7 @@ extends SceneTree
 ## 畫面比對（做法取自《往日餘暉》的 abendrot-godot/tests/visual_diff.gd）：
 ##   godot --headless -s tools/visual_diff.gd -- 基準圖 新圖 [差異圖]
 ## 印出「比對 不同的像素比例 平均色差」。一個像素的紅綠藍裡有一個差超過 24（滿分 255）就算不同。
-## 差異圖把不同的地方塗成桃紅色，其餘變成灰階。用法見 tools/visual.sh。
+## 差異圖把不同的地方塗成桃紅色，其餘變成灰階。平常不用自己跑，tools/verify.py --visual 會用它。
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
