@@ -106,6 +106,12 @@ var _no_saya := false            ## 刀鞘丟出去了，腰上不畫
 var _out := false                ## 盾丟出去了，還沒回到手上
 var far_rear := 0                ## 別人的角色學了幾成的後盾（見 rear）
 var _turn := 0                   ## 同一招連著按了第幾次（見招式的 recast）
+var manual := false              ## 這一招是玩家親手按鍵放的：按著是準備，放開才出手（見 Holds）。電腦、測試與連線重播用 press()，照舊「再按一次」
+var _keyed := false              ## 等著放的那一招（want）是不是親手按的
+var _fuse := ""                  ## 放開的那一刻要發動第二段的招（recast 的 how "let"）
+var _lit := false                ## 那一招的第二段出現時鍵還按著（不是 eager 的要這樣才算數）
+var _full := false               ## 這個動作「蓄滿」「詠唱完成」的提示給過了
+var _pend := ""                  ## 按下去的時候還在別的動作裡、鍵還按著的那一招：能放的時候馬上放（只管要按住的招）
 var _prick = null                ## 連珠：正在連刺哪一隻、刺了幾下
 var _pricks := 0
 var dart = null                  ## 插在外面的短劍（ArtFx 的飛行物），再按一次就衝過去拔
@@ -302,16 +308,41 @@ func respawn(p: Vector2, face: float = 0.0) -> void:
 	shown = 9.0
 
 # ---------- 出招 ----------
-func press(id: String) -> void:
+## key 是玩家親手按下那顆鍵：這一招照「按著是準備，放開才出手」算（見 Holds）
+func press(id: String, key: bool = false) -> void:
 	if id != "":
 		want = id
 		want_t = 0.35
+		_keyed = key
 
-func press_slot(i: int) -> void:
+func press_slot(i: int, key: bool = false) -> void:
 	var id: String = profile.growth.slots()[i]
 	if id == "":
 		_say("這格還沒放招式", "d")
-	press(id)
+	press(id, key)
+	_pend = id if key and id != "" and blocked(id) == "" and touch_of(id) != "" else ""
+
+## 這一招（沒寫就是正在放的那一招）的鍵現在還按著嗎
+func pressing(id: String = "") -> bool:
+	if id == "":
+		id = art
+	if id == "" or remote:
+		return false
+	if id == core_id():
+		return input.ult
+	return input.held >= 0 and profile.growth.slots()[input.held] == id
+
+## 現在按著的是哪一招的鍵
+func _key_down() -> String:
+	if input.held >= 0:
+		return profile.growth.slots()[input.held]
+	return core_id() if input.ult else ""
+
+## 這一招的按法（見 Holds），照現在練到的等級與選的變化
+func touch_of(id: String) -> String:
+	if id == "" or id.begins_with("off:"):
+		return ""
+	return Holds.kind_of(tree(), id, Arts.tier(maxi(1, profile.growth.level(id))), profile.growth.extra(id))
 
 func press_off() -> void:
 	press("off:" + off_id())
@@ -432,7 +463,9 @@ func _windy(a: Dictionary) -> bool:
 	return a.get("tag", []).has("wind") and not a.get("tag", []).has("core")
 
 func start(id: String) -> bool:
+	var key := _keyed and want == id      # 招式自己接的下一招（want 對不上）不算親手按的
 	want = ""
+	_keyed = false
 	var a := spec(id)
 	if a.is_empty():
 		return false
@@ -442,6 +475,7 @@ func start(id: String) -> bool:
 		Sfx.play("tick", 0.6)
 		return false
 	_clean()
+	manual = key and not remote
 	var off := id.begins_with("off:")
 	var tags: Array = a.get("tag", ["light", "off"])
 	lv = 1 if off else maxi(1, profile.growth.level(id))
@@ -449,6 +483,11 @@ func start(id: String) -> bool:
 	adv = 0 if off else profile.growth.extra(id)
 	var back: bool = _resumes(id)      # 已經付過的不再付
 	var again := renew(a)
+	if manual and not again and a.get("recast", {}).get("how", "") == "let":      # 放開的那一刻發動第二段
+		_fuse = id
+		_lit = false
+	elif _fuse == id:
+		_fuse = ""
 	_turn = _turn + 1 if again else 0
 	var free := _third(a) and not again
 	var tread: bool = buffs.has("tread") and tags.has("air") and not again      # 踏勢：踩中之後的下一跳
@@ -627,6 +666,7 @@ func _enter() -> void:
 	if seq[_i].has("sated"):      # 架槍反衝：吃下多少力道，就衝多遠
 		ctx.stock = clampf(ctx.soak / seq[_i].sated, 0.0, 1.0)
 	cur = res(seq[_i]).duplicate()
+	_full = false
 	_done.clear()
 	_tk = [0.0, 0.0]
 	_said = 0
@@ -964,15 +1004,26 @@ func _tick_art(dt: float) -> void:
 		_drive(_leap, dt)
 	# 收招或提早結束
 	var dur: float = cur.dur
-	if cur.get("release", false) and now > 0.25 and want == art:
-		want = ""
-		_next()
-		return
-	if cur.get("leave", false) and (now > 0.12 or _rep > 0) and (want == art or input.roll > 0.0):      # 提早收手：直接做最後一個動作
-		want = ""
-		input.roll = 0.0
-		_next(seq.size() - 1)
-		return
+	var down := pressing()
+	if manual:      # 親手按的：按著是準備，放開才出手（見 Holds）
+		_ripen(now, down)
+		if cur.get("release", false) and not down and now > Holds.MIN:
+			_next()
+			return
+		if cur.get("leave", false) and (not down and now > cur.get("a1", 0.12) or input.roll > 0.0 and (now > 0.12 or _rep > 0)):      # 放開就收尾，這一下先打完
+			input.roll = 0.0
+			_next(seq.size() - 1)
+			return
+	else:
+		if cur.get("release", false) and now > 0.25 and want == art:
+			want = ""
+			_next()
+			return
+		if cur.get("leave", false) and (now > 0.12 or _rep > 0) and (want == art or input.roll > 0.0):      # 提早收手：直接做最後一個動作
+			want = ""
+			input.roll = 0.0
+			_next(seq.size() - 1)
+			return
 	if cur.has("chant") and input.roll > 0.0 and now > 0.1 and not cur.get("armor", false):      # 詠唱可以翻滾取消
 		if perk("resume") > 0.0:
 			_paused = {"id": art, "i": _i, "k": clampf(now / cur.dur, 0.0, 0.95), "t": world.time}
@@ -987,7 +1038,74 @@ func _tick_art(dt: float) -> void:
 			start(want)
 		return
 	if now >= dur and not (cur.get("anim", "") == "plunge" and not on_ground):
+		if manual and down and waits():      # 蓄滿、唸完了還按著：先扣住，放開才出手
+			t = dur - dt
+			if cur.has("chant"):
+				world.fxs.keep_circle(self)
+			return
 		_next()
+
+## 這個動作做完了還可以按著不放：蓄力（自己往前跑的不行）與詠唱
+func waits() -> bool:
+	return cur.has("store") and cur.get("release", false) and not cur.has("march") or cur.has("chant")
+
+## 蓄滿、唸完的那一刻提醒一下：可以放開了
+func _ripen(now: float, down: bool) -> void:
+	if _full or not down:
+		return
+	var ripe: bool = cur.has("store") and cur.get("release", false) and ctx.get("stock", 0.0) >= cur.get("cap", 1.0) or cur.has("chant") and now >= cur.dur
+	if ripe:
+		_full = true
+		rig_flash = 0.7
+		Sfx.play("tick", 1.4)
+		_say("蓄滿" if cur.has("store") else "詠唱完成", "y")
+
+## 介面畫「按住中」的那一條用：{k 0～1 的進度, full 可以放開了, cue 寫什麼, drain 是倒數（愈來愈少）}。沒有在按住就是空的
+func hold_bar() -> Dictionary:
+	if state == "iai":
+		return {"k": iai_c, "full": iai_c >= 1.0, "cue": Holds.CUE.rift[int(iai_c >= 1.0)], "drain": false} if iai_p == 0 else {}
+	if _fuse != "" and pressing(_fuse):
+		var r: Dictionary = spec(_fuse).recast
+		if buffs.has(r.buff):
+			return {"k": clampf(buffs[r.buff] / r.T, 0.0, 1.0), "full": true, "cue": r.get("cue", "放開發動"), "drain": true}
+	if art == "" or not manual or not pressing():
+		return {}
+	if cur.has("store") and cur.get("release", false):
+		var k: float = clampf(ctx.get("stock", 0.0) / cur.get("cap", 1.0), 0.0, 1.0)
+		return {"k": k, "full": k >= 1.0, "cue": Holds.CUE.charge[int(k >= 1.0)], "drain": false}
+	if cur.get("release", false):
+		return {"k": clampf(1.0 - t / cur.dur, 0.0, 1.0), "full": true, "cue": Holds.CUE.keep[0], "drain": true}
+	if cur.get("leave", false):
+		var n: int = _times(cur.rep) if cur.has("rep") else 1
+		return {"k": clampf(1.0 - (_rep + t / cur.dur) / n, 0.0, 1.0), "full": true, "cue": Holds.CUE.more[0], "drain": true}
+	if cur.has("chant"):
+		var k: float = clampf(t / cur.dur, 0.0, 1.0)
+		return {"k": k, "full": _full, "cue": Holds.CUE.chant[int(_full)], "drain": false}
+	return {}
+
+## 按著的鍵：連續的招條件成立就自動接下一次；看準時機的招，放開的那一刻發動第二段
+func _hold_keys() -> void:
+	if _pend != "":      # 按下去的時候還在別的動作裡：鍵還按著就一直算數，核心鍵本來就是這樣（見 PlayerActor 的 _ult_buf）
+		if art == _pend or not pressing(_pend) or blocked(_pend) != "":
+			_pend = ""
+		elif want == "" or want == _pend:
+			press(_pend, true)
+	if _fuse != "":
+		var live := renew(spec(_fuse))
+		var down := pressing(_fuse)
+		if live and down:
+			_lit = true
+		elif live and (_lit or spec(_fuse).recast.get("eager", false)):
+			press(_fuse, true)
+			_fuse = ""
+		elif not live and art != _fuse:
+			_fuse = ""
+	var k := _key_down()
+	if k == "" or art != "" and art != k:
+		return
+	var a := spec(k)
+	if a.get("recast", {}).get("how", "") == "chain" and renew(a) and blocked(k) == "":
+		press(k, true)
 
 ## 穿挑：槍現在抬到幾度（弧度）。gaff 是 [從幾度, 到幾度, 敵人離人多遠]
 func gaff_at() -> float:
@@ -1102,8 +1220,9 @@ func step(dt: float) -> void:
 		return
 	_count_down(dt)
 	if input.art >= 0:
-		press_slot(input.art)
+		press_slot(input.art, true)
 		input.art = -1
+	_hold_keys()
 	if input.swap > 0.0:
 		input.swap = 0.0
 		press_off()
@@ -1135,7 +1254,7 @@ func step(dt: float) -> void:
 			start(want)
 		elif _ult_buf > 0.0:
 			_ult_buf = 0.0
-			use_core()
+			use_core(true)
 	super(dt)
 	if state == "atk" and art == "":
 		if _wave_at >= 0.0 and t >= _wave_at:
@@ -1170,6 +1289,7 @@ func _count_down(dt: float) -> void:
 	want_t -= dt
 	if want_t <= 0.0:
 		want = ""
+		_keyed = false
 	_rage_t -= dt
 	if _rage_t <= 0.0:
 		rage = 0
@@ -1437,11 +1557,13 @@ func _iai_left() -> void:
 			p = l[i % l.size()].pos + Vector2.from_angle(a) * 0.4
 		world.fxs.fates.put(self, ctx, o, p, Vector2.from_angle(randf() * TAU))
 
-func use_core() -> void:
+func use_core(key: bool = false) -> void:
 	var c := core_id()
 	if c == "":
 		_say("選了職業才有核心技能" if profile.growth.job() < 0 else "還沒學會核心技能", "d")
 	elif c != "rift":
+		want = c
+		_keyed = key
 		start(c)
 	elif blocked(c) != "":
 		_say(blocked(c), "d")

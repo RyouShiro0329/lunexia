@@ -70,6 +70,8 @@ func _ready() -> void:
 			await _pages()
 			await _taps()
 		"ui": await _ui()
+		"hold": _case_hold()
+		"holdui": await _hold_ui()
 	print("［試玩版］問題 %d 件" % bad)
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -12074,3 +12076,356 @@ func _ui() -> void:
 	main._show_title()
 	await wait(0.5)
 	await _shot("ui_title")
+
+## 按住與放開（見 Holds）：親手按鍵的招，按著是準備，放開才出手；電腦用的 press() 照舊
+func _case_hold() -> void:
+	var p = main.player
+	var w = main.world
+	var inp = main.input
+	w.sandbox.god = true
+	w.sandbox.even = true
+	var set_up := func(m: String, id: String, lv: int = 5, alt: int = -1) -> void:
+		inp.held = -1
+		inp.ult = false
+		inp.art = -1
+		use(m, id, lv, alt)
+		go()
+		tick(4)
+		p.buffs.clear()
+		p.cds.clear()
+		p.hp = p.profile.max_hp()
+		p.mp = 100.0
+		p.st = p.profile.max_st()
+		p.ult = 100.0
+	var put := func(kind: String, d: float) -> Variant:
+		var e = foe(kind, d)
+		e.max_hp = 99999.0
+		e.hp = 99999.0
+		e.home = e.pos
+		return e
+	var down := func() -> void:      # 手指按下第一格
+		inp.art = 0
+		inp.held = 0
+	var up := func() -> void:
+		inp.held = -1
+	var beat := func(n: int = 1) -> void:      # 過 n 格，敵人釘在原地不還手
+		for k in n:
+			tick()
+			for e in w.enemies:
+				e.pos = e.home
+				if not e.state in ["stun", "stagger"]:
+					e.state = "idle"
+					e.t = 0.0
+	var run := func(n: int = 300) -> int:
+		for k in n:
+			if p.art == "":
+				return k
+			beat.call()
+		return n
+	# ---- 蓄力：坐居合 ----
+	set_up.call("dao", "d-seiza")
+	ok(p.touch_of("d-seiza") == "charge" and p.touch_of("iai") == "" and p.touch_of("rift") == "rift", "按法認錯了（坐居合 %s、居合 %s、次元斬 %s）" % [p.touch_of("d-seiza"), p.touch_of("iai"), p.touch_of("rift")])
+	var kneel := func(frames: int) -> Array:      # 按這麼多格再放開：[傷害, 放開時還在蓄嗎, 放開後幾格出手]
+		p.cds.clear()
+		p.buffs.clear()
+		var e = put.call("boar", 2.4)
+		down.call()
+		beat.call(frames)
+		var held: bool = p.art == "d-seiza" and p._i == 0
+		var bar: Dictionary = p.hold_bar()
+		up.call()
+		var n := 0
+		for k in 90:
+			if p.art != "d-seiza" or p._i > 0:
+				break
+			beat.call()
+			n += 1
+		run.call(90)
+		beat.call(4)
+		return [99999.0 - e.hp, held, n, bar]
+	var k0: Array = kneel.call(2)
+	var k1: Array = kneel.call(24)
+	var k2: Array = kneel.call(150)
+	print("坐居合　點一下 %.0f　按 0.8 秒 %.0f　按 5 秒 %.0f" % [k0[0], k1[0], k2[0]])
+	ok(k0[0] > 0.0 and k0[2] <= 9, "坐居合點一下：該是最短的版本，馬上拔刀（%.0f 傷害、放開後 %d 格）" % [k0[0], k0[2]])
+	ok(k1[1] and k1[2] <= 2 and k1[0] > k0[0] * 1.2, "坐居合按住 0.8 秒：放開那一刻就該拔刀，而且比點一下重（%.0f 對 %.0f、放開後 %d 格）" % [k1[0], k0[0], k1[2]])
+	ok(k2[1] and k2[3].get("full", false) and k2[2] <= 2 and k2[0] > k0[0] * 2.0, "坐居合按住 5 秒：蓄滿了該扣著等放開（還在蓄 %s、條 %s、%.0f 對 %.0f）" % [k2[1], k2[3], k2[0], k0[0]])
+	put.call("boar", 2.4)
+	p.cds.clear()
+	send("d-seiza")
+	var auto: int = run.call()
+	ok(auto > 60 and auto < 110, "坐居合用 press()（電腦、測試）：該照舊蓄滿自己出手（%d 格）" % auto)
+
+	# 還不能出招的時候按下去、一直按著：緩衝的 0.35 秒過了也算數，能放的時候馬上開始蓄
+	put.call("boar", 2.4)
+	p.cds.clear()
+	var late := func(keep: bool) -> bool:
+		beat.call(20)
+		p.cds.clear()
+		p.set_state("down")      # 倒地一秒，比緩衝的 0.35 秒久
+		down.call()
+		if not keep:
+			beat.call(2)
+			up.call()
+		var got := false
+		for k in 70:
+			beat.call()
+			got = got or p.art == "d-seiza"
+		up.call()
+		run.call()
+		return got
+	ok(late.call(true), "坐居合：倒地時按下去一直按著，起來之後該開始蓄力")
+	ok(not late.call(false), "坐居合：倒地時點一下就放開，過了緩衝時間不該再放出來")
+	# ---- 維持：盾牆 ----
+	set_up.call("sword", "s-wall")
+	ok(p.touch_of("s-wall") == "keep", "盾牆的按法認成 %s" % p.touch_of("s-wall"))
+	put.call("boar", 6.0)
+	down.call()
+	beat.call(40)
+	var wall0: bool = p.art == "s-wall" and p.hold_bar().get("drain", false)
+	up.call()
+	var wall1: int = run.call(60)
+	ok(wall0 and wall1 <= 3, "盾牆按住 1.3 秒：該還撐著，放開就收（撐著 %s、放開後 %d 格）" % [wall0, wall1])
+	p.cds.clear()
+	down.call()
+	beat.call(2)
+	up.call()
+	var wall2: int = run.call(120)
+	ok(wall2 >= 4 and wall2 <= 10, "盾牆點一下：該是最短的一下（%d 格）" % wall2)
+	p.cds.clear()
+	down.call()
+	beat.call(2)
+	var wall3: int = run.call(200) + 2
+	up.call()
+	ok(wall3 > 110 and wall3 < 130, "盾牆一直按著：撐滿四秒自己收（%d 格）" % wall3)
+	p.cds.clear()
+	send("s-wall")
+	var wall4: int = run.call(200)
+	ok(wall4 > 110 and wall4 < 130, "盾牆用 press()：該照舊撐滿四秒（%d 格）" % wall4)
+	print("盾牆　按住再放 %d　點一下 %d　按到底 %d　press %d" % [wall1, wall2, wall3, wall4])
+	# ---- 持續：連擲 ----
+	set_up.call("dagger", "k-stream")
+	ok(p.touch_of("k-stream") == "more", "連擲的按法認成 %s" % p.touch_of("k-stream"))
+	var volley := func(frames: int) -> Array:      # 按這麼多格再放開：[丟了幾支, 總共幾格]
+		p.cds.clear()
+		p.buffs.clear()
+		put.call("boar", 5.0)
+		var most := 0
+		down.call()
+		var n := 0
+		for k in 400:
+			if k == frames:
+				up.call()
+			beat.call()
+			if p.art == "":
+				break
+			if p._i == 0:
+				most = maxi(most, p._rep + 1)
+			n += 1
+		up.call()
+		return [most, n]
+	var v0: Array = volley.call(2)
+	var v1: Array = volley.call(30)
+	var v2: Array = volley.call(999)
+	print("連擲　點一下 %s　按一秒 %s　按到底 %s" % [v0, v1, v2])
+	ok(v0[0] == 1 and v1[0] > v0[0] and v2[0] == 8 and v2[0] > v1[0], "連擲：按愈久丟愈多支（點一下 %d、按一秒 %d、按到底 %d）" % [v0[0], v1[0], v2[0]])
+	# ---- 連續：追刺 ----
+	set_up.call("sword", "s-chase")
+	ok(p.touch_of("s-chase") == "chain", "追刺的按法認成 %s" % p.touch_of("s-chase"))
+	var chase := func(hold: bool) -> int:      # 回傳追了幾劍
+		p.cds.clear()
+		p.buffs.clear()
+		var e = put.call("boar", 2.0)      # 站不穩的才追得上第二劍
+		e.set_state("stun")
+		var most := 0
+		down.call()
+		if not hold:
+			beat.call(2)
+			up.call()
+		for k in 240:
+			if p.art == "s-chase":
+				most = maxi(most, p._turn + 1)
+			elif k > 60 and not p.buffs.has("chase"):
+				break
+			tick()
+			e.set("poise", 0.0)
+		up.call()
+		return most
+	var c0: int = chase.call(false)
+	var c1: int = chase.call(true)
+	print("追刺　點一下 %d 劍　按住 %d 劍" % [c0, c1])
+	ok(c0 == 1 and c1 == 3, "追刺：點一下只有一劍，按住會自己接著追到三劍（%d、%d）" % [c0, c1])
+	# ---- 看準：裂風（點一下就是馬上炸）----
+	set_up.call("dao", "d-cleft")
+	ok(p.touch_of("d-cleft") == "let", "裂風的按法認成 %s" % p.touch_of("d-cleft"))
+	var cleft := func(frames: int) -> Array:      # [第幾格炸開, 按著的時候條上寫什麼]
+		p.cds.clear()
+		p.buffs.clear()
+		var e = put.call("boar", 30.0)
+		down.call()
+		var cue := ""
+		var at := -1
+		for k in 120:
+			if k == frames:
+				cue = p.hold_bar().get("cue", "")
+				up.call()
+			beat.call()
+			if at < 0 and p.art == "d-cleft" and p._i == 1:
+				at = k
+			if at >= 0 and p.art == "":
+				break
+		up.call()
+		return [at, cue]
+	var b0: Array = cleft.call(2)
+	var b1: Array = cleft.call(26)
+	print("裂風　點一下 %s　按 0.9 秒 %s" % [b0, b1])
+	ok(b0[0] >= 0 and b0[0] < 14, "裂風點一下：風一出去就該炸（第 %d 格）" % b0[0])
+	ok(b1[0] >= 26 and b1[0] <= 29 and b1[1] == "放開引爆", "裂風按住：該等到放開才炸，條上要寫放開引爆（第 %d 格、%s）" % [b1[0], b1[1]])
+	# ---- 看準：拋接（要按著等，放開的那一刻接）----
+	set_up.call("fist", "f-toss")
+	ok(p.touch_of("f-toss") == "let", "拋接的按法認成 %s" % p.touch_of("f-toss"))
+	var toss := func(how: String) -> Array:      # [有沒有接住, 敵人少了多少血, 條上寫什麼]
+		p.cds.clear()
+		p.buffs.clear()
+		var e = put.call("wolf", 2.0)
+		down.call()
+		if how == "tap":
+			beat.call(2)
+			up.call()
+		var got := false
+		var live := 0
+		var cue := ""
+		for k in 240:
+			tick()
+			if p.buffs.has("falling"):
+				live += 1
+				if live == 6:
+					cue = p.hold_bar().get("cue", "")
+				if how == "good" and live > 9 and e.hover <= 2.2 and w.ails.of[e].lv <= 0.0:      # 落到手邊的那一刻放開
+					up.call()
+			got = got or live > 0 and p.held == e
+			if k > 60 and p.art == "" and not p.buffs.has("falling"):
+				break
+		up.call()
+		tick(30)
+		return [got, 99999.0 - e.hp, cue]
+	var t0: Array = toss.call("tap")
+	var t1: Array = toss.call("good")
+	var t2: Array = toss.call("late")
+	print("拋接　點一下 %s　按住看準放開 %s　一直按著 %s" % [t0, t1, t2])
+	ok(not t0[0] and t1[0] and not t2[0] and t1[1] > t0[1] * 1.3, "拋接：點一下只拋不接，按住到落下再放開才接，按著不放就摔下來（%s、%s、%s）" % [t0, t1, t2])
+	ok(t1[2] == "看準了放開接住", "拋接按著的時候，條上該寫「看準了放開接住」（%s）" % t1[2])
+	# ---- 詠唱：火球 ----
+	set_up.call("staff", "w-fire")
+	ok(p.touch_of("w-fire") == "chant", "火球的按法認成 %s" % p.touch_of("w-fire"))
+	var spell := func(frames: int) -> Array:      # [第幾格施放, 放開前條滿了嗎, 放開前還在唸嗎]
+		p.cds.clear()
+		p.mp = 100.0
+		put.call("boar", 6.0)
+		down.call()
+		var full := false
+		var held := false
+		var at := -1
+		for k in 200:
+			if k == frames:
+				full = p.hold_bar().get("full", false)
+				held = p.art == "w-fire" and p._i == 0
+				up.call()
+			beat.call()
+			if at < 0 and p.art == "w-fire" and p._i == 1:
+				at = k
+			if at >= 0 and p.art == "":
+				break
+		up.call()
+		return [at, full, held]
+	var f0: Array = spell.call(2)
+	var f1: Array = spell.call(75)
+	print("火球　點一下 %s　按 2.5 秒 %s" % [f0, f1])
+	ok(f0[0] >= 10 and f0[0] <= 18, "火球點一下：該照舊唸完就放（第 %d 格）" % f0[0])
+	ok(f1[2] and f1[1] and f1[0] >= 75 and f1[0] <= 77, "火球按住：唸完該扣著，放開才放（第 %d 格、條滿 %s、還在唸 %s）" % [f1[0], f1[1], f1[2]])
+	# ---- 核心鍵也一樣：盾牆反擊 ----
+	set_up.call("sword", "s-ultl", 10)
+	ok(p.touch_of("s-ultl") == "keep", "盾牆反擊的按法認成 %s" % p.touch_of("s-ultl"))
+	put.call("boar", 6.0)
+	p.ult = 100.0
+	inp.ult = true
+	beat.call(20)
+	var core0: bool = p.art == "s-ultl" and p._i == 0
+	inp.ult = false
+	beat.call(3)
+	ok(core0 and p.art == "s-ultl" and p._i == 1, "盾牆反擊按住核心鍵：該撐著吸收，放開就還回去（撐著 %s、之後第 %d 個動作）" % [core0, p._i])
+	run.call()
+	# ---- 第二段另外點一下的招：按鍵要亮框換名字 ----
+	set_up.call("dao", "d-wrap", 10, 0)
+	ok(p.touch_of("d-wrap") == "" and not Holds.again(p.spec("d-wrap"), 1).is_empty(), "風鎧・散鎧：該是點一下、第二段再點一下")
+	put.call("boar", 6.0)
+	down.call()
+	beat.call(2)
+	up.call()
+	run.call()
+	beat.call(6)
+	var re: Dictionary = main.touch._again("d-wrap")
+	ok(re.get("name", "") == "射出", "風鎧・散鎧放出去之後：按鍵該亮框寫「射出」（%s）" % re)
+	down.call()
+	beat.call(2)
+	up.call()
+	beat.call(8)
+	ok(main.touch._again("d-wrap").is_empty() and not p.buffs.has("wrap"), "風鎧・散鎧再點一下：風刃該射出去，按鍵的框收掉")
+
+## 按住的提示拍照：鍵上的「長按」、角色旁的那一條、第二段的亮框、說明頁的按法
+func _hold_ui() -> void:
+	main.set_process(true)
+	var p = main.player
+	var t: TouchControls = main.touch
+	var g := grow()
+	var until := func(f: Callable, most: float = 20.0) -> void:
+		var t0 := Time.get_ticks_msec()
+		while not f.call() and Time.get_ticks_msec() - t0 < most * 1000.0:
+			await get_tree().process_frame
+	use("dao", "d-seiza", 10)
+	go()
+	main.world.sandbox.god = true
+	await wait(0.8)
+	await _shot("hold_keys")
+	t._press("s1")
+	await until.call(func(): return p.hold_bar().get("k", 0.0) > 0.45)
+	await _shot("hold_charge")
+	await until.call(func(): return p.hold_bar().get("full", false))
+	await wait(0.3)
+	await _shot("hold_full")
+	t._let_go("s1")
+	await until.call(func(): return p.art == "")
+	main._open_tab("skill")
+	main.menu.skill.show_node("d-seiza")
+	await wait(0.4)
+	await _shot("hold_page")
+	main.menu.close()
+	use("dao", "d-cleft", 10)
+	for e in [["d-wrap", 1], ["d-fall", 2]]:      # 風鎧・散鎧（第二段另外點）、嵐落・懸空（按住維持）
+		g.stage[e[0]] = 10
+		g.stage[e[0] + "x"] = 1
+		g.of("dao").pick[e[0] + "x"] = 0
+		g.put(e[1], e[0])
+	g.touch()
+	go()
+	await wait(0.6)
+	t._press("s2")
+	await get_tree().process_frame
+	t._let_go("s2")
+	await until.call(func(): return p.art == "" and p.buffs.has("wrap"))
+	await wait(0.3)
+	await _shot("hold_again")
+	t._press("s1")
+	await until.call(func(): return p.buffs.has("cleft"))
+	await wait(0.2)
+	await _shot("hold_let")
+	t._let_go("s1")
+	await until.call(func(): return p.art == "")
+	await wait(0.3)
+	t._press("s3")
+	await until.call(func(): return p.hold_bar().get("drain", false))
+	await wait(0.3)
+	await _shot("hold_keep")
+	t._let_go("s3")
+	await until.call(func(): return p.art == "")
+
