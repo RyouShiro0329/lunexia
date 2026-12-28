@@ -4,6 +4,7 @@ class_name PlayerInput
 
 var move := Vector2.ZERO     ## x 向右、y 向前，相對於 cam_yaw
 var cam_yaw := 0.0
+var aim_yaw := NAN           ## 瞄準的正前方。NAN 是跟著鏡頭（背後鏡頭）；斜俯視是搖桿或人面對的方向
 var attack := false          ## 攻擊鍵是否按住
 var block := false           ## 格擋鍵是否按住
 var roll := 0.0              ## 以下幾個是按下後保留的緩衝秒數
@@ -27,6 +28,10 @@ func tick(dt: float) -> void:
 	eye = maxf(0.0, eye - dt)
 	pose = maxf(0.0, pose - dt)
 	use = maxf(0.0, use - dt)
+
+## 瞄準的正前方
+func ahead() -> Vector2:
+	return Vector2.from_angle(PI / 2.0 - (cam_yaw if is_nan(aim_yaw) else aim_yaw))
 
 ## 把搖桿方向轉成世界座標的 (x, z)
 func world_move() -> Vector2:

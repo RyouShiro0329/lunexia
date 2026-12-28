@@ -200,7 +200,7 @@ func _aim_target():
 	if art == "" or weapon_id() != "bow":
 		return e
 	if e == null and cur.has("sight"):
-		e = world.nearest_enemy(pos, cur.sight, Vector2(sin(input.cam_yaw), cos(input.cam_yaw)), 0.72)
+		e = world.nearest_enemy(pos, cur.sight, input.ahead(), 0.72)
 	if cur.has("nearby"):
 		var q = foe(cur.nearby)
 		if q != null and (e == null or q.pos.distance_to(pos) < e.pos.distance_to(pos)):

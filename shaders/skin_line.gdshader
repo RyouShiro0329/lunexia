@@ -10,7 +10,7 @@ void vertex() {
 	do_skin(VERTEX, NORMAL, CUSTOM1);
 	vec3 p = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float z = length(p);
-	p += normalize(mat3(MODELVIEW_MATRIX) * NORMAL + vec3(0.0, 0.0, 1e-5)) * clamp(z * 0.0011, 0.003, 0.02) * CUSTOM0.w;
+	p += normalize(mat3(MODELVIEW_MATRIX) * NORMAL + vec3(0.0, 0.0, 1e-5)) * (top.w > 0.5 ? 0.034 : clamp(z * 0.0011, 0.003, 0.02)) * CUSTOM0.w;
 	wp = (INV_VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	VERTEX = p * (1.0 + 0.012 / z);
 	NORMAL = vec3(0.0, 0.0, 1.0);

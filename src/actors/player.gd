@@ -1399,14 +1399,14 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 func _aim_target():
 	if bot and mark != null and mark.alive():
 		return mark
-	var f := Vector2(sin(input.cam_yaw), cos(input.cam_yaw))
+	var f := input.ahead()
 	return world.nearest_enemy(pos, 34.0, f, 0.72)
 
 func _aim_dir() -> Vector2:
 	var e = _aim_target()
 	if e != null:
 		return (e.pos - pos).normalized()
-	return Vector2(sin(input.cam_yaw), cos(input.cam_yaw))
+	return input.ahead()
 
 ## 拉弓的聲音，長度跟著動作的快慢走。只給玩家自己，同伴的不出聲
 func _bow_sound(n: String) -> void:

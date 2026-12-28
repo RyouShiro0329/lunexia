@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // 最後一道調色：暗角、受傷泛紅、低血量褪色、魔眼視野
 #include "tone.gdshaderinc"
+const float BAYER[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 uniform float hurt = 0.0;
 uniform float low = 0.0;
 uniform float eye = 0.0;
@@ -16,6 +17,7 @@ uniform vec3 lines[7];              // 次元斬的切線（法線 xy、距離�
 uniform vec2 spans[7];              // 每條切線從哪裡到哪裡，超出刀痕的地方不切（不然會一路劃進地面）
 uniform vec4 safe = vec4(0.0);      // 主角的位置（xy）與範圍（zw），這裡不錯開
 uniform float drain = 0.0;         // 世界褪成冷灰
+uniform vec2 dots = vec2(0.0);      // 斜俯視：低解析度的寬高，顏色收成幾階加網點。0 是關
 uniform float calm = 0.0;          // 減少閃光（CalmView）：一小塊畫面的亮度最多可以離最近的平均多遠，0 是關
 uniform sampler2D calm_now : filter_linear, repeat_disable;
 uniform sampler2D calm_past : filter_linear, repeat_disable;
@@ -64,6 +66,10 @@ void fragment() {
 	if (neg > 0.0) c = mix(c, vec3(1.0 - smoothstep(0.25, 0.55, dot(c, vec3(0.3, 0.59, 0.11)))) * vec3(0.93, 0.95, 0.98), step(0.3, neg));
 	c = mix(c, vec3(0.95, 0.97, 1.0), flash);
 	c = tone(c) * (1.0 - smoothstep(0.30, 0.85, r) * 0.19 * oil);
+	if (dots.x > 0.0) {
+		ivec2 o = ivec2(floor(UV * dots)) & ivec2(3);
+		c = floor(c * 26.0 + (BAYER[o.y * 4 + o.x] + 0.5) / 16.0) / 26.0;
+	}
 	if (calm > 0.0) {
 		vec3 a = pow(textureLod(calm_now, UV, 0.0).rgb, vec3(2.2)), b = pow(textureLod(calm_past, UV, 0.0).rgb, vec3(2.2)), d = a - b;
 		float far = max(abs(dot(d, vec3(0.2126, 0.7152, 0.0722))), 0.6 * abs(max(0.0, a.r - a.g - a.b) - max(0.0, b.r - b.g - b.b)));      // 紅色閃爍的標準更嚴，另外算

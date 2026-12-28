@@ -52,7 +52,7 @@ func _ready() -> void:
 	ui = Control.new()
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen.add_child(ui)
-	view = PixelView.new()
+	view = _make_view()
 	ui.add_child(view)
 	world = _make_world()
 	view.world.add_child(world)
@@ -152,6 +152,9 @@ func _ready() -> void:
 # 招式試玩版（src/trial）換掉這幾樣和標題的字，其他沿用
 func _make_world() -> GameWorld:
 	return GameWorld.new(_saved_map(Game.quest_save))
+
+func _make_view() -> PixelView:
+	return PixelView.new()
 
 func _make_hud() -> Hud:
 	return Hud.new()

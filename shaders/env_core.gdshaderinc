@@ -165,6 +165,7 @@ void fragment() {
 #endif
 #ifdef FADE
 	if (PROJECTION_MATRIX[3][3] == 0.0 && fade_cut(w_pos, CAMERA_POSITION_WORLD, player_pos, bayer(FRAGCOORD.xy))) discard;
+	if (top_cut(w_pos, normalize(INV_VIEW_MATRIX[2].xyz), player_pos, bayer(FRAGCOORD.xy))) discard;
 	if (cine > bayer(FRAGCOORD.xy) && PROJECTION_MATRIX[3][3] == 0.0 && VERTEX.z > (VIEW_MATRIX * vec4(player_pos + vec3(0.0, 0.6, 0.0), 1.0)).z + 0.6) discard;
 #endif
 	vec3 c = dark ? vec3(0.0) : t.rgb * tint;

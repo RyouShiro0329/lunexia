@@ -9,6 +9,7 @@ const float oil = 1.0;
 global uniform float oil;             // 0 原本的像素、1 厚塗寫實
 #endif
 const vec3 SUN_DIR = vec3(-0.614, 0.733, -0.297);
+global uniform vec4 top;              // 斜俯視：xyz 從主角指向鏡頭、w 開關。遠近的空氣改由 top_mood 畫
 global uniform vec4 haze;             // 每張地圖的空氣：從幾公尺開始、多濃、多陡、最濃到多少
 const vec3 FAR_O = vec3(0.68, 0.74, 0.81);      // 厚塗的空氣：遠處灰藍、往太陽的方向偏米黃
 const vec3 GLARE_O = vec3(0.90, 0.87, 0.80);
@@ -20,6 +21,7 @@ vec4 oil_air(vec3 v, float d, float k) {
 }
 // 空氣：遠處變成藍紫色，往太陽的方向偏粉。回傳 rgb 顏色、a 濃度。礦坑（x 大於 2960，見 cave.gd 的 DX）是冷色薄霧
 vec4 air(vec3 w, vec3 cam) {
+	if (top.w > 0.5) return vec4(0.0);
 	vec3 v = w - cam;
 	float d = length(v);
 	if (w.x > 2960.0) return vec4(0.020, 0.052, 0.075, 1.0 - exp(-d * 0.015));
@@ -33,6 +35,13 @@ vec4 air(vec3 w, vec3 cam) {
 }
 // 不用內建的 FOG：相容渲染模式把太陽光另外疊一次，自訂的霧色會跟著加兩次，遠處變成一片慘白
 #define AIR(P, K) { vec4 f_ = air(P, CAMERA_POSITION_WORLD); f_.a *= K; ALBEDO *= 1.0 - f_.a; EMISSION = EMISSION * (1.0 - f_.a) + f_.rgb * f_.a; }
+// 斜俯視時，擋在鏡頭與主角之間的東西開一個洞。影子也是正投影，用鏡頭方向分辨
+bool top_cut(vec3 w, vec3 eye, vec3 pl, float b) {
+	if (top.w < 0.5 || dot(eye, top.xyz) < 0.999) return false;
+	vec3 q = w - pl - vec3(0.0, 0.9, 0.0);
+	float t = dot(q, top.xyz);
+	return t > 0.9 && length(q - top.xyz * t) < 1.9 * (0.72 + 0.5 * b);
+}
 vec3 grad(float v, vec3 a, vec3 b, vec3 c) { return v < 0.5 ? mix(a, b, v * 2.0) : mix(b, c, v * 2.0 - 1.0); }
 #ifdef OIL
 const vec3 UP_O = vec3(0.568, 0.619, 0.722);      // 天空照下來的光、地面反上來的光
