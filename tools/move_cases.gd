@@ -22,6 +22,8 @@ var was := {}
 var worst := {}
 var count := {}
 var n_all := 0
+var _floor: ShaderMaterial = null
+var _bf: FileAccess = null
 
 static func run(d) -> void:
 	await new()._go(d)
@@ -34,6 +36,8 @@ func _go(d) -> void:
 	who = a[0]
 	wp = a[1]
 	Game.settings.hero = who
+	Body.front = OS.get_environment("CARRY") == "front"      # 劍持在胸前跑的那一種
+	Body.real = OS.get_environment("REAL") == "1"      # 長劍照真實劍術的那一套
 	RenderingServer.render_loop_enabled = false      # 只畫要拍的那幾格。靠 --fixed-fps 才能這樣做，遊戲裡有 GPU 粒子時要拿掉
 	main._start(false)
 	main.world.remove_buddies()
@@ -50,6 +54,8 @@ func _go(d) -> void:
 		p.profile.bag[k] = 1
 	p.profile.growth.free = true
 	p.profile.growth.touch()
+	if wp in Arts.CAST:
+		p.profile.growth.teach(wp)
 	p.profile.equip(wp.trim_suffix("+"))
 	if wp.ends_with("+"):
 		p.profile.equip_off("shield")
@@ -147,6 +153,19 @@ func _item(w: String) -> void:
 				break
 		await _tick()
 		_measure(w, i)
+		if OS.has_environment("BONES"):      # 每一格的骨頭寫成檔案，在外面算衣服有沒有被身體穿出來
+			if _bf == null:
+				_bf = FileAccess.open(OS.get_environment("BONES"), FileAccess.WRITE)
+			_bf.store_pascal_string(title)
+			_bf.store_32(i + 1)
+			_bf.store_buffer(b.rig._b.to_byte_array())
+			_bf.store_buffer(b.rig._roll.to_byte_array())
+			var ri: Transform3D = b.rig.global_transform.affine_inverse()      # 兩手的武器：刀身多長、柄尾多長、握點、方向（模型空間）
+			for j in 2:
+				var gx: Transform3D = ri * b.grip[j].global_transform
+				var d := gx.basis.z.normalized()
+				var on: bool = b.blade[j] > 0.0 and b._armed(j)
+				_bf.store_buffer(PackedFloat32Array([b.blade[j] if on else 0.0, b.butt if on else 0.0, gx.origin.x, gx.origin.y, gx.origin.z, d.x, d.y, d.z]).to_byte_array())
 		if every > 0 and i >= int(OS.get_environment("FROM")) and (i - int(OS.get_environment("FROM"))) % every == 0 and (not OS.has_environment("TO") or i <= int(OS.get_environment("TO"))):
 			await _snap(title, i)
 	_say(title)
@@ -412,6 +431,29 @@ func _studio() -> void:
 	var mt := ShaderMaterial.new()
 	mt.shader = sh
 	m.material_override = mt
+	if OS.has_environment("PLAIN"):      # 拍給人看的：素底、沒有介面
+		sh.code = "shader_type spatial; render_mode unshaded; uniform vec3 at; varying vec3 w; void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;} void fragment(){float d=length((w-at).xz); ALBEDO=pow(vec3(0.905,0.875,0.835),vec3(2.2))*(1.0-0.42*exp(-d*d*9.0));}"
+		var s2 := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 40.0
+		sp.height = 80.0
+		s2.mesh = sp
+		var sm := Shader.new()
+		sm.code = "shader_type spatial; render_mode unshaded, cull_disabled; void fragment(){ALBEDO=pow(vec3(0.905,0.875,0.835),vec3(2.2));}"
+		var m2 := ShaderMaterial.new()
+		m2.shader = sm
+		s2.material_override = m2
+		main.world.add_child(s2)
+		s2.global_position = Vector3(home.x, 0, home.y)
+		_floor = mt
+		var q2: Array = [main.get_tree().root]
+		while not q2.is_empty():
+			var n = q2.pop_back()
+			if n is CanvasLayer and not n is ParallaxBackground:
+				n.visible = false
+			elif n is Control and n.get_parent() == main:
+				print("UI ", n.name, " ", n.get_class())
+			q2.append_array(n.get_children())
 	main.world.add_child(m)
 	m.global_position = Vector3(home.x, Forest.height(home.x, home.y) + 0.004, home.y)
 	main.view.cam.cull_mask = 1
@@ -425,7 +467,16 @@ func _snap(w: String, i: int) -> void:
 	RenderingServer.render_loop_enabled = true
 	var a := i / every % 2
 	var first := true
-	for v in [["back", PI + 0.25, 0.30], ["side", deg_to_rad(58), 0.14], ["right", deg_to_rad(-52), 0.14], ["front", 0.0, 0.1], ["left", deg_to_rad(90), 0.1]]:
+	if _floor != null:
+		_floor.set_shader_parameter("at", p.ground())
+		main.bag_btn.visible = false
+		main.act_btn.modulate.a = 0.0
+	if OS.has_environment("NOWEAPON"):
+		for h in p._hol.values():
+			h.visible = false
+		for h in p._wn.values():
+			h.visible = false
+	for v in [["f", 0.0, 0.03], ["q", deg_to_rad(38), 0.05], ["r", deg_to_rad(-38), 0.05], ["s", deg_to_rad(90), 0.04], ["b", PI, 0.07], ["bq", PI + deg_to_rad(38), 0.10], ["back", PI + 0.25, 0.30], ["side", deg_to_rad(58), 0.14], ["right", deg_to_rad(-52), 0.14], ["front", 0.0, 0.1], ["left", deg_to_rad(90), 0.1]]:
 		if not v[0] in (OS.get_environment("VIEWS") if OS.has_environment("VIEWS") else "back,side").split(","):
 			continue
 		var put := func():

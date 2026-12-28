@@ -27,6 +27,7 @@ var _slack := Vector3.ZERO   ## 離地時和動作表差多少
 var _air := false            ## 正照著動作表擺腿
 var _stop := false           ## 跑到一半停下來的那一步：一開始快、踩下去慢
 var _free := false           ## 腳的位置是姿勢直接指定的
+var _was := Vector2.ZERO       ## 上一格要站的位置
 var soft := false            ## 腿長的種族：兩腳同時換位置時不跳起來
 var knee := 0.0              ## 膝蓋比腳掌多轉向骨盆那邊多少（弧度）
 
@@ -168,6 +169,14 @@ func stand(dt: float, root: Vector3, vel: Vector3, ry: float, want: Vector2, tur
 		dur = minf(step_t, 0.13)
 		lift = 0.0
 		_stop = true
+	elif soft and not down and not _air and want.distance_to(_was) > 0.12:      # 腳還在半空就換了招：從現在的位置重新踩過去，不要一格跳到新的路線上
+		t = 0.0
+		from = p - Vector3(0, p.y - Forest.height(p.x, p.z), 0)
+		lift = maxf(0.02, (p.y - from.y) * 0.8)
+		fy = yaw
+		dur = step_t
+		_stop = true
+	_was = want
 	if _air:      # 跑到一半停下來：從腳現在的位置放下去
 		_air = false
 		down = false

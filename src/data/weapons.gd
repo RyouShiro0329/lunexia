@@ -11,11 +11,11 @@ const DEFS := {
 		"name": "長劍", "type": "melee", "model": "sword", "hand": "r",
 		"trait": "均衡。重擊只有一段，蓄力最快，能打斷敵人的動作。",
 		"light": [
-			{"anim": "l1", "dur": 0.5, "a0": 0.17, "a1": 0.31, "dmg": 22, "st": 14, "reach": 2.0, "arc": 1.15, "lunge": 2.6},
-			{"anim": "l2", "dur": 0.52, "a0": 0.15, "a1": 0.29, "dmg": 24, "st": 14, "reach": 2.0, "arc": 1.15, "lunge": 2.4},
+			{"anim": "l1", "real": "zorn", "dur": 0.5, "a0": 0.17, "a1": 0.31, "dmg": 22, "st": 14, "reach": 2.0, "arc": 1.15, "lunge": 2.6},
+			{"anim": "l2", "real": "unter", "dur": 0.52, "a0": 0.15, "a1": 0.29, "dmg": 24, "st": 14, "reach": 2.0, "arc": 1.15, "lunge": 2.4},
 		],
 		"heavy": [
-			{"hold": 0.28, "name": "劈砍", "anim": "hv", "dur": 0.98, "a0": 0.44, "a1": 0.6, "dmg": 52, "st": 28, "reach": 2.25, "arc": 0.6, "lunge": 3.2, "heavy": true},
+			{"hold": 0.28, "name": "劈砍", "anim": "hv", "real": "scheitel", "dur": 0.98, "a0": 0.44, "a1": 0.6, "dmg": 52, "st": 28, "reach": 2.25, "arc": 0.6, "lunge": 3.2, "heavy": true},
 		],
 		"block": 0.9, "parry": 0.2, "riposte": 0.0, "back": 1.25,
 	},

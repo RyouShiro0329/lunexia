@@ -558,6 +558,10 @@ func _show_heroes(back: Callable, go: Callable = back, done: String = "選好了
 
 var _hero_back: Callable         ## 選角色的畫面按返回要去哪裡
 
+## 選角色時鏡頭繞到哪一側
+func _hero_turn() -> float:
+	return 0.5 * sin(_orbit * 0.45)
+
 ## 選角色時的鏡頭：站在他面前慢慢左右繞，人放在面板以外的地方
 func _hero_cam() -> void:
 	var tall := _area.x < _area.y
@@ -565,7 +569,7 @@ func _hero_cam() -> void:
 	view.cam.fov = view.base_fov() * 0.8
 	var half := tan(deg_to_rad(view.cam.fov) / 2.0)
 	var far := high / (0.86 if tall else 1.5) / half
-	var a := player.yaw + 0.5 * sin(_orbit * 0.45)
+	var a := player.yaw + _hero_turn()
 	var mid := player.ground() + Vector3(0, high * 0.5, 0)
 	view.cam.position = mid + Vector3(sin(a), 0.10, cos(a)) * far
 	view.cam.position.y = maxf(view.cam.position.y, Land.height(view.cam.position.x, view.cam.position.z) + 0.4)

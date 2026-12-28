@@ -35,6 +35,11 @@ func quiet() -> void:
 
 func _shots() -> void:
 	quiet()
+	if OS.has_environment("MOOD"):
+		main.mood = OS.get_environment("MOOD")
+		main._use_mood()
+	if OS.has_environment("WIDE"):
+		main.tcam.wide = float(OS.get_environment("WIDE"))
 	for k in arg.get_slice(":", 1).split(","):
 		var v := k.split_floats("_")
 		if v.size() > 2:

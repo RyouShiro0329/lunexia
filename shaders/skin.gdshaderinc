@@ -1,8 +1,10 @@
 uniform vec4 bones[66];
 uniform vec4 roll[2];          // 左、右上臂：肩膀在靜止時的位置、上臂繞著自己轉了多少
 uniform float upper = 0.2;     // 上臂多長
+// 斗篷讓開武器，每把四格：柄尾的位置和整把多長（0 是沒有）、朝哪裡和多粗、布往哪邊讓和讓多少、往上是哪邊
+uniform vec4 rod[8];
 // CUSTOM1：x 是三個零件編號（a + b*32 + c*1024），y、z 是前兩個的比重，
-// w 是皮膚（0 或 1）加上兩倍的擺動量（0～50，尾巴、翅膀、耳朵用）
+// w 是皮膚（0 或 1）加上兩倍的擺動量（0～50，尾巴、翅膀、耳朵用），斗篷再加 200
 vec3 spin(vec3 q, float a) {
 	float c = cos(a), s = sin(a);
 	return vec3(c * q.x + s * q.z, q.y, c * q.z - s * q.x);
@@ -32,6 +34,17 @@ void do_skin(inout vec3 v, inout vec3 n, vec4 c) {
 	}
 	n = normalize(n);
 	v = vec3(dot(a, p), dot(b, p), dot(d, p)) + off;
-	float sw = floor(c.w * 0.5) / 50.0;
+	float sw = floor(mod(c.w, 200.0) * 0.5) / 50.0;
 	v += vec3(sin(TIME * 2.3 - sw * 2.2) * 0.16, sin(TIME * 1.7 - sw * 1.6) * 0.03, cos(TIME * 1.5 - sw * 2.0) * 0.04) * sw;
+	if (c.w > 199.0) {
+		for (int j = 0; j < 8; j += 4) {
+			if (rod[j].w <= 0.0) continue;
+			vec3 e = v - rod[j].xyz;
+			float t = dot(e, rod[j + 1].xyz);
+			e -= rod[j + 1].xyz * clamp(t, 0.0, rod[j].w);
+			float past = 1.0 - smoothstep(0.0, 0.08, max(t - rod[j].w, -t));
+			float above = 1.0 - smoothstep(0.02, 0.20, dot(e, rod[j + 3].xyz));      // 武器以下的布整片跟著讓，往上慢慢收回來
+			v += rod[j + 2].xyz * clamp(rod[j + 1].w - dot(e, rod[j + 2].xyz), 0.0, 0.15) * above * past * rod[j + 2].w;
+		}
+	}
 }

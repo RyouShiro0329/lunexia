@@ -7,7 +7,7 @@ from fontTools import merge, subset
 from fontTools.ttLib import TTFont
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
 OUT = 'assets/fonts/serif.woff2'
-files = [f for g in ('src/**/*.gd', 'assets/data/*.json') for f in glob.glob(g, recursive=True)]
+files = [f for g in ('src/**/*.gd', 'assets/data/*.json', 'tools/studio_shell.html') for f in glob.glob(g, recursive=True)]
 left = {ord(c) for f in files for c in open(f, encoding='utf8').read() if ord(c) >= 32} | set(range(32, 127))
 if sys.argv[1] == '--check':
     miss = left - set(TTFont(OUT, lazy=True).getBestCmap())

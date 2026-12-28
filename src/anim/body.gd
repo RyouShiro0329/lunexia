@@ -24,6 +24,8 @@ const JAW := {"fox": Vector3(-0.075, 0.035, 0.05), "wolf": Vector3(-0.085, 0.03,
 
 var root := Node3D.new()
 var k := K
+var headk := HEAD                ## 這一隻的頭、手放大幾倍（模型工作台會調）
+var handk := 1.0
 var pre := "h_"
 var mats: Array                  ## 武器與刀鞘共用的材質
 var rig: RigMesh
@@ -102,6 +104,9 @@ var _sway: Array = [[Vector3.UP, 0.0, 0.0], [Vector3.UP, 0.0, 0.0]]
 var was_at := Vector3.ZERO       ## 上一格人在哪裡
 var haft := 0.0                   ## 長槍往前挪多少再握：胸膛厚的種族握在槍尾附近，槍桿才不會從肚子穿過去
 var tall := 1.95                  ## 頭頂再高一點的地方離地多高，名字寫在這裡
+const TAIL_GAP := 0.235           ## 尾巴中線和小腿中線至少離多遠：靴筒半徑加尾巴半徑
+var boots := false                ## 穿著皮靴
+var cape := false                 ## 背後披著斗篷
 var strap := false                ## 左手拿盾
 var _strap := 0.0                 ## 盾繞著正中心轉了多少，讓把手和前臂垂直
 var _brow := [Vector3(0, 0.12, 0.02), Vector3(0.13, 0.13, 0.13)]      ## 頭當成一顆橢圓球：中心（頭的空間）、三個方向的半徑
@@ -117,6 +122,10 @@ var xr := 1.0
 var gear := 1.0
 var tail := 0.0                   ## 雙手武器的另一隻手最遠握到握點後面多少公尺
 var pace := 0.0                   ## 走跑的姿勢用的速度，比真的速度慢一點點跟上，起跑和停下才不會一格就換姿勢
+var haul := 0.0                  ## 拿刀的手：備戰 0、走路垂在身側 0.5、跑步拖在身後 1，比腳步慢一點跟上
+var close := 0.0                  ## 手伸在身前時不必讓開裙子和腰包的程度：長劍照真實劍術的站姿與招式 1，其他的招式 0
+static var front := false          ## 獸人拿劍、打刀走路跑步：持在胸前（開）還是拖在身後（關）
+static var real := false          ## 長劍的動作照真實劍術（LongSword），不然照原本的
 var _clip := ""
 var _bt := 1.0
 var _bd := 0.1
@@ -220,6 +229,11 @@ func _init(prefix: String) -> void:
 		l.append(parts[n.substr(2)])
 	rig = RigMesh.new(pre, l, near, 1.7)
 	root.add_child(rig)
+	if pre == "Q2" and not Gear.list().is_empty():
+		if not Gear.bare:
+			Gear.dress(rig, Gear.list())
+		cape = Gear.cloak
+		boots = "boots" in Gear.list()
 	if rig.skinned:
 		tall = rig.mesh.get_aabb().end.y * k + 0.12
 
@@ -253,7 +267,7 @@ func set_near(d: float) -> void:
 	if absf(d - _nf) < 0.03:
 		return
 	_nf = d
-	var l := [rig.mat, rig.line_mat, mats[0], mats[1]]
+	var l := [rig.mat, rig.line_mat] + mats
 	for s in strands:
 		l.append_array(s.mats)
 	if rig.top_mat != null:
@@ -262,7 +276,9 @@ func set_near(d: float) -> void:
 		m.set_shader_parameter("near_fade", d)
 
 func all_mats() -> Array:
-	var l := [rig.mat, mats[0]]
+	var l := [rig.mat]
+	for i in range(0, mats.size(), 2):
+		l.append(mats[i])
 	if rig.top_mat != null:
 		l.append(rig.top_mat)
 	for s in strands:
@@ -320,10 +336,14 @@ func _fit(t: Vector3) -> Vector3:
 func _unfit(p: Vector3) -> Vector3:
 	return Vector3((p.x - (sh[0].x + sh[1].x) * 0.5) / (HANDS * xr), 0.256 + (p.y - sh[0].y) / ar, (p.z - sh[0].z) / ar)
 
+## 手臂幾乎伸直、朝 dir（胸口的方向）垂著時，手在哪裡
+func hang(i: int, dir: Vector3) -> Vector3:
+	return _unfit(sh[i] + dir.normalized() * (_ua + _la + _ha) * 0.95)
+
 ## 拉弓：弦拉到下巴旁邊，弓往 dir 伸直。回傳兩手在根空間的位置和拉滿有多長
 func nock(g: Pose, dir: Vector3, d: float) -> Array:
 	var spot: Vector3 = JAW[kin]
-	var jaw: Vector3 = T * (_he + Basis(g.ne) * (spot * HEAD))
+	var jaw: Vector3 = T * (_he + Basis(g.ne) * (spot * headk))
 	var e: Vector3 = jaw - T * sh[1]
 	var far := (_ua + _la + _ha) * 0.95
 	var m := -e.dot(dir) + sqrt(maxf(e.dot(dir) * e.dot(dir) - e.length_squared() + far * far, 0.0))
@@ -333,7 +353,7 @@ func nock(g: Pose, dir: Vector3, d: float) -> Array:
 ## 喝東西時手放哪裡，杯口才會對到嘴巴：way 是杯口朝哪邊，cup 是杯口離握點多遠
 func sip(g: Pose, way: Quaternion, cup: float) -> Vector3:
 	var lip: Vector3 = LIPS[pre]
-	return _unfit(_he + Basis(g.ne) * (lip * HEAD) - way * Vector3(0, 0, cup * gear / k))
+	return _unfit(_he + Basis(g.ne) * (lip * headk) - way * Vector3(0, 0, cup * gear / k))
 
 ## 站立時腳的位置（世界公尺，相對角色中心）、離地時腳的位置（根空間）
 func plant(at: Vector2, side: float) -> Vector2:
@@ -397,9 +417,27 @@ func _off(r: Vector3) -> Vector3:
 ## 從身體裡面往外推的方向：在前半邊就往前，在側邊就往旁邊
 func _out(q: Vector3) -> Vector3:
 	var e := 0.01
-	var d := deep(q)
-	var o := Vector3(d - deep(q + Vector3(e, 0, 0)), 0.0, d - deep(q + Vector3(0, 0, e)))
+	var d := thick_of(q)
+	var o := Vector3(d - thick_of(q + Vector3(e, 0, 0)), 0.0, d - thick_of(q + Vector3(0, 0, e)))
 	return o.normalized() if o.length() > 1e-5 else Vector3(0, 0, 1)
+
+## 武器要讓開的東西：身體，加上背後的斗篷（披著的時候）。手臂不用讓開斗篷，布蓋在手臂上是對的
+func thick_of(q: Vector3) -> float:
+	return maxf(deep(q), _cape(q)) if cape else deep(q)
+
+## 點在斗篷和背之間、靠中間的那一塊裡面多深（公尺，外面是負的）
+func _cape(q: Vector3) -> float:
+	if q.y < -0.13 or q.y > 0.42:
+		return -1.0
+	var u := clampf((q.y + 0.07) / 0.45, 0.0, 1.0)
+	var c := lerpf(-0.135, -0.075, u)      # 布的下襬離背比較遠
+	var hx := lerpf(0.19, 0.14, u)      # 比布窄：只擦到布邊的時候武器照原本的走，由 _drape 把布頂開
+	var x := q.x / hx
+	var z := (q.z - c) / 0.10
+	var r := sqrt(x * x + z * z)
+	if r < 0.02:
+		return 0.10
+	return minf((1.0 - r) * r / sqrt(x * x / (hx * hx) + z * z / 0.01), 0.10)
 
 ## 兩隻手要去哪裡：手不陷進身體、刀身不穿過身體、手臂繞得到。兩手握同一把武器時整把一起挪，刀身才不會離手
 func _plan(g: Pose) -> void:
@@ -536,7 +574,7 @@ func _shove(way: Array, both: bool, gap := 0.03) -> bool:
 			var worst := 0.0
 			for l: float in [-butt, -butt * 0.7, -butt * 0.4, 0.15, 0.3, 0.45]:
 				if absf(l) > 0.08:
-					worst = maxf(worst, deep(_aim[i] + d * l) + gap)
+					worst = maxf(worst, thick_of(_aim[i] + d * l) + gap)
 			if worst < 0.003:
 				break
 			fine = false
@@ -647,7 +685,7 @@ func _part(o: Vector3, q: Quaternion, long: float) -> Quaternion:
 			if absf(l) < 0.10:
 				continue
 			var c := o + d * l
-			var e := deep(c) + 0.02
+			var e := thick_of(c) + 0.02
 			if e > worst:
 				worst = e
 				far = l
@@ -789,10 +827,10 @@ func _target(i: int, g: Pose) -> Vector3:
 func _reach_for(i: int, g: Pose) -> Vector3:
 	if fit:
 		var t := _clear(i, _both(i, g))
-		if _hipw > 0.0 and t.y < sh[i].y - 0.18:      # 穿裙子、掛腰包：垂下的手讓開
+		if _hipw > 0.0 and t.y < sh[i].y - 0.18:      # 穿裙子、掛腰包：垂下的手讓開（伸在身前的不用）
 			var sg := -1.0 if i == 0 else 1.0
 			if t.x * sg > 0.10:
-				t.x = sg * maxf(t.x * sg, _hipw * smoothstep(0.18, 0.38, sh[i].y - t.y))
+				t.x = lerpf(sg * maxf(t.x * sg, _hipw * smoothstep(0.18, 0.38, sh[i].y - t.y)), t.x, close if t.z > 0.2 else 0.0)
 		return t
 	return _reach(i, (g.r if i == 0 else g.l) * Vector3(0.66 if rig.skinned else HANDS, 1.0, 1.0))
 
@@ -926,8 +964,8 @@ func _grasp(i: int, g: Pose, dt: float) -> void:
 	var c: String = "R" if i == 0 else "L"
 	var o: Vector3 = ModelLib.pivot(pre + "hand" + c)
 	var sg: float = (1.0 if i == 0 else -1.0) * (1.0 - float(_gr[i]))
-	fing[i].transform = h * Transform3D(Basis(Vector3(0, 0, 1), -0.88 * sg), ModelLib.pivot(pre + "fing" + c) - o)
-	thum[i].transform = h * Transform3D(Basis(Vector3(0, 0, 1), -0.70 * sg), ModelLib.pivot(pre + "thum" + c) - o)
+	fing[i].transform = h * Transform3D(Basis(Vector3(0, 0, 1), -0.88 * sg), (ModelLib.pivot(pre + "fing" + c) - o) * handk)
+	thum[i].transform = h * Transform3D(Basis(Vector3(0, 0, 1), -0.70 * sg), (ModelLib.pivot(pre + "thum" + c) - o) * handk)
 	grip[i].transform = Transform3D(Basis(g.rq if i == 0 else g.lq).scaled(Vector3.ONE * gear / k), tip.lerp(h * _hole[i], u))
 
 ## 換動作時，刀從一邊轉到另一邊，最短的路常常從自己身體裡面穿過去：先看路上會不會碰到，會的話繞過去
@@ -980,7 +1018,7 @@ func _way_round(i: int, g: Pose, r: Pose) -> Array:
 			back = maxf(back, -d.z)
 			for l: float in [0.2, 0.4, 0.6, 0.8, -butt * 0.6, -butt]:      # 刀身和柄尾都不要碰到
 				var c := o + d * minf(l, blade[i])
-				m = maxf(m, maxf(deep(c) + 0.03, brow(c)))
+				m = maxf(m, maxf(thick_of(c) + 0.03, brow(c)))
 		if n == 0 and m <= 0.06:      # 本來只擦到一點點就不繞，手腕比較自然
 			break
 		m = m * 10.0 + absf(th) * 0.15 + back * 0.5
@@ -1051,9 +1089,7 @@ func apply(dt: float, clip: String, blend: float) -> void:
 	hips.transform = H
 	torso.transform = Transform3D(Basis(gp.tr * Quaternion.IDENTITY.slerp(shake, 0.75)), _to)
 	T = H * torso.transform
-	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)).scaled(Vector3.ONE * HEAD), _he)
-	if _tn != null:
-		_wag(dt)
+	head.transform = Transform3D(Basis(gp.ne * Quaternion.IDENTITY.slerp(shake, -0.35)).scaled(Vector3.ONE * headk), _he)
 	if fit:
 		_soft = 1.0 - exp(-36.0 * dt)
 		_quick = 1.0 - exp(-75.0 * dt)
@@ -1068,6 +1104,8 @@ func apply(dt: float, clip: String, blend: float) -> void:
 		al[i].transform = Transform3D(IK.lo, IK.mid)
 		hand[i].transform = Transform3D(IK.lo, IK.mid + IK.lo * Vector3(0, -_la, 0))
 		grip[i].transform = Transform3D(Basis(gp.rq if i == 0 else gp.lq).scaled(Vector3.ONE * gear / k), IK.tip)
+	if cape:
+		_drape()
 	var ry := root.rotation.y
 	var inv := root.transform.affine_inverse()
 	if fit and H.basis.y.normalized().y > 0.5:
@@ -1080,6 +1118,8 @@ func apply(dt: float, clip: String, blend: float) -> void:
 				g.apart(root.position, left, 0.02 * k)
 	for g in legs:
 		g.solve(inv, H * g.s, ry)
+	if _tn != null:      # 排在腿後面，尾巴才知道這一格小腿在哪裡
+		_wag(dt)
 	# 眨眼
 	_blink -= 0.0 if fit else dt      # 獸人沒有閉眼的臉
 	if _blink < 0.0:
@@ -1090,6 +1130,59 @@ func apply(dt: float, clip: String, blend: float) -> void:
 	eyeo.visible = not eyec.visible and not (fierce and eyeb != null)
 	if eyeb != null:
 		eyeb.visible = fierce and not eyec.visible
+
+## 武器從背後的斗篷經過時，布被頂到靠身體的那一邊，不會插在布上。斗篷大約在 z = CLOTH 那個面
+const CLOTH := -0.155
+func _drape() -> void:
+	var l := PackedVector4Array()
+	l.resize(8)
+	for i in 2:
+		if blade[i] <= 0.0 or not _armed(i):
+			continue
+		var o: Vector3 = grip[i].transform.origin
+		var d: Vector3 = grip[i].transform.basis.z.normalized()
+		var b := maxf(butt, 0.10)
+		var t := clampf((CLOTH - o.z) / (d.z if absf(d.z) > 0.001 else 0.001), -b, blade[i])      # 在握點前後多遠的地方碰到布
+		var c := o + d * t
+		var u := smoothstep(-0.13, -0.09, c.y) * (1.0 - smoothstep(0.36, 0.44, c.y)) * (1.0 - smoothstep(0.07, 0.12, absf(c.z - CLOTH))) * (1.0 - smoothstep(0.26, 0.32, absf(c.x)))
+		if u <= 0.0:
+			continue
+		var r := 0.026
+		if tail > 0.5:      # 長槍的槍尾是一塊比較粗的
+			r += 0.036 * (1.0 - smoothstep(0.10, 0.16, t + b))
+		var n := Vector3(-signf(c.x), 0.0, 0.3).slide(d).normalized()
+		var up := d.cross(n)
+		up *= -1.0 if up.y < 0.0 else 1.0
+		var a := T * (o - d * b)
+		d = T.basis * d
+		n = T.basis * n
+		up = T.basis * up
+		l[i * 4] = Vector4(a.x, a.y, a.z, b + blade[i])
+		l[i * 4 + 1] = Vector4(d.x, d.y, d.z, r)
+		l[i * 4 + 2] = Vector4(n.x, n.y, n.z, u)
+		l[i * 4 + 3] = Vector4(up.x, up.y, up.z, 0.0)
+	rig.mat.set_shader_parameter("rod", l)
+	rig.line_mat.set_shader_parameter("rod", l)
+
+## 穿皮靴時尾巴不插進小腿：尾巴和小腿太近就往旁邊、稍微往後推開。o 是尾根，d 是尾巴朝哪裡，back 是人的背後，least 是最少離多遠
+func _off_legs(o: Vector3, d: Vector3, back: Vector3, least: float) -> Vector3:
+	for n in 4:
+		var ok := true
+		for g in legs:
+			var a: Vector3 = g.nl.position
+			var b: Vector3 = g.nf.position
+			var c: PackedVector3Array = Geometry3D.get_closest_points_between_segments(o + d * _tlen * 0.3, o + d * _tlen, a, b + (b - a) * 0.12)
+			var w := c[0] - c[1]
+			var gap := w.length()
+			if gap >= least:
+				continue
+			ok = false
+			var out := ((w / gap if gap > 0.03 else Vector3.ZERO) + back * 0.15).normalized()
+			var u := w.dot(out)
+			d = (c[0] + out * (sqrt(maxf(u * u - gap * gap + least * least, 0.0)) - u) - o).normalized()
+		if ok:
+			break
+	return d
 
 ## 尾巴甩動
 func _wag(dt: float) -> void:
@@ -1121,6 +1214,8 @@ func _wag(dt: float) -> void:
 	var least := lerpf(-1.0, _td.dot(Vector3(0, 0, -1)) * 0.7, up)
 	if f < least:
 		d = (d + back * (least - f)).normalized()
+	if boots and up > 0.0:      # 翻滾、躺下時尾巴順著身體，不用讓
+		d = _off_legs(o, d, back, TAIL_GAP * up)
 	# 尾尖離地
 	var low := (0.05 - o.y * k) / _tlen
 	low = minf(maxf(low, -0.999), 0.6)

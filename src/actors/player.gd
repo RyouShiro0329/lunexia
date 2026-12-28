@@ -186,11 +186,14 @@ func _holster(id: String, mirror: bool = false) -> Node3D:
 	if id == "spear" and body.kin in ["fox", "wolf"]:      # 大尾巴的種族：槍直著背在右肩後，不然槍桿會穿過尾巴
 		hn.position.x = -7.4 * Body.U
 		to.x = 0.05
+	elif id == "dagger" and body.kin in ["fox", "wolf"]:      # 短劍掛在腰的兩側，不然橫在腰後會穿過尾巴和斗篷
+		hn.position = Vector3(-5.6 * x * Body.HANDS, 1.0, 1.6) * Body.U
+		to = Vector3(-0.10 * x, -0.50, -0.86)
 	if hs[0] == "hips":      # 腰寬、背厚的種族：掛在腰側的往外，背在背上的往後並順著背的斜度
 		hn.position.x += body.wide * signf(hn.position.x)
 	elif body.thick > 0.0:
-		hn.position.z -= body.thick + 0.38 * (hn.position.y - 0.25)
-		to.z -= to.y * 0.38
+		hn.position.z -= body.thick + 0.38 * (hn.position.y - 0.25) + (0.012 if Gear.cloak else 0.0)
+		to.z -= to.y * (0.10 if Gear.cloak else 0.38)      # 披著斗篷時布是直直垂下的，武器不能再順著背往前收
 	hn.quaternion = IK.aim(to.normalized(), Vector3(hs[3][0] * x, hs[3][1], hs[3][2]))
 	(body.hips if hs[0] == "hips" else body.torso).add_child(hn)
 	return hn

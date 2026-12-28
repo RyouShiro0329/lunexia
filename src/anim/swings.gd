@@ -3,7 +3,8 @@ class_name Swings
 ## 時間軸 k：0 起手、1 判定開始、2 判定結束、3 收招。
 ## 欄位：k, 右手位置, 刃尖方向, 刀背方向, 骨盆角度, 骨盆位移, 軀幹角度, 頭角度, 左腳(x,z), 右腳(x,z)
 
-const CUTS := ["l1", "l2", "l3", "hv", "sweep", "moon", "crest", "crestback", "rake", "dash", "plunge", "up"]      ## 用刃砍的（其他是刺、撞、頂）
+const CUTS := ["l1", "l2", "l3", "hv", "sweep", "moon", "crest", "crestback", "rake", "dash", "plunge", "up",
+	"zorn", "unter", "scheitel", "zwerch", "zorn1", "unter1", "scheitel1", "zwerch1"]      ## 用刃砍的（其他是刺、撞、頂）
 const STAB := ["drive"]          ## 平舉著捅出去的：劍尖先走
 const HEFT := ["haul", "haulback", "heave", "hoist", "cleave", "pry", "repel", "couch", "drive"]      ## 雙手劍專用的重掃，姿勢直接照刃口先走寫，不用再轉
 ## 這張表的「刀背方向」照打刀寫（刃在正對面）。直劍的劍身是扁的，刃在左右兩側，要在手裡轉四分之一圈，才是用刃砍而不是拿劍面拍。
@@ -245,7 +246,7 @@ static func _keys_of(name: String) -> Dictionary:
 		return _c[name]
 	var u := Body.U
 	var o := {"t": [], "r": [], "q": [], "hr": [], "hp": [], "tr": [], "ne": [], "fl": [], "fr": []}
-	for k in KEYS.get(name, KEYS["l1"]):
+	for k in (LongSword.KEYS[name] if LongSword.KEYS.has(name) else KEYS.get(name, KEYS["l1"])):
 		o.t.append(float(k[0]))
 		o.r.append(Vector3(k[1][0], k[1][1], k[1][2]) * u)
 		o.q.append(IK.aim(Vector3(k[2][0], k[2][1], k[2][2]), Vector3(k[3][0], k[3][1], k[3][2])))

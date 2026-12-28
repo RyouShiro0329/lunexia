@@ -114,7 +114,7 @@ func sync(inv: Transform3D) -> void:
 ## 目前姿勢的複本（殘影用）
 func snapshot(m: ShaderMaterial) -> MeshInstance3D:
 	var c := MeshInstance3D.new()
-	c.mesh = ModelLib.mesh("rig_" + pre + ("sh" if skinned else "lo"))
+	c.mesh = shade.mesh if skinned else ModelLib.mesh("rig_" + pre + "lo")      # 換了裝備，殘影也要是現在的樣子
 	if skinned:
 		m.shader = load("res://shaders/after_skin.gdshader")
 	c.material_override = m

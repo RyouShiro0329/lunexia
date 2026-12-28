@@ -3,6 +3,7 @@ class_name ModelLib
 
 const CHAR := preload("res://shaders/char.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
+const ARMS := ["sword"]      ## 已經換成圖轉立體的武器：模型 arm_名稱、貼圖 arm_名稱，有自己的材質
 const ENV := ["env", "env_fade", "env_cut", "env_cut_fade"]
 const CUT := ["tree", "maple", "bamboo", "flame", "fartree", "tuft", "tuft2", "flower", "fern", "bush", "vine", "ivy", "hangvine", "roots", "rootgrass", "shroom", "fall", "straw"]
 const WIND := {"tree": 0.09, "maple": 0.08, "bamboo": 0.16, "tuft": 0.09, "tuft2": 0.12, "flower": 0.1, "fern": 0.06, "bush": 0.05, "ivy": 0.10, "hangvine": 0.10, "roots": 0.05, "rootgrass": 0.05, "straw": 0.03}
@@ -58,6 +59,21 @@ static func make_mats(flag: float = 0.0, near_fade: float = 0.0) -> Array:
 		b.set_shader_parameter("near_fade", near_fade)
 	return [a, b]
 
+## 圖轉立體的武器用的 [本體材質, 外框材質]。第一次用到才做，記在 mats[0] 身上，也接在 mats 後面讓打光、變淡一起管
+static func arm_mats(name: String, mats: Array) -> Array:
+	var id := "arm_" + name
+	if not mats[0].has_meta(id):
+		var l: Array = []
+		for i in 2:
+			var x := ShaderMaterial.new()
+			x.shader = load("res://shaders/arm%s.gdshader" % ["", "_line"][i])
+			x.set_shader_parameter("atlas", tex(id))
+			x.set_shader_parameter("near_fade", mats[i].get_shader_parameter("near_fade") if mats[i].get_shader_parameter("near_fade") != null else 0.0)
+			l.append(x)
+		mats[0].set_meta(id, l)
+		mats.append_array(l)
+	return mats[0].get_meta(id)
+
 static func make_bend_mats(length: float, near_fade: float = 0.0) -> Array:
 	var m := make_mats(0.0, near_fade)
 	for x in m:
@@ -68,15 +84,19 @@ static func make_bend_mats(length: float, near_fade: float = 0.0) -> Array:
 
 ## 在 parent 底下放一個方塊零件：本體加外框（同一個網格，外框著色器把它往外推）
 static func add_part(parent: Node3D, name: String, mats: Array, outline: bool = true) -> void:
-	var m: Mesh = mesh(name)
+	var arm := name in ARMS
+	var m: Mesh = mesh("arm_" + name if arm else name)
+	var mm := arm_mats(name, mats) if arm else mats
 	var c := MeshInstance3D.new()
 	c.mesh = m
-	c.material_override = mats[0]
+	c.material_override = mm[0]
+	c.set_meta("arm", name if arm else "")
 	parent.add_child(c)
 	if outline:
 		var o := MeshInstance3D.new()
 		o.mesh = m
-		o.material_override = mats[1]
+		o.material_override = mm[1]
+		o.set_meta("arm", name if arm else "")
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(o)
 
