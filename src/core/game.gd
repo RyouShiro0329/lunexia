@@ -12,11 +12,11 @@ var profiles: Array = []          ## PlayerProfile；第 0 個是本機玩家
 var quest_save := {}              ## 單人委託進行到哪裡，空的表示沒有可接續的
 var first_run := true             ## 這台裝置還沒有存檔
 var in_cave := false              ## 音效要不要加洞穴回音
-## hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：手機震動；look：場景的畫風，見 SceneLook；px：畫面行數，0＝自動；cap：每秒最多畫幾次，0＝不限；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]；keys：動作 -> 改過的鍵盤按鍵
-const DEFAULTS := {"look": "oil", "px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "fps": true, "calm": false, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
+## look：場景的畫風，見 SceneLook；hero：用哪個角色（Heroes）；picked：選過角色了；hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：手機震動；px：畫面行數，0＝自動；cap：每秒最多畫幾次，0＝不限；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]；keys：動作 -> 改過的鍵盤按鍵
+const DEFAULTS := {"look": "oil", "px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "picked": false, "fps": true, "calm": false, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
 	"vol_all": 100, "vol_music": 100, "vol_sfx": 100, "vol_amb": 100, "cam_speed": 100, "cam_dist": 100, "shake": 100, "key_alpha": 100}
 const RANGES := {"vol_all": [0, 100], "vol_music": [0, 100], "vol_sfx": [0, 100], "vol_amb": [0, 100], "cam_speed": [40, 250], "cam_dist": [70, 160], "shake": [0, 100], "key_alpha": [30, 100]}      ## 百分比類的設定可以調的範圍
-const KEEP := ["hero", "buddy", "hints", "pack", "layout", "keys"]      ## 「改回預設」不動的：不是偏好，或另外有自己的重設
+const KEEP := ["hero", "picked", "buddy", "hints", "pack", "layout", "keys"]      ## 「改回預設」不動的：不是偏好，或另外有自己的重設
 var settings := DEFAULTS.duplicate(true)
 
 var _js: JavaScriptObject = null

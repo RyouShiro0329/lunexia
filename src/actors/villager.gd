@@ -54,7 +54,7 @@ func step(dt: float) -> void:
 	dt = _skip
 	_skip = 0.0
 	var near := d < 6.0
-	me.look_at = p.ground() + Vector3(0, 1.1, 0) if near else Vector3.ZERO
+	me.look_at = p.ground() + Vector3(0, 1.45 * p.body.k if p.body.kin != "" else 1.1, 0) if near else Vector3.ZERO
 	if not _ends.is_empty():
 		_stroll(dt, d < 4.0)
 	me.present(dt)

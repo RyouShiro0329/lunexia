@@ -3,6 +3,7 @@ class_name RelicRig
 ## 魔石繞著它轉，亮的有存量、暗的還在回充，正在充的那一顆慢慢變大。只管畫面，存量在 Hero.gems。
 
 const REST := Vector3(-0.66, 1.62, -0.34)      ## 平常在哪裡（角色自己的座標，右手邊是 -x、前面是 +z）
+const WIDE := {"bull": Vector3(-0.36, 0.18, 0.0), "wolf": Vector3(-0.18, 0.08, 0.0)}      ## 角寬、耳朵高的種族再往外讓一點，才不會碰到頭
 const CAST := Vector3(-0.40, 1.14, 1.02)       ## 出招時
 const HOLD := Vector3(0.0, 1.18, 0.82)         ## 格擋時
 const RING := 0.42               ## 魔石離中心多遠
@@ -46,7 +47,7 @@ func step(dt: float) -> void:
 	var go: bool = by.state == "atk" and by.t < by.atk.get("dur", 0.5) * 0.8 or by.state == "art"
 	_out = move_toward(_out, 1.0 if go else 0.0, dt * (14.0 if go else 3.0))
 	var post = by.world.fxs.relics.post_of(by)
-	var to: Vector3 = root * (HOLD if by.state == "block" else REST.lerp(CAST, smoothstep(0.0, 1.0, _out)))
+	var to: Vector3 = root * (HOLD if by.state == "block" else (REST + WIDE.get(by.body.kin, Vector3.ZERO)).lerp(CAST, smoothstep(0.0, 1.0, _out)))
 	if post != null:
 		to = post.p
 	to.y += 0.05 * sin(_t * 1.9)

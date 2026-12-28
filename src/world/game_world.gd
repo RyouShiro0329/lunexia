@@ -122,6 +122,8 @@ func add_player(profile: PlayerProfile, input: PlayerInput, who: String = "ryoha
 
 func remove_player(p: PlayerActor) -> void:
 	players.erase(p)
+	if p.profile.changed.is_connected(p.refresh_equipment):      # 換主角時角色資料是同一份，舊的那位不能再跟著換裝備
+		p.profile.changed.disconnect(p.refresh_equipment)
 	p.body.root.queue_free()
 	p.trail.queue_free()
 

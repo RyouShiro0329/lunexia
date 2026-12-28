@@ -1365,6 +1365,13 @@ func _roll(mvn: Vector2) -> void:
 	_rolls = 2 if _second else 1
 	super(mvn)
 
+func _bump(e, to: Vector2) -> void:
+	world.hitstop(0.06)
+	var c := {"pw": profile.melee_mul(), "tags": ["roll"], "core": false, "soak": 0.0, "crit": 0.0, "hid": false}
+	hurt(e, KAO, to, c)
+	if e.alive() and not e.flying:
+		world.fxs.hurls.add(self, c, KAO.push, e, to)
+
 func roll_cost() -> float:
 	return super() * wounds.roll_mul() * (0.5 if _second else 1.0) * (1.5 if buffs.has("grit") else 1.0)
 
@@ -1728,7 +1735,9 @@ func _move(dt: float) -> void:
 		var p0 := pos
 		var was := state
 		state = "roll"      # 翻滾的走法不會被敵人擋住
+		slip_by = true
 		super(dt)
+		slip_by = false
 		state = was
 		if was == "atk" and t <= atk.a1:
 			_along(p0, pos, 1.0, atk)

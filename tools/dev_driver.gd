@@ -1,7 +1,7 @@
 extends Node
 ## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>，前面加 LOOK=pixel 換成像素畫風（沒寫是厚塗寫實）
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
-## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、saves 舊版的存檔讀進來有沒有少東西（tools/save_cases.gd）、soak 玩很久記憶體會不會一直漲（tools/soak_cases.gd）、tap 兩隻手一起按（tools/tap_cases.gd）、heavy、charge、layout
+## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、saves 舊版的存檔讀進來有沒有少東西（tools/save_cases.gd）、soak 玩很久記憶體會不會一直漲（tools/soak_cases.gd）、tap 兩隻手一起按（tools/tap_cases.gd）、heroes 選角色與各種族的規則（有畫面時改成拍照，tools/hero_cases.gd）、scan=<角色>:<武器>:<項目> 動作逐格量身體有沒有扭到或穿過去（tools/move_cases.gd）、heavy、charge、layout
 
 const SaveCases := preload("res://tools/save_cases.gd")
 const SoakCases := preload("res://tools/soak_cases.gd")
@@ -89,6 +89,8 @@ func _ready() -> void:
 		"maps": await load("res://tools/map_cases.gd").run(self)
 		"mapshots": await load("res://tools/map_cases.gd").shots(self)
 		"chart": load("res://tools/map/chart_hunt.gd").run(self)
+		"heroes": await load("res://tools/hero_cases.gd").run(self)      # 要用到才讀：畫面比對會拿這支去跑還沒有這些角色的舊版
+		"scan": await load("res://tools/move_cases.gd").run(self)
 	print("亂數檢查碼 %d" % (randi() % 100000))      # 同一份程式每次跑都要一樣；不一樣就是有東西跟著時間在變
 	get_tree().quit()
 
@@ -2009,7 +2011,8 @@ func _pages() -> void:
 		g.use_set(k)
 	Game.settings.landscape = false
 	var show := {
-		"標題": func(): main._show_title(),
+		"標題": func(): Game.quest_save = {}; main._show_title(),
+		"標題 有進度": func(): Game.quest_save = {"contract": "boar"}; main._show_title(); Game.quest_save = {},
 		"結算": func(): main._start(false); w.quest.last = {"name": Contracts.DEFS.source.name, "pay": 450}; main._show_over(true),
 		"倒下": func():
 			main._start(false)
@@ -2019,6 +2022,8 @@ func _pages() -> void:
 				w.quest.lost[k] = 12
 			main._show_over(false),
 		"連線": func(): main._show_net(),
+		"選角色": func(): main._show_heroes(main._show_title, main._show_title, "開始冒險", false, "K2"),
+		"選角色 多人": func(): main._show_heroes(main._show_net, main._show_net, "選好了", true),
 	}
 	for t in ["bag", "map", "weapon", "attr", "set"]:
 		show["選單 " + t] = func(): main._open_menu(); main.menu._open_tab(t)

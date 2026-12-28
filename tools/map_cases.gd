@@ -273,6 +273,10 @@ static func _restyle(d, ck: Callable) -> void:
 					if t is Texture2D and (t.resource_path.get_base_dir().ends_with("_o") if not oil else ResourceLoader.exists(t.resource_path.replace("assets/tex/", "assets/tex_o/")) and not t.resource_path.contains("tex_o")):
 						bad[t.resource_path] = true
 		return bad.keys()
+	ck.call("沒有改過設定時是厚塗寫實", Game.DEFAULTS.look == "oil")
+	if OS.get_environment("LOOK") != "":      # 指定了畫風來跑，先換回厚塗再測
+		Game.set_setting("look", "oil")
+		await _moved(d)
 	ck.call("一開始是厚塗寫實", SceneLook.oil() and mixed.call(true).is_empty(), mixed.call(true))
 	w.enemies[0].hp *= 0.5
 	w.enemies[0].pos += Vector2(1.5, 0)

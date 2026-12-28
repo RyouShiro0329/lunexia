@@ -122,6 +122,7 @@
   "look": "oil",
   "mute": false,
   "pack": {},
+  "picked": false,
   "px": 0,
   "shake": 100,
   "vol_all": 100,

@@ -494,6 +494,7 @@
   "look": "oil",
   "mute": false,
   "pack": {},
+  "picked": false,
   "px": 0,
   "shake": 20,
   "vol_all": 100,

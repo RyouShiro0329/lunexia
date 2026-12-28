@@ -1,5 +1,5 @@
 extends Node
-## 月霞試玩版的拍照與檢查。用法：xvfb-run godot --rendering-method gl_compatibility res://src/trial/isle.tscn -- --isle=shots --out=資料夾，前面可加 LOOK=pixel 換場景畫風
+## 月霞的拍照與檢查。用法：xvfb-run godot --rendering-method gl_compatibility res://src/trial/isle.tscn -- --isle=shots --out=資料夾，前面可加 LOOK=pixel 換場景畫風、HERO=X2 換角色
 var main
 var arg := ""
 var out := "/tmp/isle"
@@ -16,6 +16,8 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	if OS.get_environment("LOOK") != "":      # 用哪一種場景畫風拍：oil 或 pixel
 		Game.settings.look = OS.get_environment("LOOK")
+	if OS.get_environment("HERO") != "":
+		Game.settings.hero = OS.get_environment("HERO").get_slice(",", 0)
 	RenderingServer.render_loop_enabled = false      # 等待時不畫，快很多；要配 --fixed-fps
 	await get_tree().create_timer(0.8).timeout
 	await call("_" + arg.get_slice(":", 0))
@@ -51,6 +53,18 @@ func _map(k: String) -> void:
 		await get_tree().process_frame
 	await _save(k)
 	main.set_process(true)
+
+## 標題與選角色的畫面，HERO 可以寫好幾個（逗號分隔）
+func _title() -> void:
+	for id in OS.get_environment("HERO").split(","):
+		Game.settings.hero = id
+		main._orbit = 0.0
+		main._show_title()
+		await get_tree().create_timer(0.4).timeout
+		await _save("title_" + id)
+		main._show_heroes(main._show_title)
+		await get_tree().create_timer(0.4).timeout
+		await _save("pick_" + id)
 
 func _shots() -> void:
 	main._start(false)

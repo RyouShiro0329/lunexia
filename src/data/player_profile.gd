@@ -20,6 +20,7 @@ var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
 var atlas := Atlas.new()         ## 走過哪些地方、發現了哪些驛站
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
+var who := Heroes.FIRST          ## 現在用哪個角色。跟著設定走，不存在這裡
 var old := false                 ## 讀進來的是 0.10 以前的存檔
 
 func _init() -> void:
@@ -217,7 +218,22 @@ func equip(id: String) -> void:
 		growth.pick(id)
 
 func can_equip(id: String) -> bool:
-	return Arts.W.has(id) and owns(Arts.base(id)) and (not Arts.CAST.has(id) or growth.known.has(id))
+	return Arts.W.has(id) and owns(Arts.base(id)) and Heroes.can_hold(who, Arts.base(id)) and (not Arts.CAST.has(id) or growth.known.has(id))
+
+## 換角色。手上那把是這個種族拿不了的，就換成手邊別的，原本那把留著
+func play_as(id: String) -> void:
+	who = id
+	if can_equip(growth.main):
+		return
+	if not Weapons.DEFS.keys().any(can_equip):
+		bag.dao = 1
+	growth.pick(_spare())
+
+## 一模一樣的另一份，怎麼動都不影響原本這份
+func twin() -> PlayerProfile:
+	var p := hero()
+	p.from_dict(to_dict().duplicate(true))
+	return p
 
 ## 換副手。空的是不拿；短劍配短劍是本來就有的一對
 func equip_off(id: String) -> void:
@@ -281,7 +297,8 @@ func from_dict(d: Dictionary) -> void:
 
 ## 手邊隨便一把有的武器，先挑刀
 func _spare() -> String:
-	return "dao" if owns("dao") else Weapons.DEFS.keys().filter(owns)[0]
+	var l := Weapons.DEFS.keys().filter(can_equip)
+	return "dao" if owns("dao") or l.is_empty() else l[0]
 
 ## 0.10 以前的存檔沒有熟練度：當時帶著的兩把武器從角色等級開始，拿在手上的那把當主武器
 func _adopt(d: Dictionary) -> void:

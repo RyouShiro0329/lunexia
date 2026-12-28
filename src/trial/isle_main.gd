@@ -56,8 +56,8 @@ func _title_buttons() -> Array:
 	return [["從村莊出發", func(): _start(false)], ["挑地點開始", func(): _start(false); _show_places()], ["全螢幕", _fullscreen]]
 
 ## 月霞沒有同伴，標題畫面也只站主角一個人
-func _title_scene() -> void:
-	super()
+func _title_scene(who: String = _solo(), look: bool = false) -> void:
+	super(who, look)
 	world.remove_buddies()
 
 func _start(multi: bool, saved: Dictionary = {}) -> void:
