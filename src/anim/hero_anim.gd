@@ -3,12 +3,17 @@ class_name HeroAnim
 
 const U := Body.U
 const RUN := 4.6
+const QUICK := 1.18               ## 長腿的種族跑步的步頻是真人的幾倍：遊戲裡跑得比真人輕快一點才好看
 
 static func v(x: float, y: float, z: float) -> Vector3:
 	return Vector3(x, y, z) * U
 
 static func apply(p: PlayerActor, dt: float) -> void:
 	var b: Body = p.body
+	b.look_hands()
+	if p.kao():
+		KaoAnim.apply(p, dt)
+		return
 	var g := b.tg
 	var s: String = p.state
 	var t: float = p.t
@@ -43,6 +48,8 @@ static func apply(p: PlayerActor, dt: float) -> void:
 	b.lean.x = lerpf(b.lean.x, clampf(acc.dot(fw) * 0.011, -0.30, 0.26), k8)
 	b.lean.y = lerpf(b.lean.y, clampf(-p.turn * spd * 0.055, -0.38, 0.38), k8)
 	b.spin = 0.0
+	b.pace = lerpf(b.pace, spd, 1.0 - exp(-14.0 * dt))
+	b.tail = {"gs": 0.20, "2h": 0.17, "sp": 1.0, "half": 1.0}.get(style, 0.0) if b.fit and not s in ["iai", "heal"] else 0.0
 	match s:
 		"idle", "run", "block", "draw", "shot", "ready":
 			_loco(p, b, g, style, spd, vf, vs, time, dt)
@@ -65,7 +72,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			elif s == "ready":
 				var a: Dictionary = Weapons.heavy_attack(p.wdef(), maxi(1, p.charge_stage))
 				var f := _swing(p, g, a, 0.8, style)
-				g.r += v(sin(time * 47.0), cos(time * 53.0), 0) * 0.07 * (1.0 + p.charge_stage)
+				g.r += v(sin(time * 47.0), cos(time * 53.0), 0) * (0.02 if b.fit else 0.07) * (1.0 + p.charge_stage)
 				g.hp.y -= 0.02 * p.charge_stage
 				clip = "ready%d" % maxi(1, p.charge_stage)
 				blend = 0.2
@@ -93,7 +100,12 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			if k > hold and not nm in ["bash", "edge", "poke", "scoop"]:      # 收招時融回備戰姿勢
 				var r := Pose.new()
 				_loco(p, b, r, style, spd, vf, vs, time, 0.0)
-				g.mix(r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
+				if b.fit:
+					b.settle(g, r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
+				else:
+					g.mix(r, smoothstep(hold, maxf(3.0, hold + 0.1), k))
+			else:
+				b._sk = 0.0
 			if a.get("low", false):      # 壓低身子砍腿
 				g.hp.y -= 2.2 * U
 				g.r.y -= 2.4 * U
@@ -120,21 +132,23 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				b.sqv -= 1.5 if a.get("heavy", false) else 0.7
 		"roll":
 			var u := clampf(t / PlayerActor.ROLL_T, 0.0, 1.0)
+			feet = "free"
+			blend = 0.06
+			clip = "roll"
 			var e := smoothstep(0.02, 0.86, u)
 			var tuck := smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.72, 1.0, u))
 			g.hr = Quaternion(Vector3.RIGHT, e * TAU)
 			g.hp = Vector3(0, -0.13 * tuck + 0.30 * sin(PI * clampf(u / 0.9, 0.0, 1.0)), 0.02)
+			if b.fit:      # 個子高的人不騰空：肩膀著地、背滾過去、再坐起來，骨盆離地多高照滾到哪裡決定
+				g.hp.y = (_roll_y(e) * b._hy - b._hy) / b.lr
 			g.tr = IK.eul(52 * tuck, 0, 0)
 			g.ne = IK.eul(34 * tuck, 0, 0)
 			g.r = v(-4.6, -1.0, 6.4).lerp(v(-7, -1, 2), 1.0 - tuck)
 			g.l = v(4.6, -1.0, 6.4).lerp(v(7, -1, 2), 1.0 - tuck)
 			g.rq = IK.aim(Vector3(-0.3, -0.1, -0.95), Vector3.UP)
-			clip = "roll"
-			blend = 0.06
-			feet = "free"
 			b.frame(g)
-			fl = b.H * v(2.3, lerpf(-9.6, -5.4, tuck), lerpf(1.0, 4.6, tuck))
-			fr = b.H * v(-2.3, lerpf(-9.6, -6.2, tuck), lerpf(-1.0, 3.6, tuck))
+			fl = b.tuck(v(2.3, lerpf(-9.6, -5.4, tuck), lerpf(1.0, 4.6, tuck)))
+			fr = b.tuck(v(-2.3, lerpf(-9.6, -6.2, tuck), lerpf(-1.0, 3.6, tuck)))
 			pl = e * TAU
 			pr = e * TAU
 			if u > 0.82:
@@ -160,7 +174,10 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			clip = "air"
 			blend = 0.1
 		"climb", "mantle":
-			_climb(p, b, g, t)
+			if b.fit:
+				_climb_tall(p, b, g, t)
+			else:
+				_climb(p, b, g, t)
 			feet = "free"
 			var c: float = p.cph
 			if s == "climb":
@@ -227,12 +244,15 @@ static func apply(p: PlayerActor, dt: float) -> void:
 			var lip := v(0.8, 8.4 + 1.2 * tip, 6.6)
 			var way := IK.aim(Vector3(-0.10, -0.10 - 0.50 * tip, -0.90), Vector3.UP)
 			g.ne *= IK.eul(-(6.0 + 20.0 * tip) * u, 0, 0)
+			var cup := lip * Vector3(-1.0 if style == "bow" else 1.0, 1, 1)
+			if b.fit:
+				cup = b.sip(g, way, 0.13)
 			if style == "bow":
-				g.r = g.r.lerp(lip * Vector3(-1, 1, 1), u)
+				g.r = g.r.lerp(cup, u)
 				g.rq = g.rq.slerp(way, u)
 				g.rp = g.rp.lerp(Vector3(-1.0, -0.4, 0.0), u)
 			else:
-				g.l = g.l.lerp(lip, u)
+				g.l = g.l.lerp(cup, u)
 				g.lq = g.lq.slerp(way, u)
 				g.lp = g.lp.lerp(Vector3(1.0, -0.4, 0.0), u)
 			walking = true
@@ -278,10 +298,16 @@ static func apply(p: PlayerActor, dt: float) -> void:
 				fr = o.fr
 				pl = o.get("pl", 0.0)
 				pr = o.get("pr", 0.0)
+	if b.fit:
+		ry = b.whirl_feet(p.yaw, dt)
+		var long: float = 0.0 if not p.armed or style in ["bow", "fs", "rl"] or s in ["iai", "roll", "climb", "mantle"] else float(p.BLADE_LEN.get(p.weapon_id(), 1.0)) * b.gear / b.k
+		b.blade = [long, 0.0 if p.has_shield() else long]
+		b.butt = {"sp": 0.54 - b.haft, "gs": 0.27}.get(style, 0.0) * b.gear / b.k if long > 0.0 else 0.0
+		b.strap = p.has_shield() and p.armed
 	# 看向目標：頭轉過去，身體不動
 	var lk := Vector2.ZERO
 	if look and p.look_at != Vector3.ZERO:
-		var d: Vector3 = p.look_at - (at + Vector3(0, 1.1, 0))
+		var d: Vector3 = p.look_at - (at + Vector3(0, 1.45 * b.k if b.fit else 1.1, 0))
 		var h := Vector2(d.x, d.z)
 		if h.length() > 0.5:
 			var body_yaw := (g.hr * g.tr).get_euler().y
@@ -293,6 +319,22 @@ static func apply(p: PlayerActor, dt: float) -> void:
 	# 腳
 	var rp: Leg = b.legs[0]
 	var lp: Leg = b.legs[1]
+	if b.fit:      # 腿長的種族：站位與抬腳照自己的腿長換算
+		wl = b.plant(wl, 1.0)
+		wr = b.plant(wr, -1.0)
+		if s in ["climb", "mantle"]:
+			fl.z *= 0.62
+			fr.z *= 0.62
+		fl = b.sole(fl, 1.0)
+		fr = b.sole(fr, -1.0)
+		thr *= 1.7
+		stp *= 1.25
+	if b.fit:      # 人在移動時腳先跟著人走，不然掉下來時兩隻腳會落後身體二三十公分
+		var go := b.root.position - b.was_at
+		b.was_at = b.root.position
+		if feet == "free" and go.length() < 1.0:
+			rp.p += go
+			lp.p += go
 	if feet == "free":
 		var x := b.root.transform
 		var k := 1.0 - exp(-26.0 * dt)
@@ -303,25 +345,55 @@ static func apply(p: PlayerActor, dt: float) -> void:
 		var beta := lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
 		var h := lerpf(0.05, 0.13, clampf(spd / RUN, 0.0, 1.0))
 		var kick := clampf(spd / RUN, 0.25, 1.0)
+		var wide := lerpf(2.2, 1.5, kick) * U
+		var w := Strides.gait(b.pace)
+		if b.fit:      # 腿長的人步子大、步頻慢，腳的路線照真人
+			f = w[0] * lerpf(1.0, QUICK, smoothstep(1.5, 3.5, b.pace))
+			wide = lerpf(0.09, 0.055, kick) * b.k * maxf(1.0, b.xr)
 		b.ph = fposmod(b.ph + f * dt, 1.0)
 		for l in b.legs:
-			l.base = Vector2(signf(l.s.x) * lerpf(2.2, 1.5, kick) * U, 0.0)
-			l.cycle(dt, b.ph, beta, 1.0 / f, at, vel, ry, h, kick)
+			l.base = Vector2(signf(l.s.x) * wide, 0.0)
+			if b.fit:
+				var sf := clampf(absf(vs) / maxf(spd, 0.1), 0.0, 1.0)      # 橫著走時左腳在前、右腳在後，兩條腿才不會相碰
+				l.base += Vector2(0.035, 0.085) * signf(l.s.x) * sf * b.k
+				l.stride(dt, b.ph, w[1], 1.0 / f, at, vel, ry, (l.a + l.b) * b.k, w[2])
+			else:
+				l.cycle(dt, b.ph, beta, 1.0 / f, at, vel, ry, h, kick)
 			if l.landed:
-				b.sqv -= 0.28 * kick
+				b.sqv -= (0.12 if b.fit else 0.28) * kick
 				p.on_step(l.p)
 	else:
-		b.ph = 0.0 if lp.t < rp.t else 0.5
+		if not b.fit or b.pace < 0.6:      # 身體還在減速時先別換相位，手才不會一下子跳到另一邊
+			b.ph = 0.0 if lp.t < rp.t else 0.5
 		if toes.is_empty():
 			rp.stand(dt, at, vel, ry, wr, -0.16, lp.down or lp.t > 0.6, thr, stp)
 			lp.stand(dt, at, vel, ry, wl, 0.16, rp.down or rp.t > 0.6, thr, stp)
+			if absf(b.whirl) > 0.02:
+				_pivot(b, ry, dt)
 		else:
 			var x := b.root.transform
 			var k := 1.0 - exp(-34.0 * dt)
 			for i in 2:
 				var q: Vector4 = toes[1 - i]
-				b.legs[i].put(x * Vector3(q.x, q.y, q.z), ry + b.spin, q.w, k)
+				b.legs[i].put(x * b.sole(Vector3(q.x, q.y, q.z), -1.0 if i == 0 else 1.0), ry if b.fit else ry + b.spin, q.w, k)
 	b.apply(dt, clip, blend)
+
+## 原地轉圈：往左轉時左腳掌當軸，右腳提在身後跟著甩過去；往右轉時相反
+static func _pivot(b: Body, ry: float, dt: float) -> void:
+	var x := b.root.transform
+	var w := absf(b.whirl)
+	var on := 1 if b.whirl > 0.0 else 0
+	for i in 2:
+		var sg := -1.0 if i == 0 else 1.0
+		var at := v(1.0 * sg, 0.0, 0.8) if i == on else v(2.4 * sg, 1.5, -2.6)
+		b.legs[i].put(x * b.sole(at, sg), ry + 0.12 * sg, 0.5 if i == on else 0.85, w * (1.0 - exp(-30.0 * dt)))
+
+## 翻滾到第 e 圈時骨盆離地多高（站著是 1）
+static func _roll_y(e: float) -> float:
+	const Y: Array[float] = [1.0, 0.78, 0.62, 0.55, 0.42, 0.28, 0.26, 0.38, 0.76]      # 每八分之一圈
+	var a := clampf(e, 0.0, 1.0) * 8.0
+	var i := mini(int(a), 7)
+	return lerpf(Y[i], Y[i + 1], a - i)
 
 ## 揮砍與拳腳共用：把動作 a 在 k 的姿勢寫進 g。回傳兩腳站位 [左, 右]，踢技另外多兩格腳的位置
 static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: String) -> Array:
@@ -369,22 +441,29 @@ static func _name(a: Dictionary) -> String:
 
 ## 走、跑、站立（含備戰）的上半身與骨盆
 static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, vf: float, vs: float, time: float, _dt: float) -> void:
+	if b.fit:
+		spd = b.pace
 	var m := clampf(spd / RUN, 0.0, 1.0)
 	var mv := smoothstep(0.12, 0.6, m)
 	var fi := b.ph * TAU
 	var c := cos(fi)
-	var beta := lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
+	var beta: float = Strides.gait(spd)[1] if b.fit else lerpf(0.62, 0.38, clampf((spd - 1.4) / 2.6, 0.0, 1.0))
+	var sw := 1.0      # 手前後擺的幅度
 	var br := sin(time * 1.8)
 	var back := -1.0 if vf < -0.3 else 1.0
 	# 骨盆
 	var bob := -lerpf(0.012, 0.034, m) * cos(2.0 * (fi - PI * beta)) * mv
+	if b.fit:      # 位移會照腿長放大，腿長的人起伏反而要小
+		bob = bob * 0.55 - 0.022 * smoothstep(0.2, 1.0, spd)
+		sw = 1.7
 	g.hp = Vector3(sin(time * 0.6) * 0.010 * (1.0 - mv) + 0.012 * sin(fi - PI * beta) * mv, bob - 0.045 * mv + br * 0.0035 * (1.0 - mv), 0.0)
 	var pitch := lerpf(1.5 + br, 9.0 * back, mv) + rad_to_deg(b.lean.x)
 	g.hr = IK.eul(pitch, -15.0 * m * c * mv, 3.0 * sin(fi) * m + rad_to_deg(b.lean.y) * 0.7)
 	g.tr = IK.eul(lerpf(2.0 + 1.6 * br, 7.0, mv), 24.0 * m * c * mv, rad_to_deg(b.lean.y) * 0.3)
 	g.ne = IK.eul(-lerpf(1.0, 13.0, mv) - rad_to_deg(b.lean.x) * 0.6, -9.0 * m * c * mv + (1.0 - mv) * 16.0 * sin(time * 0.37) * sin(time * 0.23), -rad_to_deg(b.lean.y) * 0.6)
-	g.rp = Vector3(-0.55, -0.1, -1.0)
-	g.lp = Vector3(0.55, -0.1, -1.0)
+	var out := lerpf(0.55, 0.22, mv) if b.fit else 0.55      # 手臂長的人跑步時手肘往後收，不要往兩邊張開
+	g.rp = Vector3(-out, -0.1, -1.0)
+	g.lp = Vector3(out, -0.1, -1.0)
 	g.rq = IK.aim(Vector3(0.1, -0.2, 0.97), Vector3.UP)
 	g.lq = g.rq
 	# 空手：跑步時手肘彎、前後擺；站著時垂在身側
@@ -403,7 +482,7 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 		"2h":
 			var r0 := v(-0.4, 1.7 + 0.15 * br, 7.3)
 			var d0 := Vector3(0.05, 0.50, 0.86)
-			var r1 := v(-8.0, -0.9 + 0.4 * c, -1.0 + 1.0 * c)
+			var r1 := v(-8.0, -0.9 + 0.4 * c, -1.0 + 1.0 * c * sw)
 			g.r = r0.lerp(r1, mv)
 			g.rq = IK.aim(d0, Vector3.UP).slerp(IK.aim(Vector3(-0.30, -0.06 + 0.05 * c, -0.95), Vector3.UP), mv)
 			if mv < 0.99:
@@ -419,17 +498,17 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 			g.l = (g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * 6.0 * U).lerp(g.l, mv * 0.85)
 			g.hp.y -= 0.04 * (1.0 - mv)
 		"sp":      # 長槍：後手在腰側，前手順著槍桿往前
-			g.r = v(-5.4, -0.4 + 0.15 * br, 0.2).lerp(v(-6.4, -0.6, 0.2 + 1.0 * c), mv)
+			g.r = v(-5.4, -0.4 + 0.15 * br, 0.2).lerp(v(-6.4, -0.6, 0.2 + 1.0 * c * sw), mv)
 			g.rq = IK.aim(Vector3(0.26, 0.20, 0.94), Vector3.UP).slerp(IK.aim(Vector3(0.14, 0.34, 0.93), Vector3.UP), mv)
 			_shaft(g)
 			g.hp.y -= 0.04 * (1.0 - mv)
 			g.tr = g.tr * IK.eul(0, -12 * (1.0 - mv), 0)
 		"1h", "dg":
 			var low := style == "dg"
-			g.r = v(-6.0, 0.6 + 0.15 * br, 5.8).lerp(v(-7.8, -0.6, 0.6 + 2.4 * c), mv)
+			g.r = v(-6.0, 0.6 + 0.15 * br, 5.8).lerp(v(-7.8, -0.6, 0.6 + 2.4 * c * sw), mv)
 			g.rq = IK.aim(Vector3(0.22, 0.50, 0.84), Vector3.UP).slerp(IK.aim(Vector3(-0.12, 0.12, 0.98 if low else -0.98), Vector3.UP), mv)
 			if low:
-				g.l = v(5.6, 1.4 + 0.15 * br, 6.0).lerp(v(7.6, 0.2, 0.6 - 2.4 * c), mv)
+				g.l = v(5.6, 1.4 + 0.15 * br, 6.0).lerp(v(7.6, 0.2, 0.6 - 2.4 * c * sw), mv)
 				g.lq = IK.aim(Vector3(-0.3, 0.42, 0.86), Vector3.UP)
 				g.hp.y -= 0.06 * (1.0 - mv)
 				g.hr = g.hr * IK.eul(8 * (1.0 - mv), 0, 0)
@@ -449,7 +528,7 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 			g.tr = g.tr * IK.eul(6 * (1.0 - mv), -12 * (1.0 - mv), 0)
 			g.ne = IK.eul(-6 * (1.0 - mv), 28 * (1.0 - mv), 0) * g.ne
 		"st":      # 法杖：站著時拄在身側，跑的時候斜提著
-			g.r = v(-7.4, 1.4 + 0.12 * br, 4.6).lerp(v(-7.8, -0.4, 0.8 + 2.0 * c), mv)
+			g.r = v(-7.4, 1.4 + 0.12 * br, 4.6).lerp(v(-7.8, -0.4, 0.8 + 2.0 * c * sw), mv)
 			g.rq = IK.aim(Vector3(0.10, 0.97, 0.20), Vector3(0, -0.2, 0.97)).slerp(IK.aim(Vector3(0.10, 0.50, 0.86), Vector3.UP), mv)
 			if p.dual():
 				_other(g, br, c, mv)
@@ -457,15 +536,15 @@ static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, v
 				g.l = v(6.6, 0.2 + 0.1 * br, 3.0).lerp(g.l, mv)
 			g.hp.y -= 0.01 * (1.0 - mv)
 		"rl":      # 魔導具：右手空著，半舉在腰前引著它；左手垂著或拿副手
-			g.r = v(-5.2, 1.6 + 0.35 * br, 5.6 + 0.3 * sin(time * 0.9)).lerp(v(-7.6, 0.2, 1.6 + 3.0 * c), mv)
+			g.r = v(-5.2, 1.6 + 0.35 * br, 5.6 + 0.3 * sin(time * 0.9)).lerp(v(-7.6, 0.2, 1.6 + 3.0 * c * sw), mv)
 			g.rq = IK.aim(Vector3(0.20, 0.35, 0.92), Vector3(0.1, 0.92, -0.35)).slerp(IK.aim(Vector3(0.10, 0.10, 0.98), Vector3.UP), mv)
 			if p.dual():
 				_other(g, br, c, mv)
 		"bow":
-			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c), mv)
+			g.l = v(6.8, -0.6, 3.6).lerp(v(7.4, -0.4, 1.0 - 2.0 * c * sw), mv)
 			g.lq = IK.aim(Vector3(-0.35, 0.72, 0.60), Vector3(0, 0.5, -0.8))
 	if p.has_shield() and style != "none":
-		g.l = v(5.4, 1.9, 6.6).lerp(v(7.2, 0.8, 2.8 - 1.4 * c), mv)
+		g.l = v(5.4, 1.9, 6.6).lerp(v(7.2, 0.8, 2.8 - 1.4 * c * sw), mv)
 		g.lq = _shield(Vector3(0.45, 0.05, 1.0).lerp(Vector3(1.0, 0.1, 0.4), mv))
 		g.lp = Vector3(0.9, -0.2, -0.6)
 	# 收刀、拔刀：右手伸向刀柄
@@ -646,7 +725,7 @@ static func _bow(p: PlayerActor, b: Body, g: Pose, d: float, shot: bool, t: floa
 	b.frame(g)
 	var dir := Vector3(0, sin(p.aim_pitch), cos(p.aim_pitch))
 	var sl: Vector3 = b.T * b.sh[1]
-	var lh := sl + dir * 9.6 * U
+	var lh := sl + dir * 9.6 * U * b.ar
 	g.l = b.chest(lh)
 	var tb := b.T.basis.get_rotation_quaternion().inverse()
 	g.lq = tb * IK.aim(Vector3(0.16, 0.98, 0), -dir)
@@ -655,8 +734,41 @@ static func _bow(p: PlayerActor, b: Body, g: Pose, d: float, shot: bool, t: floa
 	g.r = b.chest(lh - dir * pull * U + Vector3(-0.4, 0.2, 0) * U)
 	g.rp = Vector3(-0.6, 0.25, -0.9)
 	g.rq = tb * IK.aim(dir, Vector3.UP)
+	if b.fit:      # 換算過的手臂長短不一，照真的拉弓算：弓臂伸直、弦拉到下巴、手肘往後
+		var n := b.nock(g, dir, 1.0 if shot else d)
+		var far: float = n[1]
+		var back := lerpf(2.2 * U, far, clampf(d, 0.0, 1.0)) if not shot else far + lerpf(0.0, 0.10, smoothstep(0.0, 0.12, t))
+		g.l = b._unfit(b.chest(n[0]))
+		g.r = b._unfit(b.chest(n[0] - dir * back))
+		g.rp = tb * Vector3(-0.45, 0.22, -1.0)
 	if d >= 1.0:
 		g.r += v(sin(p.world.time * 41.0), cos(p.world.time * 37.0), 0) * 0.08
+
+## 高個子的攀爬：手要攀多高照他們的身高寫
+static func _climb_tall(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
+	var c: float = p.cph
+	if p.state == "climb":
+		var k := sin(c)
+		g.hp = v(-0.8 * k, 0.4 * absf(cos(c)), -1.8)
+		g.hr = IK.eul(-3, 6 * k, 5 * k)
+		g.tr = IK.eul(4, -8 * k, -4 * k)
+		g.ne = IK.eul(-18, 0, 0)
+		b.frame(g)
+		g.r = b.chest(Vector3(-0.34, 1.86 - 0.20 * k, 0.32))
+		g.l = b.chest(Vector3(0.34, 1.86 + 0.20 * k, 0.32))
+	else:
+		var u := clampf(t / PlayerActor.MANTLE_T, 0.0, 1.0)
+		var push := smoothstep(0.0, 0.6, u)
+		g.hp = v(0, -2.6 * sin(PI * u), 1.4 * sin(PI * u))
+		g.hr = IK.eul(32 * sin(PI * u), 0, 0)
+		g.tr = IK.eul(18 * sin(PI * u), 0, 0)
+		g.ne = IK.eul(-18 * sin(PI * u), 0, 0)
+		b.frame(g)
+		g.r = b.chest(Vector3(-0.38, lerpf(1.80, 0.80, push), lerpf(0.34, 0.16, push)))
+		g.l = b.chest(Vector3(0.38, lerpf(1.80, 0.80, push), lerpf(0.34, 0.16, push)))
+	g.rp = Vector3(-1, -0.4, -0.3)
+	g.lp = Vector3(1, -0.4, -0.3)
+	g.rq = IK.aim(Vector3(-0.3, -0.1, -0.95), Vector3.UP)
 
 static func _climb(p: PlayerActor, b: Body, g: Pose, t: float) -> void:
 	var c: float = p.cph

@@ -158,7 +158,7 @@ func _confirm_boot() -> void:
 ## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
 func _warm_up() -> void:
 	var i := 0
-	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "rift_pane", "rift_shade", "rift_field", "gloom", "glow", "slash", "blaze"]:
+	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "rift_pane", "rift_shade", "rift_field", "gloom", "glow", "slash", "blaze", "skin", "skin_line", "skin_top", "after_skin", "rift_shade_skin"]:
 		var m := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * 0.003
@@ -431,19 +431,21 @@ func _title_lines() -> Array:      # [文字, 字級, 顏色, 描邊]
 
 ## 標題的按鈕排幾欄
 func _title_cols() -> int:
-	return 1
+	return 2 if _area.x > _area.y and _area.y < _fs * (12.5 + 3.2 * _title_buttons().size()) else 1
 
 func _title_buttons() -> Array:
-	var l := [["開始冒險", func(): _start(false)]]
+	var l := [["開始冒險", _set_out]]
 	if not Game.quest_save.is_empty():
-		l = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", func(): _start(false)]]
+		l = [["繼續冒險", func(): _start(false, Game.quest_save)], ["重新開始", _set_out]]
+	l.append(["角色：%s" % Heroes.name_of(_solo()), _show_heroes.bind(_show_title)])
 	l.append(["多人連線（測試中）" if net.link.usable() else "這個版本不能連線", _show_net])
 	if not OS.has_feature("android"):      # App 本來就是全螢幕
 		l.append(["全螢幕", _fullscreen])
 	return l
 
-## 標題畫面的佈景：了白站在營火旁，麥琪在另一側
-func _title_scene() -> void:
+## 標題畫面的佈景：選的角色站在營火旁，麥琪在另一側。look 是只讓他站出來看看，見 _set_hero
+func _title_scene(who: String = _solo(), look: bool = false) -> void:
+	_set_hero(who, look)
 	if world.buddy_of("maggie") == null:
 		world.remove_buddies()
 		world.add_buddy()
@@ -459,19 +461,108 @@ func _title_scene() -> void:
 
 func _title_cam(dt: float) -> void:
 	_orbit += dt
+	if page_kind == "hero":
+		_hero_cam()
+		return
 	var c: Vector2 = world.forest.camp
 	var k := sin(_orbit * 0.16)
 	var from := Forest.ground(c.x - 3.3 + 0.35 * k, c.y - 4.4) + Vector3(0, 0.95 + 0.08 * sin(_orbit * 0.23), 0)
 	var to := Forest.ground(c.x + 1.0, c.y + 1.2) + Vector3(0, 1.35, 0)
-	view.cam.position = from
+	view.cam.position = to + (from - to) * maxf(1.0, player.body.tall / 1.95)      # 高大的站遠一點看，才不會佔滿畫面
+	view.cam.position.y = maxf(view.cam.position.y, Forest.height(view.cam.position.x, view.cam.position.z) + 0.5)
 	view.cam.look_at(to)
 	view.cam.fov = view.base_fov() * 0.92
+
+## 單人遊戲用的角色
+func _solo() -> String:
+	return Heroes.solo(Game.settings.hero)
+
+## 從頭開始。還沒選過角色的先選
+func _set_out() -> void:
+	if Game.settings.picked:
+		_start(false)
+	else:
+		_show_heroes(_show_title, func(): _start(false), "開始冒險")
+
+## 選角色：左邊挑人（直拿時在下面），站在營火旁的馬上換成那一位。按下 done 才算數，按返回就什麼都不變。
+## back 是返回哪裡，go 是選好之後做什麼（沒給就是返回），now 是正在看哪一位
+func _show_heroes(back: Callable, go: Callable = back, done: String = "選好了", multi: bool = false, now: String = "") -> void:
+	if now == "":
+		now = Heroes.valid(Game.settings.hero) if multi else _solo()
+	_title_scene(now, true)
+	_clear_page()
+	page_kind = "hero"
+	_redraw = _show_heroes.bind(back, go, done, multi, now)
+	_hero_back = back
+	var u := _fs / 12.0
+	var tall := _area.x < _area.y
+	page = Control.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var w := minf(_area.x * (0.94 if tall else 0.5), _fs * 26.0)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiTheme.skin("win", maxi(1, _fs / 12), int(10 * u)))
+	frame.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM if tall else Control.PRESET_CENTER_LEFT)
+	frame.grow_horizontal = Control.GROW_DIRECTION_BOTH if tall else Control.GROW_DIRECTION_END
+	frame.grow_vertical = Control.GROW_DIRECTION_BEGIN if tall else Control.GROW_DIRECTION_BOTH
+	frame.offset_left += 0.0 if tall else _area.x * 0.03
+	frame.offset_bottom -= _area.y * 0.03 if tall else 0.0
+	page.add_child(frame)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", int(5 * u))
+	v.custom_minimum_size.x = w - 20 * u
+	frame.add_child(v)
+	v.add_child(UiTheme.head("選擇角色", _fs))
+	var g := GridContainer.new()
+	g.columns = 2
+	v.add_child(g)
+	for id in Heroes.ORDER:
+		if Heroes.DEFS[id].get("multi", false) and not multi:
+			g.add_child(Control.new())      # 空著，男女才會各自對齊
+			continue
+		var b := UiTheme.choice(Heroes.name_of(id), _fs, id == now, _show_heroes.bind(back, go, done, multi, id))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = _fs * (2.3 if _area.y < _fs * 26 else 2.6)
+		g.add_child(b)
+	var say := UiTheme.label(Heroes.say(now), UiTheme.BODY)
+	say.custom_minimum_size.y = _fs * 5.6      # 說明有長有短，換人時按鈕才不會上下跳
+	v.add_child(say)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", int(8 * u))
+	v.add_child(row)
+	row.add_child(UiTheme.primary(_btn(done, func():
+		Game.settings.hero = now
+		Game.set_setting("picked", true)
+		go.call()), _fs))
+	row.add_child(_btn("返回", back))
+	for b in row.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.add_child(page)
+
+var _hero_back: Callable         ## 選角色的畫面按返回要去哪裡
+
+## 選角色時的鏡頭：站在他面前慢慢左右繞，人放在面板以外的地方
+func _hero_cam() -> void:
+	var tall := _area.x < _area.y
+	var high: float = maxf(player.body.tall, 1.95)
+	view.cam.fov = view.base_fov() * 0.8
+	var half := tan(deg_to_rad(view.cam.fov) / 2.0)
+	var far := high / (0.86 if tall else 1.5) / half
+	var a := player.yaw + 0.5 * sin(_orbit * 0.45)
+	var mid := player.ground() + Vector3(0, high * 0.5, 0)
+	view.cam.position = mid + Vector3(sin(a), 0.10, cos(a)) * far
+	view.cam.position.y = maxf(view.cam.position.y, Forest.height(view.cam.position.x, view.cam.position.z) + 0.4)
+	view.cam.look_at(mid)
+	if tall:
+		view.cam.rotate_object_local(Vector3.RIGHT, -atan(0.48 * half))
+	else:
+		view.cam.rotate_object_local(Vector3.UP, atan(0.46 * half * _area.x / _area.y))
 
 const NAMES := ["了白", "麥琪", "旅人", "獵手", "劍客", "弓手", "礦工", "斥候"]
 var _code := ""
 
 ## 連線頁：左邊選名字、角色、開房間；右邊用數字鍵輸入代碼加入（手機瀏覽器叫不出鍵盤，所以自己畫）
 func _show_net(note: String = "") -> void:
+	_title_scene(Heroes.valid(Game.settings.hero))
 	var u := _fs / 12.0
 	var v := _overlay("net", "多人連線", "", ["最多四人。一個人開房間，把畫面左上角的四碼代碼告訴同伴，同伴輸入代碼加入。" if note == "" else note], [["返回", _show_title]])
 	_redraw = _show_net.bind(note)
@@ -485,16 +576,12 @@ func _show_net(note: String = "") -> void:
 	left.add_theme_constant_override("separation", int(7 * u))
 	row.add_child(left)
 	var w := Vector2(_fs * (11.5 if tall else 13.0), _fs * 2.7)
-	var s: Dictionary = Game.settings
-	var who: String = s.get("hero", "ryohaku")
 	for e in [
 		["名字：%s" % player.profile.name, func():
 			player.profile.name = NAMES[(NAMES.find(player.profile.name) + 1) % NAMES.size()]
 			Game.save_all()
 			_show_net(note)],
-		["角色：%s" % ("麥琪" if who == "maggie" else "了白"), func():
-			Game.set_setting("hero", "ryohaku" if who == "maggie" else "maggie")
-			_show_net(note)],
+		["角色：%s" % Heroes.name_of(Game.settings.hero), _show_heroes.bind(_show_net.bind(note), _show_net.bind(note), "選好了", true)],
 		["開房間", func(): net.host(); _start(true)]]:
 		var b := _btn(e[0], e[1])
 		b.custom_minimum_size = w
@@ -536,16 +623,22 @@ func _meet(who: String) -> void:
 	if player.profile.growth != null:
 		player.profile.growth.teach(who)
 
-## 換主角（多人時可以選麥琪）
-func _set_hero(who: String) -> void:
-	if player.who == who:
+## 換主角。這個種族拿不了手上的武器時，順便換一把。look 是只讓他站出來看看：拿的是一份複本，自己的武器和背包都不會動到
+func _set_hero(who: String, look: bool = false) -> void:
+	if look and player.who == who:
+		return
+	var pf := Game.local_profile().twin() if look else Game.local_profile()
+	pf.play_as(who)
+	if player.who == who and player.profile == pf:
 		return
 	world.remove_player(player)
-	player = world.add_player(Game.local_profile(), input, who)
+	player = world.add_player(pf, input, who)
 	world.players.erase(player)
 	world.players.push_front(player)
 	hud.player = player
 	touch.player = player
+	player.body.near = 0.0      # 自己的主角貼近鏡頭時不要變透明
+	player.body.set_near(0.0)
 	_meet(who)
 
 func _start(multi: bool, saved: Dictionary = {}) -> void:
@@ -556,7 +649,7 @@ func _start(multi: bool, saved: Dictionary = {}) -> void:
 	if not multi:
 		net.leave()
 	world.net = net if multi else null
-	_set_hero(Game.settings.get("hero", "ryohaku") if multi else "ryohaku")
+	_set_hero(Heroes.valid(Game.settings.hero) if multi else _solo())
 	if Game.settings.get("buddy", true) and not multi:
 		world.add_buddy()
 	world.reset()
@@ -671,6 +764,8 @@ func go_back() -> void:
 		board_page._close()
 	elif page_kind == "net":
 		_show_title()
+	elif page_kind == "hero":
+		_hero_back.call()
 	elif page_kind == "title":
 		Game.save_all()
 		get_tree().quit()

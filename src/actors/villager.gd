@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 	me.body.root.visible = true
 	me.body.rig.set_tier(1 if d > 14.0 else 0)
 	var near := d < 6.0
-	me.look_at = p.ground() + Vector3(0, 1.1, 0) if near else Vector3.ZERO
+	me.look_at = p.ground() + Vector3(0, 1.45 * p.body.k if p.body.kin != "" else 1.1, 0) if near else Vector3.ZERO
 	me.present(dt)
 	if d < 3.6 and not _said:
 		_said = true

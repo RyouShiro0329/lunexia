@@ -5,6 +5,15 @@ class_name PlayerActor
 const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0, "relic": 0.4}
 const RUN_SPEED := 4.8
 const ROLL_T := 0.55
+## 米諾陶斯沒有翻滾，換成鐵山靠（主人 2026-12-27）：沒有無敵時間，整段打不斷、受傷少三成，靠過去的時候把敵人撞開
+const KAO_T := 0.64
+const KAO_HIT := 0.26             ## 肩膀撞到最深的那一刻
+const KAO_CUT := 0.30
+const KAO := {"dmg": 16.0, "blunt": true, "heavy": true, "push": {"slide": true, "v": 9.0}}
+## 米諾陶斯的速度（公尺／秒）：走路、剛起跑、跑開之後
+const BULL_WALK := 1.9
+const BULL_RUN := 4.3
+const BULL_RUSH := 5.5
 const MANTLE_T := 0.55
 const SHEATH_T := 0.42
 const CARVE_T := 1.8             ## 剝取一刀要幾秒
@@ -154,7 +163,7 @@ func _init(w, p_profile: PlayerProfile, p_input: PlayerInput, p_index: int, p_wh
 	body.grip[1].add_child(_shield)
 	ModelLib.add_part(_shield, "shield", body.mats)
 	_shield_back = Node3D.new()
-	_shield_back.position = Vector3(0, 2.4, -5.0) * Body.U
+	_shield_back.position = Vector3(0, 2.4, -5.0) * Body.U - Vector3(0, 0, body.thick)
 	_shield_back.quaternion = HeroAnim._shield(Vector3(0, 0.05, -1))
 	body.torso.add_child(_shield_back)
 	ModelLib.add_part(_shield_back, "shield", body.mats)
@@ -173,7 +182,16 @@ func _holster(id: String, mirror: bool = false) -> Node3D:
 	var hn := Node3D.new()
 	hn.position = Vector3(hs[1][0] * x * Body.HANDS, hs[1][1], hs[1][2] * Body.HANDS) * Body.U
 	hn.scale = Vector3.ONE / Body.K
-	hn.quaternion = IK.aim(Vector3(hs[2][0] * x, hs[2][1], hs[2][2]), Vector3(hs[3][0] * x, hs[3][1], hs[3][2]))
+	var to := Vector3(hs[2][0] * x, hs[2][1], hs[2][2])
+	if id == "spear" and body.kin in ["fox", "wolf"]:      # 大尾巴的種族：槍直著背在右肩後，不然槍桿會穿過尾巴
+		hn.position.x = -7.4 * Body.U
+		to.x = 0.05
+	if hs[0] == "hips":      # 腰寬、背厚的種族：掛在腰側的往外，背在背上的往後並順著背的斜度
+		hn.position.x += body.wide * signf(hn.position.x)
+	elif body.thick > 0.0:
+		hn.position.z -= body.thick + 0.38 * (hn.position.y - 0.25)
+		to.z -= to.y * 0.38
+	hn.quaternion = IK.aim(to.normalized(), Vector3(hs[3][0] * x, hs[3][1], hs[3][2]))
 	(body.hips if hs[0] == "hips" else body.torso).add_child(hn)
 	return hn
 
@@ -363,6 +381,8 @@ func _place_weapons() -> void:
 		n.transform = Transform3D.IDENTITY
 		var hand: Node3D = body.root if id == "relic" else body.grip[1 if Weapons.DEFS[id].hand == "l" else 0]      # 魔導具不用手拿
 		_move_to(n, hand if id == act and armed else _hol[id])
+		if id == "spear" and id == act and armed:
+			n.position.z = body.haft
 		if id == "relic" and not (id == act and armed):
 			_rig.still()
 	if off in ["sword", "dagger"] and (armed or profile.carried().size() == 1):      # 同伴的第二把短劍收起來就不畫了
@@ -390,13 +410,14 @@ func _step_horn() -> void:
 		body.grip[1].add_child(_horn)
 		ModelLib.add_part(_horn, "horn", body.mats)
 		_horn.visible = false
+	if on:
+		_move_to(_horn, body.grip[0 if style() == "bow" else 1])
 	if _horn == null or _horn.visible == on:
 		return
 	_horn.visible = on
 	if not on:
 		_place_weapons()
 		return
-	_move_to(_horn, body.grip[0 if weapon_id() == "bow" else 1])
 	_shield.visible = false
 	if _left.has(off_id()):
 		_left[off_id()][0].visible = false
@@ -675,10 +696,11 @@ func step(dt: float) -> void:
 			if m > 0.15:
 				dir = mvn
 				move_dir = dir
-				sp = run_speed() * m
+				sp = _pace(m, dt)
 				state = "run"
 			else:
 				state = "idle"
+				rush = 0.0
 			if input.swap > 0.0:      # 只有同伴會用到；玩家的這顆鍵是副手，由 Hero 處理
 				input.swap = 0.0
 				profile.active = 1 - profile.active
@@ -814,15 +836,18 @@ func step(dt: float) -> void:
 			if t > 0.4 / draw_rate():
 				set_state("idle")
 		"roll":
-			sp = 8.6 * (1.0 - smoothstep(0.3, ROLL_T, t))
 			fast_turn = true
-			if t >= ROLL_T:
+			if kao():
+				sp = _step_kao()
+			else:
+				sp = 8.6 * (1.0 - smoothstep(0.3, ROLL_T, t))
+			if t >= (KAO_T if kao() else ROLL_T):
 				set_state("idle")
 		"air":
 			if m > 0.15:
 				dir = mvn
 				move_dir = dir
-				sp = run_speed() * m
+				sp = _pace(m, dt)
 			if melee and (_buf_light > 0.0 or _buf_heavy > 0.0) and y - Forest.height(pos.x, pos.y) > 0.5 and st > 0.0:
 				arm(true, true)
 				_melee(Weapons.PLUNGE)
@@ -878,7 +903,8 @@ func step(dt: float) -> void:
 	if state in ["atk", "roll", "hurt", "down"]:
 		vcur = goal
 	else:
-		vcur = vcur.move_toward(goal, (16.0 if state == "air" else (40.0 if sp > 0.1 else 34.0)) * dt)
+		var grip := 0.55 if body.kin == "bull" and state != "air" else 1.0      # 塊頭大，起步和煞車都慢一點
+		vcur = vcur.move_toward(goal, (16.0 if state == "air" else (40.0 if sp > 0.1 else 34.0)) * grip * dt)
 	if state != "climb" and state != "mantle":
 		_move(dt)
 	else:
@@ -919,7 +945,7 @@ func _move(dt: float) -> void:
 	vnow = vcur + vel
 	var r: Array = world.walk(pos, pos + vnow * dt, y, radius)
 	pos = r[0]
-	if state != "roll":
+	if state != "roll" or kao() and not slip_by:
 		for e in world.enemies:
 			if not e.alive() or absf(e.y - y) > 1.2 or e.flying or _clear_of(e):
 				continue
@@ -1240,6 +1266,19 @@ func draw_rate() -> float:
 func run_speed() -> float:
 	return RUN_SPEED * (1.0 + perk("run") / 100.0)
 
+var slip_by := false              ## 正在用穿過敵人的走法（借用翻滾的）
+var kao_hits: Array = []            ## 這一次鐵山靠撞過誰；null 是已經踏地了
+var rush := 0.0                   ## 米諾陶斯跑開了多少（0 剛起跑、1 全速）
+
+## 推搖桿 m 的時候跑多快。米諾陶斯推一半是走路，推到底先慢後快，急轉彎會掉回來
+func _pace(m: float, dt: float) -> float:
+	if body.kin != "bull":
+		return run_speed() * m
+	var on := m > 0.9 and on_ground
+	rush = clampf(rush + (dt / 1.3 if on else -dt / 0.35) - absf(turn) * dt * 0.35, 0.0, 1.0)
+	var top := lerpf(BULL_RUN, BULL_RUSH, rush) * run_speed() / RUN_SPEED
+	return BULL_WALK * m / 0.6 if m < 0.6 else lerpf(BULL_WALK, top, (m - 0.6) / 0.4)
+
 ## 耐力自然恢復的倍率
 func st_rate() -> float:
 	return (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0)
@@ -1259,8 +1298,47 @@ func _roll(mvn: Vector2) -> void:
 	input.roll = 0.0
 	set_state("roll")
 	world.fx.dust(pos.x, pos.y, 3, 0.3)
+	if kao():
+		kao_hits = []
+		Sfx.play("roll", 0.75)
+		return
 	inv = 0.36
 	Sfx.play("roll")
+
+## 正在用鐵山靠
+func kao() -> bool:
+	return state == "roll" and body.kin == "bull"
+
+## 鐵山靠的每一格：蹬出去、撞到人、踏地煞住。回傳這一格的速度
+func _step_kao() -> float:
+	if t >= 0.08 and t < KAO_HIT + 0.08:
+		for e in world.enemies:
+			if not e.alive() or kao_hits.has(e) or absf(e.y - y) > 1.4:
+				continue
+			var to: Vector2 = e.pos - pos
+			if to.length() < e.radius + 1.05 and (to.length() < 0.2 or absf(dir.angle_to(to)) < 1.1):
+				kao_hits.append(e)
+				_bump(e, to.normalized() if to.length() > 0.2 else dir)
+				if t < KAO_HIT:      # 提早碰到就在這一格撞上去
+					t = KAO_HIT
+	if t >= KAO_HIT and not kao_hits.has(null):      # 左腳踏地的那一下
+		kao_hits.append(null)
+		var f := pos + dir * 0.6
+		world.fx.dust(f.x, f.y, 9, 0.6)
+		world.add_shake(0.45 if kao_hits.size() > 1 else 0.22)
+		Sfx.play("slam", 1.0 if kao_hits.size() > 1 else 1.25, 0.0 if kao_hits.size() > 1 else -7.0)
+		body.sqv -= 1.6
+	if t < 0.07:
+		return 1.6
+	if t < KAO_HIT:
+		return 12.5
+	return (2.0 if kao_hits.size() > 1 else 7.5) * (1.0 - smoothstep(KAO_HIT, KAO_HIT + 0.16, t))
+
+## 鐵山靠撞到一隻
+func _bump(e, to: Vector2) -> void:
+	world.hitstop(0.06)
+	world.fx.sparks(Vector3(e.pos.x, y + 1.0, e.pos.y), 5)
+	e.take_hit(KAO.merged({"dir": to, "src": self}))
 
 ## charged：已經蓄好力，跳過舉起武器的前段。回傳有沒有真的出手（沒耐力就揮不動）
 func _melee(a: Dictionary, charged: bool = false) -> bool:
@@ -1379,6 +1457,8 @@ func numb() -> bool:
 
 ## 現在的抵抗是幾級（見 Grit）
 func resist() -> int:
+	if kao():
+		return 3
 	return 2 if state == "block" and has_shield() else 1
 
 ## 挨了這一下但沒有被打斷：扣血、頓一下，動作照做
@@ -1399,7 +1479,7 @@ func seer() -> float:
 
 func take_hit(info: Dictionary) -> String:
 	if state == "dead" or inv > 0.0 or state == "mantle":
-		if state == "roll" and t < 0.26 + seer() and not info.get("area", false):
+		if state == "roll" and not kao() and t < 0.26 + seer() and not info.get("area", false):
 			world.on_dodge(self)
 		return "miss"
 	var ward: String = world.fxs.relics.guards(self, info)      # 結界與護符
@@ -1407,6 +1487,8 @@ func take_hit(info: Dictionary) -> String:
 		return ward
 	if cover > 0.0:
 		info = info.merged({"dmg": info.dmg * (1.0 - cover_by)}, true)
+	if kao():
+		info = info.merged({"dmg": info.dmg * (1.0 - KAO_CUT)}, true)
 	var d: Vector2 = info.dir
 	var src = info.src
 	var lv := Grit.of(info)

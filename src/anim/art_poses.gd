@@ -227,8 +227,8 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.l = v(5.0, 3.0, 5.0)
 			g.rq = HeroAnim._edge_on(p, IK.aim(Vector3(-0.1, 0.8, -0.5), Vector3.UP))
 			b.frame(g)
-			o.fl = b.H * v(2.2, -6.4, 3.6)
-			o.fr = b.H * v(-2.2, -6.8, 2.6)
+			o.fl = b.tuck(v(2.2, -6.4, 3.6))
+			o.fr = b.tuck(v(-2.2, -6.8, 2.6))
 			o.pl = e * TAU
 			o.pr = e * TAU
 			o.blend = 0.05
@@ -386,7 +386,7 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.ne = IK.eul(-56.0 * w, 0, 0)
 			b.frame(g)
 			var to := Vector3(0, sin(p.aim_pitch) + 0.06, cos(p.aim_pitch)).normalized()
-			var hand: Vector3 = b.T * b.sh[1] + to * 9.2 * U
+			var hand: Vector3 = b.T * b.sh[1] + to * 9.2 * U * b.ar
 			var tb := b.T.basis.get_rotation_quaternion().inverse()
 			g.l = b.chest(hand)
 			g.lq = tb * IK.aim(Vector3(0.98, 0.16, 0), -to)
@@ -593,8 +593,8 @@ static func pose(p, b: Body, g: Pose, sty: String, vf: float, vs: float, time: f
 			g.r = v(-6.0, 0.0, 5.4)
 			g.l = v(6.0, 0.0, 5.4)
 			b.frame(g)
-			o.fl = b.H * v(2.2, -6.4, 3.6)
-			o.fr = b.H * v(-2.2, -6.8, 2.6)
+			o.fl = b.tuck(v(2.2, -6.4, 3.6))
+			o.fr = b.tuck(v(-2.2, -6.8, 2.6))
 			o.pl = -e * TAU
 			o.pr = -e * TAU
 			o.blend = 0.05

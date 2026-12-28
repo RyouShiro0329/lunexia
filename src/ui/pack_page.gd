@@ -80,7 +80,8 @@ func _tab_gear() -> void:
 		var e: Dictionary = Items.GEAR[k]
 		var own := profile.count(k) > 0
 		var h := UiTheme.card(g, _fs)
-		var name := UiTheme.label(Items.name_of(k), UiTheme.INK, false)
+		var no := not Heroes.can_hold(profile.who, k)      # 別的角色用得到，所以還是買得到
+		var name := UiTheme.label(Items.name_of(k) + ("（%s拿不了）" % Heroes.race(profile.who).name if no else ""), UiTheme.DIM if no else UiTheme.INK, false)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(UiTheme.picture(Items.icon_of(k), _fs * 2.6, Color.WHITE))
 		h.add_child(name)

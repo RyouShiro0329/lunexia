@@ -26,7 +26,10 @@ const errors = [];
     if (bad) throw new Error(bad);
     await page.waitForTimeout(4000);
     await shot('web_title');
-    await page.touchscreen.tap(125, 226);      // 標題的第一顆按鍵「開始冒險」；版面改了就要跟著改
+    await page.touchscreen.tap(125, 214);      // 標題的第一顆按鍵「開始冒險」；版面改了就要跟著改
+    await page.waitForTimeout(3000);
+    await shot('web_pick');
+    await page.touchscreen.tap(105, 319);      // 第一次玩會先選角色：左下角那一顆也是「開始冒險」
     await page.waitForTimeout(5000);
     await shot('web_start');
     await page.keyboard.down('w');

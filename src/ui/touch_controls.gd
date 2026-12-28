@@ -174,9 +174,10 @@ func _show_sel() -> void:
 	_size.value = _scale_of(_sel) * 100.0
 	_quiet = false
 	_swap_btn.button_pressed = _swap
-	var say := "選到：%s。拖曳可以移動" % NAMES[_sel]
+	var named := Heroes.teach(player.who, NAMES[_sel]) if player != null else String(NAMES[_sel])
+	var say := "選到：%s。拖曳可以移動" % named
 	if _swap:
-		say = "點另一顆鍵，和「%s」交換位置" % NAMES[_sel]
+		say = "點另一顆鍵，和「%s」交換位置" % named
 	elif not _clash().is_empty():
 		say = "紅圈的鍵疊在一起，會按錯"
 	_hint.text = say
@@ -379,7 +380,7 @@ func _crew() -> bool:
 
 ## 現在看得到、按得到的鍵
 func _shown(k: String) -> bool:
-	return editing or (k != "use" or _body) and (k != "order" or _crew()) and not _under_orders(k)
+	return editing or (k != "use" or _body) and (k != "order" or _crew()) and (k != "eye" or player == null or player.can_eye()) and not _under_orders(k)
 
 ## 指令選單打開時，被選項蓋到的鍵先收起來
 func _under_orders(k: String) -> bool:
@@ -533,7 +534,7 @@ func _refresh() -> void:
 	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
 	var ready: bool = p.ult >= p.core_cost()
 	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
-		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
+		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, p.can_eye(), marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
 	var bar := p.hold_bar()      # 按住中的進度，還有第二段可以點的招

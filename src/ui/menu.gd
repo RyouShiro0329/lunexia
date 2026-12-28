@@ -315,7 +315,7 @@ func _settings(v: VBoxContainer) -> void:
 		"核心技能：靠命中、完美格擋、看破與討伐集氣，滿了才能放。次元斬要按住蓄力 1.5 秒，蓄滿再放開才會出手；沒蓄滿就放開、翻滾或被打斷都算施放失敗，會扣一半。",
 		"熟練度：用哪把武器打倒敵人，那把武器的熟練度就會漲，每級給 1 點技能點。15 級選職業，30、70、120 級再各轉一次。換職業只退回職業頁的點數，熟練度保留。每把武器可以存三組配點，在村裡的技能頁上方一點就整套換掉。"] + _more_help() + [
 		"版本 v%s" % Game.VERSION]:
-		v.add_child(_label(l, UiTheme.DIM))
+		v.add_child(_label(Heroes.teach(profile.who, l), UiTheme.DIM))
 	UiTheme.section(v, "遇到問題", _fs)
 	v.add_child(_label("按下面這顆，把版本、手機型號、設定與引擎記下的錯誤複製起來，連同當時在做什麼一起貼給開發者。只會放進剪貼簿，不會自己傳出去。", UiTheme.DIM))
 	var dg := _button("複製診斷資料", func(): pass)
@@ -335,12 +335,12 @@ func _show_keys(on: bool) -> void:
 
 func _key_page(v: VBoxContainer) -> void:
 	_row(v, [_button("返回設定", func(): _show_keys(false)), _button("全部改回預設", func(): _wait_key = ""; Game.set_setting("keys", {}); _refresh())])
-	v.add_child(_label("接了鍵盤才用得到。點一個動作，再按新的按鍵；按鍵本來有別的用途時，兩個動作會互換。按 Esc 取消。" if _wait_key == "" else "請按「%s」的新按鍵，按 Esc 取消。" % KeyMap.DEFS[_wait_key][0], UiTheme.DIM if _wait_key == "" else UiTheme.LIT))
+	v.add_child(_label("接了鍵盤才用得到。點一個動作，再按新的按鍵；按鍵本來有別的用途時，兩個動作會互換。按 Esc 取消。" if _wait_key == "" else "請按「%s」的新按鍵，按 Esc 取消。" % Heroes.teach(profile.who, KeyMap.DEFS[_wait_key][0]), UiTheme.DIM if _wait_key == "" else UiTheme.LIT))
 	var g := GridContainer.new()
 	g.columns = 2 if tall() else 4
 	v.add_child(g)
 	for id in KeyMap.DEFS:
-		var b := UiTheme.choice("%s：%s" % [KeyMap.DEFS[id][0], "？" if _wait_key == id else KeyMap.label(KeyMap.code(id))], _fs, _wait_key == id, func(): _wait_key = "" if _wait_key == id else id; _refresh())
+		var b := UiTheme.choice("%s：%s" % [Heroes.teach(profile.who, KeyMap.DEFS[id][0]), "？" if _wait_key == id else KeyMap.label(KeyMap.code(id))], _fs, _wait_key == id, func(): _wait_key = "" if _wait_key == id else id; _refresh())
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(b)
 

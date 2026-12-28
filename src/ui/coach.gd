@@ -37,7 +37,7 @@ func step(dt: float, p: Hero) -> void:
 			return
 		_now = _pick(p)
 		if _now != "":
-			text = TIPS[_now][0]
+			text = Heroes.teach(p.who, TIPS[_now][0])
 			marks = TIPS[_now][1]
 			_t = 0.0
 			_n = 0
