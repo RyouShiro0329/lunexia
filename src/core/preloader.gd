@@ -31,6 +31,7 @@ func relook() -> void:
 				_look.append(load(f))
 	else:
 		_keep = _keep.filter(func(r): return not r.resource_path.get_base_dir() in LOOK)
+		_files = _files.filter(func(f): return not f.get_base_dir() in LOOK)      # 還沒讀到的也不用讀了
 
 func ratio() -> float:
 	return float(_keep.size() + failed.size()) / maxi(1, _files.size())

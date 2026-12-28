@@ -306,6 +306,12 @@ static func _restyle(d, ck: Callable) -> void:
 	Game.set_setting("look", "pixel")
 	await _moved(d)
 	ck.call("人在礦坑裡換，換完還是看得到礦坑、看不到外面", SceneLook.id == "pixel" and w.cave.visible and not w.land.visible)
+	var kept: Array = (main.loader._keep + main.loader._look).map(func(r): return r.resource_path)
+	var half := Preloader.new()      # 還沒讀完就換成像素的
+	half._files = ["res://assets/tex/grass.res"] + Preloader.LOOK.map(func(q): return q + "/x.res")
+	half.relook()
+	ck.call("換成像素之後，厚塗的檔案都放掉、也不再讀", not kept.any(func(f): return f.get_base_dir() in Preloader.LOOK) and half._files.size() == 1, [kept.size(), half._files])
+	half.free()
 	main._set_zone(false)
 	Game.settings.look = "不認得的畫風"
 	Game.save_all()
