@@ -9,7 +9,7 @@ uniform sampler2D noise_l : filter_linear_mipmap, repeat_enable;
 varying vec3 w_pos;
 void vertex() { w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 p = w_pos.xz; float far = distance(p, CAMERA_POSITION_WORLD.xz);
+	vec2 p = w_pos.xz; float far = distance(p, EYE.xz);
 	float px = far < 40.0 ? 16.0 : (far < 120.0 ? 6.0 : 2.0);      // 越遠像素越大，不會閃
 	vec2 q = floor(p * px) / px;
 	vec2 uv = land_uv(p);

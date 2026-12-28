@@ -15,7 +15,7 @@ void vertex() {
 	vec3 r = normalize(vec3(v.z, 0.0, -v.x) + 1e-5);
 	float s = length(MODEL_MATRIX[0].xyz), h = length(MODEL_MATRIX[1].xyz);
 	w_pos = o + r * VERTEX.x * SIZE[k].x * s + vec3(0.0, VERTEX.y * SIZE[k].y * h - 0.3, 0.0);
-	if (length(v.xz) < near) w_pos = o;
+	if (distance(o.xz, EYE.xz) < near) w_pos = o;
 	tint = COLOR.rgb * mix(0.42, 1.05, VERTEX.y);
 	who = vec3(h1(vec3(floor(o.xz * 8.0), 5.0)), step(0.46, h1(vec3(floor(o.xz * 8.0), 9.0))), float(k));
 	UV = vec2((float(k) + clamp(VERTEX.x * 0.5 + 0.5, 0.01, 0.99)) / 5.0, 1.0 - VERTEX.y);

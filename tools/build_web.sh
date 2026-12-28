@@ -2,6 +2,7 @@
 # 匯出手機瀏覽器版到 export/web/。用法：tools/build_web.sh
 # 招式試玩版（試作）到 export/trial/：tools/build_web.sh trial
 # 月霞地圖試玩版（試作）到 export/isle/：tools/build_web.sh isle
+# 斜俯視試玩（試作）到 export/top/：tools/build_web.sh top
 # 測試頁，紀錄和平常玩的分開：SLOT=lunexia-v11 tools/build_web.sh
 set -e
 cd "$(dirname "$0")/.."
@@ -19,6 +20,12 @@ fi
 if [ "$1" = isle ]; then
   OUT=export/isle
   PAGE=(-e "s/'lunexia-hd'/'${SLOT:-lunexia-isle24}'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 月霞地圖試玩版</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的月霞地圖試玩版（試作）。一公里見方的島，從穗月村走到漁港，途中有大瀑布、月霞城與鳥居參道；可以搭驛站、合成紮營組、接委託，也能搭船去獵場村。">#' -e 's#<small>L U N E X I A</small>#<small>月霞地圖試玩版（試作）</small>#')
+fi
+# 斜俯視試玩：月霞的一小塊，鏡頭可以和背後鏡頭互換（src/top）
+if [ "$1" = top ]; then
+  OUT=export/top
+  PRESET="Web Top"
+  PAGE=(-e "s/'lunexia-hd'/'${SLOT:-lunexia-top1}'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 斜俯視試玩</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的斜俯視試玩（試作）。月霞的山中小社與穗月村，同一塊地圖、同一批獸人與武器，可以在斜俯視和背後鏡頭之間切換，有霧夜、黃昏、白天三種光線，能打狼和野豬。">#' -e 's#<small>L U N E X I A</small>#<small>斜俯視試玩（試作）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"

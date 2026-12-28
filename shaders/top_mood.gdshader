@@ -56,7 +56,8 @@ void fragment() {
 	float lit = clamp(dot(L, vec3(0.5)) * rich, 0.0, 1.0);
 	c = mix(c, vec3(g), grey * (1.0 - lit));
 	c *= mix(1.0, 1.0 - line, e);
-	c *= night + L * rich;
+	vec3 t = night + L * rich;
+	c *= t / (1.0 + 0.45 * max(0.0, max(t.r, t.g) - 0.95));      // 燈底下不要亮到死白
 	// 貼地的霧：越高越淡，一團一團慢慢飄，主角身邊散開一點
 	float up = max(0.0, w.y - hero.y);
 	vec2 q = w.xz + v.xz * up * 0.6;
@@ -64,6 +65,6 @@ void fragment() {
 	float m = smoothstep(0.42, 0.86, a * 0.66 + b * 0.42);
 	float away = smoothstep(2.0, 9.5, length(w.xz - hero.xz));
 	m = clamp((m * 0.85 + 0.16) * thick * exp(-up / hero.w) * mix(0.35, 1.0, away), 0.0, 0.92);
-	c = mix(c, mist + scatter * 0.42 * rich, m);
+	c = mix(c, mist + scatter * 0.26 * rich, m);
 	ALBEDO = c;
 }

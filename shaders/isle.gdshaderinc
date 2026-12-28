@@ -23,7 +23,7 @@ void fragment() {
 	vec2 p = w_pos.xz, uv = land_uv(p);
 	vec4 face = texture(face_tex, uv), form = texture(form_tex, uv);
 	vec3 n = vec3(form.r * 2.0 - 1.0, 0.0, form.g * 2.0 - 1.0); n.y = sqrt(max(0.02, 1.0 - dot(n.xz, n.xz))); n = normalize(n);
-	float far = distance(p, CAMERA_POSITION_WORLD.xz), shore = shore_of(form);
+	float far = distance(p, EYE.xz), shore = shore_of(form);
 	vec3 big = texture(noise_l, p / 64.0).rgb;
 	float fine = texture(noise_n, p * (24.0 / 256.0)).r;
 	float a = big.g * 0.6 + fine * 0.52;

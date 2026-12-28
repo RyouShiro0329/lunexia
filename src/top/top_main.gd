@@ -1,27 +1,55 @@
 extends "res://src/core/main.gd"
 ## 斜俯視試玩：月霞的一小塊，鏡頭可以和現在的背後鏡頭互換。只在試玩頁用，不匯出到正式版。
 
+class TopQuest extends Quest:      # 沒有委託，也不會存檔
+	func reset() -> void:
+		contract = ""
+		checkpoint = world.land.start
+	func title() -> String:
+		return ""
+	func marker() -> Variant:
+		return null
+
+const MAP := "tsukika"
+## 地點：名稱、站在哪裡、面向（0 是地圖的上方）、另外放幾隻魔物
+const SPOTS := {
+	"shrine": ["山中小社", Vector2(92.0, 168.0), 0.0, [["wolf", 101.0, 175.0], ["wolf", 80.0, 169.0], ["wolf", 104.0, 160.0], ["boar", 77.0, 159.0]]],
+	"home": ["穗月村", Vector2(151.0, 279.0), 0.0, []]}
+const RANGES := [["近", 0.6], ["中", 1.0], ["遠", 1.6]]
+const KIT := {"tonic": 5, "moss": 3, "flask": 2, "splint": 2, "arrow": 30}
 const MOODS := {
-	"night": {"name": "霧夜", "night": Vector3(0.40, 0.46, 0.50), "mist": Vector3(0.30, 0.35, 0.34), "thick": 0.72, "rich": 0.86, "grey": 0.38, "rise": 1.6, "own": 0.55},
-	"dusk": {"name": "黃昏", "night": Vector3(0.92, 0.66, 0.50), "mist": Vector3(0.62, 0.47, 0.38), "thick": 0.50, "rich": 0.55, "grey": 0.12, "rise": 2.0, "own": 0.0},
+	"night": {"name": "霧夜", "night": Vector3(0.50, 0.57, 0.63), "mist": Vector3(0.32, 0.37, 0.38), "thick": 0.62, "rich": 0.80, "grey": 0.30, "rise": 1.6, "own": 0.60},
+	"dusk": {"name": "黃昏", "night": Vector3(0.98, 0.78, 0.62), "mist": Vector3(0.66, 0.54, 0.46), "thick": 0.46, "rich": 0.45, "grey": 0.12, "rise": 2.0, "own": 0.0},
 	"day": {"name": "白天", "night": Vector3(1.0, 1.0, 0.98), "mist": Vector3(0.62, 0.68, 0.70), "thick": 0.28, "rich": 0.0, "grey": 0.05, "rise": 1.2, "own": 0.0}}
 
 var tcam: TopCamera
 var tview: TopView
 var mood := "night"
-var _lamps: Array = []           ## [位置, 照多遠, 顏色, 晃動]
+var place := "shrine"
+var quick := HBoxContainer.new()     ## 右上角的一排：視角、光線、遠近、地點與角色
+var _keys := {}
 
 func _ready() -> void:
 	Game.settings.buddy = false
 	Body.real = true      # 長劍照真實劍術、跑步持在胸前（模型工作台那一套）
 	Body.front = true
 	Gear.worn = Gear.FULL.duplicate()
+	if Game.first_run or not Game.settings.hero in Heroes.ORDER:
+		Game.settings.hero = "Q2"
 	_kit()
 	tcam = TopCamera.new()
 	cam = tcam
 	super()
+	touch.skip = ["order"]
+	ui.add_child(quick)
+	ui.move_child(quick, menu.get_index())
+	for e in ["view", "mood", "range", "more"]:
+		_keys[e] = _btn("", _press_quick.bind(e))
+		quick.add_child(_keys[e])
+	touch.taps.append_array(quick.get_children())
 	_use_mood()
 	_switch(true)
+	_layout()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--top="):
 			var d: Node = load("res://tools/top_driver.gd").new()
@@ -37,20 +65,27 @@ func _kit() -> void:
 	for k in Items.GEAR:
 		p.bag[k] = 1
 	p.growth.free = true
-	p.growth.touch()
+	p.growth.pick("sword")
 	p.stash = true
+
+func _make_world() -> GameWorld:
+	var w := GameWorld.new(MAP)
+	w.quest = TopQuest.new(w)
+	return w
 
 func _make_view() -> PixelView:
 	tview = TopView.new()
 	tview.mood.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	return tview
 
+func _eye() -> Vector3:
+	return tcam.focus if tcam.on else super()
+
 func _switch(top: bool) -> void:
 	tcam.on = top
 	tview.use(top)
 	var b := tcam.back()
 	RenderingServer.global_shader_parameter_set("top", Vector4(b.x, b.y, b.z, 1.0 if top else 0.0))
-	world.land.sun.directional_shadow_max_distance = 62.0 if top else 42.0
 	cam.step(0.0, player, view.cam, 0.0, true)
 	tview.align()
 
@@ -74,7 +109,7 @@ func _step_lamps() -> void:
 		l.append([-1.0, [g + Vector3(0, 1.3, 0), 1.0, Color(1.0, 0.72, 0.42) * own]])
 	for h in world.land._halos:
 		var d: float = h[0].distance_to(c)
-		if d < 26.0:
+		if d < 22.0 + 10.0 * tcam.wide:
 			l.append([d, h])
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	var at := PackedVector4Array()
@@ -84,7 +119,7 @@ func _step_lamps() -> void:
 			var h: Array = l[i][1]
 			var big: float = h[1]
 			at.append(Vector4(h[0].x, h[0].y, h[0].z, 9.0 if big > 1.5 else 6.0))
-			var q: Color = h[2]
+			var q: Color = h[2].lerp(Color(1.0, 0.93, 0.82), 0.35)      # 光暈的顏色拿來照地面太橘
 			var s := 1.7 if big > 1.5 else 1.2
 			col.append(Vector4(q.r * s, q.g * s, q.b * s, 1.0 if big > 1.5 else 0.3))
 		else:
@@ -98,7 +133,145 @@ func _step_lamps() -> void:
 func _process(delta: float) -> void:
 	tview.zoom = tcam.wide
 	tcam.high = tview.high()
+	world.land.sun.directional_shadow_max_distance = TopCamera.AWAY + tcam.reach(1.0) if tcam.on else 42.0
 	super(delta)
 	if tcam.on:
 		_step_lamps()
 		tview.align()
+	quick.visible = playing and page == null and not menu.visible and not touch.editing
+	quick.modulate.a = 1.0 - world.rift.bars
+
+# ---------- 右上角的按鈕 ----------
+func _press_quick(k: String) -> void:
+	match k:
+		"view":
+			_switch(not tcam.on)
+		"mood":
+			mood = MOODS.keys()[(MOODS.keys().find(mood) + 1) % MOODS.size()]
+			_use_mood()
+		"range":
+			var i := RANGES.find_custom(func(r): return is_equal_approx(r[1], tcam.wide))
+			tcam.wide = RANGES[(i + 1) % RANGES.size()][1]
+			tview.zoom = tcam.wide
+			tcam.high = tview.high()
+		"more":
+			_show_more()
+	_name_keys()
+
+func _name_keys() -> void:
+	var r := RANGES.filter(func(q): return is_equal_approx(q[1], tcam.wide))
+	_keys.view.text = "視角\n" + ("斜俯視" if tcam.on else "背後")
+	_keys.mood.text = "光線\n" + MOODS[mood].name
+	_keys.range.text = "遠近\n" + (r[0][0] if not r.is_empty() else "中")
+	_keys.more.text = "地點\n角色"
+	_keys.mood.disabled = not tcam.on      # 背後鏡頭就是正式版現在的樣子
+	_keys.range.disabled = not tcam.on
+
+func _layout() -> void:
+	super()
+	if _keys.is_empty():
+		return
+	var u := _fs / 12.0
+	quick.add_theme_constant_override("separation", int(4 * u))
+	var w := minf(_fs * 4.5, (_area.x - 60 * u) / _keys.size() - 4 * u)
+	for b in _keys.values():
+		b.custom_minimum_size = Vector2(w, _fs * 3.2)
+		b.add_theme_font_size_override("font_size", _fs)
+	quick.reset_size()
+	quick.position = Vector2(bag_btn.position.x - quick.get_combined_minimum_size().x - 8 * u, (8 if _area.x > _area.y else 46) * u)
+	_name_keys()
+
+func _show_more() -> void:
+	touch.release_all()
+	touch.enabled = false
+	var wide := _area.x > _area.y
+	var v := _overlay("places", "地點與角色", "", [], [["關閉", _close_more]], 0.45)
+	var at := GridContainer.new()
+	at.columns = SPOTS.size()
+	at.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for k in SPOTS:
+		at.add_child(_choice(SPOTS[k][0], k == place, _go.bind(k)))
+	var who := GridContainer.new()
+	who.columns = 4 if wide else 2
+	who.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for id in Heroes.ORDER:
+		if not Heroes.DEFS[id].get("multi", false):
+			who.add_child(_choice(Heroes.name_of(id), id == _solo(), _pick.bind(id)))
+	var i := 2
+	for g in [at, UiTheme.rule(_fs), who]:
+		v.add_child(g)
+		v.move_child(g, i)
+		i += 1
+	_redraw = _show_more
+
+func _choice(text: String, on: bool, cb: Callable) -> Button:
+	var b := UiTheme.choice(text, _fs, on, cb)
+	b.custom_minimum_size = Vector2(_fs * 7.4, _fs * 2.6)
+	return b
+
+func _close_more() -> void:
+	_clear_page()
+	touch.enabled = true
+
+func _pick(id: String) -> void:
+	Game.settings.hero = id
+	Game.settings.picked = true
+	Game.save_soon()
+	_set_hero(id)
+	_go(place)
+
+# ---------- 流程 ----------
+func _title_lines() -> Array:
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["斜俯視試玩", _fs * 3 / 2, UiTheme.GOLD, 2], ["同一塊月霞、同一批角色和武器，只換鏡頭和光線。\n右上角的「視角」隨時切回現在的背後鏡頭。", _fs, UiTheme.BODY, 2]]
+
+func _title_buttons() -> Array:
+	return [["開始", func(): _start(false)], ["全螢幕", _fullscreen]]
+
+func _title_scene(who: String = _solo(), look: bool = false) -> void:
+	super(who, look)
+	world.remove_buddies()
+
+func _start(multi: bool, saved: Dictionary = {}) -> void:
+	super(multi, saved)
+	_go(place)
+
+func _go(k: String) -> void:
+	_clear_page()
+	place = k
+	var q: Array = SPOTS[k]
+	world._clear_field()
+	world.spawn_all()
+	for e in q[3]:
+		world.add_enemy(world.make_enemy(e[0], Vector2(e[1], e[2]), world.enemies.size()))
+	var pf := player.profile
+	for i in KIT:
+		pf.bag[i] = KIT[i]
+	pf.changed.emit()
+	player.respawn(q[1], q[2])
+	player.ult = 100.0
+	hud.reset()
+	view.fade(0.0)
+	cam.yaw = q[2]
+	cam.pitch = 0.2
+	cam.refit()
+	cam.step(0.0, player, view.cam, 0.0, true)
+	touch.release_all()
+	touch.enabled = true
+	_here = world.land.place(player.pos, "")
+	hud.zone(q[0])
+	_name_keys()
+
+## 倒下就在原地點重來，不掉東西
+func _on_finished(win: bool) -> void:
+	if win:
+		return
+	await get_tree().create_timer(1.8).timeout
+	if playing and not player.alive():
+		_go(place)
+
+func _spot() -> String:
+	return ""
+
+func _hints(_dt: float) -> void:
+	hud.hint = ""
+	touch.marks = []

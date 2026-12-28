@@ -71,14 +71,16 @@ void vertex() {
 			}
 		}
 	}
-	float far = distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz);
+	float far = distance(MODEL_MATRIX[3].xz, EYE.xz);
 	if (shrink > 0.0) VERTEX *= 1.0 - smoothstep(shrink * 0.72, shrink, far);
 	if (far < lod.x || (lod.y > 0.0 && far >= lod.y)) VERTEX = vec3(0.0);
 #ifdef LAND
-	VERTEX *= smoothstep(0.9, 3.4, far);      // 貼著鏡頭的草縮掉，才不會擋住半個畫面
+	VERTEX *= max(top.w, smoothstep(0.9, 3.4, far));      // 貼著鏡頭的草縮掉，才不會擋住半個畫面
 	VERTEX.y += base.y / length(MODEL_MATRIX[1].xyz);
 #endif
 	w_nor = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	// 布篷這種薄片是正反兩張疊在一起：斜俯視時把背對鏡頭的那張往下壓兩公分，不然兩張搶同一個深度會一條條黑
+	if (top.w > 0.5 && dot(w_nor, top.xyz) < 0.0) VERTEX -= transpose(mat3(MODEL_MATRIX)) * top.xyz * 0.02 / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 #ifndef FADE
 	vec3 org = MODEL_MATRIX[3].xyz;      // 一株一株擺的小東西整株收掉；併成大塊的建物原點在零，改在片元處理
 	if (cine > 0.5 && PROJECTION_MATRIX[3][3] == 0.0 && dot(org, org) > 0.01 && (VIEW_MATRIX * vec4(org, 1.0)).z > (VIEW_MATRIX * vec4(player_pos, 1.0)).z + 0.2) VERTEX = vec3(0.0);
@@ -168,6 +170,7 @@ void fragment() {
 	if (top_cut(w_pos, normalize(INV_VIEW_MATRIX[2].xyz), player_pos, bayer(FRAGCOORD.xy))) discard;
 	if (cine > bayer(FRAGCOORD.xy) && PROJECTION_MATRIX[3][3] == 0.0 && VERTEX.z > (VIEW_MATRIX * vec4(player_pos + vec3(0.0, 0.6, 0.0), 1.0)).z + 0.6) discard;
 #endif
+	if (glow && top_cut(w_pos, normalize(INV_VIEW_MATRIX[2].xyz), player_pos, bayer(FRAGCOORD.xy))) discard;      // 燈芯跟著燈一起消失
 	vec3 c = dark ? vec3(0.0) : t.rgb * tint;
 	if (glow) { ALBEDO = vec3(0.0); EMISSION = tint * 1.15; }
 	else if (baked) {

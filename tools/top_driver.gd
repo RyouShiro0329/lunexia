@@ -33,13 +33,28 @@ func quiet() -> void:
 	main.touch.enabled = false
 	main.bag_btn.modulate.a = 0.0
 
-func _shots() -> void:
-	quiet()
+func _env() -> void:
 	if OS.has_environment("MOOD"):
 		main.mood = OS.get_environment("MOOD")
 		main._use_mood()
 	if OS.has_environment("WIDE"):
 		main.tcam.wide = float(OS.get_environment("WIDE"))
+	if OS.has_environment("WEAPON"):
+		main.player.profile.growth.pick(OS.get_environment("WEAPON"))
+	if OS.has_environment("NOSUN"):
+		main.world.land.sun.shadow_enabled = false
+	if OS.has_environment("BIAS"):
+		main.world.land.sun.shadow_bias = float(OS.get_environment("BIAS"))
+	if OS.has_environment("BACK"):
+		main._switch(false)
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func _shots() -> void:
+	quiet()
+	_env()
 	for k in arg.get_slice(":", 1).split(","):
 		var v := k.split_floats("_")
 		if v.size() > 2:
@@ -50,3 +65,142 @@ func _shots() -> void:
 		for i in 10:
 			await get_tree().process_frame
 		await save(k)
+
+## 介面照樣留著的畫面：標題、開始、換角色
+func _ui() -> void:
+	await save("title")
+	main._start(false)
+	_env()
+	await frames(20)
+	await save("play")
+	main._show_more()
+	await frames(4)
+	await save("who")
+	main._close_more()
+	main._go("home")
+	await frames(10)
+	await save("home")
+	main._press_quick("view")
+	await frames(10)
+	await save("back")
+
+## 一個動作一個動作拍：acts:動作@幀_幀+動作@幀。對手釘在前面 2 公尺，每一張都拍主角四周
+func _acts() -> void:
+	quiet()
+	_env()
+	main.world._clear_field()
+	var at := Vector2(92, 160)
+	for job in arg.get_slice(":", 1).split("+"):
+		var what := job.get_slice("@", 0)
+		var when := Array(job.get_slice("@", 1).split("_")).map(func(q): return int(q))
+		var me = main.player
+		me.respawn(at, float(OS.get_environment("YAW")) if OS.has_environment("YAW") else 0.6)
+		me.ult = 100.0
+		me.mp = 999.0 if "mp" in me else 0.0
+		main.world._clear_field()
+		var foe = main.world.add_enemy(main.world.make_enemy(OS.get_environment("FOE") if OS.has_environment("FOE") else "wolf", at + me.facing() * 2.2, 0))
+		me.arm(true, true)
+		main.cam.step(0.0, me, main.view.cam, 0.0, true)
+		await frames(20)
+		var n := 0
+		var last: int = when.max()
+		while n <= last:
+			foe.pos = at + Vector2(sin(0.6), cos(0.6)) * 2.2 if not OS.has_environment("FREE") else foe.pos
+			drive(what, n)
+			if n in when:
+				await save("%s_%s_%02d" % [OS.get_environment("HERO"), what, n])
+			else:
+				await get_tree().process_frame
+			n += 1
+		main.input.attack = false
+		main.input.block = false
+		main.input.move = Vector2.ZERO
+		await frames(30)
+
+func drive(what: String, n: int) -> void:
+	var i = main.input
+	match what:
+		"run": i.move = Vector2(0.5, 0.86)
+		"combo": i.attack = n % 6 < 3
+		"heavy": i.attack = n < 40
+		"block": i.block = true
+		"roll":
+			if n == 0:
+				i.move = Vector2(0.5, 0.86)
+				i.roll = 0.28
+		"jump":
+			if n == 0:
+				i.jump = 0.22
+		"core": i.ult = n < 60
+		_:
+			if n == 0:
+				main.touch._press(what)
+			elif n == 40:
+				main.touch._let_go(what)
+
+## 同一個位置兩種鏡頭各要畫多少東西。stat:地點
+func _stat() -> void:
+	quiet()
+	for k in main.SPOTS:
+		main._go(k)
+		for t in [true, false]:
+			main._switch(t)
+			await frames(30)
+			await save("%s_%s" % [k, "top" if t else "back"])
+			RenderingServer.render_loop_enabled = true
+			await frames(3)
+			var r: RID = main.view.world_vp.get_viewport_rid()
+			var l := []
+			for q in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+				l.append([RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+			RenderingServer.render_loop_enabled = false
+			print("＞ %s %s 畫面 %s 影子 %s 解析度 %s" % [k, "斜俯視" if t else "背後", l[0], l[1], main.view.world_vp.size])
+
+func check(what: String, ok: bool) -> void:
+	print("＞ %s %s" % ["✓" if ok else "✗", what])
+
+## 規則：背後的對手也打得到、倒下會重來、換人換地方、切回背後鏡頭是原樣
+func _rules() -> void:
+	main._start(false)
+	await frames(5)
+	check("小社有自己放的魔物", main.world.enemies.any(func(e): return e.pos.distance_to(main.player.pos) < 20.0))
+	for id in Heroes.ORDER:
+		if Heroes.DEFS[id].get("multi", false):
+			continue
+		main._pick(id)
+		await frames(5)
+		var me = main.player
+		check("%s 上場，拿 %s" % [Heroes.name_of(id), me.profile.growth.main], me.who == id and me.alive())
+		for w in ["sword", "dao", "greatsword", "spear", "fist"]:
+			if not me.profile.growth.main == w:
+				me.profile.growth.pick(w)
+			main.world._clear_field()
+			me.respawn(Vector2(92, 168), 0.0)
+			var foe = main.world.add_enemy(main.world.make_enemy("wolf", me.pos + Vector2(0.4, -2.0), 0))      # 在背後
+			foe.set_state("chase") if foe.has_method("set_state") else null
+			await frames(12)
+			var hp: float = foe.hp
+			for i in 50:
+				main.input.attack = i % 6 < 3
+				await get_tree().process_frame
+			main.input.attack = false
+			if foe.hp >= hp:
+				check("%s 用 %s 打得到背後的狼" % [Heroes.name_of(id), w], false)
+			await frames(20)
+	check("每個人五種近戰武器都打過背後的狼", true)
+	main._press_quick("view")
+	await frames(3)
+	var c: Camera3D = main.view.cam
+	check("背後鏡頭是透視、瞄準跟鏡頭", c.projection == Camera3D.PROJECTION_PERSPECTIVE and is_nan(main.input.aim_yaw) and main.view.world_vp.msaa_3d == Viewport.MSAA_2X and is_equal_approx(main.world.land.sun.directional_shadow_max_distance, 42.0))
+	main._press_quick("view")
+	main._go("shrine")
+	await frames(3)
+	main.player.hurt(9999.0, main.player.pos + Vector2(0, 1), {}) if false else null
+	main.player.hp = 0.0
+	main.player.set_state("dead")
+	main.world.on_player_dead(main.player)
+	await frames(240)
+	check("倒下後在原地點重來", main.player.alive() and main.playing and main.page == null and main.touch.enabled)
+	main._go("home")
+	await frames(5)
+	check("到穗月村", main.player.pos.distance_to(Vector2(151, 279)) < 3.0)

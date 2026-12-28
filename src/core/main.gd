@@ -156,6 +156,10 @@ func _make_world() -> GameWorld:
 func _make_view() -> PixelView:
 	return PixelView.new()
 
+## 地圖的遠近從哪裡量起：決定哪些草木要擺出來、畫多細
+func _eye() -> Vector3:
+	return view.cam.global_position
+
 func _make_hud() -> Hud:
 	return Hud.new()
 
@@ -1081,7 +1085,7 @@ func _process(delta: float) -> void:
 			p.present(dt)
 		world.fx.ambient(dt, player)
 		world.fx.step(dt)
-	world.land.follow(view.cam.global_position, player.pos)
+	world.land.follow(_eye(), player.pos)
 	world.fx.cam_basis = view.cam.global_basis
 	var g := player.ground()
 	RenderingServer.global_shader_parameter_set("player_pos", g)

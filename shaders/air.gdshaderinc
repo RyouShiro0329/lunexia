@@ -10,6 +10,8 @@ global uniform float oil;             // 0 原本的像素、1 厚塗寫實
 #endif
 const vec3 SUN_DIR = vec3(-0.614, 0.733, -0.297);
 global uniform vec4 top;              // 斜俯視：xyz 從主角指向鏡頭、w 開關。遠近的空氣改由 top_mood 畫
+// 遠近從哪裡量：背後鏡頭是眼睛的位置，斜俯視是畫面中心（鏡頭離那裡 60 公尺，見 top_camera.gd）
+#define EYE (CAMERA_POSITION_WORLD - top.xyz * (top.w * 60.0))
 global uniform vec4 haze;             // 每張地圖的空氣：從幾公尺開始、多濃、多陡、最濃到多少
 const vec3 FAR_O = vec3(0.68, 0.74, 0.81);      // 厚塗的空氣：遠處灰藍、往太陽的方向偏米黃
 const vec3 GLARE_O = vec3(0.90, 0.87, 0.80);
