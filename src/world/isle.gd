@@ -45,7 +45,6 @@ var _net: AStar2D                ## 全部的路連成一張網，給指引用
 func _init(map: String) -> void:
 	id = map
 	Land.cur = self
-	haze = Vector4(14.0, 0.0034, 1.05, 0.90)
 	reach = 1000.0
 	solid_cell = 96.0
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/%s.json" % map))
@@ -360,7 +359,7 @@ func _patch(n: int, c: float) -> ArrayMesh:
 func _build_ground() -> void:
 	_ground = Node3D.new()
 	add_child(_ground)
-	var mat := _mat(preload("res://shaders/isle.gdshader"), [["grass_tex", "grass"], ["dirt_tex", "dirt"], ["rock_tex", "rock"], ["noise_n", "noise"], ["noise_l", "noise"]])
+	var mat := _mat(SceneLook.shader("isle"), [["grass_tex", "grass"], ["dirt_tex", "dirt"], ["rock_tex", "rock"], ["noise_n", "noise"], ["noise_l", "noise"]] + ([["litter_tex", "litter"]] if SceneLook.oil() else []))
 	mat.render_priority = 5      # 最後畫，被擋住的像素就不用算
 	for l in 5:      # 每往外一圈，格子大一倍；中間挖空，留給裡面那圈
 		var c := 2.0 * (1 << l)
@@ -385,7 +384,7 @@ func _build_water() -> void:
 	q.subdivide_width = 7
 	q.subdivide_depth = 7
 	_sea.mesh = q
-	_sea.material_override = _mat(preload("res://shaders/sea.gdshader"), [["tex", "water"]])
+	_sea.material_override = _mat(preload("res://shaders/sea.gdshader"), [["tex", "water"], ["noise_l", "noise"]])
 	_sea.material_override.render_priority = 4
 	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_sea)
@@ -451,6 +450,7 @@ func _fall(a: Vector3, b: Vector3) -> void:
 		mat.set_shader_parameter("wide", half)
 		mat.set_shader_parameter("tall", hgt)
 		mat.set_shader_parameter("layer", float(l))
+		mat.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
@@ -483,7 +483,7 @@ func _build_far() -> void:
 		st.add_vertex(Vector3(q[0], q[1], 0))
 	var quad := st.commit()
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/fartree.gdshader")
+	mat.shader = SceneLook.shader("fartree")
 	mat.set_shader_parameter("tex", ModelLib.tex("fartree_isle"))
 	mat.set_shader_parameter("near", TREE_NEAR)
 	var g := {}
@@ -514,7 +514,7 @@ func _build_grass() -> void:
 		mm.use_colors = true
 		var src := ModelLib.env(e[0])
 		var mat: ShaderMaterial = ModelLib.env_mat(e[0], false, false, Vector2.ZERO, 39.0).duplicate()
-		mat.shader = preload("res://shaders/env_land.gdshader")
+		mat.shader = SceneLook.shader("env_land")
 		for k in _maps:
 			mat.set_shader_parameter(k, _maps[k])
 		mm.mesh = src

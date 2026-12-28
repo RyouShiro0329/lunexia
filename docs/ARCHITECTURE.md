@@ -204,9 +204,18 @@ Android 版沒有瀏覽器，改由 `src/core/native_audio.gd` 播放 `assets/au
 
 ## 畫風
 
+場景有兩種畫法，設定裡隨時能換：`oil` 厚塗寫實（預設）、`pixel` 像素寫實。人物、魔物、武器、特效兩種共用。
+
+- 目前是哪一種看 `src/render/scene_look.gd`（`SceneLook`）。太陽、影子、四周的光、每張地圖的霧也寫在這裡，兩種各一組。
+- 檔案：厚塗有另外做的放 `assets/tex_o/`、`assets/models_o/`，同名；沒有的就共用原本的。拿檔案一律走 `SceneLook.file()`，拿場景著色器走 `SceneLook.shader()`，不要自己寫死路徑。
+- 著色器：場景用的本體寫在 `X.gdshaderinc`，`X.gdshader` 與 `X_o.gdshader` 只差一行 `#define OIL` 和取樣方式。小的（水、海、瀑布、光暈、調色）只有一支，看全域參數 `oil`（0 像素、1 厚塗）。加全域參數要在 `Game._init` 補登記：在遊戲內更新的手機，`project.godot` 還是舊的。
+- 換畫風：`Main._step_look` 等畫面全黑才呼叫 `_swap_look`，讀好檔案後由 `GameWorld.relook` 把地形與擺設重蓋一次。敵人、村民、營地、撿過的東西、委託都不動，`--dev=maps` 有測。
+- 截圖、測試要指定畫風：前面加 `LOOK=oil` 或 `LOOK=pixel`。
+- 重做厚塗的貼圖：在 `tools/art/oil` 依序執行 `fetch.py`（下載素材）、`photo.py`、`paint.py`、`small.py`、`trees.py`，再照 `import.gd` 開頭寫的匯入。素材來自 Poly Haven 與 ambientCG，都是 CC0，清單在 `fetch.py`。貼圖存成 WebP，下載小；讀進顯示卡後約 43 MB，像素版約 3 MB（2026-12-28 雲端量測）。
+
 像素寫實：場景是高解析的，貼圖是像素，人物約三頭身。
 
-- 遠近靠空氣：`shaders/air.gdshaderinc` 的 `AIR` 把遠處染成藍紫色，往太陽的方向偏粉，場景、地面、角色、水都用同一份。背景與環境光在 `PixelView.set_zone`，陽光在 `Forest`，要一起調才不會脫節。
+- 遠近靠空氣：`shaders/air.gdshaderinc` 的 `AIR` 把遠處染成藍紫色，往太陽的方向偏粉，場景、地面、角色、水都用同一份。陽光、環境光、霧都在 `SceneLook.LIGHT`，要一起調才不會脫節。
 - 植物不靠貼圖上色：草、枝葉、灌木的貼圖只有明暗，顏色由著色器決定。草照地點從綠轉赭黃、鏽紅（`herb`，地面用同一份，草叢才不會浮出來），樹照每一棵自己的亂數，多數深綠、少數轉黃轉紅（`leaf`、`autumn`）。哪張貼圖算哪一種寫在 `ModelLib.env_mat` 的 `plant`。
 - 人物的比例在 `tools/art/chars.py`。姿勢數值是照肩膀比較寬的身體寫的，所以 `Body` 用三個常數對上：`K`（整隻放大）、`HANDS`（手往內收）、`HEAD`（頭的大小）。改比例時改這裡，不用動姿勢。
 - 改美術前後各跑一次 `--dev=look`（固定鏡頭的場景、每個角色與魔物的近照、揮刀），兩批圖並排比。`--dev=cost` 量每個鏡頭的算圖成本。

@@ -212,8 +212,8 @@ func _build_ground() -> void:
 
 func _ground_mat() -> ShaderMaterial:
 	var gm := ShaderMaterial.new()
-	gm.shader = preload("res://shaders/ground.gdshader")
-	for k in ["grass", "dirt", "rock"]:
+	gm.shader = SceneLook.shader("ground")
+	for k in ["grass", "dirt", "rock"] + (["litter"] if SceneLook.oil() else []):
 		gm.set_shader_parameter(k + "_tex", ModelLib.tex(k))
 	gm.set_shader_parameter("noise_n", ModelLib.tex("noise"))
 	gm.set_shader_parameter("noise_l", ModelLib.tex("noise"))

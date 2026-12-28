@@ -54,7 +54,7 @@ func _textures(dir: String) -> void:
 		im.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(im), "res://assets/tex/%s.res" % f.get_basename())
 ## 場景模型：每個貼圖一個面
-func _env(path: String) -> void:
+func _env(path: String, dir: String = "models") -> void:
 	var e: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	for n in e:
 		var m := ArrayMesh.new()
@@ -75,7 +75,7 @@ func _env(path: String) -> void:
 			arr[Mesh.ARRAY_INDEX] = _idx(p.i)
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			m.surface_set_name(m.get_surface_count() - 1, tex)
-		ResourceSaver.save(m, "res://assets/models/env_%s.res" % n)
+		ResourceSaver.save(m, "res://assets/%s/env_%s.res" % [dir, n])
 ## 人物、魔物、武器。from 是要匯入哪幾個 json；其他的關節資料留著不動
 func _chars(from: Array) -> int:
 	var was: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/pivots.json"))

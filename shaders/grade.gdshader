@@ -63,7 +63,7 @@ void fragment() {
 	c = mix(c, vec3(0.90, 0.92, 0.96), min(1.0, crack * 0.85));
 	if (neg > 0.0) c = mix(c, vec3(1.0 - smoothstep(0.25, 0.55, dot(c, vec3(0.3, 0.59, 0.11)))) * vec3(0.93, 0.95, 0.98), step(0.3, neg));
 	c = mix(c, vec3(0.95, 0.97, 1.0), flash);
-	c = tone(c);
+	c = tone(c) * (1.0 - smoothstep(0.30, 0.85, r) * 0.19 * oil);
 	if (calm > 0.0) {
 		vec3 a = pow(textureLod(calm_now, UV, 0.0).rgb, vec3(2.2)), b = pow(textureLod(calm_past, UV, 0.0).rgb, vec3(2.2)), d = a - b;
 		float far = max(abs(dot(d, vec3(0.2126, 0.7152, 0.0722))), 0.6 * abs(max(0.0, a.r - a.g - a.b) - max(0.0, b.r - b.g - b.b)));      // 紅色閃爍的標準更嚴，另外算

@@ -1,5 +1,5 @@
 extends RefCounted
-## 兩張戶外地圖之間的規則：從月霞開始、搭船來回、存檔接續、迷霧、驛站、採集、紮營、送信、同行的人、地圖頁。
+## 兩張戶外地圖之間的規則：從月霞開始、搭船來回、存檔接續、迷霧、驛站、採集、紮營、換場景畫風、送信、同行的人、地圖頁。
 ## 由 dev_driver.gd 的 --dev=maps 呼叫，d 是那支驅動程式。
 
 static func run(d) -> void:
@@ -11,6 +11,7 @@ static func run(d) -> void:
 	await _letter(d, ck)
 	await _posts(d, ck)
 	await _camp(d, ck)
+	await _restyle(d, ck)
 	await _page(d, ck)
 	await _boat(d, ck)
 	await _old(d, ck)
@@ -24,7 +25,7 @@ static func _rest(d, n: int = 3) -> void:
 static func _moved(d) -> void:
 	for i in 400:
 		await d.get_tree().process_frame
-		if d.main._travel == null and not d.main.view.is_dark():
+		if d.main._travel == null and not d.main._relook and SceneLook.id == Game.settings.look and not d.main.view.is_dark():
 			return
 
 static func _go(d, at: Vector2) -> void:
@@ -243,6 +244,78 @@ static func _camp(d, ck: Callable) -> void:
 	ck.call("倒下送回最近的聚落，營地還在", p.pos.distance_to(haven) < 2.5 and Land.safe(p.pos) and p.alive() and q._tent.at == fire, [p.pos, haven])
 	ck.call("營地寫進存檔", Game.quest_save.camp.map == "tsukika" and absf(Game.quest_save.camp.x - fire.x) < 0.01)
 
+## 在設定頁換場景的畫風：地圖原地重蓋一次，人、野獸、村民、營地、撿過的東西都不能動到
+static func _restyle(d, ck: Callable) -> void:
+	var main = d.main
+	var w: GameWorld = main.world
+	var p: PlayerActor = main.player
+	var hit := func(text: String) -> bool:
+		var b: Array = main.menu.find_children("*", "Button", true, false).filter(func(x): return x.text == text and x.is_visible_in_tree() and not x.is_queued_for_deletion())
+		if b.size() == 1:
+			b[0].pressed.emit()
+		return b.size() == 1
+	# 地圖、礦坑裡每一種著色器與貼圖，都要是同一種畫風的
+	var mixed := func(oil: bool) -> Array:
+		var bad := {}
+		for n in w.land.find_children("*", "GeometryInstance3D", true, false) + w.cave.find_children("*", "GeometryInstance3D", true, false):
+			var ms: Array = [n.material_override]
+			var mesh: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh != null else null)
+			for i in (mesh.get_surface_count() if mesh != null else 0):
+				ms.append(mesh.surface_get_material(i))
+			for m in ms:
+				if not m is ShaderMaterial:
+					continue
+				var f: String = m.shader.resource_path
+				if f.ends_with("_o.gdshader") != oil and ResourceLoader.exists(f.replace("_o.gdshader", ".gdshader") if not oil else f.replace(".gdshader", "_o.gdshader")):
+					bad[f.get_file()] = true
+				for k in ["tex", "tex2", "grass_tex", "dirt_tex", "rock_tex"]:
+					var t = m.get_shader_parameter(k)
+					if t is Texture2D and (t.resource_path.get_base_dir().ends_with("_o") if not oil else ResourceLoader.exists(t.resource_path.replace("assets/tex/", "assets/tex_o/")) and not t.resource_path.contains("tex_o")):
+						bad[t.resource_path] = true
+		return bad.keys()
+	ck.call("一開始是厚塗寫實", SceneLook.oil() and mixed.call(true).is_empty(), mixed.call(true))
+	w.enemies[0].hp *= 0.5
+	w.enemies[0].pos += Vector2(1.5, 0)
+	w.picked[Vector2(1, 2)] = 1
+	var shot := func() -> Array:
+		return [p.pos, p.y, p.hp, w.enemies.map(func(e): return [e, e.hp, e.pos]), w.buddies.map(func(b): return [b.me, b.me.pos]), w.folk.map(func(f): return [f, f.me.pos]), w.picked.duplicate(), w.quest._tent.at, w.quest.camp.duplicate(), w.land.id, w.land.haven(p.pos), w.land.posts()]
+	for name in ["原本的像素", "厚塗寫實"]:
+		var was: Array = shot.call()
+		var land: Land = w.land
+		main._open_menu("set")
+		await _rest(d)
+		var ok: bool = hit.call(name)
+		await _moved(d)
+		var now: Array = shot.call()
+		ck.call("設定頁換成「%s」，地圖重蓋了，選單還開著" % name, ok and w.land != land and not is_instance_valid(land) and SceneLook.id == Game.settings.look and SceneLook.NAMES.any(func(e): return e[1] == name and e[0] == SceneLook.id) and main.menu.visible, [ok, SceneLook.id])
+		ck.call("　場景的著色器與貼圖全部是「%s」" % name, mixed.call(SceneLook.oil()).is_empty(), mixed.call(SceneLook.oil()))
+		var diff := []
+		for i in now.size():
+			if now[i] != was[i]:
+				diff.append([i, was[i], now[i]])
+		ck.call("　人、野獸、同伴、村民、營地、撿過的東西都沒有動到", diff.is_empty(), diff)
+		ck.call("　村民與營地掛在新的地圖上，火堆照樣擋人", w.folk.all(func(f): return f.me.body.root.get_parent() == w.land) and w.quest._tent.get_parent() == w.land and w.land.collide(w.quest._tent.at + Vector2(0.1, 0), 0.35, Land.height(w.quest._tent.at.x, w.quest._tent.at.y))[1] != null)
+		ck.call("　畫面沒有卡在全黑，人在外面就看得到外面", not main.view.is_dark() and w.land.visible and not w.cave.visible)
+		main.menu.close()
+	w.picked.erase(Vector2(1, 2))
+	main._set_zone(true)
+	Game.set_setting("look", "pixel")
+	await _moved(d)
+	ck.call("人在礦坑裡換，換完還是看得到礦坑、看不到外面", SceneLook.id == "pixel" and w.cave.visible and not w.land.visible)
+	main._set_zone(false)
+	Game.settings.look = "不認得的畫風"
+	Game.save_all()
+	Game.load_all()
+	await _moved(d)
+	ck.call("存檔裡是不認得的畫風，就用厚塗寫實", SceneLook.id == "oil" and Game.settings.look == "oil", Game.settings.look)
+	Game.set_setting("look", "pixel")
+	await _moved(d)
+	Game.load_all()
+	ck.call("選的畫風存得起來", Game.settings.look == "pixel" and SceneLook.id == "pixel", Game.settings.look)
+	Game.reset_settings()
+	await _moved(d)
+	ck.call("設定改回預設，畫風也回到厚塗寫實", SceneLook.id == "oil")
+
 ## 整座島撒點試著紮營：搭得下的地方，火堆和斜棚底下都要是平的、乾的；也要真的有搭不下的地方
 static func bad_camps(w: GameWorld, ck: Callable) -> void:
 	var bad := []
@@ -326,7 +399,7 @@ static func _boat(d, ck: Callable) -> void:
 		await _rest(d)
 		ck.call("到了%s，站在村裡，敵人與村民都換了" % w.land.id, w.land.id != here and Land.cur == w.land and Land.safe(p.pos) and w.folk.size() == w.land.folk.size() and w.enemies.size() >= w.land.foes().size() and w.get_children().filter(func(c): return c is Land).size() == 1, [w.land.id, w.folk.size(), w.enemies.size()])
 		ck.call("同行的換成當地的人", w.buddies.size() == 1 and w.buddies[0].me.cid == w.partner(), w.buddies.size())
-		ck.call("霧與看得多遠也換了", RenderingServer.global_shader_parameter_get("haze") == w.land.haze or DisplayServer.get_name() == "headless")
+		ck.call("霧與看得多遠也換了", RenderingServer.global_shader_parameter_get("haze") == SceneLook.light("haze")[w.land.id] or DisplayServer.get_name() == "headless")
 		ck.call("存檔記著在%s" % w.land.id, Game.quest_save.get("map", "") == w.land.id)
 		if w.land.id == "hunt":
 			ck.call("別張圖的委託留著，指引去搭車", q.contract == "bamboo" and q.elsewhere() and "月霞" in q.title() and Vector2(q.goal().x, q.goal().z).distance_to(w.land.dock) < 0.1, q.title())

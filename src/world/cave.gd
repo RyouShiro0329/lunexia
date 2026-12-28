@@ -112,22 +112,26 @@ var _seal: Node3D
 var _gate: Node3D
 var _lid: Node3D
 var _drop: Node3D
+var _mat := ShaderMaterial.new()
+
+## 洞壁與地面照現在的畫風。洞裡的道具由 ModelLib.restyle 換
+func restyle() -> void:
+	_mat.shader = SceneLook.shader("cave")
+	_mat.set_shader_parameter("rock_tex", ModelLib.tex("rock"))
+	_mat.set_shader_parameter("dirt_tex", ModelLib.tex("dirt"))
 
 func _init() -> void:
 	load_data()
 	blocks.clear()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/cave.gdshader")
-	mat.set_shader_parameter("rock_tex", ModelLib.tex("rock"))
-	mat.set_shader_parameter("dirt_tex", ModelLib.tex("dirt"))
-	mat.set_shader_parameter("noise_n", ModelLib.tex("noise"))
-	mat.set_shader_parameter("noise_l", ModelLib.tex("noise"))
-	mat.render_priority = 5      # 最後畫地形，被道具擋住的地方就不用算
+	restyle()
+	_mat.set_shader_parameter("noise_n", ModelLib.tex("noise"))
+	_mat.set_shader_parameter("noise_l", ModelLib.tex("noise"))
+	_mat.render_priority = 5      # 最後畫地形，被道具擋住的地方就不用算
 	var i := 0
 	while ResourceLoader.exists("res://assets/models/cave_%d.res" % i):
 		var m := MeshInstance3D.new()
 		m.mesh = load("res://assets/models/cave_%d.res" % i)
-		m.material_override = mat
+		m.material_override = _mat
 		m.position.x = DX
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
@@ -244,6 +248,7 @@ static func _fall_mat(speed: float, cave: bool = true) -> ShaderMaterial:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://shaders/fall.gdshader")
 	fm.set_shader_parameter("tex", ModelLib.tex("fall"))
+	fm.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	fm.set_shader_parameter("speed", speed)
 	fm.set_shader_parameter("tint", Vector3(0.42, 0.74, 0.84) if cave else Vector3(0.92, 0.98, 1.0))
 	return fm
@@ -275,6 +280,7 @@ static func water_mat(cave: float) -> ShaderMaterial:
 	var w := ShaderMaterial.new()
 	w.shader = preload("res://shaders/water.gdshader")
 	w.set_shader_parameter("tex", ModelLib.tex("water"))
+	w.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	w.set_shader_parameter("cave", cave)
 	return w
 

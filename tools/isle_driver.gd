@@ -1,5 +1,5 @@
 extends Node
-## 月霞試玩版的拍照與檢查。用法：xvfb-run godot --rendering-method gl_compatibility res://src/trial/isle.tscn -- --isle=shots --out=資料夾
+## 月霞試玩版的拍照與檢查。用法：xvfb-run godot --rendering-method gl_compatibility res://src/trial/isle.tscn -- --isle=shots --out=資料夾，前面可加 LOOK=pixel 換場景畫風
 var main
 var arg := ""
 var out := "/tmp/isle"
@@ -14,6 +14,8 @@ func _ready() -> void:
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(out)
+	if OS.get_environment("LOOK") != "":      # 用哪一種場景畫風拍：oil 或 pixel
+		Game.settings.look = OS.get_environment("LOOK")
 	RenderingServer.render_loop_enabled = false      # 等待時不畫，快很多；要配 --fixed-fps
 	await get_tree().create_timer(0.8).timeout
 	await call("_" + arg.get_slice(":", 0))

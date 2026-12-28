@@ -29,7 +29,6 @@ var marks := true                ## 走近營火就記成重生點。月霞沒�
 var folk: Array = []             ## 村民：[模型, 位置, 面向, 名字, 台詞, 走去哪裡（可省）, 大小（可省）]
 var smokes: Array = []           ## 煙囪口
 var mists: Array = []            ## 瀑布底的水霧
-var haze := Vector4(5.0, 0.0168, 1.30, 0.94)      ## 空氣：從幾公尺開始、多濃、多陡、最濃到多少
 var reach := 420.0               ## 鏡頭看多遠
 var sun: DirectionalLight3D
 var _cols: Dictionary = {}       ## 格子編號 -> [{x, z, r, h, kind}]
@@ -327,14 +326,14 @@ func _multi(kind: String, l: Array, fade: bool, lod: Vector2, shrink: float, far
 
 func _sun() -> void:
 	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.84, 0.66)
-	sun.light_energy = 1.78
+	sun.light_color = SceneLook.light("sun")
+	sun.light_energy = SceneLook.light("power")
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 42.0
 	sun.shadow_bias = 0.07      # 再小的話，正面受光的臉和衣物會出現一條條黑線
 	sun.shadow_normal_bias = 2.2
-	sun.shadow_opacity = 0.88
+	sun.shadow_opacity = SceneLook.light("shadow")
 	add_child(sun)
 	sun.look_at_from_position(SUN * 50.0, Vector3.ZERO)
 
@@ -347,7 +346,7 @@ func _sky(r: float) -> MeshInstance3D:
 	sm.rings = 12
 	sky.mesh = sm
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
+	mat.shader = SceneLook.shader("sky")
 	mat.render_priority = 10
 	sky.material_override = mat
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

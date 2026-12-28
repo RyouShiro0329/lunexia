@@ -88,6 +88,20 @@ func use_map(map: String) -> void:
 	move_child(land, 0)
 	settle_folk()
 
+## 場景換了畫風：戶外地圖原地重蓋一次。敵人、同伴、村民、紮的營與撿過的東西都留著
+func relook() -> void:
+	for f in folk:
+		land.remove_child(f.me.body.root)
+	var map := land.id
+	land.free()
+	land = make_land(map)
+	add_child(land)
+	move_child(land, 0)
+	for f in folk:
+		land.add_child(f.me.body.root)
+	quest.show_camp()
+	cave.restyle()
+
 ## 村民照地圖的名單站好
 func settle_folk() -> void:
 	for i in land.folk.size():

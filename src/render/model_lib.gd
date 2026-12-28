@@ -3,9 +3,10 @@ class_name ModelLib
 
 const CHAR := preload("res://shaders/char.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
-const ENV := [preload("res://shaders/env.gdshader"), preload("res://shaders/env_fade.gdshader"), preload("res://shaders/env_cut.gdshader"), preload("res://shaders/env_cut_fade.gdshader")]
-const CUT := ["tree", "maple", "bamboo", "flame", "fartree", "tuft", "tuft2", "flower", "fern", "bush", "vine", "ivy", "hangvine", "roots", "rootgrass", "shroom", "fall"]
-const WIND := {"tree": 0.09, "maple": 0.08, "bamboo": 0.16, "tuft": 0.09, "tuft2": 0.12, "flower": 0.1, "fern": 0.06, "bush": 0.05, "ivy": 0.10, "hangvine": 0.10, "roots": 0.05, "rootgrass": 0.05}
+const ENV := ["env", "env_fade", "env_cut", "env_cut_fade"]
+const CUT := ["tree", "maple", "bamboo", "flame", "fartree", "tuft", "tuft2", "flower", "fern", "bush", "vine", "ivy", "hangvine", "roots", "rootgrass", "shroom", "fall", "straw"]
+const WIND := {"tree": 0.09, "maple": 0.08, "bamboo": 0.16, "tuft": 0.09, "tuft2": 0.12, "flower": 0.1, "fern": 0.06, "bush": 0.05, "ivy": 0.10, "hangvine": 0.10, "roots": 0.05, "rootgrass": 0.05, "straw": 0.03}
+const LEAFY := ["tree", "maple", "bamboo"]      ## 三種樹共用枝葉與樹皮的貼圖，顏色由著色器分
 const EMIT := {"crystal": 0.85, "shroom": 0.65, "fall": 0.45}
 static var _piv: Dictionary = {}
 static var _bend: Dictionary = {}
@@ -14,7 +15,7 @@ static var _env: Dictionary = {}
 static var _white: Array = []
 
 static func tex(name: String) -> Texture2D:
-	return load("res://assets/tex/%s.res" % name)
+	return load(SceneLook.file("tex", name))
 
 static func _load_piv() -> void:
 	if _piv.is_empty():
@@ -81,7 +82,7 @@ static func add_part(parent: Node3D, name: String, mats: Array, outline: bool = 
 
 ## 場景模型，每個貼圖面都配好材質。baked＝礦坑道具（光從 INSTANCE_CUSTOM 來）
 static func env(name: String, fade: bool = false, baked: bool = false, lod: Vector2 = Vector2.ZERO, shrink: float = 0.0) -> ArrayMesh:
-	var m: ArrayMesh = mesh("env_" + name)
+	var m: ArrayMesh = load(SceneLook.file("models", "env_" + name))
 	if baked:
 		m = m.duplicate()
 	for i in m.get_surface_count():
@@ -93,11 +94,9 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 	if _env.has(k):
 		return _env[k]
 	var m := ShaderMaterial.new()
-	m.shader = ENV[(1 if fade else 0) + (2 if t in CUT else 0)]
+	_dress(m, t, fade)
 	if t == "rockmoss":
 		m.set_shader_parameter("moss", true)
-		m.set_shader_parameter("tex", tex("rock"))
-		m.set_shader_parameter("grass_tex", tex("grass"))
 	elif t == "glow":
 		m.set_shader_parameter("glow", true)
 	elif t == "flame":
@@ -105,16 +104,10 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 	elif t == "dark":
 		m.set_shader_parameter("dark", true)
 	else:
-		var leafy := t in ["tree", "maple", "bamboo"]      # 三種樹共用枝葉與樹皮的貼圖，顏色由著色器分
-		var x := "branch" if leafy else t
-		m.set_shader_parameter("tex", tex(x))
-		m.set_shader_parameter("tex_px", float(tex(x).get_width()))
 		m.set_shader_parameter("wind", WIND.get(t, 0.0))
 		m.set_shader_parameter("emit", EMIT.get(t, 0.0))
 		m.set_shader_parameter("scroll", 0.75 if t == "fall" else 0.0)
-		if leafy:
-			m.set_shader_parameter("two", true)
-			m.set_shader_parameter("tex2", tex("bark"))
+		m.set_shader_parameter("two", t in LEAFY)
 	if not baked and not vbaked:      # 花草樹木的貼圖只有明暗，顏色由著色器決定
 		m.set_shader_parameter("plant", {"tuft": 1, "tuft2": 1, "fern": 1, "bush": 1, "tree": 2, "fartree": 3, "ivy": 4, "vine": 4, "hangvine": 4, "cloth": 5, "maple": 6, "bamboo": 7}.get(t, 0))
 		m.set_shader_parameter("noise_l", tex("noise"))
@@ -124,3 +117,23 @@ static func env_mat(t: String, fade: bool, baked: bool = false, lod: Vector2 = V
 	m.set_shader_parameter("shrink", shrink)
 	_env[k] = m
 	return m
+
+## 跟著畫風換的部分：著色器與貼圖
+static func _dress(m: ShaderMaterial, t: String, fade: bool) -> void:
+	m.shader = SceneLook.shader(ENV[(1 if fade else 0) + (2 if t in CUT else 0)])
+	if t == "rockmoss":
+		m.set_shader_parameter("tex", tex("rock"))
+		m.set_shader_parameter("grass_tex", tex("grass"))
+	elif not t in ["glow", "flame", "dark"]:
+		var x := tex("branch" if t in LEAFY else t)
+		m.set_shader_parameter("tex", x)
+		m.set_shader_parameter("tex_px", float(x.get_width()))
+		if t in LEAFY:
+			m.set_shader_parameter("tex2", tex("bark"))
+
+## 換了畫風：做好的材質原地換掉，用著它們的東西不用重擺
+static func restyle() -> void:
+	_env.erase("straw|true|false|(0.0, 0.0)|0.0|false")
+	for k: String in _env:
+		var p := k.split("|")
+		_dress(_env[k], p[0], p[1] == "true")

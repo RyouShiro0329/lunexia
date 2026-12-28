@@ -34,12 +34,14 @@ var _fs := 12
 var _area := Vector2.ZERO
 var first_map := "tsukika"       ## 新的旅程從哪張地圖開始。自動測試會改成獵場村
 var map_btn := Button.new()      ## 蓋在羅盤上，點了看地圖
+var _relook := false             ## 正在換場景畫風
 var _travel = null               ## 換場景中：畫面全黑時要做的事，回傳到了之後要顯示的地名
 var _warm: Array = []
 var _warm_n := 0
 var _mood_t := 0.0
 
 func _ready() -> void:
+	SceneLook.choose(Game.settings.look)
 	screen_c = SubViewportContainer.new()
 	screen_c.stretch = true
 	add_child(screen_c)
@@ -172,7 +174,7 @@ func _warm_up() -> void:
 		q.size = Vector2.ONE * 0.003
 		m.mesh = q
 		var mt := ShaderMaterial.new()
-		mt.shader = load("res://shaders/%s.gdshader" % s)
+		mt.shader = SceneLook.shader(s) if s == "cave" else load("res://shaders/%s.gdshader" % s)
 		if s == "gloom":      # 只要編譯，不要真的壓暗標題畫面
 			mt.set_shader_parameter("k", 0.0)
 		m.material_override = mt
@@ -839,9 +841,25 @@ func _leave(act: Callable, sound: String = "door") -> void:
 func _set_zone(cave: bool) -> void:
 	Game.in_cave = cave
 	view.set_zone(cave, world.land.reach)
-	RenderingServer.global_shader_parameter_set("haze", world.land.haze)
+	RenderingServer.global_shader_parameter_set("haze", SceneLook.light("haze")[world.land.id])
 	world.land.visible = not cave
 	world.cave.visible = cave
+
+## 設定換了場景的畫風：畫面先淡出，全黑的時候換，再淡入。選單開著也照做
+func _step_look() -> void:
+	if (SceneLook.id != Game.settings.look) != _relook:
+		_relook = not _relook
+		if _travel == null:
+			view.fade(1.0 if _relook else 0.0)
+	if _relook and view.is_dark():
+		_swap_look()
+
+func _swap_look() -> void:
+	SceneLook.choose(Game.settings.look)
+	Game.settings.look = SceneLook.id      # 存檔裡是看不懂的名字
+	loader.relook()
+	world.relook()
+	_set_zone(Game.in_cave)
 
 func _on_player_event(p, what: String) -> void:
 	if p != player:
@@ -923,6 +941,7 @@ func _process(delta: float) -> void:
 			for m in _warm:
 				m.queue_free()
 			_warm.clear()
+	_step_look()
 	if _travel != null and view.is_dark():
 		var name: String = _travel.call()
 		_travel = null
@@ -940,7 +959,7 @@ func _process(delta: float) -> void:
 		act_btn.text = {"board": "看公告欄", "pack": "補給處", "boat": Voyages.MAPS[world.land.id].act, "post": "驛站"}[spot]
 	var paused: bool = (menu.visible or touch.editing or _at_stall() or page != null and page_kind == "boat") and world.net == null
 	if playing and not paused:
-		if _travel == null:
+		if _travel == null and not _relook:
 			world.step(dt)
 		net.step(dt)
 		cam.step(dt, player, view.cam, world.shake)

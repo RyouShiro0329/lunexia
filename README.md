@@ -1,13 +1,13 @@
 # 露涅希亞 Lunexia
 
-第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。像素寫實畫風：高解析場景搭配像素貼圖與約三頭身的方塊角色。
+第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。場景有厚塗寫實與像素寫實兩種畫風，設定裡隨時能換；角色約三頭身。
 
 世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：八種武器、二十四個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
-- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`textures_land.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
+- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`textures_land.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。厚塗寫實的貼圖另外在 `tools/art/oil/`，步驟在 `docs/ARCHITECTURE.md`〈畫風〉。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
 - 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
 - 匯出測試頁：`SLOT=lunexia-v11 tools/build_web.sh`，紀錄和平常玩的版本分開（名稱可以換），結果在 `export/web/`。

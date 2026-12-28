@@ -119,6 +119,7 @@
   "keys": {},
   "landscape": true,
   "layout": {},
+  "look": "oil",
   "mute": false,
   "pack": {},
   "px": 0,
@@ -128,5 +129,5 @@
   "vol_music": 100,
   "vol_sfx": 100
  },
- "version": "0.24.0"
+ "version": "0.25.0"
 }

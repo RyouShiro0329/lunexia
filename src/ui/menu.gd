@@ -305,6 +305,9 @@ func _settings(v: VBoxContainer) -> void:
 	r.add_child(bz)
 	_slides(v, [["鏡頭靈敏度", "cam_speed"], ["鏡頭距離", "cam_dist"]])
 	r = _group(v, "畫面")
+	r.add_child(_label("場景畫風", UiTheme.BODY, false))
+	for e in SceneLook.NAMES:
+		r.add_child(UiTheme.choice(e[1], _fs, s.look == e[0], func(): Game.set_setting("look", e[0]); _refresh(), 6.4))
 	r.add_child(_label("畫質", UiTheme.BODY, false))
 	for e in [[0, "自動"], [400, "省電"], [600, "標準"], [860, "高"]]:
 		r.add_child(UiTheme.choice(e[1], _fs, int(s.px) == e[0], func(): Game.set_setting("px", e[0]); _refresh()))

@@ -1,5 +1,5 @@
 extends Node
-## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>
+## 開發用：自動操作並截圖。用法：godot -- --dev=<劇本>，前面加 LOOK=pixel 換成像素畫風（沒寫是厚塗寫實）
 ## shot 開場、tour 森林巡禮、cave 礦坑巡禮、climb 爬兩面藤蔓牆（鏡頭有沒有被牆擋住）、anim 主角連拍、foes 敵人連拍、fight=<武器> 自動對戰、play 自動跑完整個委託、
 ## look 固定鏡頭的對照圖（場景、每個角色與魔物、揮刀，環境變數 SPOTS 只拍幾張）、loop 遠征循環的規則逐條檢查、pages 每一頁在各種手機尺寸都放得下（有畫面時改成拍照）、trip=<委託> 從接委託到交付自動跑一趟、sound 檢查 Android 版的聲音、icon 產生 App 圖示、crew 逐條檢查同伴與指令、party 同伴的截圖、stall 公告欄與補給處的截圖、menu 選單、cost 每個像素的算圖成本、saves 舊版的存檔讀進來有沒有少東西（tools/save_cases.gd）、soak 玩很久記憶體會不會一直漲（tools/soak_cases.gd）、tap 兩隻手一起按（tools/tap_cases.gd）、heavy、charge、layout
 
@@ -35,6 +35,10 @@ func _ready() -> void:
 	if "first_map" in main:      # 這裡的測試都在獵場村；月霞的在 map_cases.gd。畫面比對時這支也會拿去跑沒有這個欄位的舊版
 		main.first_map = "hunt"
 		main.world.use_map("hunt")
+	if OS.get_environment("LOOK") != "":      # 用哪一種場景畫風：oil 或 pixel
+		Game.settings.look = OS.get_environment("LOOK")
+		if main.has_method("_swap_look"):      # 馬上換好，不等淡出：很多劇本一開始就把遊戲停住
+			main._swap_look()
 	if still:
 		Game.set_setting("hints", Coach.TIPS.keys())
 	if name == "title":

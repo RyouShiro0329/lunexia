@@ -491,6 +491,7 @@
     1.2
    ]
   },
+  "look": "oil",
   "mute": false,
   "pack": {},
   "px": 0,
@@ -500,5 +501,5 @@
   "vol_music": 35,
   "vol_sfx": 100
  },
- "version": "0.24.0"
+ "version": "0.25.0"
 }
