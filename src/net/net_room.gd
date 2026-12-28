@@ -177,7 +177,7 @@ func _state() -> Dictionary:
 	while _ev.size() > 0 and clock - _ev[0][1] > EVENT_KEEP:
 		_ev.pop_front()
 	var d := {
-		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": 1 if p.who == "maggie" else 0,
+		"j": joined, "c": snappedf(clock, 0.001), "n": p.profile.name.left(12), "w": Heroes.index(p.who),
 		"p": _pose(p),
 		"s": [g.main, g.off(), g.job()],
 	}
@@ -281,6 +281,8 @@ func dirty_quest() -> void:
 
 # ---------- 收到 ----------
 func _receive(k: String, d: Dictionary) -> void:
+	if peers.has(k) and d.has("w") and peers[k].actor.who != Heroes.at(int(d.w)):      # 退出去換了角色，還沒被當成離開就又進來
+		_drop(k)
 	var fresh: bool = not peers.has(k)
 	if fresh:
 		if peers.size() + 1 >= Game.MAX_PLAYERS:
@@ -288,7 +290,7 @@ func _receive(k: String, d: Dictionary) -> void:
 		world.make_room()
 		var pf := PlayerProfile.hero()
 		pf.name = str(d.get("n", "旅人")).left(12)
-		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), "maggie" if int(d.get("w", 0)) == 1 else "ryohaku")
+		var a: PlayerActor = world.add_player(pf, PlayerInput.new(), Heroes.at(int(d.get("w", 0))))
 		a.remote = true
 		a.tag = pf.name
 		peers[k] = {"j": 0.0, "since": INF, "actor": a, "buf": [], "ev": -1, "name": pf.name, "off": 0.0, "gear": "", "crew": {}}

@@ -50,6 +50,8 @@ func _fill() -> void:
 			line = g.title(w) if g.job(w) >= 0 else "%s種職業" % ["", "一", "兩", "三", "四"][Arts.job_count(w)]
 		if Arts.CAST.has(w):      # 特殊角色：沒有職業，寫手上拿什麼
 			line = "%s拿%s" % ["" if g.free else "熟練 %d　" % g.of(w).lv, Arts.W[Arts.base(w)].name]
+		if not Heroes.can_hold(profile.who, Arts.base(w)):
+			line = "%s拿不了" % Heroes.race(profile.who).name
 		var b := UiTheme.choice("%s\n%s" % [Arts.W[w].name, line], _fs, g.main == w, func(): profile.equip(w); refresh())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(_fs * 8, _fs * 3.9)

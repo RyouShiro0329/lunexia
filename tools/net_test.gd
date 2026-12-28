@@ -200,6 +200,59 @@ func _stall(a: Dictionary, b: Dictionary, tick: Callable, at: Vector2) -> void:
 		e.hp = 0.0
 		e.set_state("dead")
 
+## 乙換成別的角色：甲看到的要跟著換。米諾陶斯的鐵山靠撞別人房裡的敵人，也要由房主扣血
+func _heroes(a: Dictionary, b: Dictionary, tick: Callable) -> void:
+	var wear := func(id: String) -> void:
+		var old: PlayerActor = b.p
+		b.w.remove_player(old)
+		b.p = b.w.add_player(old.profile, old.input, id)
+		b.w.players.erase(b.p)
+		b.w.players.push_front(b.p)
+		b.p.pos = old.pos
+		b.p.warp()
+	var odd: Array = []
+	for id in Heroes.ORDER:
+		wear.call(id)
+		tick.call(20)
+		var ra = a.n.peers.values()[0].actor
+		if a.n.count() != 2 or ra.who != id or ra.body.kin != b.p.body.kin or not ra.remote or ra.pos.distance_to(b.p.pos) > 0.3:
+			odd.append(id)
+	check("乙換成每一個角色，甲都看得到", odd.is_empty(), str(odd))
+	wear.call("K2")
+	var at := Vector2(Forest.path_x(-2.0), -2.0)
+	a.p.pos = at + Vector2(9, 0)
+	a.p.warp()
+	b.p.pos = at
+	b.p.dir = Vector2(0, 1)
+	b.p.yaw = 0.0
+	b.p.warp()
+	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 2.2), 0))
+	prey.max_hp = 900.0
+	prey.hp = 900.0
+	var stay := func() -> void:
+		prey.pos = at + Vector2(0, 2.2)
+		prey.home = prey.pos
+		prey.state = "roam"
+	for i in 20:
+		stay.call()
+		tick.call(1)
+	b.p.input.cam_yaw = b.p.yaw
+	b.p.input.roll = 0.28
+	var saw := false
+	var cuts := 0
+	for i in 40:
+		var had: float = prey.hp
+		stay.call()
+		tick.call(1)
+		cuts += int(prey.hp < had)
+		saw = saw or a.n.peers.values()[0].actor.kao()
+	check("甲看得到乙的鐵山靠", saw)
+	check("乙用鐵山靠撞到的，由房主扣血，只扣一次", cuts == 1 and prey.hp < 900.0, "900 → %d，扣 %d 次" % [prey.hp, cuts])
+	prey.hp = 0.0
+	prey.set_state("dead")
+	wear.call("maggie")
+	tick.call(20)
+
 ## 委託結算：每個人只領一次、房主也看得到結算、晚進房的不補報酬、誰按「再來一次」都是大家一起重來。
 ## 三支手機的時鐘故意弄不準：乙慢十分鐘、丙快五分鐘，都不能把房主和進度搶走
 func _quest(add: Callable, tick: Callable) -> void:
@@ -352,6 +405,9 @@ func _ready() -> void:
 	var pa = b.n.peers.values()[0].actor
 	check("乙看到甲的位置", pa.pos.distance_to(a.p.pos) < 0.2, "誤差 %.2f 公尺" % pa.pos.distance_to(a.p.pos))
 	check("造型與名字", pa.who == "ryohaku" and a.n.peers.values()[0].actor.who == "maggie" and pa.tag == "甲")
+	if part != "arts":
+		_heroes(a, b, tick)
+		pa = b.n.peers.values()[0].actor
 	# 敵人同步：把兩人放到野豬旁
 	var ea = a.w.enemies[0]
 	ea.max_hp = 900.0      # 老獵人也在射這頭野豬：血多一點，才撐得到後面幾項

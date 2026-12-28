@@ -271,7 +271,7 @@ func _draw_allies() -> void:
 	for p in world.players:
 		if p == player:
 			continue
-		var pr: Array = view.project(p.ground() + Vector3(0, 1.95 if p.alive() else 0.9, 0))
+		var pr: Array = view.project(p.ground() + Vector3(0, p.body.tall if p.alive() else 0.9, 0))
 		if not pr[1]:
 			continue
 		var c: Vector2 = pr[0]

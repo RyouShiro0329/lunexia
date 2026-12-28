@@ -526,7 +526,7 @@ func _shade(p, q: Array) -> void:
 	p.body.apply(0.0, "echo%d" % randi(), 0.0001)
 	p.body.rig.sync(p.body.root.global_transform.affine_inverse())
 	world.fx.after_image(p, Color(0.62, 0.68, 0.80), 0.34)
-	world.fx._after.back().m.shader = preload("res://shaders/rift_shade.gdshader")
+	world.fx._after.back().m.shader = load("res://shaders/rift_shade%s.gdshader" % ("_skin" if p.body.rig.skinned else ""))
 
 ## 把裂口投影到畫面上，畫面就沿著看得到的裂口錯開
 func _project(p) -> void:
