@@ -45,6 +45,7 @@ var shake := 0.0
 var punch := 0.0
 var boss = null
 var _hold := 0.0
+var calm := 48.0                 ## 沒發現人的敵人離主角多遠就少更新（公尺）。看不到那麼遠的鏡頭可以設近一點
 var _slow := 0.0
 var _slow_k := 1.0
 var _over := false
@@ -739,7 +740,7 @@ func step(dt: float) -> void:
 			if e.state != "roam" and e.alive() and not e.boss:
 				e.set_state("roam")
 			continue
-		if near > 48.0 and e.state in ["roam", "sleep"] and Engine.get_process_frames() % 6 != e.id % 6:
+		if near > calm and e.state in ["roam", "sleep"] and Engine.get_process_frames() % 6 != e.id % 6:
 			continue      # 遠處的敵人少更新
 		e.step(dt)
 	for i in range(enemies.size() - 1, -1, -1):

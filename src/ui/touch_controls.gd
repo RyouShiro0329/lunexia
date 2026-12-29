@@ -55,6 +55,11 @@ var _keys: Control               ## 所有按鍵畫在這一層，濃淡一起�
 var _pen: UiPaint
 var _over: Control
 var _top: UiPaint
+var _under: Control
+var _low: UiPaint                ## 每格都可能在動的（搖桿、大招的光圈、蓄力的圈）另外畫，動的時候才不用整排按鍵跟著重畫
+var _high: UiPaint
+var _glow := false               ## 大招集滿了，要畫光圈
+var _live_sig := []
 var _sig := []                   ## 上次畫的內容，沒變就不重畫
 var _body := ""                  ## 腳邊有屍體可以剝、有東西可以撿，剝取鍵才出現。這裡是鍵上的字，空的就是沒有
 var _open := 0.0                 ## 指令選單還開著幾秒
@@ -70,6 +75,12 @@ func _init() -> void:
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_keys.add_child(_over)
 	_top = UiPaint.new(_over)
+	_high = UiPaint.new(_over)
+	_under = Control.new()
+	_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_under.show_behind_parent = true
+	_keys.add_child(_under)
+	_low = UiPaint.new(_under)
 	_fade("key_alpha")
 	Game.tuned.connect(_fade)
 
@@ -116,6 +127,7 @@ func _place() -> void:
 			gap = minf(gap, absf(b.c.x - area.x / 2) - b.r)
 	gap -= 12 * fs / 12.0
 	_sig = []
+	_live_sig = []
 
 # ---------- 調整按鍵 ----------
 const NAMES := {"stick": "搖桿", "attack": "攻擊", "block": "格擋", "roll": "翻滾", "jump": "跳躍", "s1": "招式一", "s2": "招式二", "s3": "招式三", "s4": "招式四",
@@ -535,9 +547,8 @@ func _refresh() -> void:
 	var g: Growth = p.profile.growth
 	var near = null if not p.alive() else p.body_at if p.state == "carve" else p.world.hand_near(p)
 	_body = "" if near == null else Forage.ACT[near.kind] if near is Forage else NAMES.use
-	var ready: bool = p.ult >= p.core_cost()
-	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
-		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, p.can_eye(), marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
+	var sig := [_touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge if p.state in ["heal", "tend", "carve"] else float(p.charge > 0.0), p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
+		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, p.can_eye(), marks, Engine.get_process_frames() / 3 if not marks.is_empty() else 0]
 	for k in p.cds:
 		sig.append(ceili(p.cds[k][0] * 10.0))
 	var bar := p.hold_bar()      # 按住中的進度，還有第二段可以點的招
@@ -549,6 +560,28 @@ func _refresh() -> void:
 	if sig != _sig:
 		_sig = sig
 		_paint()
+		_live_sig = []
+	var live := [_stick_v, p.charge, p.charge_stage, Engine.get_process_frames() / 3 if _glow else 0]
+	if live != _live_sig:
+		_live_sig = live
+		_paint_live()
+
+func _paint_live() -> void:
+	var a := _a
+	var p := player
+	_low.begin()
+	_high.begin()
+	_low.disc(_stick_c, _stick_r, Color(DARK, 0.30))
+	_low.ring(_stick_c, _stick_r, 1.25 * a, Color(UiTheme.GOLD, 0.45))
+	var kc := _stick_c + _stick_v * _stick_r * 0.62
+	_low.disc(kc, 23 * a, Color(DARK, 0.72))
+	_low.ring(kc, 23 * a, 1.25 * a, Color(UiTheme.GOLD, 0.8))
+	_low.ring(kc, 17 * a, 1.0 * a, Color(UiTheme.GOLD, 0.3))
+	if _glow:      # 集滿了，一圈一圈發光
+		var wave := fmod(Time.get_ticks_msec() * 0.001, 1.2) / 1.2
+		_low.ring(_btn.core.c, _btn.core.r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
+	if _btn.has("attack") and _shown("attack") and p.state != "carve" and (p.charge > 0.0 or p.charge_stage > 0):
+		_high.ring(_btn.attack.c, _btn.attack.r - 4 * a, 3 * a, UiTheme.LIT, p.charge)
 
 ## 這一招放出去的東西還在、或是連續的招放開之後還來得及接，可以再點一下：回傳它的 recast（見 Holds），不能就是空的
 func _again(id: String) -> Dictionary:
@@ -571,12 +604,7 @@ func _paint() -> void:
 	var pen := _pen
 	pen.begin()
 	_top.begin()
-	pen.disc(_stick_c, _stick_r, Color(DARK, 0.30))
-	pen.ring(_stick_c, _stick_r, 1.25 * a, Color(UiTheme.GOLD, 0.45))
-	var kc := _stick_c + _stick_v * _stick_r * 0.62
-	pen.disc(kc, 23 * a, Color(DARK, 0.72))
-	pen.ring(kc, 23 * a, 1.25 * a, Color(UiTheme.GOLD, 0.8))
-	pen.ring(kc, 17 * a, 1.0 * a, Color(UiTheme.GOLD, 0.3))
+	_glow = false
 	if editing:
 		if _sel == "stick":
 			pen.ring(_stick_c, _stick_r + 4 * a, 2 * a, UiTheme.LIT)
@@ -682,12 +710,10 @@ func _button(k: String, wave: float) -> void:
 	var col := Color(UiTheme.DIM, 0.5) if weak else (UiTheme.LIT if k == "core" or on else UiTheme.INK)
 	_disc(c, r, pic, name, on, col, weak, k == "core")
 	if k == "core" and again.is_empty():
-		if fill < 0.0 and id != "" and not weak:      # 集滿了，一圈一圈發光
-			pen.ring(c, r + 9.0 * wave * a, 2.5 * a, Color(UiTheme.LIT, 0.9 * (1.0 - wave)))
+		_glow = fill < 0.0 and id != "" and not weak
 	if fill >= 0.0:
 		_top.ring(c, r - 2.4 * a, 2.5 * a, UiTheme.LIT if k != "eye" else UiTheme.BLUE, fill)
 	if k == "attack" and p.state != "carve" and (p.charge > 0.0 or p.charge_stage > 0):
-		_top.ring(c, r - 4 * a, 3 * a, UiTheme.LIT, p.charge)
 		for i in p.charge_max:      # 蓄力段數：每段一格，蓄滿的點亮
 			var pc := c + Vector2((i - (p.charge_max - 1) / 2.0) * 15 * a, -r - 10 * a)
 			pen.diamond(pc, Vector2(5, 5) * a, DARK)

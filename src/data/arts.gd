@@ -442,15 +442,39 @@ static func icon_of(w: String, id: String) -> String:
 static func name_of(w: String, id: String) -> String:
 	return W[w].nodes[id].name if W[w].nodes.has(id) else ""
 
-## 這一頁的節點。job 是 -1 就是通用頁
+static var _pages := {}                  ## 技能樹載入後就不會變，每一頁只整理一次。介面每格要查好幾次，手機會慢
+static var _kids := {}
+
+## 這一頁的節點。job 是 -1 就是通用頁。大家共用同一份，不能改
 static func page(w: String, job: int) -> Array:
-	if job >= 0 and W[w].has("seats"):
-		return W[w].seats[job].keys()
-	return W[w].order.filter(func(id): return W[w].nodes[id].job == job)
+	return _page(w, job, false)
 
 ## 這一頁的招式與核心
 static func moves(w: String, job: int) -> Array:
-	return page(w, job).filter(func(id): return W[w].nodes[id].kind in ["a", "c"])
+	return _page(w, job, true)
+
+static func _page(w: String, job: int, own: bool) -> Array:
+	var k := [w, job, own]
+	if not _pages.has(k):
+		var l: Array
+		if own:
+			l = page(w, job).filter(func(id): return W[w].nodes[id].kind in ["a", "c"])
+		elif job >= 0 and W[w].has("seats"):
+			l = W[w].seats[job].keys()
+		else:
+			l = W[w].order.filter(func(id): return W[w].nodes[id].job == job)
+		l.make_read_only()
+		_pages[k] = l
+	return _pages[k]
+
+## 哪些節點是改這一招的（進階、覺醒、二選一），照技能樹的順序
+static func kids(w: String, id: String) -> Array:
+	if not _kids.has(w):
+		var o := {}
+		for k in W[w].order:
+			o.get_or_add(W[w].nodes[k].of, []).append(k)
+		_kids[w] = o
+	return _kids[w].get(id, [])
 
 ## 熟練度 lv 時走到第幾階段
 static func stage_at(lv: int) -> int:

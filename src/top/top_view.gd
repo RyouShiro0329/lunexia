@@ -13,6 +13,9 @@ var on := true
 var zoom := 1.0
 var mood := ShaderMaterial.new()
 var _quad: MeshInstance3D
+var _small := SubViewport.new()     ## 調好色的小圖
+var _rect := TextureRect.new()
+var _copy := ShaderMaterial.new()
 var _k := 3.0                       ## 一個像素放大成幾個螢幕像素
 
 func _init() -> void:
@@ -28,6 +31,38 @@ func _init() -> void:
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cam.add_child(_quad)
 	_quad.position.z = -5.0
+	_small.disable_3d = true
+	_small.gui_disable_input = true
+	_small.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_small)
+	_rect.texture = world_vp.get_texture()
+	_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rect.material = grade
+	_small.add_child(_rect)
+	_copy.shader = preload("res://shaders/copy.gdshader")
+
+## 調色有兩份著色器：平常用精簡的，次元斬、魔眼這些真的出現時才換成完整的。以前每一格、每個像素都把沒出現的特效也算一遍。
+## 斜俯視的畫面本來就是一格放大成好幾個像素，所以平常先在小圖（_small）上調好色再放大，每一格只算一次，結果一樣
+const FULL := preload("res://shaders/grade.gdshader")
+const LITE := preload("res://shaders/grade_lite.gdshader")
+var _busy := false
+var _first := 3                     ## 開場先用完整的畫幾格，把它準備好，之後要用才不會頓一下
+
+func look(dt: float, hurt: float, low: float, eye: float, punch: float, rush: float) -> void:
+	super(dt, hurt, low, eye, punch, rush)
+	_busy = eye > 0.0 or rush > 0.01 or _calm != null
+
+func rift(r: Rift) -> void:
+	super(r)
+	_first = maxi(0, _first - 1)
+	var s := FULL if _first > 0 or _busy or r.seams > 0.0 or r.cut > 0.0 or r.flash > 0.0 or r.neg > 0.0 or r.drain > 0.0 else LITE
+	if grade.shader != s:
+		grade.shader = s
+	var small := on and s == LITE
+	if small != (_tex.material == _copy):
+		_tex.material = _copy if small else grade
+		_tex.texture = _small.get_texture() if small else world_vp.get_texture()
+		_small.render_target_update_mode = SubViewport.UPDATE_ALWAYS if small else SubViewport.UPDATE_DISABLED
 
 func use(top: bool) -> void:
 	on = top
@@ -63,6 +98,8 @@ func _resize() -> void:
 	var s := Vector2i(ceili(_area.x / _k) + MARGIN * 2, ceili(_area.y / _k) + MARGIN * 2)
 	if world_vp.size != s:
 		world_vp.size = s
+	_small.size = s
+	_rect.size = Vector2(s)
 	_tex.size = Vector2(s) * _k
 	grade.set_shader_parameter("dots", Vector2(s))
 

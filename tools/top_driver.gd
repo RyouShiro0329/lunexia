@@ -23,7 +23,7 @@ func save(n: String) -> void:
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	RenderingServer.render_loop_enabled = false
-	get_viewport().get_texture().get_image().save_jpg(out.path_join(n + ".jpg"), 0.92)
+	main.screen.get_texture().get_image().save_jpg(out.path_join(n + ".jpg"), 0.92)
 
 func quiet() -> void:
 	main._start(false)
@@ -56,6 +56,45 @@ func _env() -> void:
 		main.world.land.sun.shadow_bias = float(OS.get_environment("BIAS"))
 	if OS.has_environment("BACK"):
 		main._switch(false)
+
+## 量程式每格花的時間：pace:地點。HIT=1 是一直砍面前的對手。加 -d --profiling 會列出每個函式花多久
+func _pace() -> void:
+	main._start(false)
+	_env()
+	main.world.remove_buddies()
+	main._go(arg.get_slice(":", 1))
+	var me = main.player
+	var hit := OS.has_environment("HIT")
+	if hit:
+		me.arm(true, true)
+	await frames(60)
+	var t: Array[float] = []
+	var by := {}
+	for i in int(OS.get_environment("LONG")) if OS.has_environment("LONG") else 600:
+		if hit:
+			var e = main.world.nearest_enemy(me.pos, 99.0)
+			if e != null:
+				e.hp = e.max_hp
+				e.pos = me.pos + me.facing() * 1.6
+			me.hp = me.profile.max_hp()
+			me.st = me.profile.max_st()
+			main.input.attack = i % 12 < 6
+		else:
+			main.input.move = Vector2(0.5, 0.8) if i % 100 < 50 else Vector2(-0.5, -0.8)
+		var a := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var ms := (Time.get_ticks_usec() - a) / 1000.0
+		t.append(ms)
+		if ms > 11.0 and OS.has_environment("SPIKE"):
+			print("＞ 第 %d 格 %.1f 毫秒 %s %.2f 連段 %s" % [i, ms, me.state, me.t, me.atk.get("a0", 0)])
+		if not by.has(me.state):
+			by[me.state] = []
+		by[me.state].append(ms)
+	t.sort()
+	var worst := by.keys().map(func(k):
+		by[k].sort()
+		return "%s %.2f／%.2f" % [k, by[k][by[k].size() / 2], by[k][by[k].size() * 95 / 100]])
+	print("＞ %s 每格程式：一半以內 %.2f 毫秒，九成五以內 %.2f，最久 %.2f　%s" % [arg, t[t.size() / 2], t[t.size() * 95 / 100], t[-1], "、".join(worst)])
 
 func frames(n: int) -> void:
 	for i in n:
@@ -653,7 +692,7 @@ func _feel() -> void:
 		if shot and (hits.is_empty() and n > int(OS.get_environment("FROM")) or tail > 0):
 			RenderingServer.render_loop_enabled = true      # 每一格都拍，不能像 save() 那樣多等兩格
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_jpg(out.path_join("%s_%03d%s.jpg" % [what, n, "_hit" if n in hits else ""]), 0.92)
+			main.screen.get_texture().get_image().save_jpg(out.path_join("%s_%03d%s.jpg" % [what, n, "_hit" if n in hits else ""]), 0.92)
 		if hits.size() >= int(OS.get_environment("HITS")) and tail == 0:
 			break
 

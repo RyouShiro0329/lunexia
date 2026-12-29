@@ -45,6 +45,10 @@ if [ "$1" = top ] && ls assets/drawn/*.webp >/dev/null 2>&1; then      # 主角�
   MORE=$(cd "$OUT" && ls drawn/* | sed "s/.*/'&'/" | paste -sd,)
   PAGE+=(-e "s#^engine.startGame(#Promise.all([$MORE].map((f) => engine.preloadFile(f, '/' + f))).then(() => engine.startGame(#" -e "s#+ '%'; } })\$#+ '%'; } }))#")
 fi
+if [ "$1" = top ]; then      # 引擎預設先畫在另一張和螢幕一樣大的圖，再整張複製過去，瀏覽器還要多留一份。一次畫完才交出去的遊戲用不到
+  sed -i 's/if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){/if(false){/' "$OUT/index.js"
+  grep -q 'if(false){contextAttributes.renderViaOffscreenBackBuffer=true}' "$OUT/index.js" || { echo "引擎的 index.js 變了，少複製一次畫面的修改沒套上"; exit 1; }
+fi
 for f in "$OUT"/raw/index.audio*.js; do cp "$f" "$OUT/"; done
 [ -d "$OUT/drawn" ] && EXTRA=$(du -cb "$OUT"/drawn/* | tail -1 | cut -f1)
 TOTAL=$(( ${EXTRA:-0} + $(stat -c %s "$OUT/raw/index.wasm") + $(stat -c %s "$OUT/raw/index.pck") ))

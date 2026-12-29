@@ -122,9 +122,9 @@ func top(id: String) -> int:
 
 ## 這一招有沒有被改過：進階是幾級，核心覺醒是 1，二選一是 1 或 2（選了前面還是後面那個），切回原本的打法、或原本那一招還沒練到 SPLIT 級是 0
 func extra(id: String) -> int:
-	for k in Arts.W[main].order:
+	for k in Arts.kids(main, id):
 		var n: Dictionary = Arts.W[main].nodes[k]
-		if n.of == id and level(k) > 0:
+		if level(k) > 0:
 			if n.kind in ["x", "e"]:
 				return level(k)
 			return picked(k) + 1 if level(id) >= Arts.SPLIT else 0

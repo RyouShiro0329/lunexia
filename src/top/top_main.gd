@@ -34,6 +34,10 @@ var omens := Omens.new()
 var flat := FlatHero.new()          ## 主角的 2D 畫法
 var _taught := {}                   ## 兩種線各提示過幾次
 var _keys := {}
+var _from := 0
+var _cost := 0.0                    ## 這一秒裡，每格從頭到送出繪圖花多久的總和（微秒）
+var _cost_n := 0
+var _direct := false                ## 遊戲畫面現在是不是直接送到螢幕
 
 func _ready() -> void:
 	Game.settings.buddy = false
@@ -61,8 +65,13 @@ func _ready() -> void:
 		_keys[e] = _btn("", _press_quick.bind(e))
 		quick.add_child(_keys[e])
 	touch.taps.append_array(quick.get_children())
+	world.land._sea.material_override.render_priority = 6      # 海面排在陸地後面畫。先畫的話，被整片陸地蓋住的海也要一個像素一個像素算完
 	_use_mood()
 	_switch(true)
+	_ready_fx()
+	RenderingServer.frame_post_draw.connect(func():
+		_cost += Time.get_ticks_usec() - _from
+		_cost_n += 1)
 	_layout()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--top="):
@@ -103,6 +112,36 @@ func _switch(top: bool) -> void:
 	cam.step(0.0, player, view.cam, 0.0, true)
 	tview.align()
 
+## 標題畫面先把特效的著色器各畫一次（見 _warm_up），打起來才不會卡一下。斜俯視的鏡頭只看得到幾十公尺外的東西，
+## 原本貼在眼前的那些要往外推，這裡另外補上試玩才有的。有沒有霧是兩種著色器，所以兩種都畫
+func _ready_fx() -> void:
+	for m in _warm.duplicate():      # 礦坑和瀑布的不用準備，這四個地點都沒有，開場可以少等一點
+		var mt: ShaderMaterial = m.material_override
+		if mt == null or mt.shader.resource_path.get_file().get_basename() in ["cave", "cave_o", "fall"]:
+			_warm.erase(m)
+			m.free()
+	for s in ["haunt", "flat_hero", "omens"]:
+		var m := MeshInstance3D.new()
+		m.mesh = Haunt._card() if s == "haunt" else _warm[0].mesh
+		if s == "omens":
+			m.material_override = omens.material_override
+		else:
+			m.material_override = ShaderMaterial.new()
+			m.material_override.shader = load("res://shaders/%s.gdshader" % s)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.cam.add_child(m)
+		_warm.append(m)
+	var shade := MeshInstance3D.new()      # 只投影子、沒有材質的那一種（2D 怪物的影子）
+	shade.mesh = CapsuleMesh.new()
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	view.cam.add_child(shade)
+	shade.position.z = -TopCamera.AWAY + view.cam.near + 1.0
+	_warm.append(shade)
+	for m in _warm:
+		m.position.z -= view.cam.near + 1.0
+		m.extra_cull_margin = 100.0
+	view._dark = 1.0
+
 func _use_mood() -> void:
 	var m: Dictionary = MOODS[mood]
 	for k in ["night", "mist", "thick", "rich", "grey"]:
@@ -113,6 +152,13 @@ func _title_cam(dt: float) -> void:
 		super(dt)
 		return
 	cam.step(dt, player, view.cam, 0.0, true)
+
+## 這盞燈照得到的範圍有沒有碰到畫面。照不到的不送進著色器，每個像素就少算一盞
+func _seen(p: Vector3, reach: float) -> bool:
+	var v := p - view.cam.global_position
+	var b := view.cam.global_basis
+	var h := tview.high() * 0.5
+	return absf(v.dot(b.y)) < h + reach and absf(v.dot(b.x)) < h * view.world_vp.size.x / view.world_vp.size.y + reach
 
 func _step_lamps() -> void:
 	var c := tcam.focus
@@ -131,9 +177,11 @@ func _step_lamps() -> void:
 		var d: float = h[0].distance_to(c)
 		if d < 22.0 + 10.0 * tcam.wide:
 			l.append([d, h])
+	l = l.filter(func(q): return _seen(q[1][0], 14.4 if q[1][1] > 1.5 else 9.6))
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	var at := PackedVector4Array()
-	var col := PackedVector4Array()
+	var col := PackedVector3Array()
+	var now := Time.get_ticks_msec() * 0.001
 	for i in 14:
 		if i < l.size():
 			var h: Array = l[i][1]
@@ -141,20 +189,32 @@ func _step_lamps() -> void:
 			at.append(Vector4(h[0].x, h[0].y, h[0].z, 9.0 if big > 1.5 else 6.0))
 			var q: Color = h[2].lerp(Color(1.0, 0.93, 0.82), 0.35)      # 光暈的顏色拿來照地面太橘
 			var s := 1.7 if big > 1.5 else 1.2
-			col.append(Vector4(q.r * s, q.g * s, q.b * s, 1.0 if big > 1.5 else 0.3))
+			s *= 1.0 - (0.16 if big > 1.5 else 0.048) * (0.5 + 0.5 * sin(now * 9.0 + i * 5.0) * sin(now * 5.3 + i))      # 火光晃得比燈籠多
+			col.append(Vector3(q.r, q.g, q.b) * s)
 		else:
 			at.append(Vector4.ZERO)
-			col.append(Vector4.ZERO)
+			col.append(Vector3.ZERO)
 	tview.mood.set_shader_parameter("lamps", at)
 	tview.mood.set_shader_parameter("tints", col)
 	tview.mood.set_shader_parameter("count", mini(14, l.size()))
 	tview.mood.set_shader_parameter("hero", Vector4(g.x, g.y, g.z, MOODS[mood].rise))
 
 func _process(delta: float) -> void:
+	_from = Time.get_ticks_usec()
+	if _warm_n < 4:
+		tview.env.fog_enabled = _warm_n % 2 == 0
+	elif _warm_n == 4:
+		tview.env.fog_enabled = not tcam.on
+		_warm_n = 5
+	world.calm = 14.0 * tcam.wide + 8.0 if tcam.on else 48.0
 	tview.zoom = tcam.wide
 	tcam.high = tview.high()
 	world.land.sun.directional_shadow_max_distance = TopCamera.AWAY + tcam.reach(1.0) if tcam.on else 42.0
 	super(delta)
+	if _fps_t == 0.0 and _cost_n > 0:      # 左下角順便寫每格的程式花多久：幀數掉而這個數字小，就是畫面太重，反過來是程式太重
+		hud.fps_text += "　程式 %d 毫秒" % roundi(_cost / _cost_n / 1000.0)
+		_cost = 0.0
+		_cost_n = 0
 	if tcam.on:
 		_step_lamps()
 		tview.align()
@@ -196,8 +256,19 @@ func _name_keys() -> void:
 	_keys.mood.disabled = not tcam.on      # 背後鏡頭就是正式版現在的樣子
 	_keys.range.disabled = not tcam.on
 
+## 遊戲畫面本來先畫在一張圖上，再貼到視窗、再複製到螢幕。手機橫著拿不用轉方向，就直接送到螢幕，少貼一次整個畫面
+func _straight() -> void:
+	var on := screen_c.rotation == 0.0
+	RenderingServer.viewport_attach_to_screen(screen.get_viewport_rid(), Rect2(Vector2.ZERO, _area) if on else Rect2(), DisplayServer.MAIN_WINDOW_ID if on else DisplayServer.INVALID_WINDOW_ID)
+	if on != _direct:
+		_direct = on
+		var root := get_tree().root.get_viewport_rid()
+		RenderingServer.viewport_set_parent_viewport(screen.get_viewport_rid(), RID() if on else root)      # 外面那層停掉的話，裡面的要自己獨立才會畫
+		RenderingServer.viewport_set_active(root, not on)
+
 func _layout() -> void:
 	super()
+	_straight()
 	if _keys.is_empty():
 		return
 	var u := _fs / 12.0

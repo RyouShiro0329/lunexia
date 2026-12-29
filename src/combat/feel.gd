@@ -29,6 +29,7 @@ const SETTLE := 0.65           ## 沒有接下一刀時，慢慢收回來的快�
 const WEIGHTS := [["輕快", 0.65], ["沉穩", 1.0], ["厚重", 1.3]]      ## 面板上可以選的揮擊速度
 const LEAN := 0.42             ## 輕輕一下把人打歪多少（弧度）
 const FINE := 0.012            ## 揮下去那一段一格最多走幾秒，太粗的話刀會直接跳過身體
+const MOST := 4                ## 一格最多切幾次。愈慢的手機切愈多次會愈來愈慢，中間沒切到的由 _near 分段補看
 const LATE := 0.035            ## 收招前還沒碰到，就在結束前這麼多秒算打中，不會落空
 
 const FLESH := ["g_hit", "g_hit2", "g_hith"]      ## 輕、連段最後一下、重
@@ -166,7 +167,7 @@ func drive(p, a: Dictionary) -> float:
 func cuts(p, dt: float) -> int:
 	if p.state != "atk" or not p.on_ground or not p._hitset.is_empty() or not p.atk.has("a0") or p.t + dt * 2.0 < p.atk.a0 * TOP or p.t >= p.atk.a1:
 		return 1
-	return clampi(ceili(dt * FAST / minf(weight, 1.0) / FINE), 1, 8)
+	return clampi(ceili(dt * FAST / minf(weight, 1.0) / FINE), 1, MOST)
 
 ## 武器還嵌在身上嗎
 func stuck(p) -> bool:
