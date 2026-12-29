@@ -32,7 +32,6 @@ var place := "shrine"
 var quick := HBoxContainer.new()     ## 右上角的一排：視角、光線、遠近、地點與角色
 var omens := Omens.new()
 var flat := FlatHero.new()          ## 主角的 2D 畫法
-var drawn := DrawnHero.new()        ## 主角的精細畫法
 var _taught := {}                   ## 兩種線各提示過幾次
 var _keys := {}
 
@@ -43,7 +42,7 @@ func _ready() -> void:
 	Guard.on = true
 	Feel.on = true
 	Sfx.add("res://assets/haunt")
-	DrawnHero.on = true      # 有精細小圖的角色先給主人看，其他的用 2D 畫法；面板可以切
+	NewLook.on = true      # 先給主人看新造型和 2D 畫法，面板可以切回來
 	FlatHero.on = true
 	Gear.worn = Gear.FULL.duplicate()
 	if Game.first_run or not Game.settings.hero in Heroes.ORDER:
@@ -55,7 +54,6 @@ func _ready() -> void:
 	omens.world = world
 	world.add_child(omens)
 	world.add_child(flat)
-	world.add_child(drawn)
 	touch.skip = ["order"]
 	ui.add_child(quick)
 	ui.move_child(quick, menu.get_index())
@@ -81,7 +79,7 @@ func _kit() -> void:
 	for k in Items.GEAR:
 		p.bag[k] = 1
 	p.growth.free = true
-	p.growth.pick(DrawnHero.ARM.get(Game.settings.hero, "sword"))
+	p.growth.pick("greatsword" if Game.settings.hero == "K2" else "sword")
 	p.stash = true
 
 func _make_world() -> GameWorld:
@@ -161,7 +159,7 @@ func _process(delta: float) -> void:
 		_step_lamps()
 		tview.align()
 	world.land.sun.layers |= FlatHero.LAYER      # 燈也照圖層分，不加的話小圖裡沒有太陽
-	flat.cover = drawn.step(delta, player, view.cam)
+	NewLook.step(player.body.rig)
 	flat.step(delta, player, view.cam, TopCamera.TILT if tcam.on else deg_to_rad(FLAT_TILT), TopView.per_m() if tcam.on else FlatHero.NEAR_M)
 	omens.thin = tcam.on
 	omens.step(tcam.back() * 0.5 if tcam.on else Vector3.ZERO, view.cam.global_basis, tview.high() / view.world_vp.size.y * (2.0 if TopView.sharp else 1.0))
@@ -229,7 +227,7 @@ func _show_more() -> void:
 		if not Heroes.DEFS[id].get("multi", false):
 			who.add_child(_choice(Heroes.name_of(id), id == _solo(), _pick.bind(id)))
 	var i := 2
-	var rows: Array[Control] = [at, _rule_row(wide), _weight_row(), who, _flat_row()]
+	var rows: Array[Control] = [at, _rule_row(wide), _weight_row(), who, _flat_row(wide)]
 	if not wide:      # 橫著拿的時候高度剛好放得下，不夠再多一條線
 		rows.insert(3, UiTheme.rule(_fs))
 	for g in rows:
@@ -265,27 +263,22 @@ func _weight_row() -> GridContainer:
 			_show_more()))
 	return g
 
-## 主角的畫法。精細的小圖只有狼人和米諾陶斯男生有，而且只配一把武器
-func _flat_row() -> GridContainer:
+## 主角穿哪一套、用哪種畫法。新造型只有狼人和米諾陶斯男生有
+func _flat_row(wide: bool) -> GridContainer:
 	var g := GridContainer.new()
-	var l := [["主角：3D", false, false], ["主角：2D 畫法", true, false]]
-	if DrawnHero.can(_solo()):
-		l.push_front(["主角：精細", true, true])
-	g.columns = l.size()
+	var both := NewLook.can(_solo())
+	g.columns = 4 if wide and both else 2
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var now: bool = DrawnHero.on and DrawnHero.can(_solo()) and player.weapon_id() == DrawnHero.ARM[_solo()]
-	for q in l:
-		g.add_child(_choice(q[0], now if q[2] else not now and FlatHero.on == q[1], func():
-			DrawnHero.on = q[2]
-			FlatHero.on = q[1]
-			if q[2]:
-				_own_arm()
+	if both:
+		for on in [true, false]:
+			g.add_child(_choice("造型：新做" if on else "造型：原本", NewLook.on == on, func():
+				NewLook.on = on
+				_show_more()))
+	for on in [true, false]:
+		g.add_child(_choice("主角：2D 畫法" if on else "主角：3D", FlatHero.on == on, func():
+			FlatHero.on = on
 			_show_more()))
 	return g
-
-func _own_arm() -> void:
-	if DrawnHero.on and DrawnHero.can(_solo()) and player.weapon_id() != DrawnHero.ARM[_solo()]:
-		player.profile.growth.pick(DrawnHero.ARM[_solo()])
 
 func _choice(text: String, on: bool, cb: Callable) -> Button:
 	var b := UiTheme.choice(text, _fs, on, cb)
@@ -301,7 +294,6 @@ func _pick(id: String) -> void:
 	Game.settings.picked = true
 	Game.save_soon()
 	_set_hero(id)
-	_own_arm()
 	_go(place)
 
 # ---------- 流程 ----------

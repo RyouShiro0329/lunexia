@@ -20,7 +20,6 @@ var _t := 0.0
 var _who: Node3D
 var _was := ""
 var _held := false
-var cover := false             ## 主角另外有人畫（DrawnHero）：這裡只負責把 3D 的身體藏起來，影子留著
 
 func _init() -> void:
 	vp.transparent_bg = true
@@ -50,27 +49,18 @@ func _init() -> void:
 
 ## 每格在角色擺好姿勢之後呼叫。cam 是主鏡頭，tilt 是從水平往下看幾度（弧度）
 func step(dt: float, p, cam: Camera3D, tilt: float, per_m: float) -> void:
-	var use := on or cover
-	if _who != null and (not use or _who != p.body.root):
+	if _who != null and (not on or _who != p.body.root):
 		if is_instance_valid(_who):
 			_sort(_who, false)
 		_who = null
-	visible = on and not cover and p.body.root.visible
-	if not use:
+	visible = on and p.body.root.visible
+	if not on:
 		p.trail.layers = 1
 		cam.cull_mask |= LAYER
 		return
 	cam.cull_mask &= ~LAYER
 	_who = p.body.root
 	position = _who.position
-	if cover:
-		_t -= dt
-		p.trail.layers = 1
-		if _t <= 0.0 or p.state != _was:      # 換武器、換衣服會多出新的東西，隔一下就再收一次
-			_t = CALM
-			_was = p.state
-			_sort(_who, true)
-		return
 	var busy: bool = not p.state in ["idle", "run", "block", "ready"]
 	_t -= dt
 	var hit: bool = p.world._hold > 0.0 and not _held      # 打中停住的那一格一定要是當下的姿勢
@@ -89,10 +79,10 @@ func step(dt: float, p, cam: Camera3D, tilt: float, per_m: float) -> void:
 	p.trail.layers = LAYER
 	eye.environment.ambient_light_color = cam.environment.ambient_light_color      # 光線跟著場景
 	eye.environment.ambient_light_energy = cam.environment.ambient_light_energy
-	# 人和鏡頭的夾角只取八個方向：轉的是小圖的鏡頭，人不動
+	# 人和鏡頭的夾角只取八個方向，背後鏡頭看得比較近，取十六個才不會覺得歪一邊。轉的是小圖的鏡頭，人不動
 	var f := -cam.global_basis.z
 	var h := atan2(f.x, f.z)
-	var turn: float = p.yaw - snappedf(p.yaw - h, PI / 4.0)
+	var turn: float = p.yaw - snappedf(p.yaw - h, PI / (4.0 if tilt > 0.5 else 8.0))
 	var mid := _who.global_position + Vector3(0, MID, 0)
 	eye.global_position = mid + Vector3(-sin(turn) * cos(tilt), sin(tilt), -cos(turn) * cos(tilt)) * 12.0
 	eye.look_at(mid)

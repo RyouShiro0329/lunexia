@@ -9,9 +9,9 @@ void vertex() {
 	do_skin(VERTEX, NORMAL, CUSTOM1);
 	vec3 p = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float z = length(p);
-	p += normalize(mat3(MODELVIEW_MATRIX) * NORMAL + vec3(0.0, 0.0, 1e-5)) * (top.w > 0.5 ? 0.034 : PROJECTION_MATRIX[3][3] > 0.5 ? 1.84 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y) : clamp(z * 0.0011, 0.003, 0.02)) * CUSTOM0.w;
+	p += normalize(mat3(MODELVIEW_MATRIX) * NORMAL + vec3(0.0, 0.0, 1e-5)) * (top.w > 0.5 ? 0.034 : PROJECTION_MATRIX[3][3] > 0.5 ? 1.84 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) : clamp(z * 0.0011, 0.003, 0.02)) * CUSTOM0.w;
 	wp = (INV_VIEW_MATRIX * vec4(p, 1.0)).xyz;
-	VERTEX = p * (1.0 + 0.012 / z);
+	VERTEX = PROJECTION_MATRIX[3][3] > 0.5 ? p - vec3(0.0, 0.0, 0.05) : p * (1.0 + 0.012 / z);      // 平行投影的外框描得粗，要退遠一點，才不會從毛裡一點一點冒出來
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {

@@ -35,7 +35,7 @@ func quiet() -> void:
 
 func _env() -> void:
 	FlatHero.on = OS.has_environment("FLAT")      # 主角改用 2D 畫法
-	DrawnHero.on = OS.has_environment("DRAWN")    # 主角改用精細小圖
+	NewLook.on = OS.has_environment("NEW")         # 主角穿新造型
 	if OS.has_environment("COARSE"):
 		TopView.sharp = false
 		main.tview.fit(main._area)
@@ -208,7 +208,7 @@ func _rules() -> void:
 				check("%s 用 %s 打得到背後的狼" % [Heroes.name_of(id), w], false)
 			await frames(20)
 	check("每個人五種近戰武器都打過背後的狼，而且碰到才算打中", true)
-	await _drawn()
+	await _look()
 	await _sticks()
 	await _snappy()
 	var ear: float = Sfx._ear.distance_to(main.player.ground())
@@ -658,43 +658,37 @@ func _feel() -> void:
 			break
 
 ## 精細小圖：每個動作都要換到對的那一段，換別把武器就回到即時的角色。圖沒有放進來就略過
-func _drawn() -> void:
+## 新造型：穿得上、脫得掉，換武器、換人之後還在，沒有的角色不受影響
+func _look() -> void:
 	if not main.playing:      # 單獨跑這一項的時候
 		quiet()
-	var was := [DrawnHero.on, FlatHero.on]
-	DrawnHero.on = true
-	for id in DrawnHero.ARM:
-		if not DrawnHero.can(id):
-			print("＞ %s 的精細小圖沒有放進來，略過" % Heroes.name_of(id))
+	var was := NewLook.on
+	for id in ["Q2", "K2"]:
+		if not NewLook.can(id):
+			print("＞ %s 的新造型沒有放進來，略過" % Heroes.name_of(id))
 			continue
+		NewLook.on = false
 		main._pick(id)
 		await frames(3)
-		var me = main.player
-		check("%s 自動換上有圖的武器" % Heroes.name_of(id), me.weapon_id() == DrawnHero.ARM[id] and main.drawn.shown)
-		var ok := true
-		for q in [["idle", "idle"], ["run", "run"], ["combo", "l1"], ["heavy", "hv"], ["block", "block"], ["roll", "roll"], ["jump", "air"]]:
-			main.world._clear_field()
-			me.respawn(Vector2(190, 122), 0.0)
-			me.arm(true, true)
-			await frames(4)
-			var seen := {}
-			for n in 70:
-				drive(q[0], n)
-				await get_tree().process_frame
-				seen[main.drawn.last.get_slice("_", 0)] = true
-			main.input.attack = false
-			main.input.block = false
-			main.input.move = Vector2.ZERO
-			await frames(30)
-			if not seen.has(q[1]):
-				ok = false
-				check("%s 的 %s 播到 %s（實際 %s）" % [Heroes.name_of(id), q[0], q[1], seen.keys()], false)
-		check("%s 七種動作都換到對的圖" % Heroes.name_of(id), ok)
-		me.profile.growth.pick("spear")
+		var rig: RigMesh = main.player.body.rig
+		var plain := [rig.mesh, rig.line.mesh, rig.mat.get_shader_parameter("atlas")]
+		NewLook.on = true
+		await frames(2)
+		var now := [rig.mesh, rig.line.mesh, rig.mat.get_shader_parameter("atlas")]
+		check("%s 穿上新造型，網格、外框、貼圖都換了" % Heroes.name_of(id), now[0] != plain[0] and now[1] != plain[1] and now[2] != plain[2])
+		check("%s 新造型沒有跑掉的點" % Heroes.name_of(id), rig.mesh.get_aabb().size.length() < 5.0 and rig.mesh.get_aabb().size.y > 1.5)
+		main.player.profile.growth.pick("spear")
 		await frames(4)
-		check("%s 換成長槍就回到即時的角色" % Heroes.name_of(id), not main.drawn.shown and main.flat.visible)
-	DrawnHero.on = was[0]
-	FlatHero.on = was[1]
+		check("%s 換武器之後還穿著" % Heroes.name_of(id), main.player.body.rig.mesh == now[0])
+		NewLook.on = false
+		await frames(2)
+		rig = main.player.body.rig
+		check("%s 脫掉就回到原本的樣子" % Heroes.name_of(id), [rig.mesh, rig.line.mesh, rig.mat.get_shader_parameter("atlas")] == plain)
+	NewLook.on = true
+	main._pick("X2")
+	await frames(3)
+	check("沒有新造型的角色照原本的樣子", not main.player.body.rig.has_meta("new_look"))
+	NewLook.on = was
 
 ## 把主角每個動作的骨架一格一格記下來，給離線算圖用：poses:動作+動作（HERO、WEAPON）
 func _poses() -> void:
