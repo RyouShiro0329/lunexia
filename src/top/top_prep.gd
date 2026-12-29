@@ -93,7 +93,7 @@ func _plan() -> void:
 		_add(_show_some)
 	_add(_warm)
 	for fog in [true, false]:
-		for i in 36:      # 比 main._warm 多一點，用完就空過去
+		for i in 44:      # 比 main._warm 多一點，用完就空過去
 			_add(_warm_one.bind(i, fog))
 	_add(_warm_end)
 	_add(func(): main._start(false), 1)

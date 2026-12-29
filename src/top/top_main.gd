@@ -122,7 +122,10 @@ func _warm_up() -> void:
 ## 原本貼在眼前的那些要往外推，這裡另外補上試玩才有的
 func warm() -> void:
 	super._warm_up()
+	_peeks.clear()
 	for m in _warm.duplicate():      # 礦坑和瀑布的不用準備，這四個地點都沒有，標題可以少等一點
+		if not m is Node3D:
+			continue
 		var mt: ShaderMaterial = m.material_override
 		if mt == null or mt.shader.resource_path.get_file().get_basename() in ["cave", "cave_o", "fall"]:
 			_warm.erase(m)
@@ -138,25 +141,13 @@ func warm() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.cam.add_child(m)
 		_warm.append(m)
-	for mt in ModelLib.make_mats():      # 魔導具的魔石、一次丟出好幾把的槍：一批一起畫的方塊模型
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = ModelLib.mesh("gemon")
-		mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.material_override = mt
-		n.position.z = -1.0
-		view.cam.add_child(n)
-		_warm.append(n)
 	var shade := MeshInstance3D.new()      # 只投影子、沒有材質的那一種（2D 怪物的影子）
 	shade.mesh = CapsuleMesh.new()
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	view.cam.add_child(shade)
 	shade.position.z = -TopCamera.AWAY + view.cam.near + 1.0
 	_warm.append(shade)
-	for m in _warm:
+	for m in _warm.filter(func(x): return x is Node3D):
 		m.position.z -= view.cam.near + 1.0
 		m.extra_cull_margin = 100.0
 
