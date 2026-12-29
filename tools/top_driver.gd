@@ -34,6 +34,7 @@ func quiet() -> void:
 	main.bag_btn.modulate.a = 0.0
 
 func _env() -> void:
+	FlatHero.on = OS.has_environment("FLAT")      # 主角改用 2D 畫法
 	Feel.on = OS.get_environment("FEEL") != "0"      # 0 是改之前的打中方式，拿來比較
 	if OS.has_environment("PLAIN"):      # 正式版的動作
 		Body.real = false
@@ -145,6 +146,7 @@ func drive(what: String, n: int) -> void:
 ## 同一個位置兩種鏡頭各要畫多少東西。stat:地點
 func _stat() -> void:
 	quiet()
+	FlatHero.on = OS.has_environment("FLAT")
 	for k in main.SPOTS:
 		main._go(k)
 		for t in [true, false]:
@@ -157,6 +159,11 @@ func _stat() -> void:
 			var l := []
 			for q in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
 				l.append([RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+			if FlatHero.on:
+				await frames(6)
+				r = main.flat.vp.get_viewport_rid()
+				for q in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+					print("＞ 小圖 %s 次、%s 個三角形" % [RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, q, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 			RenderingServer.render_loop_enabled = false
 			print("＞ %s %s 畫面 %s 影子 %s 解析度 %s" % [k, "斜俯視" if t else "背後", l[0], l[1], main.view.world_vp.size])
 
@@ -215,6 +222,17 @@ func _rules() -> void:
 	main._go("home")
 	await frames(5)
 	check("到穗月村", main.player.pos.distance_to(Vector2(151, 279)) < 3.0)
+	for id in ["ryohaku", "K3"]:      # 2D 畫法：主鏡頭看不到 3D 的人、換人也跟著換，切回來要原樣
+		main._pick(id)
+		FlatHero.on = true
+		await frames(4)
+		var all: Array = main.player.body.root.find_children("*", "GeometryInstance3D", true, false) + [main.player.trail]
+		var seen := all.filter(func(m): return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and m.layers & c.cull_mask)
+		check("%s 改成 2D 畫法，3D 的人不會重複出現" % Heroes.name_of(id), seen.is_empty() and main.flat.visible and all.size() > 2)
+	FlatHero.on = false
+	await frames(3)
+	var odd: Array = (main.player.body.root.find_children("*", "GeometryInstance3D", true, false) + [main.player.trail]).filter(func(m): return m.layers != 1)
+	check("切回 3D 是原樣", odd.is_empty() and not main.flat.visible)
 
 ## 找平坦、沒有障礙的空地：flat:x0_z0_x1_z1_半徑
 func _flat() -> void:
