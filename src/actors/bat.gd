@@ -197,11 +197,14 @@ func present(dt: float) -> void:
 			rig.fold = 0.8
 			rig.tilt = Vector3(1.4, t * 3.0 if hover > 0.05 else 1.0, 2.6)
 			hover = maxf(0.0, hover - (1.0 + t * 9.0) * dt)
-	rig.mesh.mat.set_shader_parameter("hit", flash)
+	lit()
 	world.light_actor([rig.mesh.mat], pos)
 	rig.set_flag(cue())
 	rig.step(dt, at(), yaw, vel, world.time)
 	_rot(dt)
+
+func lit() -> void:
+	rig.mesh.mat.set_shader_parameter("hit", flash)
 
 func jerk(side: float) -> void:
 	rig.kick(0, Vector3(-3, side * 6.0, side * 7.0))
@@ -213,6 +216,10 @@ func impact(info: Dictionary) -> void:
 		flash = maxf(flash, 0.6)
 		world.fx.sparks(at(), 2)
 		push += d * 0.6
+		return
+	if Feel.on:
+		world.feel.land(self, info, at())
+		rig.kick(0, Vector3(-14, d.x * 16.0, 22.0 * orbit))
 		return
 	flash = 1.0
 	if not info.get("remote", false):

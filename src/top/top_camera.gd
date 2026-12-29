@@ -40,6 +40,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 			cam.h_offset = 0.0
 			cam.v_offset = 0.0
 		super(dt, p, cam, shake, snap)
+		cam.position += p.world.feel.off * 0.6
 		p.input.aim_yaw = NAN
 		return
 	var go := p.input.world_move()
@@ -65,7 +66,7 @@ func step(dt: float, p: PlayerActor, cam: Camera3D, shake: float, snap: bool = f
 	focus.z = lerpf(focus.z, want.z, k)
 	focus.y = lerpf(focus.y, want.y, 1.0 if snap else 1.0 - exp(-4.0 * dt))
 	var sh := shake * shake * 0.6 * Game.ratio("shake")
-	var at := focus + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), randf_range(-sh, sh))
+	var at: Vector3 = focus + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), randf_range(-sh, sh)) + p.world.feel.off
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = AWAY - reach(-1.0)      # 影子從最近的切面開始算，切得越緊越細
 	cam.size = high

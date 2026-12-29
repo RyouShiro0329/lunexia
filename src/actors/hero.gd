@@ -2097,6 +2097,8 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			continue
 		if d > 0.7 and acos(clampf(ev.dot(dir) / d, -1.0, 1.0)) > a.arc:
 			continue
+		if Feel.on and not world.feel.touch(self, e, a):
+			continue
 		if _misses(e, a, d):
 			continue
 		_hitset.append(e)

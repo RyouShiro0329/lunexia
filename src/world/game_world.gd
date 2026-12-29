@@ -19,6 +19,7 @@ var forest: Land:                ## 舊名字，測試程式還在用
 	get: return land
 var cave: Cave
 var fx: Fx
+var feel := Feel.new(self)         ## 打中的感覺，Feel.on 才有作用
 var hazards: Hazards
 var ghosts: Ghosts
 var rift: Rift                   ## 次元斬的畫面
@@ -187,6 +188,7 @@ func settle() -> void:
 	rift.clear()
 	shake = 0.0
 	punch = 0.0
+	feel.clear()
 	for p in players:
 		p.eye_on = false
 		p.rig_flash = 0.0
@@ -686,9 +688,14 @@ func step(dt: float) -> void:
 	punch = maxf(0.0, punch - dt * 4.0)
 	rift.step(dt)
 	combo.step(dt)
+	if Feel.on:
+		feel.step(dt, _hold > 0.0)
 	if _hold > 0.0:
 		_hold -= dt
-		fx.flare.step(dt * 0.35)      # 頓格時特效仍慢慢走
+		if Feel.on:      # 停住的那一下，血已經開始噴
+			fx.step(dt * 0.3)
+		else:
+			fx.flare.step(dt * 0.35)      # 頓格時特效仍慢慢走
 		return
 	if _slow > 0.0:
 		_slow -= dt

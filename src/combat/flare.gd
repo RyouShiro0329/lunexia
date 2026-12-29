@@ -85,6 +85,34 @@ func impact(p: Vector3, heavy: bool, slash: bool, cool: bool, el: String) -> voi
 		var v := along * randf_range(2.5, 9.5) * side + fx.cam_basis * Vector3(randf_range(-2, 2), randf_range(-1.2, 3.2), randf_range(-0.5, 1.5))
 		spark(p, v * m, randf_range(0.16, 0.42), randf_range(0.018, 0.034) * m, c.lerp(Color(0.92, 0.98, 1.0) if c.b > c.r else Color(1.0, 0.86, 0.5), randf() * 0.6))
 
+## 打在肉上：順著 v 的一道短切痕與往那邊飛的火星，光團很小，不蓋住被打的姿勢（Feel 用）
+func bite(p: Vector3, v: Vector3, k: float, slash: bool, cool: bool, el: String) -> void:
+	var c := Color(1.0, 0.72, 0.42)
+	if slash and el in ["", "moon"] and not cool:
+		c = Reap.GLOW
+	elif cool or el == "steel":
+		c = SILVER
+	elif ArtFx.EL.has(el):
+		c = ArtFx.EL[el][0]
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		p += (cam.global_position - p).normalized() * minf(2.0, cam.global_position.distance_to(p) * 0.4)
+	var b := fx.cam_basis
+	var u := Vector2(v.dot(b.x), v.dot(b.y))
+	var a := u.angle() if u.length() > 0.01 else randf() * TAU
+	var along := b * Vector3(cos(a), sin(a), 0)
+	var m := lerpf(0.75, 1.25, clampf(k - 0.7, 0.0, 1.5) / 1.5)
+	if not slash:      # 鈍器與拳頭沒有切痕，靠一團白光和一圈往外擴的氣
+		m *= 1.5
+		puff(p, Vector3.ZERO, 0.35 * m, 0.95 * m, 0.13, 0.0, 1.0, 2, Color(1.0, 0.9, 0.75, 0.8))
+	puff(p, Vector3.ZERO, 0.42 * m, 0.62 * m, 0.09, 0.0, 1.0, 3, Color(1.0, 0.97, 0.9))
+	if slash:
+		_q.append({"p": p, "v": along * 2.0, "r0": 0.9 * m, "r1": 1.35 * m, "T": 0.15, "t": 0.0, "k": 6.0, "h": 1.0, "c": c, "a": a})
+		if k > 1.6:
+			_q.append({"p": p + b.y * 0.14, "v": along * 2.0, "r0": 0.7 * m, "r1": 1.1 * m, "T": 0.17, "t": -0.02, "k": 6.0, "h": 1.0, "c": c, "a": a + 0.16})
+	for i in int(5 + 5 * k):
+		spark(p, along * randf_range(3.0, 9.0) + b * Vector3(randf_range(-1.6, 1.6), randf_range(-0.8, 2.6), 0.4), randf_range(0.12, 0.3), randf_range(0.02, 0.034) * m, c.lerp(Color(1.0, 0.95, 0.85), randf() * 0.7))
+
 ## 飛行中的火球：頭是一團火，後面拖著愈來愈散的火舌
 func fireball(o: Dictionary, r: float) -> void:
 	var f: Vector3 = o.v.normalized()

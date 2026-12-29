@@ -434,6 +434,12 @@ func impact(info: Dictionary) -> void:
 		push += d * 0.6 * (0.25 if boss else 1.0)
 		return
 	var heavy: bool = info.get("heavy", false)
+	var p := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
+	if Feel.on:
+		world.feel.land(self, info, p)
+		if heavy and info.get("src") == world.players[0]:
+			world.player_event.emit(world.players[0], "heavy")
+		return
 	flash = 1.0
 	world.hitstop(info.get("stop", 0.12 if heavy else 0.06))
 	world.add_shake(0.35 if heavy else 0.16)
@@ -442,7 +448,6 @@ func impact(info: Dictionary) -> void:
 	if not _hushed(info):
 		var s := Tones.hit(info)
 		Sfx.at(s[0], at(), 1.0, s[1])
-	var p := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
 	world.fx.impact(p, heavy, not info.get("ranged", false) and not info.get("blunt", false), info.get("rift", false), info.get("el", ""))
 	world.fx.blood(p, 14 if heavy else 8, d)
 	push += d * (5.0 if heavy else 2.4) * (0.15 if boss else 1.0)
@@ -473,9 +478,12 @@ func present(dt: float) -> void:
 	var f: Array = set_[anim].f[i * int(set_[anim].n) + fi]
 	_mat.set_shader_parameter("box", Vector4(f[0], f[1], f[2], f[3]))
 	_mat.set_shader_parameter("off", Vector2(f[4], f[5]))
-	_mat.set_shader_parameter("hit", flash * (0.35 if boss else 0.75))
+	lit()
 	_mat.set_shader_parameter("blood", blood)
 	_mat.set_shader_parameter("flag", cue())
+
+func lit() -> void:
+	_mat.set_shader_parameter("hit", flash * (0.35 if boss else 0.75))
 
 func _rot(dt: float) -> void:
 	if gone or t < 14.0:

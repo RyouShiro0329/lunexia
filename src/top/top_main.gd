@@ -38,6 +38,7 @@ func _ready() -> void:
 	Body.real = true      # 長劍照真實劍術、跑步持在胸前（模型工作台那一套）
 	Body.front = true
 	Guard.on = true
+	Feel.on = true
 	Gear.worn = Gear.FULL.duplicate()
 	if Game.first_run or not Game.settings.hero in Heroes.ORDER:
 		Game.settings.hero = "Q2"
@@ -155,6 +156,10 @@ func _process(delta: float) -> void:
 	omens.step(tcam.back() * 0.5 if tcam.on else Vector3.ZERO, view.cam.global_basis, tview.high() / view.world_vp.size.y)
 	quick.visible = playing and page == null and not menu.visible and not touch.editing
 	quick.modulate.a = 1.0 - world.rift.bars
+
+## 斜俯視的鏡頭在 60 公尺外，照原本的算法砍中的聲音會小到聽不見，所以耳朵放在主角身邊
+func _ears(g: Vector3) -> Vector3:
+	return g + tcam.back() * 2.0 if tcam.on else super(g)
 
 # ---------- 右上角的按鈕 ----------
 func _press_quick(k: String) -> void:

@@ -156,6 +156,25 @@ func blood(pos: Vector3, n: int, dir: Vector2) -> void:
 		var z := pos.z + dir.y * randf_range(0.2, 1.4) + randf_range(-0.5, 0.5)
 		decal(Vector3(x, Land.height(x, z) + 0.04, z), randf_range(0.3, 0.7), lit(Color(0.4, 0.07, 0.06), x, z))
 
+## 一刀砍下去：血順著 d 噴成一道。回傳等一下要落在地上的血跡 [幾秒後, 位置, 大小]（Feel 用）
+func gore(pos: Vector3, d: Vector2, k: float, dead: bool) -> Array:
+	var side := Vector2(-d.y, d.x)
+	var front := pos + cam_basis.z * 0.7      # 往鏡頭挪一點，不會被敵人的身體擋住
+	for i in int(10 * k + (14 if dead else 6)):
+		var s := randf_range(1.5, 7.0) * (0.85 + 0.25 * k)
+		var v := d * s + side * randf_range(-0.34, 0.34) * s
+		add(front + Vector3(0, randf_range(-0.3, 0.2), 0), Vector3(v.x, randf_range(0.4, 3.6), v.y), 0.15 if randf() < 0.3 else randf_range(0.06, 0.1), randf_range(0.4, 0.85), lit(BLOOD.lerp(Color(0.32, 0.05, 0.05), randf()), pos.x, pos.z), -17.0, 0.0, 0.0, false)
+	var out := []
+	for i in int(3 + 2.5 * k + (4 if dead else 0)):
+		var r := randf_range(0.25, 0.8 + 0.75 * k)
+		var x := pos.x + d.x * r + side.x * randf_range(-0.3, 0.3) * r
+		var z := pos.z + d.y * r + side.y * randf_range(-0.3, 0.3) * r
+		out.append([0.1 + r * 0.14, Vector3(x, Land.height(x, z) + 0.04, z), randf_range(0.34, 0.6) if i == 0 else randf_range(0.12, 0.32)])
+	return out
+
+func stain(p: Vector3, size: float) -> void:
+	decal(p, size, lit(Color(0.4, 0.07, 0.06), p.x, p.z))
+
 func dust(x: float, z: float, n: int, s: float, col: Color = DUST) -> void:
 	var y := Land.height(x, z)
 	for i in n:

@@ -1091,7 +1091,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("player_pos", g)
 	var cave := g.x > Cave.X0
 	RenderingServer.global_shader_parameter_set("lamp", Vector4(0.42, 0.34, 0.24, 8.0) if cave else Vector4(0, 0, 0, 1))
-	Sfx.ear(view.cam.global_position.lerp(g, 0.6), view.cam.global_basis.x)
+	Sfx.ear(_ears(g), view.cam.global_basis.x)
 	var low := clampf(1.0 - player.hp / (player.profile.max_hp() * 0.3), 0.0, 1.0) if playing else 0.0
 	view.look(delta, hud.hurt, low, 1.0 if player.eye_on else 0.0, 0.0 if world.rift.visible else world.punch, world.fxs.rush)      # 次元斬不要色散，刀痕才會是純銀白
 	view.rift(world.rift)
@@ -1119,3 +1119,7 @@ func _process(delta: float) -> void:
 			view.auto_tune(f, _fps_t)
 		_fps_t = 0.0
 		_fps_n = 0
+
+## 耳朵在哪裡：鏡頭與主角之間
+func _ears(g: Vector3) -> Vector3:
+	return view.cam.global_position.lerp(g, 0.6)

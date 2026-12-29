@@ -34,6 +34,7 @@ func quiet() -> void:
 	main.bag_btn.modulate.a = 0.0
 
 func _env() -> void:
+	Feel.on = OS.get_environment("FEEL") != "0"      # 0 是改之前的打中方式，拿來比較
 	if OS.has_environment("MOOD"):
 		main.mood = OS.get_environment("MOOD")
 		main._use_mood()
@@ -180,14 +181,21 @@ func _rules() -> void:
 			foe.set_state("chase") if foe.has_method("set_state") else null
 			await frames(12)
 			var hp: float = foe.hp
+			var hit := false
 			for i in 50:
 				main.input.attack = i % 6 < 3
 				await get_tree().process_frame
+				if not hit and foe.hp < hp:
+					hit = true
+					if w != "fist" and me.t < me.atk.a0 + 0.03:      # 剛可以打中的那一刻，刀還舉在頭上
+						check("%s 用 %s 碰到才算打中" % [Heroes.name_of(id), w], false)
 			main.input.attack = false
 			if foe.hp >= hp:
 				check("%s 用 %s 打得到背後的狼" % [Heroes.name_of(id), w], false)
 			await frames(20)
-	check("每個人五種近戰武器都打過背後的狼", true)
+	check("每個人五種近戰武器都打過背後的狼，而且碰到才算打中", true)
+	var ear: float = Sfx._ear.distance_to(main.player.ground())
+	check("斜俯視的耳朵在主角身邊（%.1f 公尺）" % ear, ear < 4.0)
 	main._press_quick("view")
 	await frames(3)
 	var c: Camera3D = main.view.cam
@@ -241,6 +249,7 @@ func _fight() -> void:
 	var limit := float(OS.get_environment("LIMIT")) if OS.has_environment("LIMIT") else 60.0
 	var kinds := arg.get_slice(":", 1).split("_")
 	var n := int(arg.get_slice(":", 2))
+	Feel.on = OS.get_environment("FEEL") != "0"
 	if OS.has_environment("OLD"):
 		Guard.on = false
 	for how in (OS.get_environment("HOW").split("_") if OS.has_environment("HOW") else PackedStringArray(["turtle", "rusher", "reader", "parry"])):
@@ -248,6 +257,7 @@ func _fight() -> void:
 		var secs := 0.0
 		var left := 0.0
 		var broke := 0
+		var hurt := 0.0      # 敵人平均被打掉幾成血，贏不了的時候看差多少
 		var saw := {}
 		for g in n:
 			seed(g * 7 + 3)
@@ -279,11 +289,13 @@ func _fight() -> void:
 			win += 1 if me.alive() and not foes.any(func(e): return e.alive()) else 0
 			secs += t
 			left += maxf(0.0, me.hp) / me.profile.max_hp()
+			for e in foes:
+				hurt += (1.0 - maxf(0.0, e.hp) / e.max_hp) / foes.size()
 			main.input.attack = false
 			main.input.block = false
 			main.input.move = Vector2.ZERO
 			await frames(3)
-		print("＞ %s 對 %s：贏 %d/%d，平均 %.0f 秒，剩 %d%% 生命，破防 %.1f 次　%s" % [how, "＋".join(kinds), win, n, secs / n, left / n * 100, float(broke) / n, saw.keys()])
+		print("＞ %s 對 %s：贏 %d/%d，平均 %.0f 秒，剩 %d%% 生命，打掉對方 %d%%，破防 %.1f 次　%s" % [how, "＋".join(kinds), win, n, secs / n, left / n * 100, hurt / n * 100, float(broke) / n, saw.keys()])
 
 func _play(how: String, me, foes: Array, t: float) -> void:
 	_think(how, me, foes, t)
@@ -408,3 +420,66 @@ func _spots() -> void:
 				await get_tree().process_frame
 			await save("%s_%d" % [k, n + 1])
 		print("＞ %s 生命 %.0f 敵人 %s" % [k, main.player.hp, main.world.enemies.map(func(e): return "%s %.0f" % [e.name, e.hp])])
+
+## 打中那一刻的連續畫面與數字：feel:魔物:動作（combo 或 heavy）。環境變數 WEAPON 換武器、SHOTS=0 只印數字
+func _feel() -> void:
+	quiet()
+	_env()
+	main.world._clear_field()
+	var at := Vector2(190, 122)
+	var what := arg.get_slice(":", 2)
+	var me = main.player
+	me.respawn(at, 1.57)
+	main.world.sandbox.god = true
+	var foe = main.world.add_enemy(main.make(arg.get_slice(":", 1), at + me.facing() * 1.7, 0))
+	me.arm(true, true)
+	main.cam.step(0.0, me, main.view.cam, 0.0, true)
+	await frames(20)
+	seed(4)
+	foe.set_state("chase")
+	foe.cd = 9.0
+	foe.yaw = me.yaw + PI
+	foe.pos = me.pos + me.facing() * 1.7
+	var n := 0
+	var shot := OS.get_environment("SHOTS") != "0"
+	var ring: Array = []
+	var hits: Array = []
+	if OS.has_environment("HP"):      # 剩多少血，看最後一擊用
+		foe.hp = float(OS.get_environment("HP"))
+	var hp: float = foe.hp
+	var tail := 0
+	var was: Vector2 = foe.pos
+	var c0: Vector3 = main.view.cam.position - main.tcam.focus
+	while n < 150:
+		drive(what, n)
+		if hits.is_empty():
+			foe.cd = 9.0
+		if what in ["hurt", "guard", "parry"] and n == 20:      # 換自己挨打：硬吃、擋住、完美格擋
+			main.world.sandbox.god = false
+			if what != "hurt":
+				me.set_state("block")
+				me.block_t = 0.0 if what == "parry" else 1.0
+			print("＞ 挨打結果 ", me.take_hit({"dmg": 34.0, "dir": (me.pos - foe.pos).normalized(), "lv": 2, "src": foe, "kind": "atk", "area": false, "hard": false}))
+			hits.append(n)
+			tail = maxi(14, int(OS.get_environment("TAIL")))
+		await get_tree().process_frame
+		n += 1
+		var off: Vector3 = main.view.cam.position - main.tcam.focus - c0
+		var b: Basis = main.view.cam.global_basis
+		var px := Vector2(off.dot(b.x), off.dot(b.y)) * 27.0
+		if foe.hp < hp:
+			hits.append(n)
+			hp = foe.hp
+			tail = maxi(11, int(OS.get_environment("TAIL")))
+			var k: Dictionary = me.atk
+			print("＞ 第 %d 格打中 %s，傷害後 %.0f，%s　出招 %.3f 秒（可打中 %.2f～%.2f%s）" % [n, k.get("anim", ""), foe.hp, foe.state, me.t, k.get("a0", 0.0), k.get("a1", 0.0), "，沒碰到，時間到才算" if me.t >= k.get("a1", 9.0) - Feel.LATE else ""])
+		if tail > 0:
+			tail -= 1
+			print("＞ 　%d 停 %.2f 鏡頭 (%.1f, %.1f) 格　敵人這一格移 %.1f 格　全部 %.1f　閃 %.2f" % [n, main.world._hold, px.x, px.y, foe.pos.distance_to(was) * 27.0, foe.pos.distance_to(at + Vector2(1.7, 0)) * 27.0, foe.flash])
+		was = foe.pos
+		if shot and (hits.is_empty() and n > int(OS.get_environment("FROM")) or tail > 0):
+			RenderingServer.render_loop_enabled = true      # 每一格都拍，不能像 save() 那樣多等兩格
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg(out.path_join("%s_%03d%s.jpg" % [what, n, "_hit" if n in hits else ""]), 0.92)
+		if hits.size() >= int(OS.get_environment("HITS")) and tail == 0:
+			break

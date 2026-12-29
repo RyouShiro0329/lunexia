@@ -431,6 +431,11 @@ func try_blow() -> String:
 func on_ghost_state() -> void:
 	pass
 
+## 把閃白畫上去
+func lit() -> void:
+	for m in q.all_mats():
+		m.set_shader_parameter("hit", flash)
+
 ## 命中的視覺與聲音回饋
 func impact(info: Dictionary) -> void:
 	var d: Vector2 = info.dir
@@ -439,6 +444,13 @@ func impact(info: Dictionary) -> void:
 		flash = maxf(flash, 0.6)
 		world.fx.sparks(at() + Vector3(0, height * 0.6, 0), 2)
 		push += d * 0.6 * (0.25 if boss else 1.0)
+		return
+	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
+	if Feel.on:
+		world.feel.land(self, info, c)
+		if heavy and info.get("src") == world.players[0]:
+			world.player_event.emit(world.players[0], "heavy")
+		_jolt(d, 2.6 if heavy else 1.7)
 		return
 	flash = 1.0
 	if not info.get("remote", false):      # 連線時別人打中的：看得到火花與血，自己的畫面不頓也不晃
@@ -449,7 +461,6 @@ func impact(info: Dictionary) -> void:
 	if not _hushed(info):
 		var s := Tones.hit(info)
 		Sfx.at(s[0], at(), 1.0, s[1])
-	var c := at() + Vector3(-d.x * radius * 0.8, height * 0.6, -d.y * radius * 0.8)
 	if info.has("gash"):      # 被大範圍斬擊掃過，畫切口就好，星芒會蓋住出招的人
 		world.fxs.gash(at() + Vector3(0, height * 0.55, 0), info.gash, radius + 0.75, ArtFx.EL[info.el][0] if ArtFx.EL.has(info.get("el", "")) else Color.WHITE)
 	else:
@@ -459,8 +470,12 @@ func impact(info: Dictionary) -> void:
 	if randf() < (0.8 if heavy else 0.35):
 		world.fx.shards(c + Vector3(0, 0.3, 0), 5 if heavy else 3, crystal)
 	push += d * (5.0 if heavy else 2.0) * (0.25 if boss else 1.0)
+	_jolt(d, 1.6 if heavy else 0.9)
+
+## 身體被打得往旁邊甩
+func _jolt(d: Vector2, k: float) -> void:
 	var l := Vector2(d.x * cos(yaw) - d.y * sin(yaw), d.x * sin(yaw) + d.y * cos(yaw))
-	var k := (1.6 if heavy else 0.9) * (0.4 if boss else 1.0)
+	k *= 0.4 if boss else 1.0
 	q.kick(1, Vector3(l.y * 3.0, -l.x * 2.5, -l.x * 4.0) * k)
 	q.kick(3, Vector3(-3.0, -l.x * 7.0, 0) * k)
 

@@ -758,9 +758,13 @@ func step(dt: float) -> void:
 				sp = 1.5
 			if t < a.a1:
 				sp = maxf(sp, a.lunge * smoothstep(a.a0 - 0.14, a.a0, t) * (1.0 - smoothstep(a.a0, a.a1 + 0.05, t)))
+				if Feel.on and on_ground:
+					sp = maxf(sp, world.feel.stride(self, a))
 			if a.anim == "dash" and t > a.a0 - 0.08 and t < a.a1 and world.time - _ghost_t > 0.055:
 				_ghost_t = world.time
 				world.fx.after_image(self, Color(1.0, 0.45, 0.35))
+			if Feel.on:
+				world.feel.track(self)
 			if t >= a.a0 and t <= a.a1 and on_ground:
 				_melee_hits(a, w)
 				if a.get("quake", false) and not _quaked:      # 崩擊砸地
@@ -923,6 +927,11 @@ func step(dt: float) -> void:
 	_step_arm(dt)
 	present(dt)
 
+## 把被打的閃白畫上去
+func lit() -> void:
+	for mt in body.all_mats():
+		mt.set_shader_parameter("hit", rig_flash)
+
 ## 只更新外觀：姿勢、布料、刀光。連線的其他玩家也走這裡
 func present(dt: float) -> void:
 	body.fierce = armed
@@ -930,9 +939,8 @@ func present(dt: float) -> void:
 	body.root.rotation.y = yaw + body.spin
 	HeroAnim.apply(self, dt)
 	body.root.rotation.y = yaw + body.spin
+	lit()
 	var mts := body.all_mats()
-	for mt in mts:
-		mt.set_shader_parameter("hit", rig_flash)
 	mats_glow(mts)
 	world.light_actor(mts, pos)
 	_arrow.visible = armed and nocked()
@@ -1385,7 +1393,7 @@ func _auto(a: Dictionary, enemy) -> void:
 
 func _swish(a: Dictionary) -> void:
 	var s := Tones.swing(self, a)
-	Sfx.play(s[0], s[1], s[2])
+	Sfx.play(s[0], s[1], s[2] - (3.0 if Feel.on else 0.0))      # 揮空的聲音讓給打中的聲音
 
 func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 	for e in world.enemies:
@@ -1396,6 +1404,8 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 		if d - e.radius - 0.05 > a.reach:
 			continue
 		if d > 0.7 and acos(clampf(ev.dot(dir) / d, -1.0, 1.0)) > a.arc:
+			continue
+		if Feel.on and not world.feel.touch(self, e, a):
 			continue
 		_hitset.append(e)
 		var counter: bool = a.get("auto", false) and not a.get("blunt", false)
@@ -1521,6 +1531,8 @@ func take_hit(info: Dictionary) -> String:
 			st = minf(profile.max_st(), st + 15.0)
 			mp = minf(100.0, mp + 12.0)
 			recoil = 1.0
+			if Feel.on:
+				world.feel.parry(self, d)
 			inv = 0.6
 			src.stagger()
 			if shield:
@@ -1554,6 +1566,8 @@ func take_hit(info: Dictionary) -> String:
 		body.hit_impulse(_local(d), 0.5)
 		Sfx.play("block")
 		world.add_shake(0.2)
+		if Feel.on:
+			world.feel.guard(self, d, info.dmg >= 30.0)
 		world.fx.sparks(ground() + Vector3(dir.x * 0.6, 1.2, dir.y * 0.6), 4)
 		_say("格擋")
 		if hp <= 0.0:
@@ -1575,8 +1589,12 @@ func _damage(dmg: float, d: Vector2, lv: int) -> String:
 	rig_flash = 1.0
 	world.add_shake(0.5 if down else 0.3)
 	world.hitstop(0.07)
+	if Feel.on:
+		world.feel.hurt(self, d, down)
+		Sfx.play("punch_heavy" if down else "punch", 0.9, -1.0)
+	else:
+		world.fx.blood(ground() + Vector3(0, 1.1, 0), 10 if down else 6, d)
 	Sfx.play("hurt")
-	world.fx.blood(ground() + Vector3(0, 1.1, 0), 10 if down else 6, d)
 	world.player_event.emit(self, "hurt")
 	if hp <= 0.0:
 		hp = 0.0
