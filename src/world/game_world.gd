@@ -720,8 +720,12 @@ func step(dt: float) -> void:
 	for p in players:
 		var k: float = real if p == me else dt
 		if k > 0.0:
-			p.step(k)
-			p.input.tick(k)
+			var n: int = feel.cuts(p, k) if Feel.on else 1
+			for i in n:
+				p.step(k / n)
+				p.input.tick(k / n)
+				if _hold > 0.0:      # 打中了，剩下的不走
+					break
 	if dt > 0.0:
 		ails.pre()
 	for e in enemies:

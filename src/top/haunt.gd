@@ -77,6 +77,7 @@ func _init(w, k: String, p: Vector2, index: int) -> void:
 	q = null
 	_mat.shader = preload("res://shaders/haunt.gdshader")
 	_mat.set_shader_parameter("tex", load(DIR + k + ".png"))
+	_mat.set_shader_parameter("tall", height * 27.0 * 0.85)
 	var m := MeshInstance3D.new()
 	m.mesh = _card()
 	m.material_override = _mat
@@ -482,8 +483,13 @@ func present(dt: float) -> void:
 	_mat.set_shader_parameter("blood", blood)
 	_mat.set_shader_parameter("flag", cue())
 
+func sag(w: Vector3, lean: float, crush: float) -> void:
+	var cam := _root.get_viewport().get_camera_3d() if _root.is_inside_tree() else null
+	if cam != null:      # 往鏡頭這邊歪的看起來就是變矮
+		_mat.set_shader_parameter("bend", Vector2(w.dot(cam.global_basis.x) * lean, crush + maxf(0.0, w.dot(cam.global_basis.z)) * lean * 0.35))
+
 func lit() -> void:
-	_mat.set_shader_parameter("hit", flash * (0.35 if boss else 0.75))
+	_mat.set_shader_parameter("hit", (0.35 * flash if boss else 1.0 if flash > 0.2 else 0.0) if Feel.on else flash * (0.35 if boss else 0.75))      # 全身變白一下就收，比慢慢淡掉更像挨了一下
 
 func _rot(dt: float) -> void:
 	if gone or t < 14.0:

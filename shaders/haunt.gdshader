@@ -5,6 +5,8 @@ uniform sampler2D tex : filter_nearest, repeat_disable;
 uniform vec4 box = vec4(0.0, 0.0, 1.0, 1.0);      // 這一格在圖上的位置與大小
 uniform vec2 off = vec2(0.0);      // 左上角離腳底幾格，往下是正
 uniform float hit = 0.0;
+uniform vec2 bend = vec2(0.0);     // 被打彎：頭往旁邊歪多少、整隻壓扁多少
+uniform float tall = 46.0;         // 身高幾格
 uniform float blood = 0.0;
 uniform float flag = 0.0;          // 外框：1 紅（擋不住）、-1 金（擋得住）
 uniform float fade = 0.0;
@@ -15,8 +17,9 @@ const float M = 1.0 / 27.0;
 void vertex() {
 	float foot = clamp(0.0, off.y, off.y + box.w);
 	float y = UV.y < 0.25 ? off.y : UV.y < 0.75 ? foot : off.y + box.w;
-	float x = off.x + UV.x * box.z;
-	at = box.xy + vec2(UV.x * box.z, y - off.y);
+	float pad = bend == vec2(0.0) ? 0.0 : ceil(abs(bend.x) * tall * 1.6) + 1.0;      // 歪出去的部分要有地方畫
+	float x = off.x - pad + UV.x * (box.z + pad * 2.0);
+	at = box.xy + vec2(x - off.x, y - off.y);
 	vec3 p = MODEL_MATRIX[3].xyz, r = INV_VIEW_MATRIX[0].xyz, u = INV_VIEW_MATRIX[1].xyz, b = INV_VIEW_MATRIX[2].xyz;
 	if (top.w > 0.5) {
 		vec2 g = vec2(dot(p - INV_VIEW_MATRIX[3].xyz, r), dot(p - INV_VIEW_MATRIX[3].xyz, u)) / M;
@@ -35,6 +38,11 @@ vec4 px(ivec2 q) {
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	ivec2 q = ivec2(floor(at));
+	float up = box.y - off.y - at.y;      // 離腳底幾格
+	if (up > 0.0 && bend != vec2(0.0)) {
+		up /= 1.0 - bend.y;
+		q = ivec2(q.x - int(round(bend.x * tall * pow(min(up / tall, 1.35), 1.6))), int(floor(box.y - off.y - up)));
+	}
 	vec4 c = px(q);
 	if (c.a < 0.12) discard;
 	vec2 l = vec2(q) - box.xy;
@@ -47,7 +55,10 @@ void fragment() {
 		float a = min(min(px(q + ivec2(1, 0)).a, px(q - ivec2(1, 0)).a), min(px(q + ivec2(0, 1)).a, px(q - ivec2(0, 1)).a));
 		if (a < 0.12) c.rgb = flag > 0.0 ? vec3(0.95, 0.20, 0.14) : vec3(1.0, 0.80, 0.34);
 	}
-	c.rgb = mix(c.rgb, vec3(1.0, 0.97, 0.90), hit);
+	if (hit > 0.0) {
+		float a = min(min(px(q + ivec2(1, 0)).a, px(q - ivec2(1, 0)).a), min(px(q + ivec2(0, 1)).a, px(q - ivec2(0, 1)).a));
+		c.rgb = mix(c.rgb, a < 0.12 ? vec3(0.05, 0.03, 0.04) : vec3(1.0, 0.97, 0.90), hit);      // 外框留著，白的才有形狀
+	}
 	if (fade > 0.0 && h2(l + 3.0) < fade) discard;
 	ALBEDO = c.rgb;
 }

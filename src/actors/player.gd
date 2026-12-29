@@ -627,7 +627,7 @@ func _say(text: String, kind: String = "") -> void:
 
 # ---------- 每格推進 ----------
 func step(dt: float) -> void:
-	t += dt
+	t += world.feel.pace(self, dt) if Feel.on else dt
 	inv = maxf(0.0, inv - dt)
 	dodge_t = maxf(0.0, dodge_t - dt)
 	lead = maxf(0.0, lead - dt)
@@ -1613,9 +1613,9 @@ func _local(d: Vector2) -> Vector2:
 func _step_trail(dt: float) -> void:
 	var id := weapon_id()
 	trail.plain = Flare.SILVER if id == "dao" else Reap.GLOW      # 刀是銀白，其他武器是月色的藍（主人 2026-12-24 定的）
-	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06:
+	if state == "atk" and BLADE_LEN.has(id) and not atk.get("blunt", false) and not atk.get("plain", false) and t > atk.a0 - 0.05 and t < atk.a1 + 0.06 and (not Feel.on or _hitset.is_empty()):      # 砍進身體之後就不再有刀光
 		var x: Transform3D = body.root.transform * body.T * body.grip[0].transform
 		var l: float = BLADE_LEN[id]
 		var big := 1.22 if atk.get("heavy", false) else 1.08
 		trail.add(x * Vector3(0, 0, l * (0.68 if id == "spear" else 0.30)), x * Vector3(0, 0, l * big))
-	trail.step(dt)
+	trail.step(dt * (2.2 if Feel.on and world.feel.stuck(self) else 1.0))

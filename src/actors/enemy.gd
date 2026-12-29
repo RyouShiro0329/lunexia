@@ -431,6 +431,12 @@ func try_blow() -> String:
 func on_ghost_state() -> void:
 	pass
 
+## 被打彎：上半身往 w 歪 lean 弧度、整隻壓扁 crush
+func sag(w: Vector3, lean: float, crush: float) -> void:
+	var r := rig_mesh()
+	var l := w.rotated(Vector3.UP, -yaw)
+	r.basis = Basis(Vector3.UP.cross(l).normalized(), lean) * Basis.from_scale(Vector3(1.0 + crush * 0.5, 1.0 - crush, 1.0 + crush * 0.5)) if absf(lean) + crush > 0.001 else Basis.IDENTITY
+
 ## 把閃白畫上去
 func lit() -> void:
 	for m in q.all_mats():

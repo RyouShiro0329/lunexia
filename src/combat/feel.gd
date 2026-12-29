@@ -5,13 +5,21 @@ extends RefCounted
 
 const HEFT := {"dagger": 0.72, "fist": 0.88, "relic": 0.75, "staff": 0.95, "greatsword": 1.3}      ## 武器多重，沒寫的是 1
 const STOP := 0.065            ## 輕輕一下停幾秒，重擊是兩倍
-const PUSH := 3.2              ## 輕輕一下把人推多快（公尺/秒）
+const PUSH := 2.6              ## 輕輕一下把人推多快（公尺/秒）
 const KICK := 3.6              ## 輕輕一下把鏡頭推幾個像素
 const STIFF := 520.0           ## 推開的鏡頭彈回來的力道
 const DRAG := 26.0
 const PIXEL := 1.0 / 27.0      ## 斜俯視一個像素是幾公尺
 const RATE := 44.5             ## 推一下的初速換算：彈出去最遠時剛好是要的距離
 const PAST := 1.6              ## 刀尖搆不到、但招式的距離算得到的，把武器當成最多長這麼多倍
+const STICK := 0.12            ## 輕輕一下砍進去卡住幾秒：畫面已經在動，武器還嵌在身上，重擊是兩倍
+const CREEP := 0.07            ## 卡住時武器動得多慢
+const PRESS := 0.12            ## 往下劈時，武器跟著人一起壓下去的快慢，重擊是兩倍
+const DEEP := 0.036            ## 往下劈擦到頭之後，最多再劈進去幾秒才停，重擊是一倍半
+const SNAP := 1.6              ## 舉好之後揮下去快多少
+const RAISE := 0.86            ## 舉起來時慢多少，兩個加起來和原本差不多久
+const LEAN := 0.42             ## 輕輕一下把人打歪多少（弧度）
+const FINE := 0.012            ## 揮下去那一段一格最多走幾秒，太粗的話刀會直接跳過身體
 const LATE := 0.035            ## 收招前還沒碰到，就在結束前這麼多秒算打中，不會落空
 
 static var on := false
@@ -23,8 +31,14 @@ var _vel := Vector3.ZERO
 var _now := []                 ## 武器現在的兩端
 var _was := []                 ## 上一格的兩端
 var _at := -1.0                ## 上一格是什麼時候
+var _pose := 0.0               ## 現在畫面上的姿勢是招式的第幾秒
+var _t := [0.0, 0.0]           ## _was、_now 各是招式的第幾秒
+var _graze := {}               ## 往下劈時刀已經擦到、還沒劈進去的敵人：敵人 -> 什麼時候擦到的
+var _met := -1.0               ## 剛好碰到的那一刻是招式的第幾秒，-1 是沒真的碰到
 var _drops := []               ## 還沒落地的血：[幾秒後, 位置, 大小]
 var _shiver := []              ## 頓格時發抖的敵人
+var _bent := []                ## 被打彎的敵人：{e, 往哪裡歪, 歪多少, 壓扁多少, 撐多久, t}
+var _stuck := {}               ## 武器還嵌在身上的人：人 -> [還要卡幾秒, 之後要補回來幾秒, 卡住時動得多慢]
 
 func _init(w) -> void:
 	world = w
@@ -34,6 +48,10 @@ func clear() -> void:
 	_vel = Vector3.ZERO
 	_shiver.clear()
 	_drops.clear()
+	_stuck.clear()
+	for o in _bent:
+		_sag(o, 0.0)
+	_bent.clear()
 
 ## 每格都走，頓格時也走：鏡頭彈回來、敵人發抖、閃白退掉
 func step(dt: float, held: bool) -> void:
@@ -59,6 +77,12 @@ func step(dt: float, held: bool) -> void:
 			o.e.flash = maxf(0.0, o.e.flash - dt * 12.0)
 		o.e.lit()
 
+	for i in range(_bent.size() - 1, -1, -1):
+		var o: Dictionary = _bent[i]
+		o.t += dt
+		if not _sag(o, _curl(o.t, o.hold)):
+			_bent.remove_at(i)
+
 	if not held:
 		for i in range(_drops.size() - 1, -1, -1):
 			_drops[i][0] -= dt
@@ -70,6 +94,68 @@ func step(dt: float, held: bool) -> void:
 func kick(d: Vector2, px: float) -> void:
 	var v := Vector3(d.x, 0, d.y).normalized() + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2))
 	_vel += v * px * PIXEL * RATE * Game.ratio("shake")
+
+# ---------- 揮下去、砍進去 ----------
+## 出招時這一格要走多久：舉起來慢一點、揮下去快，打中之後武器卡在身上，抽出來再把時間補回來，整招和原本差不多久
+func pace(p, dt: float) -> float:
+	if p.state != "atk" or not p.on_ground or not p.atk.has("a0"):
+		_stuck.erase(p)
+		return dt
+	var a: Dictionary = p.atk
+	_pose = p.t
+	var o: Array = _stuck.get(p, [0.0, 0.0, CREEP])
+	if p.t <= 0.0:
+		_stuck.erase(p)
+		_graze.clear()
+		o = [0.0, 0.0, CREEP]
+	if o[0] > 0.0:
+		o[0] -= dt
+		o[1] += dt * (1.0 - o[2])
+		return dt * o[2]
+	if o[1] > 0.0:
+		var more := minf(o[1], dt * 0.8)
+		o[1] -= more
+		return dt + more
+	if not p._hitset.is_empty() or p.t >= a.a1:
+		return dt
+	var go: float = dt * (RAISE if p.t < a.a0 * 0.7 else SNAP)
+	return go if p.t + go < a.a1 else maxf(0.001, a.a1 - p.t - 0.001)      # 再慢的手機也至少有一格落在打得中的時間裡
+
+## 這一格要切成幾小格來走：只有武器正揮下去、還沒打中的時候要切
+func cuts(p, dt: float) -> int:
+	if p.state != "atk" or not p.on_ground or not p._hitset.is_empty() or not p.atk.has("a0") or p.t + dt < p.atk.a0 * 0.7 or p.t >= p.atk.a1:
+		return 1
+	return clampi(ceili(dt * SNAP / FINE), 1, 8)
+
+## 武器還嵌在身上嗎
+func stuck(p) -> bool:
+	return _stuck.has(p) and _stuck[p][0] > 0.0
+
+# ---------- 打彎 ----------
+## 打中那一格就已經歪了一半，撐住一下，再彈回來多一點點
+static func _curl(t: float, hold: float) -> float:
+	if t < 0.035:
+		return 0.55 + 0.45 * t / 0.035
+	if t < hold:
+		return 1.0
+	var u := (t - hold) / 0.22
+	return exp(-3.0 * u) * cos(u * 4.0) if u < 1.6 else 0.0
+
+func _bend(e, d: Vector2, k: float) -> void:
+	var s := sweep.normalized() if sweep.length() > 0.02 else Vector3.ZERO
+	var b := sqrt(k) * (0.25 if e.boss else 1.0)
+	for o in _bent:
+		if o.e == e:
+			_bent.erase(o)
+			break
+	_bent.append({"e": e, "way": Vector3(d.x, 0, d.y), "lean": minf(0.55, LEAN * b), "crush": minf(0.2, clampf(0.09 - s.y * 0.15, 0.0, 0.24) * b), "hold": 0.13 + 0.07 * k, "t": 0.0})
+
+## 把彎的樣子套上去；已經彈回來或敵人不在了就回 false
+func _sag(o: Dictionary, k: float) -> bool:
+	if not is_instance_valid(o.e.root()):
+		return false
+	o.e.sag(o.way, o.lean * k, o.crush * maxf(0.0, k))
+	return k != 0.0
 
 # ---------- 碰到了沒 ----------
 ## 武器現在的兩端：握把到刀尖，拳腳是身體到拳頭或腳掌
@@ -103,17 +189,36 @@ func stride(p, a: Dictionary) -> float:
 ## 出招時每格記一次武器在哪裡
 func track(p) -> void:
 	var g := edge(p)
-	_was = _now if not _now.is_empty() and world.time - _at < 0.06 else g
+	var on: bool = not _now.is_empty() and world.time - _at < 0.06
+	_was = _now if on else g
+	_t = [_t[1] if on else _pose, _pose]
 	_now = g
 	_at = world.time
 	sweep = _now[1] - _was[1]
 
 ## 武器這一格有沒有掃過 e。畫面慢的時候一格轉很多，中間分段看
 func touch(p, e, a: Dictionary) -> bool:
-	if _now.is_empty() or p.t >= a.a1 - LATE:
+	_met = -1.0
+	if _now.is_empty():
 		return true
+	var u := _near(e, 0.75)
+	if u >= 0.0 and sweep.normalized().y < -0.35:      # 從上往下劈的，要再劈進身體一點才停，不是停在頭頂
+		var low := _near(e, 0.45)
+		var since: float = _graze.get_or_add(e, _t[0])
+		if low < 0.0 and _t[1] - since < DEEP * (1.5 if a.get("heavy", false) else 1.0):
+			return false
+		u = maxf(u, low)
+	elif u < 0.0 and _graze.has(e):      # 剛才擦到、現在已經過頭了
+		u = 0.0
+	if u >= 0.0:
+		_met = lerpf(_t[0], _t[1], u)
+		return true
+	return p.t >= a.a1 - LATE
+
+## 武器這一格掃到 e 的哪一刻（0 到 1），沒掃到是 -1。k 是身體算到多高
+func _near(e, k: float) -> float:
 	var foot: Vector3 = e.at()
-	var top := foot + Vector3(0, e.height * 0.75, 0)      # 從上往下劈的，要劈進身體才停，不是停在頭頂
+	var top := foot + Vector3(0, e.height * k, 0)
 	for j in 5:
 		var u := j / 4.0
 		var from: Vector3 = _was[0].lerp(_now[0], u)
@@ -122,8 +227,8 @@ func touch(p, e, a: Dictionary) -> bool:
 		to = from + (to - from) * clampf(far / maxf(0.2, from.distance_to(to)), 1.0, PAST)
 		var c := Geometry3D.get_closest_points_between_segments(from, to, foot, top)
 		if c[0].distance_to(c[1]) < e.radius + 0.12:
-			return true
-	return false
+			return u
+	return -1.0
 
 # ---------- 打中 ----------
 ## 這一下多重：輕輕一下是 1，連段最後一下 1.35，重擊 2
@@ -150,6 +255,13 @@ func land(e, info: Dictionary, c: Vector3) -> void:
 	if near and info.get("blunt", false) and not _now.is_empty():      # 鈍的打在拳頭或杖頭碰到的地方
 		c = c.lerp(_now[1], 0.7)
 	e.flash = 1.0
+	if near:
+		if _met >= 0.0 and src.state == "atk":      # 姿勢退回剛好碰到的那一刻，武器才會停在身上
+			src.t = minf(src.t, _met + FINE)
+		_stuck[src] = [minf(0.26, STICK * k) * (0.4 if dead else 1.0), 0.0, PRESS * (2.0 if k > 1.6 else 1.0) if sweep.normalized().y < -0.35 else CREEP]
+		src.trail.age(0.09)      # 刀光讓開，才看得到打在哪裡
+	if not quiet:
+		_bend(e, _way(d, near), k)
 	e.push += d * PUSH * k * (0.15 if e.boss else (1.4 if dead else 1.0))
 	if not info.get("remote", false):
 		var again: bool = near and src._hitset.size() > 1      # 同一刀掃到的第二隻，不再停一整下
@@ -179,18 +291,22 @@ func _way(d: Vector2, near: bool) -> Vector2:
 	var s := Vector2(sweep.x, sweep.z)
 	return (d + s.normalized() * 0.9).normalized() if near and s.length() > 0.02 else d
 
-## 命中的聲音：原本的刀聲放大在前面，底下墊一聲打在肉上的悶響
+## 命中的聲音：打在肉上短促的「啪」在最前面，和畫面停住同一刻最大聲；刀聲墊在後面，拖太長會把那一下蓋掉
 func _ring(e, info: Dictionary, k: float, dead: bool) -> void:
 	var s := Tones.hit(info)
 	var p: Vector3 = e.at()
 	var blunt: bool = info.get("blunt", false)
-	Sfx.at(s[0], p, 1.0, s[1] + (2.0 if blunt else 5.0))
 	if info.get("ranged", false):
+		Sfx.at(s[0], p, 1.0, s[1] + (2.0 if blunt else 5.0))
 		return
-	if k > 1.6:
-		Sfx.at("slam" if blunt else "punch_heavy", p, 1.1, -2.0)
-	else:
-		Sfx.at("thud" if blunt else "punch", p, lerpf(1.3, 0.95, clampf(k - 0.7, 0.0, 1.0)), -1.0 if k > 1.2 else -3.0)
+	var big := k > 1.6
+	var low := lerpf(1.1, 0.75, clampf((k - 0.7) / 1.3, 0.0, 1.0))      # 越重越低沉
+	Sfx.at(s[0], p, 1.0, s[1] + (1.0 if blunt else -1.0))
+	if s[0] != "punch":
+		Sfx.at("punch", p, low, 2.0 if big else (0.5 if k > 1.2 else -1.0))
+	Sfx.at("arrow_hit", p, low, 2.0 if big else 0.0)
+	if big:
+		Sfx.at("slam", p, 1.1, -6.0)
 	if dead:
 		Sfx.at("bone", p, 0.95, -1.0)
 

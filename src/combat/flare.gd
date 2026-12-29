@@ -107,9 +107,9 @@ func bite(p: Vector3, v: Vector3, k: float, slash: bool, cool: bool, el: String)
 		puff(p, Vector3.ZERO, 0.35 * m, 0.95 * m, 0.13, 0.0, 1.0, 2, Color(1.0, 0.9, 0.75, 0.8))
 	puff(p, Vector3.ZERO, 0.42 * m, 0.62 * m, 0.09, 0.0, 1.0, 3, Color(1.0, 0.97, 0.9))
 	if slash:
-		_q.append({"p": p, "v": along * 2.0, "r0": 0.9 * m, "r1": 1.35 * m, "T": 0.15, "t": 0.0, "k": 6.0, "h": 1.0, "c": c, "a": a})
+		_q.append({"p": p, "v": along * 2.0, "r0": 0.55 * m, "r1": 0.85 * m, "T": 0.12, "t": 0.0, "k": 6.0, "h": 1.0, "c": c, "a": a})
 		if k > 1.6:
-			_q.append({"p": p + b.y * 0.14, "v": along * 2.0, "r0": 0.7 * m, "r1": 1.1 * m, "T": 0.17, "t": -0.02, "k": 6.0, "h": 1.0, "c": c, "a": a + 0.16})
+			_q.append({"p": p + b.y * 0.14, "v": along * 2.0, "r0": 0.45 * m, "r1": 0.72 * m, "T": 0.14, "t": -0.02, "k": 6.0, "h": 1.0, "c": c, "a": a + 0.16})
 	for i in int(5 + 5 * k):
 		spark(p, along * randf_range(3.0, 9.0) + b * Vector3(randf_range(-1.6, 1.6), randf_range(-0.8, 2.6), 0.4), randf_range(0.12, 0.3), randf_range(0.02, 0.034) * m, c.lerp(Color(1.0, 0.95, 0.85), randf() * 0.7))
 

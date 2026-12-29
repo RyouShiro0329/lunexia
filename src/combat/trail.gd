@@ -26,6 +26,11 @@ func add(a: Vector3, b: Vector3) -> void:
 	if _p.size() > MAXN:
 		_p.pop_front()
 
+## 一下子舊了 s 秒：打中時刀光馬上變細變淡
+func age(s: float) -> void:
+	for q in _p:
+		q[2] += s
+
 func step(dt: float) -> void:
 	for s in _p:
 		s[2] += dt

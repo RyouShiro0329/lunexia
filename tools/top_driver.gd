@@ -204,6 +204,7 @@ func _rules() -> void:
 				check("%s 用 %s 打得到背後的狼" % [Heroes.name_of(id), w], false)
 			await frames(20)
 	check("每個人五種近戰武器都打過背後的狼，而且碰到才算打中", true)
+	await _sticks()
 	var ear: float = Sfx._ear.distance_to(main.player.ground())
 	check("斜俯視的耳朵在主角身邊（%.1f 公尺）" % ear, ear < 4.0)
 	main._press_quick("view")
@@ -233,6 +234,42 @@ func _rules() -> void:
 	await frames(3)
 	var odd: Array = (main.player.body.root.find_children("*", "GeometryInstance3D", true, false) + [main.player.trail]).filter(func(m): return m.layers != 1)
 	check("切回 3D 是原樣", odd.is_empty() and not main.flat.visible)
+
+## 打中之後：武器卡在身上、敵人被打彎，抽出來之後兩邊都恢復原狀
+func _sticks() -> void:
+	var me = main.player
+	var good := 0
+	for w in ["sword", "dao", "greatsword", "spear", "fist", "dagger"]:
+		if me.profile.growth.main != w:
+			me.profile.growth.pick(w)
+		main.world._clear_field()
+		main.world.feel.clear()
+		me.respawn(Vector2(92, 168), 1.57)
+		var foe = main.world.add_enemy(main.make("sold", me.pos + me.facing() * 1.6, 0))
+		foe.cd = 9.0
+		await frames(12)
+		var hp: float = foe.hp
+		var n := 0
+		main.input.attack = true
+		while foe.hp >= hp and n < 60:
+			await get_tree().process_frame
+			main.input.attack = false
+			n += 1
+		var from: float = me.t
+		var held := 0.0
+		var bent := 0.0
+		while main.world.feel.stuck(me) and held < 1.0:
+			await get_tree().process_frame
+			held += get_process_delta_time()
+			bent = maxf(bent, absf(foe._mat.get_shader_parameter("bend").x))
+		var slid: float = me.t - from
+		await frames(45)
+		var left: float = main.world.feel._bent.size()
+		if foe.hp >= hp or held < 0.12 or slid > 0.09 or bent < 0.1 or left > 0 or me.state == "atk":
+			check("用%s砍中會卡在身上（卡 %.2f 秒、滑過 %.3f 秒、彎 %.2f、還彎著的 %d）" % [w, held, slid, bent, left], false)
+		else:
+			good += 1
+	check("六種武器打中都會卡在身上，敵人彎了再站直", good == 6)
 
 ## 找平坦、沒有障礙的空地：flat:x0_z0_x1_z1_半徑
 func _flat() -> void:
