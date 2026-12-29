@@ -25,7 +25,7 @@ fi
 if [ "$1" = top ]; then
   OUT=export/top
   PRESET="Web Top"
-  PAGE=(-e "s/'lunexia-hd'/'${SLOT:-lunexia-top1}'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 斜俯視試玩</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的斜俯視試玩（試作）。月霞的山中小社與穗月村，同一塊地圖、同一批獸人與武器，可以在斜俯視和背後鏡頭之間切換，有霧夜、黃昏、白天三種光線，能打狼和野豬。">#' -e 's#<small>L U N E X I A</small>#<small>斜俯視試玩（試作）</small>#')
+  PAGE=(-e "s/'lunexia-hd'/'${SLOT:-lunexia-top1}'/" -e "s#<title>露涅希亞 Lunexia</title>#<title>露涅希亞 斜俯視試玩</title>#" -e 's#^<meta name="claude:search".*#<meta name="claude:search" content="露涅希亞的斜俯視試玩（試作）。月霞的山中小社與穗月村，同一塊地圖、同一批獸人與武器，可以在斜俯視和背後鏡頭之間切換，有霧夜、黃昏、白天三種光線。能打狼、野豬、沼屍、骨狼、殘兵、提燈人、爬行者和首領吞軌者；格擋很耗耐力，地上的金線擋得住、紅線只能躲。">#' -e 's#<small>L U N E X I A</small>#<small>斜俯視試玩（試作）</small>#')
 fi
 python3 tools/charset.py >/dev/null || true
 rm -rf "$OUT" && mkdir -p "$OUT/raw"

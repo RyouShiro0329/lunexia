@@ -68,6 +68,7 @@ var combo_n := 0                 ## 出招流水號，讓動作系統知道換�
 var combo_t := 0.0
 var stomp := false
 var block_t := 0.0
+var broke := false               ## 被打到破防，耐力回來之前舉不起武器（Guard）
 var recoil := 0.0
 var draw_t := 0.0                ## 拉弓程度 0~1
 var aim_pitch := 0.0
@@ -268,7 +269,7 @@ func off_id() -> String:
 
 ## 現在擋得了嗎（盾丟出去的時候不行）
 func can_guard() -> bool:
-	return true
+	return not broke
 
 ## 隊友的盾罩過來，擋掉 k 成。兩面盾一起罩就算比較厚的那一面
 func shelter(k: float) -> void:
@@ -677,7 +678,9 @@ func step(dt: float) -> void:
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
 	if st_t <= 0.0 and st < profile.max_st() and alive() and not numb():
-		st = minf(profile.max_st(), st + (10.0 if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * st_rate() * dt)
+		st = minf(profile.max_st(), st + ((0.0 if Guard.on and state == "block" else 10.0) if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * st_rate() * dt)
+	if broke and st >= Guard.BACK:
+		broke = false
 	combo_t -= dt
 	if combo_t <= 0.0:
 		combo_i = 0
@@ -1497,6 +1500,14 @@ func take_hit(info: Dictionary) -> String:
 	var lv := Grit.of(info)
 	var down := lv >= 3
 	var w := wdef()
+	var shut: bool = Guard.on and info.get("hard", false)      # 擋不住的招式
+	if shut and state == "block":
+		if has_shield() and not info.get("area", false) and st > 0.0:
+			info = info.merged({"mass": Guard.MASS}, true)
+			shut = false
+		else:
+			_say("擋不住", "r")
+			return _damage(info.dmg, d, lv)
 	if state == "block" and facing().dot((src.pos - pos).normalized()) > 0.2:
 		var shield := has_shield()
 		var window: float = w.parry + perk("parry") / 1000.0 + (0.05 if off_id() == "dagger" and weapon_id() != "dagger" else 0.0)
@@ -1523,11 +1534,19 @@ func take_hit(info: Dictionary) -> String:
 			return "parry"
 		var k: float = (Weapons.SHIELD.block if shield else w.block) * (1.0 - perk("guard") / 100.0)
 		var red: float = (0.8 if down else 1.0) if shield else (0.4 if down else 0.75)
+		if Guard.on:
+			k *= Guard.COST * info.get("mass", 1.0)
+			red = 1.0 if shield else 1.0 - Guard.CHIP
 		st -= info.dmg * k
-		st_t = 0.9
+		st_t = Guard.LATE if Guard.on else 0.9
 		if st <= 0.0:
 			st = 0.0
-			_say("破防", "d")
+			_say("破防", "r" if Guard.on else "d")
+			if Guard.on:
+				broke = true
+				st_t = Guard.BREAK
+				Sfx.play("crash", 1.4, -4.0)
+				world.hitstop(0.1)
 			return _damage(info.dmg * 0.6, d, 2)
 		hp -= info.dmg * (1.0 - red)
 		vel = d * (6.0 if down else 2.5)

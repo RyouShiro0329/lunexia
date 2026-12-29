@@ -764,7 +764,8 @@ func _step_tiers(me) -> void:
 		var k := 1.9 if e.boss else 1.0
 		var d: float = e.pos.distance_to(me.pos) / k
 		var far: bool = (e.pos.x > Cave.X0) != (me.pos.x > Cave.X0)
-		e.rig_mesh().set_tier(3 if far or d > 62.0 else (2 if d > 30.0 else (1 if d > 15.0 else 0)))
+		if e.rig_mesh() != null:
+			e.rig_mesh().set_tier(3 if far or d > 62.0 else (2 if d > 30.0 else (1 if d > 15.0 else 0)))
 	for p in players:
 		if p != me:
 			p.body.rig.set_tier(1 if p.pos.distance_to(me.pos) > 15.0 else 0)

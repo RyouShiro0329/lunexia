@@ -30,6 +30,7 @@ func _init() -> void:
 func use(top: bool) -> void:
 	on = top
 	_quad.visible = top
+	env.fog_enabled = not top      # 鏡頭在 60 公尺外，內建的霧會把血跡、火光、地上的圈都洗成淡紫色
 	world_vp.msaa_3d = Viewport.MSAA_DISABLED if top else Viewport.MSAA_2X
 	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if top else CanvasItem.TEXTURE_FILTER_LINEAR
 	clip_contents = top

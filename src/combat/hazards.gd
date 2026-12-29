@@ -105,7 +105,7 @@ func _hurt(h: Dictionary, r0: float, r1: float, top: float, lv: int) -> void:
 		if d < r0 or d > r1 or p.y - h.c.y > top or h.c.y - p.y > 1.8:
 			continue
 		h.hit.append(p)
-		p.take_hit({"dmg": h.dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": h.src, "kind": h.k, "area": true})
+		p.take_hit({"dmg": h.dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": h.src, "kind": h.k, "area": true, "hard": true})
 
 func step(dt: float) -> void:
 	if _batch.size() > 0:

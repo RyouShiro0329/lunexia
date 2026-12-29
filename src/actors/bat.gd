@@ -199,7 +199,7 @@ func present(dt: float) -> void:
 			hover = maxf(0.0, hover - (1.0 + t * 9.0) * dt)
 	rig.mesh.mat.set_shader_parameter("hit", flash)
 	world.light_actor([rig.mesh.mat], pos)
-	rig.set_flag(1.0 if warning() else 0.0)
+	rig.set_flag(cue())
 	rig.step(dt, at(), yaw, vel, world.time)
 	_rot(dt)
 

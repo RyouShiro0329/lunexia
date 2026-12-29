@@ -13,10 +13,12 @@ class TopQuest extends Quest:      # 沒有委託，也不會存檔
 const MAP := "tsukika"
 ## 地點：名稱、站在哪裡、面向（0 是地圖的上方）、另外放幾隻魔物
 const SPOTS := {
-	"shrine": ["山中小社", Vector2(92.0, 168.0), 0.0, [["wolf", 101.0, 175.0], ["wolf", 80.0, 169.0], ["wolf", 104.0, 160.0], ["boar", 77.0, 159.0]]],
+	"shrine": ["山中小社", Vector2(92.0, 168.0), 0.0, [["wolf", 101.0, 175.0], ["wolf", 80.0, 169.0], ["bog", 98.0, 158.0], ["bog", 104.0, 160.0], ["boar", 77.0, 159.0]]],
+	"wood": ["林中殘兵", Vector2(196.0, 146.0), 0.0, [["bog", 193.0, 155.0], ["bog", 200.0, 157.0], ["crawl", 197.0, 162.0], ["bone", 184.0, 150.0], ["bone", 186.0, 143.0], ["sold", 194.0, 172.0], ["sold", 199.0, 174.0], ["lant", 196.0, 179.0]]],
+	"rail": ["吞軌者", Vector2(190.0, 117.0), 0.0, [["rail", 190.0, 130.0]]],
 	"home": ["穗月村", Vector2(151.0, 279.0), 0.0, []]}
 const RANGES := [["近", 0.6], ["中", 1.0], ["遠", 1.6]]
-const KIT := {"tonic": 5, "moss": 3, "flask": 2, "splint": 2, "arrow": 30}
+const KIT := {"tonic": 5, "moss": 3, "flask": 1, "splint": 1, "arrow": 30}
 const MOODS := {
 	"night": {"name": "霧夜", "night": Vector3(0.50, 0.57, 0.63), "mist": Vector3(0.32, 0.37, 0.38), "thick": 0.62, "rich": 0.80, "grey": 0.30, "rise": 1.6, "own": 0.60},
 	"dusk": {"name": "黃昏", "night": Vector3(0.98, 0.78, 0.62), "mist": Vector3(0.66, 0.54, 0.46), "thick": 0.46, "rich": 0.45, "grey": 0.12, "rise": 2.0, "own": 0.0},
@@ -27,12 +29,15 @@ var tview: TopView
 var mood := "night"
 var place := "shrine"
 var quick := HBoxContainer.new()     ## 右上角的一排：視角、光線、遠近、地點與角色
+var omens := Omens.new()
+var _taught := {}                   ## 兩種線各提示過幾次
 var _keys := {}
 
 func _ready() -> void:
 	Game.settings.buddy = false
 	Body.real = true      # 長劍照真實劍術、跑步持在胸前（模型工作台那一套）
 	Body.front = true
+	Guard.on = true
 	Gear.worn = Gear.FULL.duplicate()
 	if Game.first_run or not Game.settings.hero in Heroes.ORDER:
 		Game.settings.hero = "Q2"
@@ -40,6 +45,8 @@ func _ready() -> void:
 	tcam = TopCamera.new()
 	cam = tcam
 	super()
+	omens.world = world
+	world.add_child(omens)
 	touch.skip = ["order"]
 	ui.add_child(quick)
 	ui.move_child(quick, menu.get_index())
@@ -107,6 +114,12 @@ func _step_lamps() -> void:
 	var own: float = MOODS[mood].own      # 主角腰間的提燈，走到沒有燈的地方也看得清楚自己和對手
 	if own > 0.0:
 		l.append([-1.0, [g + Vector3(0, 1.3, 0), 1.0, Color(1.0, 0.72, 0.42) * own]])
+	for e in world.enemies:
+		if e is Haunt and e.kind == "lant" and e.alive() and e.pos.distance_to(player.pos) < 22.0:
+			l.append([1.0, [e.at() + Vector3(0, 1.5, 0), 1.0, Color(1.0, 0.70, 0.36) * 0.8]])
+	for f in get_tree().get_nodes_in_group("firepot"):
+		if f.lit():
+			l.append([0.5, [f.b + Vector3(0, 0.5, 0), 2.0, Color(1.0, 0.55, 0.22)]])
 	for h in world.land._halos:
 		var d: float = h[0].distance_to(c)
 		if d < 22.0 + 10.0 * tcam.wide:
@@ -138,6 +151,8 @@ func _process(delta: float) -> void:
 	if tcam.on:
 		_step_lamps()
 		tview.align()
+	omens.thin = tcam.on
+	omens.step(tcam.back() * 0.5 if tcam.on else Vector3.ZERO, view.cam.global_basis, tview.high() / view.world_vp.size.y)
 	quick.visible = playing and page == null and not menu.visible and not touch.editing
 	quick.modulate.a = 1.0 - world.rift.bars
 
@@ -187,7 +202,7 @@ func _show_more() -> void:
 	var wide := _area.x > _area.y
 	var v := _overlay("places", "地點與角色", "", [], [["關閉", _close_more]], 0.45)
 	var at := GridContainer.new()
-	at.columns = SPOTS.size()
+	at.columns = SPOTS.size() if wide else 2
 	at.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for k in SPOTS:
 		at.add_child(_choice(SPOTS[k][0], k == place, _go.bind(k)))
@@ -198,11 +213,21 @@ func _show_more() -> void:
 		if not Heroes.DEFS[id].get("multi", false):
 			who.add_child(_choice(Heroes.name_of(id), id == _solo(), _pick.bind(id)))
 	var i := 2
-	for g in [at, UiTheme.rule(_fs), who]:
+	for g in [at, _rule_row(), UiTheme.rule(_fs), who]:
 		v.add_child(g)
 		v.move_child(g, i)
 		i += 1
 	_redraw = _show_more
+
+func _rule_row() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for on in [true, false]:
+		g.add_child(_choice("格擋：新規則" if on else "格擋：原本", Guard.on == on, func():
+			Guard.on = on
+			_show_more()))
+	return g
 
 func _choice(text: String, on: bool, cb: Callable) -> Button:
 	var b := UiTheme.choice(text, _fs, on, cb)
@@ -222,7 +247,7 @@ func _pick(id: String) -> void:
 
 # ---------- 流程 ----------
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["斜俯視試玩", _fs * 3 / 2, UiTheme.GOLD, 2], ["同一塊月霞、同一批角色和武器，只換鏡頭和光線。\n右上角的「視角」隨時切回現在的背後鏡頭。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["斜俯視試玩", _fs * 3 / 2, UiTheme.GOLD, 2], ["地上的金線擋得住，但是很耗耐力，耐力見底就破防。\n紅線擋不住，要翻滾躲開。\n右上角可以換地點、角色，也能切回現在的背後鏡頭。", _fs, UiTheme.BODY, 2]]
 
 func _title_buttons() -> Array:
 	return [["開始", func(): _start(false)], ["全螢幕", _fullscreen]]
@@ -242,10 +267,12 @@ func _go(k: String) -> void:
 	world._clear_field()
 	world.spawn_all()
 	for e in q[3]:
-		world.add_enemy(world.make_enemy(e[0], Vector2(e[1], e[2]), world.enemies.size()))
+		if Haunt.K.has(e[0]) and not Haunt.here():      # 怪物圖不在公開倉庫，沒放進來就只有原本的魔物
+			continue
+		world.add_enemy(make(e[0], Vector2(e[1], e[2]), world.enemies.size()))
 	var pf := player.profile
-	for i in KIT:
-		pf.bag[i] = KIT[i]
+	for i in Items.PACK:      # 其他補給清空，超重會跑不快
+		pf.bag[i] = KIT.get(i, 0)
 	pf.changed.emit()
 	player.respawn(q[1], q[2])
 	player.ult = 100.0
@@ -261,6 +288,11 @@ func _go(k: String) -> void:
 	hud.zone(q[0])
 	_name_keys()
 
+func make(kind: String, p: Vector2, i: int) -> Enemy:
+	if not Haunt.K.has(kind):
+		return world.make_enemy(kind, p, i)
+	return RailBear.new(world, p, i) if kind == "rail" else Haunt.new(world, kind, p, i)
+
 ## 倒下就在原地點重來，不掉東西
 func _on_finished(win: bool) -> void:
 	if win:
@@ -269,9 +301,30 @@ func _on_finished(win: bool) -> void:
 	if playing and not player.alive():
 		_go(place)
 
+func _say_line(k: String, seen: bool, dt: float) -> void:
+	_taught[k + "_t"] = _taught.get(k + "_t", 0.0) - dt
+	if seen and _taught.get(k, 0) < 4 and _taught[k + "_t"] <= 0.0:
+		_taught[k] = _taught.get(k, 0) + 1
+		_taught[k + "_t"] = 2.6
+
 func _spot() -> String:
 	return ""
 
-func _hints(_dt: float) -> void:
+## 第一次看到金線、紅線的時候說明，各說四次就不再說
+func _hints(dt: float) -> void:
 	hud.hint = ""
+	if Guard.on and player.alive():
+		var red := false
+		var gold := false
+		for e in world.enemies:
+			if e.alive() and e.pos.distance_to(player.pos) < 9.0:
+				var o: Dictionary = e.omen()
+				red = red or o.get("hard", false)
+				gold = gold or not o.is_empty() and not o.hard
+		_say_line("red", red, dt)
+		_say_line("gold", gold, dt)
+		if _taught.get("red_t", 0.0) > 0.0:
+			hud.hint = "紅線擋不住，翻滾或走開"
+		elif _taught.get("gold_t", 0.0) > 0.0:
+			hud.hint = "金線擋得住，但很耗耐力；線長滿的瞬間才按格擋，會彈開攻擊"
 	touch.marks = []

@@ -98,7 +98,7 @@ func _acts() -> void:
 		me.ult = 100.0
 		me.mp = 999.0 if "mp" in me else 0.0
 		main.world._clear_field()
-		var foe = main.world.add_enemy(main.world.make_enemy(OS.get_environment("FOE") if OS.has_environment("FOE") else "wolf", at + me.facing() * 2.2, 0))
+		var foe = main.world.add_enemy(main.make(OS.get_environment("FOE") if OS.has_environment("FOE") else "wolf", at + me.facing() * 2.2, 0))
 		me.arm(true, true)
 		main.cam.step(0.0, me, main.view.cam, 0.0, true)
 		await frames(20)
@@ -204,3 +204,207 @@ func _rules() -> void:
 	main._go("home")
 	await frames(5)
 	check("到穗月村", main.player.pos.distance_to(Vector2(151, 279)) < 3.0)
+
+## 找平坦、沒有障礙的空地：flat:x0_z0_x1_z1_半徑
+func _flat() -> void:
+	main._start(false)
+	await frames(5)
+	var a := arg.get_slice(":", 1).split_floats("_")
+	var w = main.world
+	var l: Array = []
+	var x := a[0]
+	while x < a[2]:
+		var z := a[1]
+		while z < a[3]:
+			var c := Vector2(x, z)
+			var lo := 99.0
+			var hi := -99.0
+			var free := 0
+			for i in 60:
+				var p := c + Vector2.from_angle(i * 2.399) * a[4] * sqrt(i / 60.0)
+				var h := Land.height(p.x, p.y)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+				free += 1 if w.walk(p, p + Vector2(0.01, 0), h, 0.6)[1] == null and not w.wading(p, h) else 0
+			if not Land.safe(c, a[4]):
+				l.append([(hi - lo) + (60 - free) * 0.12, c, hi - lo, free])
+			z += 6.0
+		x += 6.0
+	l.sort_custom(func(p, q): return p[0] < q[0])
+	for i in 12:
+		print("＞ ", l[i])
+
+## 四種打法各打幾場：turtle 只會按住格擋；rusher 只會砍；reader 看到金線就擋、紅線就滾；parry 等金線快長滿才擋。fight:魔物_魔物:場數
+func _fight() -> void:
+	main._start(false)
+	await frames(5)
+	var limit := float(OS.get_environment("LIMIT")) if OS.has_environment("LIMIT") else 60.0
+	var kinds := arg.get_slice(":", 1).split("_")
+	var n := int(arg.get_slice(":", 2))
+	if OS.has_environment("OLD"):
+		Guard.on = false
+	for how in (OS.get_environment("HOW").split("_") if OS.has_environment("HOW") else PackedStringArray(["turtle", "rusher", "reader", "parry"])):
+		var win := 0
+		var secs := 0.0
+		var left := 0.0
+		var broke := 0
+		var saw := {}
+		for g in n:
+			seed(g * 7 + 3)
+			var me = main.player
+			me.respawn(Vector2(190, 122), 0.6)
+			main.world._clear_field()
+			main.world._over = false
+			var foes: Array = []
+			for i in kinds.size():
+				var e = main.world.add_enemy(main.make(kinds[i], me.pos + Vector2(0, 5).rotated(i * 1.9), i))
+				if kinds[i] in ["bear", "rail"]:
+					e._wake()
+				else:
+					e.hp -= 0.1
+				foes.append(e)
+			me.arm(true, true)
+			var t := 0.0
+			var was := false
+			while t < limit and me.alive() and foes.any(func(e): return e.alive()):
+				t += 1.0 / 30.0
+				_play(how, me, foes, t)
+				for e in foes:
+					if e.cue() != 0.0 or e.warning():
+						saw["%s %s" % [e.state, "避" if e.cue() > 0.0 else "擋"]] = true
+				if me.broke and not was:
+					broke += 1
+				was = me.broke
+				await get_tree().process_frame
+			win += 1 if me.alive() and not foes.any(func(e): return e.alive()) else 0
+			secs += t
+			left += maxf(0.0, me.hp) / me.profile.max_hp()
+			main.input.attack = false
+			main.input.block = false
+			main.input.move = Vector2.ZERO
+			await frames(3)
+		print("＞ %s 對 %s：贏 %d/%d，平均 %.0f 秒，剩 %d%% 生命，破防 %.1f 次　%s" % [how, "＋".join(kinds), win, n, secs / n, left / n * 100, float(broke) / n, saw.keys()])
+
+func _play(how: String, me, foes: Array, t: float) -> void:
+	_think(how, me, foes, t)
+	main.input.move.x *= -1.0      # 斜俯視的畫面右邊是世界的 -x
+
+func _think(how: String, me, foes: Array, t: float) -> void:
+	var i = main.input
+	i.attack = false
+	i.block = false
+	i.move = Vector2.ZERO
+	var near = null
+	var red = null
+	var gold = null
+	for e in foes:
+		if not e.alive():
+			continue
+		var d: float = e.pos.distance_to(me.pos)
+		if near == null or d < near.pos.distance_to(me.pos):
+			near = e
+		var o: Dictionary = e.omen()
+		if o.is_empty():
+			continue
+		if o.hard and d < 9.0:
+			red = e
+		elif not o.hard and d < 5.0 and (gold == null or o.k > gold.omen().k):
+			gold = e
+	if near == null:
+		return
+	if how == "turtle":
+		i.block = true
+		return
+	if how != "rusher":
+		for f in get_tree().get_nodes_in_group("firepot"):
+			var v: Vector2 = me.pos - Vector2(f.b.x, f.b.z)
+			if v.length() < 1.7:
+				i.move = v.normalized() if v.length() > 0.05 else Vector2(1, 0)
+				return
+		if red != null:
+			var o: Dictionary = red.omen()
+			var v: Vector2 = me.pos - red.pos
+			i.move = v.normalized().rotated(1.5)
+			if o.k > 0.75 and (o.shape == "disc" or v.length() < 4.5) and me.state != "roll" and i.roll <= 0.0:
+				i.roll = 0.2
+			return
+		if gold != null and (how == "reader" or gold.omen().k > 0.82):
+			i.block = true
+			return
+	var d: Vector2 = near.pos - me.pos
+	if d.length() > 1.9:
+		i.move = d.normalized()
+	elif how == "rusher" or me.st > 30.0:
+		i.attack = int(t * 30.0) % 6 < 3
+
+## 每一隻的每一招拍一張：moves:種類_種類。地上的線、預備、命中
+func _moves() -> void:
+	quiet()
+	_env()
+	var far := float(OS.get_environment("DIST")) if OS.has_environment("DIST") else 3.0
+	var at := Vector2(190, 122)
+	for k in arg.get_slice(":", 1).split("_"):
+		main.world._clear_field()
+		var me = main.player
+		me.respawn(at, 0.0)
+		main.world.sandbox.god = true
+		main.cam.step(0.0, me, main.view.cam, 0.0, true)
+		seed(5)
+		var e = main.world.add_enemy(main.make(k, at + Vector2(-far, far * 0.6), 0))
+		var got := {}
+		var n := 0
+		while n < 900 and got.size() < 16:
+			n += 1
+			await get_tree().process_frame
+			e.hp = maxf(e.hp, e.max_hp * 0.6)
+			var o: Dictionary = e.omen()
+			var tag := ""
+			if not o.is_empty():
+				tag = "%s_%s_%d" % [e.anim if e is Haunt else "", e.state, int(o.k * 2.99)]
+			elif e.state in ["atk", "bite", "gore", "leap", "roar", "stun", "charge"]:
+				tag = "%s_%s_hit" % [e.anim if e is Haunt else "", e.state]
+			for f in get_tree().get_nodes_in_group("firepot"):
+				tag = "pot_%d" % int(f.t * 3.0)
+			if tag != "" and not got.has(tag):
+				got[tag] = true
+				await save("%s_%02d_%s" % [k, got.size(), tag])
+
+## 一場打鬥的流水帳：trace:種類_種類（HOW 選打法）
+func _trace() -> void:
+	main._start(false)
+	await frames(5)
+	seed(3)
+	var kinds := arg.get_slice(":", 1).split("_")
+	var me = main.player
+	me.respawn(Vector2(190, 122), 0.6)
+	main.world._clear_field()
+	var foes: Array = []
+	for i in kinds.size():
+		var e = main.world.add_enemy(main.make(kinds[i], me.pos + Vector2(0, 5).rotated(i * 1.9), i))
+		e.hp -= 0.1
+		foes.append(e)
+	me.arm(true, true)
+	var hp := foes.map(func(e): return e.hp)
+	for f in 300:
+		_play(OS.get_environment("HOW"), me, foes, f / 30.0)
+		await get_tree().process_frame
+		for i in foes.size():
+			var e = foes[i]
+			if e.hp != hp[i] or f % 20 == 0:
+				print("＞ %.2f %s%d hp%.0f(%+.0f) %s dist%.1f dy%.1f｜我 %s hp%.0f st%.0f pos%s" % [f / 30.0, e.kind, i, e.hp, e.hp - hp[i], e.state, e.pos.distance_to(me.pos), e.y - me.y, me.state, me.hp, me.st, me.pos])
+				hp[i] = e.hp
+
+## 每個地點實際站著看一眼，再走近一點打起來
+func _spots() -> void:
+	main._start(false)
+	_env()
+	for k in arg.get_slice(":", 1).split(","):
+		main._go(k)
+		await frames(12)
+		await save(k + "_0")
+		for n in 5:
+			for f in 45:
+				_play("reader", main.player, main.world.enemies, f / 30.0)
+				await get_tree().process_frame
+			await save("%s_%d" % [k, n + 1])
+		print("＞ %s 生命 %.0f 敵人 %s" % [k, main.player.hp, main.world.enemies.map(func(e): return "%s %.0f" % [e.name, e.hp])])

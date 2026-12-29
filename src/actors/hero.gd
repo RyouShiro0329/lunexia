@@ -161,7 +161,7 @@ func has_shield() -> bool:
 	return super() and not _out
 
 func can_guard() -> bool:
-	return not _out and not _bare
+	return super() and not _out and not _bare
 
 ## 後盾：舉盾時替身後的隊友擋掉幾 %。連線時跟著狀態一起送，別人的角色用收到的
 func rear() -> int:

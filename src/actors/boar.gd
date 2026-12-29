@@ -8,6 +8,8 @@ var run := 0.0
 var crashed := false             ## 上次衝鋒撞到東西
 var pinned := 0.0                ## 背後被擋住退不了，剩幾秒改成走上前頂人
 var flank := 0.0                 ## 繞路剩餘秒數
+var more := 0                    ## 甩完這一下還要再甩幾下
+var gs := 1.0                    ## 往哪一邊甩
 
 func _init(w, p: Vector2, index: int) -> void:
 	world = w
@@ -30,7 +32,19 @@ func _init(w, p: Vector2, index: int) -> void:
 	q.reset_pose(at(), yaw)
 
 func warning() -> bool:
+	return state == "tele" or state == "charge" or Guard.on and state == "gore" and t < 0.44
+
+func hard() -> bool:
 	return state == "tele" or state == "charge"
+
+func omen() -> Dictionary:
+	if state == "tele":
+		return {"shape": "line", "len": 9.0, "wide": 0.8, "k": clampf(t / 0.95, 0.0, 1.0), "hard": true}
+	if state == "charge":
+		return {"shape": "line", "len": clampf(charge_dist - run, 0.8, 9.0), "wide": 0.8, "k": 1.0, "hard": true}
+	if state == "gore" and t < 0.48:
+		return {"shape": "arc", "reach": 1.88, "arc": 1.2, "k": clampf(t / 0.44, 0.0, 1.0), "hard": false}
+	return {}
 
 func weak(info: Dictionary, front: float) -> Array:
 	if front > 0.55:
@@ -120,6 +134,8 @@ func think(dt: float) -> void:
 			pinned = 2.0 if sp < 0.0 and pos.distance_to(was) < 0.3 * absf(sp) * dt else pinned - dt
 			var fc := dv.dot(facing()) / d
 			if d < 2.3 and fc > 0.6 and cd < 0.6:
+				more = randi() % 2 if Guard.on else 0
+				gs = 1.0
 				set_state("gore")
 				Sfx.at("grunt", at())
 			elif cd < 0.0 and flank <= 0.0 and d > 4.5 and d < 16.0 and fc > 0.85 and not maimed() and world.token(self, 2):
@@ -191,7 +207,13 @@ func think(dt: float) -> void:
 			if t > 0.38 and t < 0.56:
 				go(f, 4.0, dt)
 			try_blow()
-			if t > 0.95:
+			if t > 0.74 and more > 0 and has and d < 3.0:      # 反方向再甩一次
+				more -= 1
+				gs = -gs
+				set_state("gore")
+				t = 0.10
+				Sfx.at("grunt", at())
+			elif t > 0.95:
 				set_state("stalk")
 				cd = randf_range(1.0, 2.0)
 		"stun":
@@ -243,8 +265,8 @@ func pose(_dt: float) -> void:
 			q.stiff = 26.0
 			var w := smoothstep(0.0, 0.40, t)
 			var s := smoothstep(0.42, 0.54, t)
-			q.hr = Vector3(lerpf(0.55 * w, -0.65, s), lerpf(-0.75 * w, 0.75, s), lerpf(0.25 * w, -0.35, s))
-			q.cr = Vector3(lerpf(0.14 * w, -0.14, s), lerpf(-0.18 * w, 0.24, s), 0)
+			q.hr = Vector3(lerpf(0.55 * w, -0.65, s), gs * lerpf(-0.75 * w, 0.75, s), gs * lerpf(0.25 * w, -0.35, s))
+			q.cr = Vector3(lerpf(0.14 * w, -0.14, s), gs * lerpf(-0.18 * w, 0.24, s), 0)
 			q.cp = Vector3(0, lerpf(-0.06 * w, 0.03, s), lerpf(-0.12 * w, 0.16, s))
 			q.jw = 0.4 * w
 		"stun":

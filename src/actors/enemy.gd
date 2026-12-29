@@ -70,6 +70,21 @@ func velocity() -> Vector2:
 func warning() -> bool:
 	return false
 
+## 現在這一招擋不擋得住（Guard 開著才有差）：true 的只能躲開
+func hard() -> bool:
+	return false
+
+## 預備動作的外框：1 紅、-1 黃、0 沒有
+func cue() -> float:
+	if not warning():
+		return 0.0
+	return -1.0 if Guard.on and not hard() else 1.0
+
+## 這一招要打到哪裡，給地上的線用（Omens）：shape 是 line（len、wide）、arc（reach、arc 左右各幾弧度）、disc（reach、at 前面多遠），
+## k 從 0 長到 1，1 就是打中的那一刻；hard 擋不住。沒有在出招就回空字典
+func omen() -> Dictionary:
+	return {}
+
 ## 正在預備或出手：這時候被撞個正著就是借力
 func striking() -> bool:
 	return warning() or not blow().is_empty()
@@ -184,7 +199,7 @@ func present(dt: float) -> void:
 	for m in mts:
 		m.set_shader_parameter("hit", flash)
 	world.light_actor(mts, pos)
-	q.set_flag(1.0 if warning() else 0.0)
+	q.set_flag(cue())
 	q.step(dt, at(), yaw, vel, world.time)
 	for p in q.steps:
 		on_step(p)
@@ -280,7 +295,7 @@ func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: 
 			continue
 		if cone > -1.0 and d > 0.5 and dv.dot(facing()) / d < cone:
 			continue
-		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "area": area})
+		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "area": area, "hard": hard()})
 		if k != "miss":
 			res = k
 	return res

@@ -6,6 +6,8 @@ const LEAP_T := 0.52
 var from := Vector2.ZERO
 var to := Vector2.ZERO
 var orbit := 1.0
+var low := false                 ## 這一撲是整個身體壓上來的撲倒，擋不住
+var more := 0                    ## 這一口之後還要接幾口
 
 func _init(w, p: Vector2, index: int) -> void:
 	world = w
@@ -35,6 +37,19 @@ func _init(w, p: Vector2, index: int) -> void:
 func warning() -> bool:
 	return state == "crouch" or state == "leap" or (state == "bite" and t < 0.32)
 
+func hard() -> bool:
+	return low and (state == "crouch" or state == "leap")
+
+func omen() -> Dictionary:
+	if state == "crouch" and target != null:
+		var w := 0.95 if low else 0.55
+		return {"shape": "line", "len": clampf(pos.distance_to(target.pos) + 0.4, 2.5, 7.5 if low else 6.5), "wide": 0.36, "k": clampf(t / (w + 0.2), 0.0, 1.0), "hard": low}
+	if state == "leap" and t < LEAP_T * 0.8:
+		return {"shape": "line", "len": maxf(0.6, pos.distance_to(to)), "wide": 0.36, "k": 1.0, "hard": low}
+	if state == "bite" and t < 0.36:
+		return {"shape": "arc", "reach": 1.38, "arc": 1.3, "k": clampf(t / 0.32, 0.0, 1.0), "hard": false}
+	return {}
+
 func weak(info: Dictionary, front: float) -> Array:
 	var bk: float = info.get("back", 1.25)
 	if front < -0.2:
@@ -46,7 +61,7 @@ func resist() -> int:      # 撲到半空中收不住，普攻打不下來
 
 func blow() -> Array:
 	if state == "leap" and t > LEAP_T * 0.25:
-		return [20.0, 0.75, -0.2, 2, 1.5, false]
+		return [26.0, 0.85, -0.2, 3, 1.5, false] if low else [20.0, 0.75, -0.2, 2, 1.5, false]
 	if state == "bite" and t > 0.32 and t < 0.48:
 		return [12.0, 1.0, 0.2, 1, 1.1, false]
 	return []
@@ -107,14 +122,16 @@ func think(dt: float) -> void:
 			if randf() < dt * 0.25:
 				orbit = -orbit
 			if cd < 0.0 and d < (7.5 if not maimed() else 2.6) and world.token(self, 2):
+				more = randi() % 3 if Guard.on else 0
+				low = Guard.on and randf() < 0.4
 				set_state("bite" if d < 2.6 else "crouch")
 				if state == "crouch":
-					Sfx.at("growl", at())
+					Sfx.at("growl", at(), 0.62 if low else 1.0, 5.0 if low else 0.0)
 		"crouch":
 			face(ty, 6.0, dt)
-			if t > 0.55:
+			if t > (0.95 if low else 0.55):
 				from = pos
-				var l := clampf(d + 0.4, 2.5, 6.5)
+				var l := clampf(d + 0.4, 2.5, 7.5 if low else 6.5)
 				to = pos + facing() * l
 				set_state("leap")
 				Sfx.at("bark", at())
@@ -130,7 +147,7 @@ func think(dt: float) -> void:
 		"skid":
 			spd *= exp(-7.0 * dt)
 			go(facing(), spd, dt)
-			if t > 0.62:
+			if t > (1.15 if low else 0.62):      # 撲倒撲空，要更久才站得穩
 				set_state("back")
 		"bite":
 			if t < 0.3:
@@ -138,7 +155,11 @@ func think(dt: float) -> void:
 			if t > 0.28 and t < 0.44:
 				go(facing(), 7.5, dt)
 			try_blow()
-			if t > 0.75:
+			if t > 0.58 and more > 0 and has and d < 3.0:      # 連咬
+				more -= 1
+				set_state("bite")
+				t = 0.06
+			elif t > 0.75:
 				set_state("back")
 		"back":      # 往後跳開再繼續繞
 			face(ty, 6.0, dt)
@@ -181,6 +202,8 @@ func pose(_dt: float) -> void:
 			q.jw = 0.15 + 0.08 * br
 		"crouch":
 			var u := smoothstep(0.0, 0.3, t)
+			if low:      # 壓得更低、往後縮得更多，看得出來是要整隻撲上來
+				u *= lerpf(1.0, 1.55, smoothstep(0.2, 0.7, t))
 			q.cp = Vector3(0, -0.17 * u, -0.16 * u)
 			q.cr = Vector3(0.20 * u, 0, 0.02 * sin(t * 50.0))
 			q.rr = Vector3(-0.22 * u, 0, 0)

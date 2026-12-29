@@ -176,7 +176,8 @@ func slash(p, r: float) -> void:
 	flash = 0.35
 	for e in world.enemies:      # 時間停住前先把受擊閃白清掉，不然會一路白到底
 		e.flash = 0.0
-		e.rig_mesh().mat.set_shader_parameter("hit", 0.0)
+		if e.rig_mesh() != null:
+			e.rig_mesh().mat.set_shader_parameter("hit", 0.0)
 	for o in world.players:
 		o.rig_flash = 0.0
 		for m in o.body.all_mats():

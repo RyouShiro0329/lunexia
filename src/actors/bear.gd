@@ -42,6 +42,18 @@ func _init(w, p: Vector2, _index: int) -> void:
 func warning() -> bool:
 	return (state == "swipe" and t < _wind()) or (state == "slam" and t < 0.95) or state == "tele" or state == "charge" or (state == "spikes" and t < 0.6)
 
+func hard() -> bool:      # 只有揮爪擋得住
+	return state != "swipe"
+
+func omen() -> Dictionary:
+	if state == "swipe" and t < _wind():
+		return {"shape": "arc", "reach": 2.93, "arc": 1.5, "k": clampf(t / _wind(), 0.0, 1.0), "hard": false}
+	if state == "slam" and t < 1.0:
+		return {"shape": "disc", "reach": 3.45, "at": 0.0, "k": clampf(t / 0.95, 0.0, 1.0), "hard": true}
+	if state == "tele" or state == "charge":
+		return {"shape": "line", "len": 9.0 if state == "tele" else clampf(far - run, 1.0, 9.0), "wide": 1.3, "k": clampf(t / 0.95, 0.0, 1.0) if state == "tele" else 1.0, "hard": true}
+	return {}
+
 func _wind() -> float:
 	return (0.62 if combo == 0 else 0.40) * (1.0 if phase == 1 else 0.82)
 

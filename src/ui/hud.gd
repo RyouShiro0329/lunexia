@@ -19,6 +19,7 @@ var _lag := {}                   ## 血條上慢慢追上的白色殘量
 var _sta_a := 0.0
 var _boss = null
 var _boss_a := 0.0
+var _st_lag := 0.0
 var _hp_lag := 100.0
 var _top := 1.0                  ## 生命條的外框畫到幾成：受傷吃掉上限時，框慢慢縮短
 var _time := 0.0
@@ -121,6 +122,7 @@ func step(dt: float) -> void:
 		_say = _say_q.pop_front()
 		_say_t = 2.2 + _say[1].length() * 0.11
 	var full: bool = player.st >= player.profile.max_st() - 0.5
+	_st_lag = maxf(player.st, _st_lag - dt * 60.0)
 	_sta_a = move_toward(_sta_a, 0.0 if full else 1.0, dt * (1.6 if full else 8.0))
 	_boss_a = move_toward(_boss_a, 1.0 if world.boss != null else 0.0, dt * 1.5)
 	_hp_lag = maxf(player.hp, _hp_lag - dt * 34.0)
@@ -207,7 +209,7 @@ func _draw_enemies() -> void:
 		var k := clampf(1.25 - d * 0.03, 0.55, 1.0)
 		var bw := 46.0 * u * k
 		_bar(Rect2((p + Vector2(-bw / 2, 0)).round(), Vector2(bw, roundf(5 * u * k))), e.hp / e.max_hp, _lag.get(e.id, e.hp) / e.max_hp, BLOOD if not e.warning() else HOT)
-		if e.warning():
+		if e.warning() and not Guard.on:
 			_ink(p + Vector2(0, -7 * u), "！", UiTheme.LIT, fs * 2, true)
 		if e.stun_state():
 			_stars(p + Vector2(0, -8 * u), 14 * u)
@@ -234,10 +236,13 @@ func _draw_stamina() -> void:
 	var w := 4.0 * u
 	var c: Vector2 = pr[0] + Vector2(34 * u, -h / 2)
 	var k: float = clampf(player.st / player.profile.max_st(), 0, 1)
-	var low := player.st < 16.0
+	var low: bool = player.st < 16.0 or player.broke
 	_shell(Rect2(c, Vector2(w, h)), u, _sta_a)
 	_stud(c + Vector2(w / 2, -1 * u), Vector2(2.6, 2.6) * u, _sta_a)
 	var col := UiTheme.RED if low and fmod(_time, 0.3) < 0.15 else UiTheme.LIT
+	if Guard.on:      # 擋一下掉了多少，留一小段給人看
+		var was: float = clampf(_st_lag / player.profile.max_st(), 0, 1)
+		_pen.rect(Rect2(c + Vector2(0, h * (1.0 - was)), Vector2(w, h * was)), Color(HOT, 0.85 * _sta_a))
 	_pen.rect(Rect2(c + Vector2(0, h * (1.0 - k)), Vector2(w, h * k)), Color(col, _sta_a))
 
 ## 按著招式鍵的時候，畫面下方正中的那一條：蓄了多少、還能撐多久、可以放開了沒有。手指會蓋住按鍵，所以另外畫在看得到的地方；
