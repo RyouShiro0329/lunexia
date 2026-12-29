@@ -102,6 +102,11 @@ void fragment() {
 		vec3 body = mix(vec3(0.36, 0.48, 0.74), vec3(0.96, 0.98, 1.0), clamp(lum, 0.0, 1.0));
 		ALBEDO = (body * disc + c * halo * (1.0 - disc)) * COLOR.a;
 		ALPHA = disc * COLOR.a;
+	} else if (k == 11) {     // 打中的星芒：實心，邊緣一根一根長短不齊的刺，愈來愈小
+		float an = atan(q.y, q.x) + sd * 6.28, r = length(q);
+		float edge = 0.26 + 0.42 * pow(abs(cos(an * 2.5)), 5.0) + 0.30 * pow(abs(cos(an * 4.0 + sd * 9.0)), 9.0);
+		a = step(r, edge * (1.0 - t * 0.45)) * COLOR.a;
+		solid = 1.0;
 	} else {                  // 焦痕：黑，裂縫裡還有餘燼
 		vec2 o = vec2(sd * 5.0, sd * 2.0);
 		float n = g(q * 0.05 + o) * 0.6 + g(q * 0.13 + o) * 0.4;
@@ -111,5 +116,5 @@ void fragment() {
 		ALBEDO = vec3(0.05, 0.035, 0.03) * a + vec3(1.0, 0.38, 0.06) * vein;
 		ALPHA = a;
 	}
-	if (k < 7 || k == 8 || k == 9) { ALBEDO = c * a; ALPHA = a * solid; }
+	if (k < 7 || k == 8 || k == 9 || k == 11) { ALBEDO = c * a; ALPHA = a * solid; }
 }

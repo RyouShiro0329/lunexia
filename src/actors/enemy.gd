@@ -137,6 +137,9 @@ func weak(info: Dictionary, front: float) -> Array:
 	return [1.0, "", ""]
 
 ## lv 是這一擊的打斷等級
+func floors(_info: Dictionary) -> bool:      # 這一下會不會直接把牠打倒，打倒就不用再暈
+	return false
+
 func on_hurt(lv: int, info: Dictionary) -> void:
 	_flinch(lv, info)
 
@@ -382,7 +385,7 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 		hp = 0.0
 		die(info)
 		world.on_enemy_killed(self, info.get("src"))
-	elif info.get("stun", 0.0) > 0.0 and not boss:
+	elif info.get("stun", 0.0) > 0.0 and not boss and not floors(info):
 		set_state("stun")
 		world.say(at() + Vector3(0, height + 0.5, 0), "暈眩", "y")
 	else:

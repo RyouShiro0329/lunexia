@@ -13,6 +13,7 @@ var _ear := Vector3.ZERO
 var _right := Vector3.RIGHT
 var log := {}                    ## 名稱 -> 播放次數（測試用）
 var _mood := ""
+var more := false                ## 試玩另外帶來的聲音有沒有在（assets/haunt/sfx.json，沒有放進倉庫）
 var trace := false               ## 測試用：把每個指令印出來，錄影時可以照著重現聲音
 
 func _t(a: Array) -> void:
@@ -26,6 +27,12 @@ func _ready() -> void:
 	elif DisplayServer.get_name() != "headless":
 		_out = NativeAudio.new()
 		add_child(_out)
+
+## 加進另外一包聲音。網頁版由 build_web.sh 併進 sfx.js，這裡只記得有
+func add(dir: String) -> void:
+	more = FileAccess.file_exists(dir + "/sfx.json")
+	if more and _out is NativeAudio:
+		_out.add(JSON.parse_string(FileAccess.get_file_as_string(dir + "/sfx.json")).bank, dir + "/sfx.bin")
 
 ## 每格更新耳朵的位置與右方向
 func ear(p: Vector3, right: Vector3) -> void:
@@ -59,7 +66,7 @@ func stop(name: String, sec := 0.05) -> void:
 		_out.stop(name, sec)
 
 ## 在世界中的某一點發聲：越遠越小聲，左右會偏
-func at(name: String, p: Vector3, pitch: float = 1.0, db: float = 0.0) -> void:
+func at(name: String, p: Vector3, pitch: float = 1.0, db: float = 0.0, wide: float = 0.85) -> void:
 	var d := p - _ear
 	var l := d.length()
 	if l > 45.0:
@@ -67,7 +74,7 @@ func at(name: String, p: Vector3, pitch: float = 1.0, db: float = 0.0) -> void:
 	var g := 1.0 / (1.0 + pow(l / 9.0, 2.0) * 2.2)
 	if g < 0.02:
 		return
-	play(name, pitch, db + linear_to_db(g), clampf(d.dot(_right) / maxf(l, 3.0), -0.85, 0.85))
+	play(name, pitch, db + linear_to_db(g), clampf(d.dot(_right) / maxf(l, 3.0), -wide, wide))
 
 ## 配樂與環境音：title、forest、cave、battle、boss、win
 func mood(m: String) -> void:

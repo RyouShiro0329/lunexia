@@ -5,22 +5,30 @@ extends RefCounted
 
 const HEFT := {"dagger": 0.72, "fist": 0.88, "relic": 0.75, "staff": 0.95, "greatsword": 1.3}      ## 武器多重，沒寫的是 1
 const STOP := 0.065            ## 輕輕一下停幾秒，重擊是兩倍
-const PUSH := 2.6              ## 輕輕一下把人推多快（公尺/秒）
+const PUSH := 2.7              ## 輕輕一下把人推多快（公尺/秒）
 const KICK := 3.6              ## 輕輕一下把鏡頭推幾個像素
 const STIFF := 520.0           ## 推開的鏡頭彈回來的力道
 const DRAG := 26.0
 const PIXEL := 1.0 / 27.0      ## 斜俯視一個像素是幾公尺
 const RATE := 44.5             ## 推一下的初速換算：彈出去最遠時剛好是要的距離
 const PAST := 1.6              ## 刀尖搆不到、但招式的距離算得到的，把武器當成最多長這麼多倍
-const STICK := 0.12            ## 輕輕一下砍進去卡住幾秒：畫面已經在動，武器還嵌在身上，重擊是兩倍
+const STICK := 0.03            ## 輕輕一下砍進去再卡住幾秒：畫面已經在動，武器還嵌在身上，重擊是四倍。輕攻擊卡太久，連段就慢了
 const CREEP := 0.07            ## 卡住時武器動得多慢
 const PRESS := 0.12            ## 往下劈時，武器跟著人一起壓下去的快慢，重擊是兩倍
 const DEEP := 0.036            ## 往下劈擦到頭之後，最多再劈進去幾秒才停，重擊是一倍半
-const SNAP := 1.6              ## 舉好之後揮下去快多少
-const RAISE := 0.86            ## 舉起來時慢多少，兩個加起來和原本差不多久
+const RAISE := 1.2             ## 舉起來快多少。按下去到打中要在 0.15 秒左右，慢了就覺得沒有反應
+const SNAP := 2.0              ## 舉好之後揮下去快多少
+const AFTER := 1.6             ## 打中之後收回來快多少，下一刀才接得上
 const LEAN := 0.42             ## 輕輕一下把人打歪多少（弧度）
 const FINE := 0.012            ## 揮下去那一段一格最多走幾秒，太粗的話刀會直接跳過身體
 const LATE := 0.035            ## 收招前還沒碰到，就在結束前這麼多秒算打中，不會落空
+
+const FLESH := ["g_hit", "g_hit2", "g_hith"]      ## 輕、連段最後一下、重
+const CRY := ["g_pain", "g_yelp", "g_death"]
+const THIN := 0.52             ## 試玩的魔物只留幾成血：刀數和節奏要一起看，砍十幾刀不倒，每一刀都顯得沒有力氣
+const FIRM := 1.5              ## 小怪要被打多久才會站不穩：太快站不穩就整場不能還手
+const HASTE := 0.6             ## 小怪出手的間隔縮成幾成
+const BITE := 1.3              ## 小怪打人多痛
 
 static var on := false
 
@@ -112,12 +120,15 @@ func pace(p, dt: float) -> float:
 		o[0] -= dt
 		o[1] += dt * (1.0 - o[2])
 		return dt * o[2]
+	var back: float = 1.15 if a.get("heavy", false) else AFTER
 	if o[1] > 0.0:
 		var more := minf(o[1], dt * 0.8)
 		o[1] -= more
-		return dt + more
+		return dt * back + more
+	if p.own and p.t >= a.a0 * 0.7:      # 還按著：舉著等，放開就砍、按夠久就變成蓄力
+		return 0.0
 	if not p._hitset.is_empty() or p.t >= a.a1:
-		return dt
+		return dt * back
 	var go: float = dt * (RAISE if p.t < a.a0 * 0.7 else SNAP)
 	return go if p.t + go < a.a1 else maxf(0.001, a.a1 - p.t - 0.001)      # 再慢的手機也至少有一格落在打得中的時間裡
 
@@ -184,7 +195,7 @@ func stride(p, a: Dictionary) -> float:
 			continue
 		best = d
 		gap = d - e.radius * 0.5 - arm
-	return clampf(gap / maxf(0.05, lerpf(a.a0, a.a1, 0.4) - p.t), 0.0, 5.5)
+	return clampf(gap / maxf(0.05, lerpf(a.a0, a.a1, 0.4) - p.t) * RAISE, 0.0, 7.0)
 
 ## 出招時每格記一次武器在哪裡
 func track(p) -> void:
@@ -258,11 +269,11 @@ func land(e, info: Dictionary, c: Vector3) -> void:
 	if near:
 		if _met >= 0.0 and src.state == "atk":      # 姿勢退回剛好碰到的那一刻，武器才會停在身上
 			src.t = minf(src.t, _met + FINE)
-		_stuck[src] = [minf(0.26, STICK * k) * (0.4 if dead else 1.0), 0.0, PRESS * (2.0 if k > 1.6 else 1.0) if sweep.normalized().y < -0.35 else CREEP]
+		_stuck[src] = [minf(0.2, STICK * k * k) * (0.4 if dead else 1.0), 0.0, PRESS * (2.0 if k > 1.6 else 1.0) if sweep.normalized().y < -0.35 else CREEP]
 		src.trail.age(0.09)      # 刀光讓開，才看得到打在哪裡
 	if not quiet:
 		_bend(e, _way(d, near), k)
-	e.push += d * PUSH * k * (0.15 if e.boss else (1.4 if dead else 1.0))
+	e.push += d * PUSH * pow(k, 1.6) * (0.15 if e.boss else (1.3 if dead else 1.0))
 	if not info.get("remote", false):
 		var again: bool = near and src._hitset.size() > 1      # 同一刀掃到的第二隻，不再停一整下
 		world.hitstop(info.get("stop", (STOP * k + (0.04 if dead else 0.0)) * (0.5 if again else 1.0)))
@@ -300,6 +311,9 @@ func _ring(e, info: Dictionary, k: float, dead: bool) -> void:
 		Sfx.at(s[0], p, 1.0, s[1] + (2.0 if blunt else 5.0))
 		return
 	var big := k > 1.6
+	if Sfx.more:
+		_thump(e, p, k, dead, blunt, s)
+		return
 	var low := lerpf(1.1, 0.75, clampf((k - 0.7) / 1.3, 0.0, 1.0))      # 越重越低沉
 	Sfx.at(s[0], p, 1.0, s[1] + (1.0 if blunt else -1.0))
 	if s[0] != "punch":
@@ -309,6 +323,17 @@ func _ring(e, info: Dictionary, k: float, dead: bool) -> void:
 		Sfx.at("slam", p, 1.1, -6.0)
 	if dead:
 		Sfx.at("bone", p, 0.95, -1.0)
+
+## 試玩另外帶來的聲音：打在肉上又重又短，還會痛得叫出來
+func _thump(e, p: Vector3, k: float, dead: bool, blunt: bool, s: Array) -> void:
+	Sfx.at(FLESH[0 if k < 1.2 else (1 if k <= 1.6 else 2)], p, 1.0, 6.0, 0.15)      # 放在正中間，手機兩邊喇叭一起響才重
+	Sfx.at(s[0], p, 1.0, s[1] + (-2.0 if blunt else -7.0))
+	if e is Haunt:
+		var beast: bool = e.kind == "bone"
+		if dead:
+			Sfx.at(CRY[2] if not beast else CRY[1], p, 1.0, 3.0)
+		elif not e.boss or randf() < 0.3:
+			Sfx.at(CRY[1] if beast else CRY[0], p, 0.62 if e.boss else 1.0, 1.0)
 
 ## 頓格時 e 在原地左右抖，不是真的移動
 func _shake(e, root: Node3D, d: Vector2, amp: float) -> void:

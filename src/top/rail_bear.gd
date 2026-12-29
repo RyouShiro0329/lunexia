@@ -231,6 +231,8 @@ func _poise(v: float) -> void:
 		_reel(2.6)
 
 func cry() -> void:
+	if Feel.on and Sfx.more:      # 痛叫已經跟著命中聲一起出了
+		return
 	if randf() < 0.3:
 		Sfx.at("growl", at(), 0.6)
 

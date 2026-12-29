@@ -25,8 +25,18 @@ func _init() -> void:
 	name = "NativeAudio"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
-	var idx: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/bank.json"))
-	var f := FileAccess.open("res://assets/audio/bank.bin", FileAccess.READ)
+	add(JSON.parse_string(FileAccess.get_file_as_string("res://assets/audio/bank.json")), "res://assets/audio/bank.bin")
+	for i in VOICES:
+		_pool.append(_player("Master"))
+	for k in ["forest", "cave", "water", "fire"]:
+		var p := _player("Amb")
+		p.stream = _bank["amb_" + k].parts[0]
+		p.volume_linear = 0.0
+		_loops[k] = p
+
+## 讀進一包聲音：idx 是名稱對到每段的位置與音量
+func add(idx: Dictionary, path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
 	for k in idx:
 		var parts: Array = []
 		for p in idx[k].parts:
@@ -35,13 +45,6 @@ func _init() -> void:
 			s.loop = k.begins_with("song_") or k.begins_with("amb_")
 			parts.append(s)
 		_bank[k] = {"level": float(idx[k].level), "parts": parts}
-	for i in VOICES:
-		_pool.append(_player("Master"))
-	for k in ["forest", "cave", "water", "fire"]:
-		var p := _player("Amb")
-		p.stream = _bank["amb_" + k].parts[0]
-		p.volume_linear = 0.0
-		_loops[k] = p
 
 func _player(bus: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()

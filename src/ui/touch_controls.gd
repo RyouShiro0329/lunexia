@@ -405,7 +405,9 @@ func art_at(k: String) -> String:
 
 func _press(k: String) -> void:
 	match k:
-		"attack": input.attack = true
+		"attack":
+			input.attack = true
+			input.tapped = true
 		"block": input.block = true
 		"core": input.ult = true
 		"roll": input.roll = 0.28

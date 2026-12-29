@@ -55,7 +55,7 @@ func spark(p: Vector3, v: Vector3, life: float, w: float, c: Color, gr: float = 
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, wait: float = 0.0, hot: float = 1.0, k: int = 4, c: Color = Color.WHITE) -> void:
 	if _q.size() >= MAXQ:
 		return
-	_q.append({"p": p, "v": v, "r0": r0, "r1": r1, "T": life, "t": -wait, "k": k + seed_(), "h": hot, "c": c, "a": randf() * TAU if k in [3, 4] else 0.0})
+	_q.append({"p": p, "v": v, "r0": r0, "r1": r1, "T": life, "t": -wait, "k": k + seed_(), "h": hot, "c": c, "a": randf() * TAU if k in [3, 4, 11] else 0.0})
 
 func impact(p: Vector3, heavy: bool, slash: bool, cool: bool, el: String) -> void:
 	var c := Color(1.0, 0.55, 0.22)
@@ -106,6 +106,7 @@ func bite(p: Vector3, v: Vector3, k: float, slash: bool, cool: bool, el: String)
 		m *= 1.5
 		puff(p, Vector3.ZERO, 0.35 * m, 0.95 * m, 0.13, 0.0, 1.0, 2, Color(1.0, 0.9, 0.75, 0.8))
 	puff(p, Vector3.ZERO, 0.42 * m, 0.62 * m, 0.09, 0.0, 1.0, 3, Color(1.0, 0.97, 0.9))
+	puff(p, Vector3.ZERO, 0.62 * m, 0.4 * m, 0.13, 0.0, 1.0, 11, Color(1.0, 0.97, 0.88))      # 實心的星芒，一眼看到打在哪裡
 	if slash:
 		_q.append({"p": p, "v": along * 2.0, "r0": 0.55 * m, "r1": 0.85 * m, "T": 0.12, "t": 0.0, "k": 6.0, "h": 1.0, "c": c, "a": a})
 		if k > 1.6:

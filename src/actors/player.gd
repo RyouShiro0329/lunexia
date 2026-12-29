@@ -111,6 +111,8 @@ var _hold := 0.0
 var _atk_prev := false
 var _buf_light := 0.0
 var _buf_heavy := 0.0
+var _mute := false
+var own := false                  ## 這一刀就是現在還按著的那一下按出來的（斜俯視試玩）：先停在舉起來的姿勢，按夠久就變成蓄力
 var _buf_stage := 1
 var rig_flash := 0.0
 var _quaked := false
@@ -642,7 +644,8 @@ func step(dt: float) -> void:
 	_step_hot(dt)
 	var w := wdef()
 	var melee: bool = w.type == "melee"
-	var pressed := input.attack and not _atk_prev
+	var pressed := input.attack and not _atk_prev or Feel.on and input.tapped
+	input.tapped = false
 	var released := not input.attack and _atk_prev
 	_atk_prev = input.attack
 	if pressed:
@@ -657,9 +660,17 @@ func step(dt: float) -> void:
 	charge_max = w.heavy.size() if melee else 0
 	var stage := Weapons.heavy_stage(w, _hold) if melee else 0
 	if melee and alive():
-		# 放開時才出手：按得短是輕擊，按滿蓄力時間是重擊
+		# 放開時才出手：按得短是輕擊，按滿蓄力時間是重擊。斜俯視試玩改成按下去就出手，一直按著才接成蓄力
+		if Feel.on:
+			if pressed:
+				_buf_light = 0.3
+			elif input.attack and stage > 0:
+				_buf_light = 0.0
+			own = own and input.attack
 		if released:
-			if stage == 0:
+			if stage == 0 and Feel.on:
+				pass
+			elif stage == 0:
 				_buf_light = 0.3
 			else:
 				_buf_heavy = 0.35
@@ -678,7 +689,7 @@ func step(dt: float) -> void:
 	var mvn := mv.normalized() if m > 0.15 else Vector2.ZERO
 	st_t -= dt
 	if st_t <= 0.0 and st < profile.max_st() and alive() and not numb():
-		st = minf(profile.max_st(), st + ((0.0 if Guard.on and state == "block" else 10.0) if state == "block" or state == "draw" else (12.0 if state == "heal" else 30.0)) * st_rate() * dt)
+		st = minf(profile.max_st(), st + ((0.0 if Guard.on and state == "block" else 10.0) if state == "block" or state == "draw" else (12.0 if state == "heal" else (44.0 if Feel.on else 30.0))) * st_rate() * dt)
 	if broke and st >= Guard.BACK:
 		broke = false
 	combo_t -= dt
@@ -763,7 +774,16 @@ func step(dt: float) -> void:
 			if a.anim == "dash" and t > a.a0 - 0.08 and t < a.a1 and world.time - _ghost_t > 0.055:
 				_ghost_t = world.time
 				world.fx.after_image(self, Color(1.0, 0.45, 0.35))
+			if own and stage > 0 and _hitset.is_empty() and t < a.a0:      # 按著不放：這一刀不揮了，改成蓄力
+				own = false
+				st = minf(profile.max_st(), st + a.st * (1.0 - perk("st") / 100.0))
+				combo_i = maxi(0, combo_i - 1)
+				set_state("ready")
+				return
 			if Feel.on:
+				if _mute and t >= a.a0 * 0.7:
+					_mute = false
+					_swish(a)
 				world.feel.track(self)
 			if t >= a.a0 and t <= a.a1 and on_ground:
 				_melee_hits(a, w)
@@ -1359,7 +1379,7 @@ func _melee(a: Dictionary, charged: bool = false) -> bool:
 	if st <= 0.0:
 		return false
 	st = maxf(0.0, st - a.st * (1.0 - perk("st") / 100.0))
-	st_t = 0.75
+	st_t = 0.5 if Feel.on else 0.75
 	atk = a
 	combo_n += 1
 	stomp = false
@@ -1379,7 +1399,10 @@ func _melee(a: Dictionary, charged: bool = false) -> bool:
 	if e == null:
 		e = world.nearest_enemy(pos, 3.2)
 	dir = (e.pos - pos).normalized() if e != null else want
-	_swish(a)
+	own = Feel.on and input.attack and not charged and not a.get("heavy", false)
+	_mute = own      # 還不知道是揮一刀還是要蓄力，真的揮下去才出聲
+	if not own:
+		_swish(a)
 	return true
 
 ## 完美格擋後的自動反擊

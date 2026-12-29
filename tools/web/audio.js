@@ -171,7 +171,7 @@ window.LunAudio = (() => {
   DEF.bow_draw = DEF.xbow_lock = DEF.xbow_load = DEF.tick; DEF.arrow_hit = DEF.thud;
 
   // ---------- 播放 ----------
-  let ctx = null, top, out, sfx, mus, amb, send, sfxS, musS, ambS, dryLP, noiseBuf, ready = false, rec = null;
+  let ctx = null, top, out, sfx, hard, mus, amb, send, sfxS, musS, ambS, dryLP, noiseBuf, ready = false, rec = null;
   const buf = {}, raw = {};
   // 音效分批合成，不佔住載入畫面；真的來不及就在第一次出聲前補完
   const REC = typeof window !== 'undefined' && window.LunSfx || {}, recorded = new Set(Object.values(REC).flatMap((b) => Object.keys(b)));
@@ -228,6 +228,8 @@ window.LunAudio = (() => {
     rec = loadRec(ctx);
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .18;
     top = gain(1, ctx.destination); out = gain(1, comp); comp.connect(top);
+    const sh = ctx.createWaveShaper(); sh.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 * 3 - 3, a = Math.abs(x); return Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); });
+    hard = gain(1.25 / 3, sh); sh.connect(top);      // 打在肉上的聲音不經過壓縮器：壓縮器會把最前面那一下壓扁，聽起來就不重。太大聲的地方磨圓，不會爆音
     sfx = gain(.8, out); mus = gain(0, out); amb = gain(.6, out);
     const cv = ctx.createConvolver(); cv.buffer = impulse(2.4, 3200, .008); cv.connect(gain(.9, out)); send = gain(1, cv); sfxS = gain(1, send); musS = gain(1, send); ambS = gain(1, send);      // 各類聲音送進殘響的量，跟著各自的音量
     const nb = ctx.createBuffer(2, SR * 4, SR); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = nz(); } noiseBuf = nb;
@@ -249,7 +251,7 @@ window.LunAudio = (() => {
     }
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clamp(pitch, .3, 3);
     const g = gain(v), p = ctx.createStereoPanner(); p.pan.value = clamp(pan || 0, -1, 1);
-    s.connect(g); g.connect(p); p.connect(sfx); const w = gain(Math.max(cave ? .30 : .05, (WET[name] || 0) * (Array.isArray(buf[name]) ? .35 : 1)), sfxS); p.connect(w);
+    s.connect(g); g.connect(p); p.connect(name.startsWith('g_') ? hard : sfx); const w = gain(Math.max(cave ? .30 : .05, (WET[name] || 0) * (Array.isArray(buf[name]) ? .35 : 1)), sfxS); p.connect(w);
     live[name] = { s, g };
     const e = { s, v, foot }; on.add(e); s.onended = () => { on.delete(e); p.disconnect(); w.disconnect(); }; s.start();
   }
@@ -402,7 +404,7 @@ window.LunAudio = (() => {
   // 設定裡的音量：全部、配樂、音效、環境音
   function volume(v, m, s, a) {
     vols = [v, m, s, a]; musicOn = m > 0; if (!ready) return;
-    set(top.gain, v, .05); set(sfx.gain, .8 * s, .05); set(sfxS.gain, s, .05); set(musS.gain, m, .05); set(ambS.gain, a, .05); level(.05);
+    set(top.gain, v, .05); set(sfx.gain, .8 * s, .05); set(hard.gain, 1.25 / 3 * s, .05); set(sfxS.gain, s, .05); set(musS.gain, m, .05); set(ambS.gain, a, .05); level(.05);
   }
   function wake() {
     if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; init(new A({ latencyHint: 'interactive' })); volume(...vols); timer = setInterval(tick, 70); const p = pend; pend = null; mood(p); }

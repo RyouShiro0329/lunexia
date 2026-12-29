@@ -205,6 +205,7 @@ func _rules() -> void:
 			await frames(20)
 	check("每個人五種近戰武器都打過背後的狼，而且碰到才算打中", true)
 	await _sticks()
+	await _snappy()
 	var ear: float = Sfx._ear.distance_to(main.player.ground())
 	check("斜俯視的耳朵在主角身邊（%.1f 公尺）" % ear, ear < 4.0)
 	main._press_quick("view")
@@ -265,11 +266,115 @@ func _sticks() -> void:
 		var slid: float = me.t - from
 		await frames(45)
 		var left: float = main.world.feel._bent.size()
-		if foe.hp >= hp or held < 0.12 or slid > 0.09 or bent < 0.1 or left > 0 or me.state == "atk":
+		if foe.hp >= hp or held < 0.025 or slid > 0.09 or bent < 0.1 or left > 0 or me.state == "atk":
 			check("用%s砍中會卡在身上（卡 %.2f 秒、滑過 %.3f 秒、彎 %.2f、還彎著的 %d）" % [w, held, slid, bent, left], false)
 		else:
 			good += 1
 	check("六種武器打中都會卡在身上，敵人彎了再站直", good == 6)
+
+## 只跑打擊感那幾條：snap
+func _snap() -> void:
+	main._start(false)
+	await frames(5)
+	await _sticks()
+	await _snappy()
+
+## 按下去就要有反應：三下連點的打中時間、按住變蓄力、重擊打倒、同一格裡按下又放開也算
+func _snappy() -> void:
+	var me = main.player
+	for w in ["sword", "dao", "greatsword", "spear", "fist", "dagger"]:
+		if me.profile.growth.main != w:
+			me.profile.growth.pick(w)
+		var foe = await _dummy(w)
+		var hp: float = foe.hp
+		var at: Array = []
+		var t := 0.0
+		var n := 0
+		while at.size() < 3 and t < 3.0:
+			main.input.attack = fmod(t, 0.1) < 0.05
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			n += 1
+			if foe.hp < hp:
+				hp = foe.hp
+				at.append(t)
+				foe.hp = foe.max_hp      # 不讓它倒
+				hp = foe.hp
+		main.input.attack = false
+		var ok: bool = at.size() == 3 and (at[0] < 0.31 and at[2] - at[0] < {"dao": 0.76, "greatsword": 1.12, "fist": 0.63, "dagger": 0.63}.get(w, 0.84) or get_process_delta_time() > 0.05)      # 太慢的手機，遊戲裡的時間本來就會變慢
+		check("用%s連點三下，%s 秒打中" % [w, " ".join(at.map(func(q): return "%.2f" % q))], ok)
+		foe = await _dummy(w)
+		hp = foe.hp
+		t = 0.0
+		var early := false
+		while t < 0.9:
+			main.input.attack = true
+			foe.pos = me.pos + me.facing() * 1.6
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			early = early or foe.hp < hp
+		var st: float = me.st / me.profile.max_st()
+		main.input.attack = false
+		var down := false
+		t = 0.0
+		while t < 0.9 and not down:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			down = foe.state in ["down", "dead"]
+		check("用%s按住是蓄力（按著沒先砍 %s、體力 %.0f%%），放開把人打倒 %s" % [w, not early, st * 100.0, down], not early and st > 0.99 and down)
+	var f2 = await _dummy("sword")
+	var h2: float = f2.hp
+	main.input.attack = true
+	main.input.tapped = true
+	main.input.attack = false
+	await frames(30)
+	check("同一格裡按下又放開，也會砍出去", f2.hp < h2)
+
+func _dummy(_w: String):
+	var me = main.player
+	main.world._clear_field()
+	main.world.feel.clear()
+	me._buf_light = 0.0      # 上一輪多按的那一下還記著
+	me.respawn(Vector2(92, 168), 1.57)
+	me.arm(true, true)
+	var foe = main.world.add_enemy(main.make("sold", me.pos + me.facing() * 1.6, 0))
+	foe.cd = 99.0
+	await frames(12)
+	me.st = me.profile.max_st()
+	foe.pos = me.pos + me.facing() * 1.6
+	return foe
+
+## 錄影比節奏：連按輕攻擊、或按住再放開重擊，記下每一下打中的時間。film:魔物:light 或 heavy，外面加 --fixed-fps 60 --write-movie
+func _film() -> void:
+	RenderingServer.render_loop_enabled = true
+	main._start(false)
+	main.world.remove_buddies()
+	_env()
+	main.world._clear_field()
+	var at := Vector2(190, 122)
+	var me = main.player
+	me.respawn(at, 1.57)
+	main.world.sandbox.god = true
+	var foe = main.world.add_enemy(main.make(arg.get_slice(":", 1), at + me.facing() * 1.5, 0))
+	me.arm(true, true)
+	main.cam.step(0.0, me, main.view.cam, 0.0, true)
+	await frames(20)
+	foe.set_state("chase")
+	foe.pos = me.pos + me.facing() * 1.5
+	var hp: float = foe.hp
+	var heavy := arg.get_slice(":", 2) == "heavy"
+	Sfx.trace = true
+	print("起 ", Engine.get_frames_drawn())
+	for n in (int(OS.get_environment("LAST")) if OS.has_environment("LAST") else 260):
+		if foe.alive():
+			foe.cd = 9.0
+			if heavy and n < 60:
+				foe.pos = me.pos + me.facing() * 1.5
+		main.input.attack = n < 60 if heavy else n < 190 and n % 6 < 3
+		await get_tree().process_frame
+		if foe.hp < hp:
+			print("＞ 第 %d 格（按下後 %.3f 秒）%s 打中，傷害 %.0f 剩 %.0f／%.0f，敵人 %s，停 %.3f" % [n, (n + 1) / 60.0, me.atk.get("anim", ""), hp - foe.hp, foe.hp, foe.max_hp, foe.state, main.world._hold])
+			hp = foe.hp
 
 ## 找平坦、沒有障礙的空地：flat:x0_z0_x1_z1_半徑
 func _flat() -> void:

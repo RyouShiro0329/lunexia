@@ -41,6 +41,7 @@ func _ready() -> void:
 	Body.front = true
 	Guard.on = true
 	Feel.on = true
+	Sfx.add("res://assets/haunt")
 	FlatHero.on = true      # 先給主人看 2D 畫法，面板可以切回 3D
 	Gear.worn = Gear.FULL.duplicate()
 	if Game.first_run or not Game.settings.hero in Heroes.ORDER:

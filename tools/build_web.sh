@@ -36,6 +36,10 @@ gzip -9 -c "$OUT/raw/index.pck" > "$OUT/index.pck.bin"
 cp "$OUT/raw/index.js" "$OUT/index.js"
 cp tools/web/*.js "$OUT/"
 mkdir -p "$OUT/sfx" && cp tools/web/sfx/*.mp3 "$OUT/sfx/"
+if [ "$1" = top ] && [ -f assets/haunt/web/hits.mp3 ]; then      # 斜俯視試玩另外帶的打擊聲，沒有放進倉庫
+  cp assets/haunt/web/hits.mp3 "$OUT/sfx/hits.mp3"
+  echo "window.LunSfx.hits = $(python3 -c 'import json; print(json.dumps(json.load(open("assets/haunt/sfx.json"))["web"]))');" >> "$OUT/sfx.js"
+fi
 for f in "$OUT"/raw/index.audio*.js; do cp "$f" "$OUT/"; done
 TOTAL=$(( $(stat -c %s "$OUT/raw/index.wasm") + $(stat -c %s "$OUT/raw/index.pck") ))
 sed -e "s/__TOTAL__/$TOTAL/" "${PAGE[@]}" tools/web_shell.html > "$OUT/index.html"

@@ -5,6 +5,7 @@ class_name PlayerInput
 var move := Vector2.ZERO     ## x 向右、y 向前，相對於 cam_yaw
 var cam_yaw := 0.0
 var aim_yaw := NAN           ## 瞄準的正前方。NAN 是跟著鏡頭（背後鏡頭）；斜俯視是搖桿或人面對的方向
+var tapped := false          ## 攻擊鍵剛被按下去過。同一格裡按下又放開，attack 看不出來（斜俯視試玩用）
 var attack := false          ## 攻擊鍵是否按住
 var block := false           ## 格擋鍵是否按住
 var roll := 0.0              ## 以下幾個是按下後保留的緩衝秒數

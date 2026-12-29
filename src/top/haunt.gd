@@ -59,6 +59,10 @@ func _init(w, k: String, p: Vector2, index: int) -> void:
 	world = w
 	kind = k
 	c = K[k]
+	if Feel.on and k != "rail":      # 血少了，出手就要更勤更痛，不然亂砍也會贏
+		c = c.duplicate()
+		c.cd = [c.cd[0] * Feel.HASTE, c.cd[1] * Feel.HASTE]
+		c.poise *= Feel.FIRM
 	set_ = table(k)
 	name = c.name
 	pos = p
@@ -66,7 +70,7 @@ func _init(w, k: String, p: Vector2, index: int) -> void:
 	wander = p
 	yaw = index * 2.1
 	side = 1.0 if index % 2 == 0 else -1.0
-	hp = c.hp
+	hp = roundf(c.hp * (Feel.THIN if Feel.on else 1.0))
 	max_hp = hp
 	radius = c.r
 	height = c.h
@@ -181,8 +185,10 @@ func on_frame(i: int) -> void:
 				thump()
 
 func thump() -> void:
-	Sfx.at("thud", at(), 0.9)
+	Sfx.at("g_fall" if Sfx.more else "thud", at(), 0.9, 3.0 if Sfx.more else 0.0)
 	world.fx.dust(pos.x, pos.y, 5, 0.4)
+	if Feel.on:
+		world.feel.kick(Vector2.DOWN, 1.8)
 
 # ---------- 出招 ----------
 func spec() -> Dictionary:
@@ -209,7 +215,7 @@ func blow() -> Array:
 	var h := hitframe()
 	if fi < (h if a.get("pre", 1) == 1 else h - 1) or fi > h + 1:
 		return []
-	return [a.dmg, (a.reach + 6.0) * M - 0.38, cos(deg_to_rad(a.arc)), a.lv, 1.1, false]
+	return [a.dmg * (Feel.BITE if Feel.on and kind != "rail" else 1.0), (a.reach + 6.0) * M - 0.38, cos(deg_to_rad(a.arc)), a.lv, 1.1, false]
 
 func strike_at(u: Vector2) -> void:
 	yaw = atan2(u.x, u.y)
@@ -365,13 +371,16 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [0.78, "", "d"]      # 殘兵身上還有甲
 	return super(info, front)
 
+func floors(info: Dictionary) -> bool:      # 試玩：近戰重擊砍中就打倒
+	return Feel.on and info.get("heavy", false) and not info.get("ranged", false) and has("down")
+
 func on_hurt(lv: int, info: Dictionary) -> void:
 	poise += info.dmg
 	if unaware():
 		_notice()
 	if state in ["down", "rise"]:
 		return
-	if lv >= 3 and has("down"):
+	if lv >= 3 and has("down") or floors(info):
 		yaw = atan2(-info.dir.x, -info.dir.y)
 		set_state("down")
 	elif lv == 2 and armor <= 0.0 or poise > c.poise:
@@ -421,6 +430,8 @@ func topple(secs: float) -> void:
 	thump()
 
 func cry() -> void:
+	if Feel.on and Sfx.more:      # 痛叫已經跟著命中聲一起出了
+		return
 	Sfx.at("yelp" if kind == "bone" else "grunt", at(), 1.0 if kind == "bone" else 0.7)
 
 func jerk(_side: float) -> void:
@@ -459,7 +470,7 @@ func die(info: Dictionary) -> void:
 	set_state("dead")
 	push += d * 4.0
 	play("dieb" if back or not has("dief") else "dief", 1.1)
-	if not _hushed(info):
+	if not _hushed(info) and not (Feel.on and Sfx.more):
 		Sfx.at("die_wolf" if kind == "bone" else ("die_bat" if kind == "crawl" else "die_boar"), at(), 1.0 if kind == "bone" else 0.62)
 
 # ---------- 外觀 ----------
