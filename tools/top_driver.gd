@@ -35,6 +35,9 @@ func quiet() -> void:
 
 func _env() -> void:
 	Feel.on = OS.get_environment("FEEL") != "0"      # 0 是改之前的打中方式，拿來比較
+	if OS.has_environment("PLAIN"):      # 正式版的動作
+		Body.real = false
+		Body.front = false
 	if OS.has_environment("MOOD"):
 		main.mood = OS.get_environment("MOOD")
 		main._use_mood()
