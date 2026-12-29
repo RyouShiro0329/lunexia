@@ -13,8 +13,9 @@ func _ready() -> void:
 		Game.settings.look = OS.get_environment("LOOK")
 	if OS.get_environment("HERO") != "":
 		Game.settings.hero = OS.get_environment("HERO")
-	RenderingServer.render_loop_enabled = false
-	await get_tree().create_timer(0.8).timeout
+	RenderingServer.render_loop_enabled = arg.begins_with("prep:")      # 數著色器的話，準備的時候就要真的畫
+	if not arg.begins_with("prep"):
+		await get_tree().create_timer(0.8).timeout
 	await call("_" + arg.get_slice(":", 0))
 	get_tree().quit()
 
@@ -212,6 +213,86 @@ func _stat() -> void:
 
 func check(what: String, ok: bool) -> void:
 	print("＞ %s %s" % ["✓" if ok else "✗", what])
+
+## 標題畫面的準備：走完之後要和沒走過一樣，而且每一樣東西都還看得到
+func _prep() -> void:
+	var p = main.prep
+	var gm: Growth = main.player.profile.growth
+	var was := [main._solo(), gm.main, main.player.profile.bag.duplicate(), main.place, main.mood, NewLook.on, FlatHero.on, TopView.sharp, Feel.weight, Game.settings.duplicate(true)]
+	check("進度從零開始，還不能按開始", p.on and p.ratio < 0.1 and not main.prepared())
+	var n := 0
+	var slow := 0.0
+	var last := 0.0
+	var back := false
+	while p.on and n < 3000:
+		var a := Time.get_ticks_usec()
+		await get_tree().process_frame
+		slow = maxf(slow, (Time.get_ticks_usec() - a) / 1000.0)
+		back = back or p.ratio < last
+		last = p.ratio
+		n += 1
+		if n == 200:      # 準備到一半轉方向
+			main._layout()
+	print("＞ 準備了 %d 格，最久的一格 %.0f 毫秒" % [n, slow])
+	check("進度只會往前，走完才能開始", not back and is_equal_approx(p.ratio, 1.0) and main.prepared())
+	check("回到標題，沒有在玩", main.page_kind == "title" and not main.playing and not main.hud.visible and not main.touch.visible)
+	var now := [main.player.who, gm.main, main.player.profile.bag, main.place, main.mood, NewLook.on, FlatHero.on, TopView.sharp, Feel.weight, Game.settings]
+	check("角色、武器、背包、設定都沒被動到　%s" % "　".join(range(was.size()).filter(func(i): return was[i] != now[i]).map(func(i): return "%s 變成 %s" % [was[i], now[i]])), was == now and main.player.profile.growth == gm)
+	check("沒有留下怪物和準備用的小片", main.world.enemies.is_empty() and main._warm.is_empty())
+	var none: Array = main.view.world_vp.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers == 0 and not q.is_queued_for_deletion())
+	check("場景裡沒有東西還藏著", none.is_empty())
+	await frames(40)
+	check("黑幕退掉了", not p.visible)
+	main._start(false)
+	await frames(5)
+	check("開始之後照常能玩", main.playing and main.player.alive() and main.hud.visible and main.touch.is_processing_input() and main.world.enemies.any(func(e): return e.pos.distance_to(main.player.pos) < 20.0))
+	check("血、大招、冷卻都是滿的", main.player.hp == main.player.profile.max_hp() and main.player.ult == 100.0 and main.player.cds.values().all(func(c): return c[0] <= 0.0))
+
+	if arg.contains(":"):
+		await _late(arg.get_slice(":", 1).split("+"))
+
+## 準備好之後還有沒有新的著色器：每一把武器的每一招都放一次。prep:武器+武器，前面加 MESA_SHADER_CAPTURE_PATH=資料夾，
+## 用 xvfb-run 跑；顯示卡的驅動程式每編一個就在那裡存一個檔，數檔案就知道是哪一招才編的
+func _late(weapons: Array) -> void:
+	var d := OS.get_environment("MESA_SHADER_CAPTURE_PATH")
+	var seen := DirAccess.get_files_at(d)
+	print("＞ 標題就編好的著色器 %d 個" % seen.size())
+	var me = main.player
+	var bad := 0
+	for w in weapons:
+		me.profile.growth.main = w
+		me.profile.growth.touch()
+		var l := ["attack", "heavy", "core"]
+		for id in Arts.W[w].order:
+			if Arts.W[w].nodes[id].kind == "a":
+				l.append(id)
+		for id in l:
+			main.world._clear_field()
+			me.respawn(Vector2(92, 160), 0.6)
+			me.ult = 100.0
+			me.mp = 999.0
+			me.arm(true, true)
+			var foe = main.world.add_enemy(main.world.make_enemy("wolf", me.pos + me.facing() * 2.0, 0))
+			if not id in ["attack", "heavy", "core"]:
+				me.profile.growth.put(0, id)
+			await frames(3)
+			var k: String = {"attack": "attack", "heavy": "attack", "core": "core"}.get(id, "s1")
+			main.touch._press(k)
+			for i in 34:
+				if i == (3 if id == "attack" else 16):
+					main.touch._let_go(k)
+				foe.hp = foe.max_hp
+				RenderingServer.render_loop_enabled = i % 3 == 0      # 特效都不只三格，隔著畫就抓得到
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true
+			main.touch.release_all()
+			var now := DirAccess.get_files_at(d)
+			if now.size() > seen.size():
+				bad += now.size() - seen.size()
+				print("＞ ✗ %s %s 又編了 %s" % [w, id, Array(now).filter(func(f): return not f in seen)])
+				seen = now
+		print("＞ %s 放了 %d 招" % [w, l.size()])
+	check("放招的時候沒有再編著色器", bad == 0)
 
 ## 規則：背後的對手也打得到、倒下會重來、換人換地方、切回背後鏡頭是原樣
 func _rules() -> void:

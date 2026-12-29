@@ -37,6 +37,7 @@ var _keys := {}
 var _from := 0
 var _cost := 0.0                    ## 這一秒裡，每格從頭到送出繪圖花多久的總和（微秒）
 var _cost_n := 0
+var prep := TopPrep.new()            ## 標題畫面的準備
 var _direct := false                ## 遊戲畫面現在是不是直接送到螢幕
 
 func _ready() -> void:
@@ -68,17 +69,19 @@ func _ready() -> void:
 	world.land._sea.material_override.render_priority = 6      # 海面排在陸地後面畫。先畫的話，被整片陸地蓋住的海也要一個像素一個像素算完
 	_use_mood()
 	_switch(true)
-	_ready_fx()
+	_warm_n = 9      # 特效的準備改由 TopPrep 排進進度條
 	RenderingServer.frame_post_draw.connect(func():
 		_cost += Time.get_ticks_usec() - _from
 		_cost_n += 1)
 	_layout()
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--top="):
-			var d: Node = load("res://tools/top_driver.gd").new()
-			d.main = self
-			d.arg = a.get_slice("=", 1)
-			add_child(d)
+	var tests := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--top="))
+	if tests.is_empty() or tests[0].begins_with("--top=prep"):
+		prep.begin(self)
+	for a in tests:
+		var d: Node = load("res://tools/top_driver.gd").new()
+		d.main = self
+		d.arg = a.get_slice("=", 1)
+		add_child(d)
 
 ## 武器全給、招式全會，每一把先配好四招與核心，進去就能打
 func _kit() -> void:
@@ -112,10 +115,14 @@ func _switch(top: bool) -> void:
 	cam.step(0.0, player, view.cam, 0.0, true)
 	tview.align()
 
-## 標題畫面先把特效的著色器各畫一次（見 _warm_up），打起來才不會卡一下。斜俯視的鏡頭只看得到幾十公尺外的東西，
-## 原本貼在眼前的那些要往外推，這裡另外補上試玩才有的。有沒有霧是兩種著色器，所以兩種都畫
-func _ready_fx() -> void:
-	for m in _warm.duplicate():      # 礦坑和瀑布的不用準備，這四個地點都沒有，開場可以少等一點
+func _warm_up() -> void:
+	pass      # 改由 TopPrep 在讀完檔案之後做。開場就做的話，檔案還沒讀進來，做好的著色器沒有人拿著會被丟掉，之後又要重做一次
+
+## 每一種特效的著色器放一小片在鏡頭前，由 TopPrep 一片一片畫過去，打起來才不會卡一下。斜俯視的鏡頭只看得到幾十公尺外的東西，
+## 原本貼在眼前的那些要往外推，這裡另外補上試玩才有的
+func warm() -> void:
+	super._warm_up()
+	for m in _warm.duplicate():      # 礦坑和瀑布的不用準備，這四個地點都沒有，標題可以少等一點
 		var mt: ShaderMaterial = m.material_override
 		if mt == null or mt.shader.resource_path.get_file().get_basename() in ["cave", "cave_o", "fall"]:
 			_warm.erase(m)
@@ -131,6 +138,18 @@ func _ready_fx() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.cam.add_child(m)
 		_warm.append(m)
+	for mt in ModelLib.make_mats():      # 魔導具的魔石、一次丟出好幾把的槍：一批一起畫的方塊模型
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ModelLib.mesh("gemon")
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = mt
+		n.position.z = -1.0
+		view.cam.add_child(n)
+		_warm.append(n)
 	var shade := MeshInstance3D.new()      # 只投影子、沒有材質的那一種（2D 怪物的影子）
 	shade.mesh = CapsuleMesh.new()
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -140,7 +159,16 @@ func _ready_fx() -> void:
 	for m in _warm:
 		m.position.z -= view.cam.near + 1.0
 		m.extra_cull_margin = 100.0
-	view._dark = 1.0
+
+func prepared() -> bool:
+	return super() and not prep.on
+
+func _loaded() -> float:
+	return prep.ratio if prep.on else super()
+
+func go_back() -> void:
+	if not prep.on:
+		super()
 
 func _use_mood() -> void:
 	var m: Dictionary = MOODS[mood]
@@ -201,11 +229,8 @@ func _step_lamps() -> void:
 
 func _process(delta: float) -> void:
 	_from = Time.get_ticks_usec()
-	if _warm_n < 4:
-		tview.env.fog_enabled = _warm_n % 2 == 0
-	elif _warm_n == 4:
-		tview.env.fog_enabled = not tcam.on
-		_warm_n = 5
+	if prep.on:
+		prep.step()
 	world.calm = 14.0 * tcam.wide + 8.0 if tcam.on else 48.0
 	tview.zoom = tcam.wide
 	tcam.high = tview.high()
@@ -269,6 +294,8 @@ func _straight() -> void:
 func _layout() -> void:
 	super()
 	_straight()
+	if prep.on:
+		prep.relay()
 	if _keys.is_empty():
 		return
 	var u := _fs / 12.0

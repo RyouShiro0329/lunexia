@@ -421,6 +421,10 @@ func _on_prepared() -> void:
 	if prepared() and page_kind == "title":
 		_show_title()
 
+## 準備到幾成了
+func _loaded() -> float:
+	return loader.ratio()
+
 ## 還沒準備好的時候，按鈕的位置放進度
 func _title_progress(v: Control, w: float) -> void:
 	var l := _line(v, "", _fs, UiTheme.BODY, 2)
@@ -435,8 +439,9 @@ func _title_progress(v: Control, w: float) -> void:
 	bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.GOLD, UiTheme.GOLD, 0, 0))
 	v.add_child(bar)
 	var tick := func():
-		bar.value = loader.ratio()
-		var say := "檢查更新中" if loader.done else "載入遊戲檔案 %d%%" % (loader.ratio() * 100)
+		var r := _loaded()
+		bar.value = r
+		var say := "檢查更新中" if r >= 1.0 else "載入遊戲檔案 %d%%" % (r * 100)
 		if l.say != say:
 			l.tell(say)
 	tick.call()
