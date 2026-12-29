@@ -279,7 +279,7 @@ func _snap() -> void:
 	await _sticks()
 	await _snappy()
 
-## 按下去就要有反應：三下連點的打中時間、按住變蓄力、重擊打倒、同一格裡按下又放開也算
+## 揮擊的快慢：三下連點的打中時間、按住變蓄力、重擊打倒、同一格裡按下又放開也算
 func _snappy() -> void:
 	var me = main.player
 	for w in ["sword", "dao", "greatsword", "spear", "fist", "dagger"]:
@@ -290,7 +290,7 @@ func _snappy() -> void:
 		var at: Array = []
 		var t := 0.0
 		var n := 0
-		while at.size() < 3 and t < 3.0:
+		while at.size() < 3 and t < 4.5:
 			main.input.attack = fmod(t, 0.1) < 0.05
 			await get_tree().process_frame
 			t += get_process_delta_time()
@@ -301,7 +301,9 @@ func _snappy() -> void:
 				foe.hp = foe.max_hp      # 不讓它倒
 				hp = foe.hp
 		main.input.attack = false
-		var ok: bool = at.size() == 3 and (at[0] < 0.31 and at[2] - at[0] < {"dao": 0.76, "greatsword": 1.12, "fist": 0.63, "dagger": 0.63}.get(w, 0.84) or get_process_delta_time() > 0.05)      # 太慢的手機，遊戲裡的時間本來就會變慢
+		# 太快會輕飄飄，太慢會沒反應：按下到打中、每刀間隔都要在範圍裡。手機太慢時遊戲裡的時間本來就會變慢，不量
+		var lim: Array = {"greatsword": [0.54, 0.6, 0.9], "fist": [0.25, 0.25, 0.45], "dagger": [0.25, 0.25, 0.45]}.get(w, [0.36, 0.38, 0.62])
+		var ok: bool = at.size() == 3 and (at[0] < lim[0] and at[1] - at[0] > lim[1] and at[1] - at[0] < lim[2] and at[2] - at[1] > lim[1] or get_process_delta_time() > 0.05)
 		check("用%s連點三下，%s 秒打中" % [w, " ".join(at.map(func(q): return "%.2f" % q))], ok)
 		foe = await _dummy(w)
 		hp = foe.hp
@@ -374,6 +376,9 @@ func _film() -> void:
 		await get_tree().process_frame
 		if foe.hp < hp:
 			print("＞ 第 %d 格（按下後 %.3f 秒）%s 打中，傷害 %.0f 剩 %.0f／%.0f，敵人 %s，停 %.3f" % [n, (n + 1) / 60.0, me.atk.get("anim", ""), hp - foe.hp, foe.hp, foe.max_hp, foe.state, main.world._hold])
+			if OS.has_environment("TOUGH"):      # 不讓牠倒，才看得完整套連段
+				foe.hp = foe.max_hp
+				foe.poise = 0.0
 			hp = foe.hp
 
 ## 找平坦、沒有障礙的空地：flat:x0_z0_x1_z1_半徑

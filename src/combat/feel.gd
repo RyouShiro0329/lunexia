@@ -12,13 +12,21 @@ const DRAG := 26.0
 const PIXEL := 1.0 / 27.0      ## 斜俯視一個像素是幾公尺
 const RATE := 44.5             ## 推一下的初速換算：彈出去最遠時剛好是要的距離
 const PAST := 1.6              ## 刀尖搆不到、但招式的距離算得到的，把武器當成最多長這麼多倍
-const STICK := 0.03            ## 輕輕一下砍進去再卡住幾秒：畫面已經在動，武器還嵌在身上，重擊是四倍。輕攻擊卡太久，連段就慢了
+const STICK := 0.05            ## 輕輕一下砍進去再卡住幾秒：畫面已經在動，武器還嵌在身上，重擊是四倍。輕攻擊卡太久，連段就慢了
 const CREEP := 0.07            ## 卡住時武器動得多慢
 const PRESS := 0.12            ## 往下劈時，武器跟著人一起壓下去的快慢，重擊是兩倍
 const DEEP := 0.036            ## 往下劈擦到頭之後，最多再劈進去幾秒才停，重擊是一倍半
-const RAISE := 1.2             ## 舉起來快多少。按下去到打中要在 0.15 秒左右，慢了就覺得沒有反應
-const SNAP := 2.0              ## 舉好之後揮下去快多少
-const AFTER := 1.6             ## 打中之後收回來快多少，下一刀才接得上
+## 揮一刀的四段時間，比例參考真人：劍道的面打，舉起來 0.5 到 0.8 秒，砍下去只有 0.08 到 0.14 秒（Murase 等 2017，20 名大學生）。
+## 舉起來那一段照實做的話按了沒反應，所以縮短；砍下去的時間照真人，不能更快。
+const TOP := 0.7               ## 舉到最高點是在 a0 的幾成
+const RAISE := 0.85            ## 舉起來花 a0 的幾倍時間
+const FLOW := 0.78             ## 連段的第二刀起，順著上一刀的去勢回來，舉起來少花一點
+const SLOW := 0.55             ## 剛從最高點往下時走得多慢
+const FAST := 1.7              ## 揮到底時走得多快：武器有重量，愈揮愈快
+const DRIVE := 0.19            ## 砍中之後帶過去、收住要幾秒，之後才接得上下一刀（a0 是 0.17 秒的武器）
+const REST := 0.2              ## 連段最後一下砍完，多停幾秒才站穩
+const SETTLE := 0.65           ## 沒有接下一刀時，慢慢收回來的快慢
+const WEIGHTS := [["輕快", 0.65], ["沉穩", 1.0], ["厚重", 1.3]]      ## 面板上可以選的揮擊速度
 const LEAN := 0.42             ## 輕輕一下把人打歪多少（弧度）
 const FINE := 0.012            ## 揮下去那一段一格最多走幾秒，太粗的話刀會直接跳過身體
 const LATE := 0.035            ## 收招前還沒碰到，就在結束前這麼多秒算打中，不會落空
@@ -31,6 +39,7 @@ const HASTE := 0.6             ## 小怪出手的間隔縮成幾成
 const BITE := 1.3              ## 小怪打人多痛
 
 static var on := false
+static var weight := 1.0       ## 揮擊多沉，見 WEIGHTS
 
 var world
 var off := Vector3.ZERO        ## 鏡頭現在被推開多少（公尺）
@@ -46,6 +55,7 @@ var _met := -1.0               ## 剛好碰到的那一刻是招式的第幾秒�
 var _drops := []               ## 還沒落地的血：[幾秒後, 位置, 大小]
 var _shiver := []              ## 頓格時發抖的敵人
 var _bent := []                ## 被打彎的敵人：{e, 往哪裡歪, 歪多少, 壓扁多少, 撐多久, t}
+var _lag := {}                 ## 砍中（或揮空）之後，還要幾秒才接得上下一刀
 var _stuck := {}               ## 武器還嵌在身上的人：人 -> [還要卡幾秒, 之後要補回來幾秒, 卡住時動得多慢]
 
 func _init(w) -> void:
@@ -57,6 +67,7 @@ func clear() -> void:
 	_shiver.clear()
 	_drops.clear()
 	_stuck.clear()
+	_lag.clear()
 	for o in _bent:
 		_sag(o, 0.0)
 	_bent.clear()
@@ -104,39 +115,58 @@ func kick(d: Vector2, px: float) -> void:
 	_vel += v * px * PIXEL * RATE * Game.ratio("shake")
 
 # ---------- 揮下去、砍進去 ----------
-## 出招時這一格要走多久：舉起來慢一點、揮下去快，打中之後武器卡在身上，抽出來再把時間補回來，整招和原本差不多久
+## 出招時這一格要走多久，照真人揮砍分四段：蓄勢、愈揮愈快、砍進去卡住再帶過去、慢慢收回來
 func pace(p, dt: float) -> float:
 	if p.state != "atk" or not p.on_ground or not p.atk.has("a0"):
 		_stuck.erase(p)
+		_lag.erase(p)
 		return dt
 	var a: Dictionary = p.atk
 	_pose = p.t
 	var o: Array = _stuck.get(p, [0.0, 0.0, CREEP])
 	if p.t <= 0.0:
 		_stuck.erase(p)
+		_lag.erase(p)
 		_graze.clear()
 		o = [0.0, 0.0, CREEP]
+	var done: bool = not p._hitset.is_empty() or p.t >= a.a1
+	if done:
+		_lag[p] = _lag.get(p, drive(p, a)) - dt
 	if o[0] > 0.0:
 		o[0] -= dt
-		o[1] += dt * (1.0 - o[2])
 		return dt * o[2]
-	var back: float = 1.15 if a.get("heavy", false) else AFTER
-	if o[1] > 0.0:
-		var more := minf(o[1], dt * 0.8)
-		o[1] -= more
-		return dt * back + more
-	if p.own and p.t >= a.a0 * 0.7:      # 還按著：舉著等，放開就砍、按夠久就變成蓄力
+	if done:      # 帶過去、收住：剛好在 _lag 用完的時候走到可以接下一刀的地方
+		var open := maxf(a.dur - 0.3, a.a1 + 0.04) + 0.003
+		return dt * SETTLE / weight if p.t >= open else clampf((open - p.t) / maxf(_lag[p] + dt, dt), 0.02, 2.6) * dt
+	if p.own and p.t >= a.a0 * TOP:      # 還按著：舉著等，放開就砍、按夠久就變成蓄力
 		return 0.0
-	if not p._hitset.is_empty() or p.t >= a.a1:
-		return dt * back
-	var go: float = dt * (RAISE if p.t < a.a0 * 0.7 else SNAP)
+	var go := dt * _speed(p, a)
 	return go if p.t + go < a.a1 else maxf(0.001, a.a1 - p.t - 0.001)      # 再慢的手機也至少有一格落在打得中的時間裡
+
+## 舉起來、揮下去的快慢：舉到頂慢下來，往下愈揮愈快
+func _speed(p, a: Dictionary) -> float:
+	var top: float = a.a0 * TOP
+	if p.t < top:
+		return TOP / (RAISE * (FLOW if p.combo_i > 1 and not a.get("heavy", false) else 1.0)) / weight
+	return lerpf(SLOW, FAST, clampf((p.t - top) / maxf(0.01, a.a1 - top), 0.0, 1.0)) / weight
+
+## 大約還要幾秒才會碰到人
+func _left(p, a: Dictionary) -> float:
+	var top: float = a.a0 * TOP
+	var hit := lerpf(a.a0, a.a1, 0.4)
+	return maxf(0.0, top - p.t) / _speed(p, a) + maxf(0.0, hit - maxf(p.t, top)) * weight if p.t < top else maxf(0.0, hit - p.t) * weight
+
+## 砍中之後要多久才接得上下一刀：愈重的武器愈久，連段最後一下再多停一下
+func drive(p, a: Dictionary) -> float:
+	var heft := pow(a.a0 / 0.17, 0.7)
+	var last: bool = p.combo_i > 0 and p.combo_i % p.combo_len(p.wdef()) == 0
+	return (DRIVE * heft + (REST * heft if last and not a.get("heavy", false) else 0.0)) * weight
 
 ## 這一格要切成幾小格來走：只有武器正揮下去、還沒打中的時候要切
 func cuts(p, dt: float) -> int:
-	if p.state != "atk" or not p.on_ground or not p._hitset.is_empty() or not p.atk.has("a0") or p.t + dt < p.atk.a0 * 0.7 or p.t >= p.atk.a1:
+	if p.state != "atk" or not p.on_ground or not p._hitset.is_empty() or not p.atk.has("a0") or p.t + dt * 2.0 < p.atk.a0 * TOP or p.t >= p.atk.a1:
 		return 1
-	return clampi(ceili(dt * SNAP / FINE), 1, 8)
+	return clampi(ceili(dt * FAST / minf(weight, 1.0) / FINE), 1, 8)
 
 ## 武器還嵌在身上嗎
 func stuck(p) -> bool:
@@ -195,7 +225,7 @@ func stride(p, a: Dictionary) -> float:
 			continue
 		best = d
 		gap = d - e.radius * 0.5 - arm
-	return clampf(gap / maxf(0.05, lerpf(a.a0, a.a1, 0.4) - p.t) * RAISE, 0.0, 7.0)
+	return clampf(gap / maxf(0.05, _left(p, a)), 0.0, 6.0)
 
 ## 出招時每格記一次武器在哪裡
 func track(p) -> void:

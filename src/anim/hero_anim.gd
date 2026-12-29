@@ -427,6 +427,8 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			g.lq = IK.aim(Vector3(-0.18, 0.60, 0.78), Vector3.UP)
 	else:
 		f = Swings.sample(nm, k, g)
+		if Feel.on and nm in Swings.CUTS:
+			f = _drive(nm, k, g, f)
 		if nm in Swings.CUTS and not a.get("blunt", false):
 			g.rq = _edge_on(p, g.rq)
 		if nm == "bash":
@@ -454,13 +456,30 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 		return l + f if nm in Fists.KICKS and k < 2.7 else l
 	return f
 
+## 真人揮砍是腳先踩、髖先轉，肩膀跟上，手和刀最後才到（一節帶一節）。身體走在刀的前面，砍到底刀才追上來
+static func _drive(nm: String, k: float, g: Pose, f: Array) -> Array:
+	var ahead := 0.24 * smoothstep(0.55, 0.95, k) * (1.0 - smoothstep(1.6, 2.3, k))
+	if ahead < 0.01:
+		return f
+	var b := Pose.new()
+	var step: Array = Swings.sample(nm, k + ahead, b)
+	g.hr = b.hr
+	g.hp = b.hp
+	g.tr = g.tr.slerp(b.tr, 0.6)
+	return step
+
 ## 直劍在手裡轉四分之一圈，刃口朝著揮的方向；其他武器不變
 static func _edge_on(p: PlayerActor, q: Quaternion) -> Quaternion:
 	return q * Swings.edge(p.weapon_id() == "greatsword") if p.flat_blade() else q
 
 static func _name(p: PlayerActor, a: Dictionary) -> String:
 	var nm := LongSword.move(p, a)
-	return nm if nm != "" else a.get("anim", "l1")
+	if nm != "":
+		return nm
+	nm = a.get("anim", "l1")
+	if Feel.on and nm == "l3":      # 原本整個人轉一圈。真的劍術不會在對手面前背過身去：打刀改成從頭頂直劈（真向），短劍改成斜斬
+		return "hv" if p.style() == "2h" or p.weapon_id() == "dao" else "l1"
+	return nm
 
 ## 走、跑、站立（含備戰）的上半身與骨盆
 static func _loco(p: PlayerActor, b: Body, g: Pose, style: String, spd: float, vf: float, vs: float, time: float, _dt: float) -> void:

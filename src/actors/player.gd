@@ -781,7 +781,7 @@ func step(dt: float) -> void:
 				set_state("ready")
 				return
 			if Feel.on:
-				if _mute and t >= a.a0 * 0.7:
+				if _mute and t >= a.a0 * Feel.TOP:
 					_mute = false
 					_swish(a)
 				world.feel.track(self)
@@ -1400,8 +1400,8 @@ func _melee(a: Dictionary, charged: bool = false) -> bool:
 		e = world.nearest_enemy(pos, 3.2)
 	dir = (e.pos - pos).normalized() if e != null else want
 	own = Feel.on and input.attack and not charged and not a.get("heavy", false)
-	_mute = own      # 還不知道是揮一刀還是要蓄力，真的揮下去才出聲
-	if not own:
+	_mute = Feel.on      # 真的揮下去才出聲
+	if not _mute:
 		_swish(a)
 	return true
 

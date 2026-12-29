@@ -225,7 +225,7 @@ func _show_more() -> void:
 		if not Heroes.DEFS[id].get("multi", false):
 			who.add_child(_choice(Heroes.name_of(id), id == _solo(), _pick.bind(id)))
 	var i := 2
-	for g in [at, _rule_row(), UiTheme.rule(_fs), who, _flat_row()]:
+	for g in [at, _rule_row(), _weight_row(), UiTheme.rule(_fs), who, _flat_row()]:
 		v.add_child(g)
 		v.move_child(g, i)
 		i += 1
@@ -238,6 +238,17 @@ func _rule_row() -> GridContainer:
 	for on in [true, false]:
 		g.add_child(_choice("格擋：新規則" if on else "格擋：原本", Guard.on == on, func():
 			Guard.on = on
+			_show_more()))
+	return g
+
+## 揮擊的快慢，讓主人自己比
+func _weight_row() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for w in Feel.WEIGHTS:
+		g.add_child(_choice("揮擊：" + w[0], is_equal_approx(Feel.weight, w[1]), func():
+			Feel.weight = w[1]
 			_show_more()))
 	return g
 
