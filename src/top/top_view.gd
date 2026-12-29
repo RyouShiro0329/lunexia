@@ -5,13 +5,15 @@ extends PixelView
 
 const PER_M := 27.0                 ## 每公尺幾個像素
 const LINES := 256.0                ## 畫面大約幾行。手機上原本約 341 行，人物只有現在的四分之三大，打中的動作太小看不清楚
+## 精細：格子切成四分之一大，看得到的範圍不變。2D 怪物的一格就變成四個小格，樣子不會變
+static var sharp := true
 const MARGIN := 4                   ## 四周多算幾個像素，平移時才不會露出邊
 
 var on := true
 var zoom := 1.0
 var mood := ShaderMaterial.new()
 var _quad: MeshInstance3D
-var _k := 3                         ## 一個像素放大成幾個螢幕像素
+var _k := 3.0                       ## 一個像素放大成幾個螢幕像素
 
 func _init() -> void:
 	super()
@@ -32,7 +34,7 @@ func use(top: bool) -> void:
 	_quad.visible = top
 	env.fog_enabled = not top      # 鏡頭在 60 公尺外，內建的霧會把血跡、火光、地上的圈都洗成淡紫色
 	world_vp.msaa_3d = Viewport.MSAA_DISABLED if top else Viewport.MSAA_2X
-	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if top else CanvasItem.TEXTURE_FILTER_LINEAR
+	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	clip_contents = top
 	if not top:
 		_tex.position = Vector2.ZERO
@@ -40,9 +42,13 @@ func use(top: bool) -> void:
 		grade.set_shader_parameter("dots", Vector2.ZERO)
 	_resize()
 
+## 每公尺幾格
+static func per_m() -> float:
+	return PER_M * (2.0 if sharp else 1.0)
+
 ## 畫面上下看得到幾公尺
 func high() -> float:
-	return world_vp.size.y / (PER_M / zoom)
+	return world_vp.size.y / (per_m() / zoom)
 
 func fit(area: Vector2) -> void:
 	super(area)
@@ -52,7 +58,8 @@ func _resize() -> void:
 	if not on:
 		super()
 		return
-	_k = maxi(1, roundi(minf(_area.x, _area.y) / LINES))
+	_k = maxf(1.0, roundf(minf(_area.x, _area.y) / LINES)) * (0.5 if sharp else 1.0)
+	_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if is_equal_approx(_k, roundf(_k)) else CanvasItem.TEXTURE_FILTER_LINEAR
 	var s := Vector2i(ceili(_area.x / _k) + MARGIN * 2, ceili(_area.y / _k) + MARGIN * 2)
 	if world_vp.size != s:
 		world_vp.size = s

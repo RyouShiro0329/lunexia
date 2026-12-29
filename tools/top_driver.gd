@@ -35,6 +35,10 @@ func quiet() -> void:
 
 func _env() -> void:
 	FlatHero.on = OS.has_environment("FLAT")      # 主角改用 2D 畫法
+	DrawnHero.on = OS.has_environment("DRAWN")    # 主角改用精細小圖
+	if OS.has_environment("COARSE"):
+		TopView.sharp = false
+		main.tview.fit(main._area)
 	Feel.on = OS.get_environment("FEEL") != "0"      # 0 是改之前的打中方式，拿來比較
 	if OS.has_environment("PLAIN"):      # 正式版的動作
 		Body.real = false
@@ -204,6 +208,7 @@ func _rules() -> void:
 				check("%s 用 %s 打得到背後的狼" % [Heroes.name_of(id), w], false)
 			await frames(20)
 	check("每個人五種近戰武器都打過背後的狼，而且碰到才算打中", true)
+	await _drawn()
 	await _sticks()
 	await _snappy()
 	var ear: float = Sfx._ear.distance_to(main.player.ground())
@@ -651,3 +656,105 @@ func _feel() -> void:
 			get_viewport().get_texture().get_image().save_jpg(out.path_join("%s_%03d%s.jpg" % [what, n, "_hit" if n in hits else ""]), 0.92)
 		if hits.size() >= int(OS.get_environment("HITS")) and tail == 0:
 			break
+
+## 精細小圖：每個動作都要換到對的那一段，換別把武器就回到即時的角色。圖沒有放進來就略過
+func _drawn() -> void:
+	if not main.playing:      # 單獨跑這一項的時候
+		quiet()
+	var was := [DrawnHero.on, FlatHero.on]
+	DrawnHero.on = true
+	for id in DrawnHero.ARM:
+		if not DrawnHero.can(id):
+			print("＞ %s 的精細小圖沒有放進來，略過" % Heroes.name_of(id))
+			continue
+		main._pick(id)
+		await frames(3)
+		var me = main.player
+		check("%s 自動換上有圖的武器" % Heroes.name_of(id), me.weapon_id() == DrawnHero.ARM[id] and main.drawn.shown)
+		var ok := true
+		for q in [["idle", "idle"], ["run", "run"], ["combo", "l1"], ["heavy", "hv"], ["block", "block"], ["roll", "roll"], ["jump", "air"]]:
+			main.world._clear_field()
+			me.respawn(Vector2(190, 122), 0.0)
+			me.arm(true, true)
+			await frames(4)
+			var seen := {}
+			for n in 70:
+				drive(q[0], n)
+				await get_tree().process_frame
+				seen[main.drawn.last.get_slice("_", 0)] = true
+			main.input.attack = false
+			main.input.block = false
+			main.input.move = Vector2.ZERO
+			await frames(30)
+			if not seen.has(q[1]):
+				ok = false
+				check("%s 的 %s 播到 %s（實際 %s）" % [Heroes.name_of(id), q[0], q[1], seen.keys()], false)
+		check("%s 七種動作都換到對的圖" % Heroes.name_of(id), ok)
+		me.profile.growth.pick("spear")
+		await frames(4)
+		check("%s 換成長槍就回到即時的角色" % Heroes.name_of(id), not main.drawn.shown and main.flat.visible)
+	DrawnHero.on = was[0]
+	FlatHero.on = was[1]
+
+## 把主角每個動作的骨架一格一格記下來，給離線算圖用：poses:動作+動作（HERO、WEAPON）
+func _poses() -> void:
+	quiet()
+	_env()
+	var me = main.player
+	var got := {}
+	print("＞ 招式 ", me.profile.growth.slots())
+	for what in arg.get_slice(":", 1).split("+"):
+		main.world._clear_field()
+		me.respawn(Vector2(190, 122), 0.0)
+		me.arm(true, true)
+		me.st = me.profile.max_st()
+		me.ult = 100.0
+		main.world.sandbox.god = true
+		var calm: bool = what.ends_with("0")      # 名字最後是 0：附近沒有敵人，武器收著
+		what = what.trim_suffix("0")
+		var foe = null
+		if not calm:
+			foe = main.world.add_enemy(main.make("wolf", me.pos + me.facing() * 6.0, 0))
+		await frames(60)
+		var l := []
+		var last: int = {"idle": 150, "run": 120, "walk": 150, "block": 60, "combo": 170, "heavy": 110, "roll": 60, "hurt": 40, "down": 110, "dead": 90, "one": 90, "two": 130, "three": 190, "jump": 70, "s1": 130, "s2": 130, "s3": 130, "s4": 130, "core": 150}.get(what, 90)
+		for n in last:
+			if foe != null:      # 站得遠遠的，不出手也不擋路
+				foe.cd = 9.0
+				foe.set_state("stun")
+				foe.pos = me.pos + me.facing() * 6.0
+			match what:
+				"walk": main.input.move = Vector2(0.0, 0.32)
+				"run": main.input.move = Vector2(0.0, 1.0)
+				"idle": pass
+				"heavy": main.input.attack = n < 50
+				"one": main.input.attack = n < 3
+				"two": main.input.attack = n < 3 or n >= 25 and n < 28
+				"three": main.input.attack = n < 3 or n >= 25 and n < 28 or n >= 70 and n < 73
+				"s1", "s2", "s3", "s4":
+					if n == 0:
+						main.touch._press(what)
+					elif n == 45:
+						main.touch._let_go(what)
+				"hurt":
+					if n == 0:
+						me.set_state("hurt")
+				"down", "dead":
+					if n == 0:
+						me.set_state(what)
+				_: drive(what, n)
+			await get_tree().process_frame
+			var rig: RigMesh = me.body.rig
+			var inv: Transform3D = me.body.root.global_transform.affine_inverse()
+			var w: Transform3D = inv * me._wn[me.weapon_id()].global_transform
+			l.append({"s": me.state, "t": me.t, "a": me.atk.get("anim", "") if me.state == "atk" else "", "n": me.combo_n, "A": [me.atk.get("a0", 0.0), me.atk.get("a1", 0.0), me.atk.get("dur", 0.0)], "ph": me.body.ph, "y": me.body.root.position.y - Land.height(me.pos.x, me.pos.y), "yaw": me.body.root.rotation.y, "v": me.vnow.length(),
+				"b": Array(rig._b).map(func(q): return [q.x, q.y, q.z, q.w]), "r": Array(rig._roll).map(func(q): return [q.x, q.y, q.z, q.w]),
+				"w": [w.basis.x.x, w.basis.y.x, w.basis.z.x, w.origin.x, w.basis.x.y, w.basis.y.y, w.basis.z.y, w.origin.y, w.basis.x.z, w.basis.y.z, w.basis.z.z, w.origin.z]})
+		main.input.attack = false
+		main.input.block = false
+		main.input.move = Vector2.ZERO
+		got[what + ("0" if calm else "")] = l
+		await frames(50)
+	var f := FileAccess.open(out.path_join("poses_%s.json" % Game.settings.hero), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"scale": me.body.root.scale.x, "weapon": me.weapon_id(), "acts": got}))
+	print("＞ 記好 ", got.keys(), " 放大 ", me.body.root.scale, " 狀態 ", me.state)

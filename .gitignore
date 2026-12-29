@@ -14,3 +14,5 @@ tools/art/*.so
 tools/art/pics/
 # 斜俯視試玩的怪物圖（主人還沒公開的美術，這個倉庫是公開的）。放在專案檔案的 world-map/斜俯視試做/怪物圖/，要匯出試玩頁先複製進來
 assets/haunt/
+# 斜俯視試玩的主角精細小圖，同樣沒有公開。放在專案檔案的 character/高精細重做/小圖/
+assets/drawn/

@@ -4,7 +4,6 @@ extends Node3D
 ## 不另外畫圖，把 3D 角色即時畫進一張很小的圖，只取八個方向、一秒十幾格，再像怪物那樣立在場景裡。換裝、武器、招式都照舊。
 
 const WIDE := 7.12             ## 圖涵蓋幾公尺，長槍揮到底也放得下
-const PER_M := 27.0            ## 斜俯視每公尺幾格，和怪物相同
 const NEAR_M := 40.0           ## 背後鏡頭的主角離鏡頭比怪物近，格子要小一點，畫面上看起來才一樣大
 const LAYER := 1 << 12         ## 只有小圖的鏡頭看得到這一層
 const MID := 1.0               ## 圖的中心對準身體多高（公尺）
@@ -21,6 +20,7 @@ var _t := 0.0
 var _who: Node3D
 var _was := ""
 var _held := false
+var cover := false             ## 主角另外有人畫（DrawnHero）：這裡只負責把 3D 的身體藏起來，影子留著
 
 func _init() -> void:
 	vp.transparent_bg = true
@@ -50,18 +50,27 @@ func _init() -> void:
 
 ## 每格在角色擺好姿勢之後呼叫。cam 是主鏡頭，tilt 是從水平往下看幾度（弧度）
 func step(dt: float, p, cam: Camera3D, tilt: float, per_m: float) -> void:
-	if _who != null and (not on or _who != p.body.root):
+	var use := on or cover
+	if _who != null and (not use or _who != p.body.root):
 		if is_instance_valid(_who):
 			_sort(_who, false)
 		_who = null
-	visible = on and p.body.root.visible
-	if not on:
+	visible = on and not cover and p.body.root.visible
+	if not use:
 		p.trail.layers = 1
 		cam.cull_mask |= LAYER
 		return
 	cam.cull_mask &= ~LAYER
 	_who = p.body.root
 	position = _who.position
+	if cover:
+		_t -= dt
+		p.trail.layers = 1
+		if _t <= 0.0 or p.state != _was:      # 換武器、換衣服會多出新的東西，隔一下就再收一次
+			_t = CALM
+			_was = p.state
+			_sort(_who, true)
+		return
 	var busy: bool = not p.state in ["idle", "run", "block", "ready"]
 	_t -= dt
 	var hit: bool = p.world._hold > 0.0 and not _held      # 打中停住的那一格一定要是當下的姿勢
