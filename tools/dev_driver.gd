@@ -2111,6 +2111,7 @@ func _pages() -> void:
 		await _turned(ck, show)
 		await _flow(ck)
 		await _prefs(ck)
+		load("res://tools/warm_cases.gd").run(self, ck)
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## 面板開著的時候轉方向、開合摺疊機：要跟著重排

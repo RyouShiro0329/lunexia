@@ -22,8 +22,12 @@ def lines(key, paths=('src/**/*.gd',)):
 # 會彈出來的字：武器與招式名稱、受擊說明、角色身上的提示
 pop = cjk(lits(['src/data/weapons.gd'], r'"name": "([^"]+)"') + [s for s in lits(['src/actors/*.gd']) if len(s) <= 8] + lines(r'say\('))
 names = lits(['src/data/arts/*.gd'], r'"name": "([^"]+)"')      # 武器與職業
-big = cjk(lines(r'banner\(|message\.emit') + names + lines(r'const STAGE') + ['！等待同伴扶起連'])
-title = cjk(lines(r'hud\.zone\('))
+big = cjk(lines(r'banner\(|news\(|message\.emit') + names + lines(r'const STAGE') + ['！等待同伴扶起連'])
+land = [x for f in glob.glob('src/world/*.gd') for b in re.findall(r'^func place\(.*\n((?:\t.*\n)+)', open(f, encoding='utf8').read(), re.M) for x in re.findall(r'"([^"]*)"', b)]      # 地圖回報的所在地名
+title = cjk(lines(r'hud\.zone\(') + land)
+holds = open('src/data/holds.gd', encoding='utf8').read()
+badge = re.search(r'const BADGE := "(.*?)"', holds)[1]      # 技能鍵上的「長按」
+cue = cjk(lits(['src/**/*.gd'], r'"cue"[:,] "([^"]+)"') + re.findall(r'"([^"]+)"', re.search(r'const CUE := \{(.*?)\n\}', holds, re.S)[1]))      # 按住時中間那一條上面的字
 open('src/ui/charset.gd', 'w', encoding='utf8').write(f'''class_name Charset
 ## 由 tools/charset.py 產生：遊戲裡用到的字，載入時先畫進字型貼圖
 const ASCII := "{ASCII.replace(chr(92), chr(92)*2).replace('"', chr(92)+'"')}"
@@ -31,5 +35,7 @@ const ALL := "{every}"
 const POP := "{pop}"
 const BIG := "{big}"
 const TITLE := "{title}"
+const BADGE := "{badge}"
+const CUE := "{cue}"
 ''')
 print(f'全部 {len(every)} 字、彈出 {len(pop)}、橫幅 {len(big)}、標題 {len(title)}')
