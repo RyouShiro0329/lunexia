@@ -78,7 +78,7 @@ func cycle(dt: float, q0: float, beta: float, period: float, root: Vector3, vel:
 			down = true
 			landed = true
 			t = 1.0
-		p.y = Forest.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
+		p.y = Land.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
 		pitch = lerpf(pitch, smoothstep(0.5, 1.0, q / beta) * 0.9 * kick, 1.0 - exp(-30.0 * dt))
 		# 根轉向或被推開太遠時跟上，避免腿被拉直
 		var home := _home(root, ry)
@@ -96,7 +96,7 @@ func cycle(dt: float, q0: float, beta: float, period: float, root: Vector3, vel:
 			fy = yaw
 		var left := (1.0 - u) * (1.0 - beta) * period
 		var to := _home(root, ry) + vel * (left + beta * period * 0.5)
-		to.y = Forest.height(to.x, to.z)
+		to.y = Land.height(to.x, to.z)
 		if absf(to.y - root.y) > 0.6:
 			to.y = root.y
 		var e := u * u * (3.0 - 2.0 * u)
@@ -121,7 +121,7 @@ func stride(dt: float, q0: float, beta: float, period: float, root: Vector3, vel
 			landed = true
 			_air = false
 			t = 1.0
-		p.y = Forest.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
+		p.y = Land.height(p.x, p.z) if absf(p.y - root.y) < 0.7 else root.y
 		pitch = _ease(Strides.foot(false, q / beta, spd).z, 1.0 - exp(-30.0 * dt))
 		var dx := Vector2(p.x - home.x, p.z - home.z)      # 被推開或急轉彎時跟上，腿才不會被拉直
 		var lim := maxf((a + b) * 1.05, half * 1.25)
@@ -139,7 +139,7 @@ func stride(dt: float, q0: float, beta: float, period: float, root: Vector3, vel
 	var s := Strides.foot(true, u, spd)
 	var to := home + vel * (1.0 - u) * (1.0 - beta) * period + dir * half
 	var gap := dir * (half - end * size)
-	gap.y = clampf(Forest.height(to.x, to.z) - root.y, -0.6, 0.6)
+	gap.y = clampf(Land.height(to.x, to.z) - root.y, -0.6, 0.6)
 	var way := home + dir * s.x * size + gap * e
 	way.y += maxf(s.y, 0.0) * leg * lift_k
 	if not _air:      # 離地的位置和動作表有差，一路慢慢補回來
@@ -148,7 +148,7 @@ func stride(dt: float, q0: float, beta: float, period: float, root: Vector3, vel
 		fy = yaw
 		_slack = (p - way) / maxf(1.0 - e, 0.2)
 	p += (way + _slack * (1.0 - e) - p).limit_length((3.0 + 2.6 * spd) * dt)      # 剛起跑時步子一下子變大，腳不要瞬間移過去
-	var floor_y := Forest.height(p.x, p.z)
+	var floor_y := Land.height(p.x, p.z)
 	if floor_y - root.y < 0.6:
 		p.y = maxf(p.y, floor_y)
 	yaw = lerp_angle(fy, ry, e)
@@ -191,13 +191,13 @@ func stand(dt: float, root: Vector3, vel: Vector3, ry: float, want: Vector2, tur
 			_stop = false
 			lift = clampf(d * 0.35, 0.04, 0.12) if ok or not soft else 0.03      # 兩隻腳一起移的時候貼著地滑過去，不要整個人跳起來
 		else:
-			p.y = Forest.height(p.x, p.z)
+			p.y = Land.height(p.x, p.z)
 			if absf(p.y - root.y) > 0.6:
 				p.y = root.y
 	if not down:
 		t = minf(1.0, t + dt / dur)
 		to += vel * (1.0 - t) * dur
-		to.y = Forest.height(to.x, to.z)
+		to.y = Land.height(to.x, to.z)
 		if absf(to.y - root.y) > 0.6:
 			to.y = root.y
 		var e := 1.0 - (1.0 - t) * (1.0 - t) if _stop else t * t * (3.0 - 2.0 * t)

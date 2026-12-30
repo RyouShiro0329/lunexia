@@ -7,6 +7,7 @@ signal go(part: String)          ## 去合成頁或傷勢頁
 signal to_tab(tab: String)       ## 去別的分頁
 signal mix(id: String)           ## 拿這樣材料去合成
 signal look(id: String)          ## 點了哪一格
+signal pitch()                   ## 在這裡紮營
 
 const CELL := 4.4                ## 一格幾個字寬
 
@@ -136,6 +137,12 @@ func _about(to: Control, id: String, tall: bool) -> void:
 		row.add_child(UiTheme.button("拿去合成", _fs, func(): mix.emit(id), true, 7.0))
 	if Items.LOOT.has(id):
 		row.add_child(UiTheme.button("丟掉一個", _fs, func(): profile.add(id, -1), true, 7.0))
+	if id == "kit" and hero != null:
+		var why: String = hero.world.quest.no_camp()
+		if why != "":
+			v.add_child(UiTheme.label(why, UiTheme.RED))
+			v.move_child(row, -1)
+		row.add_child(UiTheme.button("在這裡紮營", _fs, func(): pitch.emit(), why == "", 7.0))
 	if Items.GEAR.has(id):
 		row.add_child(UiTheme.button("到武器頁", _fs, func(): to_tab.emit("weapon"), true, 7.0))
 

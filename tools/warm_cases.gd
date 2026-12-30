@@ -25,6 +25,9 @@ static func run(d, ck: Callable) -> void:
 			miss.append(n)
 	ck.call("每一支著色器標題都先畫過，新加的要排進 main._warm_up", miss.is_empty(), miss)
 	ck.call("　礦坑也先看過", not main._peeks.is_empty())
+	main._peeks.pop_back()
+	main._swap_look()
+	ck.call("　準備到一半換場景畫風，礦坑從頭再看", main._peeks.size() == main._cave_views().size(), main._peeks.size())
 	main.loader.done = false
 	ck.call("　還沒看完礦坑不能開始", not main.prepared())
 	main._show_title()
@@ -36,6 +39,8 @@ static func run(d, ck: Callable) -> void:
 	ck.call("　讀完檔案、還沒看完礦坑，也不能開始", not main.prepared())
 	for i in 20:
 		main._step_warm()
-	ck.call("　都畫過才收掉，才能開始，而且人回到外面", main._warm.is_empty() and main.prepared() and main.world.forest.visible and not main.world.cave.visible and not Game.in_cave, [main._warm.size(), main._peeks.size()])
+	ck.call("　都畫過才收掉，才能開始，而且人回到外面", main._warm.is_empty() and main.prepared() and main.world.land.visible and not main.world.cave.visible and not Game.in_cave, [main._warm.size(), main._peeks.size()])
+	main._swap_look()
+	ck.call("　準備好之後才換場景畫風，礦坑當場就重新看過", main._peeks.is_empty(), main._peeks.size())
 	main._warm = was
 	main._peeks = peeks

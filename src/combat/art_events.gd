@@ -26,7 +26,7 @@ static func run(p: Hero, what: String, a) -> void:
 			p.around(p.pos + d * o.get("f", 1.2), o)
 		"burst":      # 一圈衝擊
 			var c: Vector2 = p.pos + d * o.get("f", 0.0)
-			var at := Forest.ground(c.x, c.y)
+			var at := Land.ground(c.x, c.y)
 			w.fx.shock(at, o.r, ArtFx.vec(col[0]))
 			w.fx.dust(c.x, c.y, 12, 0.8)
 			if o.has("el"):
@@ -109,7 +109,7 @@ static func run(p: Hero, what: String, a) -> void:
 				var out := d.rotated(randf_range(-1.0, 1.0) * minf(o.get("w", PI), PI))
 				var q: Vector2 = p.pos + out * randf_range(1.0, 3.5)
 				var v := out * randf_range(4.0, 9.0)
-				w.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + 0.15, q.y), Vector3(v.x, randf_range(1.0, 4.0), v.y), randf_range(0.05, 0.12), randf_range(0.5, 1.0), Fx.LEAF, -5.0, 1.2)
+				w.fx.add(Vector3(q.x, Land.height(q.x, q.y) + 0.15, q.y), Vector3(v.x, randf_range(1.0, 4.0), v.y), randf_range(0.05, 0.12), randf_range(0.5, 1.0), Fx.LEAF, -5.0, 1.2)
 		"gleam" when p.cur.get("coil", false):
 			w.fxs.star(p.blade() * Vector3(0, 0, Hero.BLADE_LEN.get(p.weapon_id(), 0.5)), 1.5, ArtFx.EL[p.cur.glow][0])
 			p.snd("rune", 1.5)
@@ -164,7 +164,7 @@ static func run(p: Hero, what: String, a) -> void:
 					from = Vector3(p.blade().origin.x, minf(p.blade().origin.y, g.y + 1.12), p.blade().origin.z)
 				var to: Vector3 = from + df * o.d
 				if p.weapon_id() == "relic":      # 從浮著的高度往下壓，才會打在敵人身上而不是從頭上過去
-					to.y = Forest.height(to.x, to.z) + 0.7 if absf(Forest.height(to.x, to.z) - p.y) < 2.0 else from.y
+					to.y = Land.height(to.x, to.z) + 0.7 if absf(Land.height(to.x, to.z) - p.y) < 2.0 else from.y
 				w.fxs.beam(from, to, o.w, col[0])
 				if o.get("bolt", false):
 					for k in 3:
@@ -177,7 +177,7 @@ static func run(p: Hero, what: String, a) -> void:
 						p.hurt(e, w.fxs.bows.prick(p, p.ctx, o, e, dd) if p.weapon_id() == "bow" else o, dd, {}, true)
 		"wave":
 			var n: int = o.get("n", 1)
-			var up: float = clampf(p.y - Forest.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
+			var up: float = clampf(p.y - Land.height(p.pos.x, p.pos.y), 0.0, 2.0) * 0.6 + 0.95
 			var h := p.hone(o)
 			for i in n:
 				var x := i - (n - 1) / 2.0
@@ -260,7 +260,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"wreck":      # 這一招打中過的敵人，身上的甲從裡面炸開，連旁邊的一起震到
 			var got := []
 			for q in p._swept:
-				var at := Forest.ground(q.pos.x, q.pos.y)
+				var at := Land.ground(q.pos.x, q.pos.y)
 				w.fx.shock(at, o.r, ArtFx.vec(col[0]))
 				w.fxs.spray(at + Vector3(0, q.height * 0.6, 0), 18, 5.0, col)
 				for e in w.enemies:
@@ -445,7 +445,7 @@ static func run(p: Hero, what: String, a) -> void:
 			var to = w.fxs.spears.at(p)
 			var u: float = o.T
 			if to != null and not p.on_ground:
-				var h: float = maxf(0.0, p.y - Forest.height(to.x, to.y))
+				var h: float = maxf(0.0, p.y - Land.height(to.x, to.y))
 				if to.distance_to(p.pos) > 0.3:
 					p.dir = (to - p.pos).normalized()
 				p._leap = (to - p.pos) / u
@@ -550,7 +550,7 @@ static func run(p: Hero, what: String, a) -> void:
 		"scatter":   # 從半空往四面八方射：六成朝敵人，其他隨機落在 r 公尺內
 			var l := near(p, o.r)
 			var to: Vector2 = p.pos + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * o.r
-			var at := Forest.ground(to.x, to.y)
+			var at := Land.ground(to.x, to.y)
 			if not l.is_empty() and randf() < 0.6:
 				var e = l.pick_random()
 				at = e.at() + Vector3(0, e.height * 0.5, 0)
@@ -627,7 +627,7 @@ static func run(p: Hero, what: String, a) -> void:
 				if not q.alive() and q.state != "dead":
 					continue
 				var to: Vector2 = (q.pos - p.pos).normalized() if q.pos.distance_to(p.pos) > 0.05 else d
-				var from: Vector3 = Forest.ground(q.pos.x, q.pos.y) + Vector3(0, q.height * 0.55, 0)
+				var from: Vector3 = Land.ground(q.pos.x, q.pos.y) + Vector3(0, q.height * 0.55, 0)
 				w.fxs.beam(from, from + Vector3(to.x, 0, to.y) * o.d, 0.35, col[0])
 				p.hurt(q, o, to)
 				for x in w.enemies:
@@ -883,7 +883,7 @@ static func shoot(p: Hero, o: Dictionary) -> void:
 static func tight(p: Hero, r: float) -> bool:
 	return range(8).any(func(i):
 		var q: Vector2 = p.pos + Vector2.from_angle(i * TAU / 8.0) * r
-		return Forest.height(q.x, q.y) > p.y + 2.2 or p.world.forest.blocked(q, p.y + 2.2))
+		return Land.height(q.x, q.y) > p.y + 2.2 or p.world.land.blocked(q, p.y + 2.2))
 
 ## 摔出去：手上的敵人吃傷害，落點附近的也被砸到
 static func toss(p: Hero, o: Dictionary) -> void:
@@ -901,7 +901,7 @@ static func toss(p: Hero, o: Dictionary) -> void:
 	var c: Vector2 = e.pos + d * o.get("land", 0.0)
 	p.hurt(e, o.merged({"spare": true}) if o.get("more", false) and p.held == e else o, d)
 	if o.get("r", 0.0) > 0.0:
-		p.world.fx.shock(Forest.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
+		p.world.fx.shock(Land.ground(c.x, c.y), o.r, Vector3(1.0, 0.93, 0.78))
 		p.world.fx.dust(c.x, c.y, 12, 0.7)
 		p.quake(0.6)
 		p.snd("slam", 0.9, 2.0)
@@ -970,12 +970,12 @@ static func swap(p: Hero, o: Dictionary) -> void:
 	if e.boss or e.ghost:
 		b = e.pos + (e.pos - a).normalized() * (e.radius + 1.0)
 	else:
-		if absf(Forest.height(a.x, a.y) - p.y) < 0.6 and absf(e.y - p.y) < 2.0:      # 我踩著的地方換給牠；差太多（一個在台上一個在台下）就不換
+		if absf(Land.height(a.x, a.y) - p.y) < 0.6 and absf(e.y - p.y) < 2.0:      # 我踩著的地方換給牠；差太多（一個在台上一個在台下）就不換
 			e.pos = p.world.walk(e.pos, a, p.y, e.radius)[0]
-			e.y = Forest.height(e.pos.x, e.pos.y)
-	if absf(Forest.height(b.x, b.y) - p.y) < 2.0:
-		p.pos = p.world.walk(p.pos, b, maxf(p.y, Forest.height(b.x, b.y)), p.radius)[0]
-		p.y = Forest.height(p.pos.x, p.pos.y)
+			e.y = Land.height(e.pos.x, e.pos.y)
+	if absf(Land.height(b.x, b.y) - p.y) < 2.0:
+		p.pos = p.world.walk(p.pos, b, maxf(p.y, Land.height(b.x, b.y)), p.radius)[0]
+		p.y = Land.height(p.pos.x, p.pos.y)
 	p.dir = (e.pos - p.pos).normalized() if e.pos.distance_to(p.pos) > 0.05 else p.dir
 	p.yaw = atan2(p.dir.x, p.dir.y)
 	p.hurt(e, o, p.dir)

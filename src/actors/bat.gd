@@ -93,7 +93,7 @@ func _init(w, p: Vector2, index: int) -> void:
 	xp = 18
 	cd = 1.5 + index * 0.6
 	crystal = Color(0.75, 0.6, 1.0)
-	y = Forest.height(p.x, p.y)
+	y = Land.height(p.x, p.y)
 	hover = hang
 	q = null
 	rig = Rig.new()

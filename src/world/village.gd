@@ -26,6 +26,12 @@ static func wall_z(x: float) -> float:
 static func inside(p: Vector2, m: float = 0.0) -> bool:
 	return p.y < wall_z(p.x) + m and p.x < Cave.X0
 
+## 第 i 間農舍的煙囪口
+static func chimney(i: int) -> Vector3:
+	var h: Array = HOMES[i]
+	var o := Basis(Vector3.UP, h[2]) * Vector3(1.0, 0, -h[4] * 0.5)
+	return Land.ground(h[1].x + o.x, h[1].y + o.z) + Vector3(0, 5.9 if h[0] == "cottageA" else 5.1, 0)
+
 ## 不長草的地方：建築底下與廣場
 static func bare(x: float, z: float) -> bool:
 	for h in HOMES:
@@ -54,7 +60,7 @@ static func build(f: Forest) -> void:
 	f._solid("board", BOARD.x, BOARD.y, PI - 0.35)
 	f.add_col(BOARD.x, BOARD.y, 0.7, "rock", 2.0)
 	f._solid("garden", GARDEN.x, GARDEN.y, 0.1)
-	for q in [["sacks", -4.6, -28.6, 0.4, 0.55], ["barrel", -5.8, -28.5, 0.0, 0.5], ["barrel", -6.5, -29.0, 1.0, 0.5], ["crate", -4.9, -34.7, 0.3, 0.55], ["sacks", -6.1, -34.8, 2.0, 0.55], ["woodpile", -9.0, -28.9, 1.5, 0.8], ["woodpile", 9.8, -32.6, 0.2, 0.8], ["woodpile", 1.9, -21.2, 1.3, 0.8], ["crate", 0.6, -20.4, 0.7, 0.55], ["barrel", -9.8, -36.6, 0.0, 0.5], ["bench", 3.4, -39.8, 0.3, 0.45], ["crate", 10.6, -39.0, 1.2, 0.55]]:
+	for q in [["sacks", -4.6, -28.6, 0.4, 0.55], ["barrel", -5.8, -28.5, 0.0, 0.5], ["barrel", -6.5, -29.0, 1.0, 0.5], ["crate", -4.9, -34.7, 0.3, 0.55], ["sacks", -6.1, -34.8, 2.0, 0.55], ["woodpile", -9.0, -28.9, 1.5, 0.8], ["woodpile", 9.8, -32.6, 0.2, 0.8], ["woodpile", 1.9, -21.2, 1.3, 0.8], ["crate", 0.6, -20.4, 0.7, 0.55], ["barrel", -9.8, -36.6, 0.0, 0.5], ["bench", 3.4, -39.8, 0.3, 0.45], ["crate", 10.6, -39.0, 1.2, 0.55], ["wagon", 8.2, -41.4, 1.9, 1.1], ["signpost", 5.5, -40.7, 0.3, 0.2]]:
 		f._solid(q[0], q[1], q[2], q[3])
 		f.add_col(q[1], q[2], q[4], "log", 0.85)
 	# 圍牆：從大門往兩側沿曲線放，直到接上岩壁

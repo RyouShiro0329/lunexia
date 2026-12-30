@@ -56,14 +56,14 @@ func _init() -> void:
 	add_child(_tex)
 	set_zone(false)
 
-## 森林是明亮的藍天，礦坑是近乎全黑的冷色
-func set_zone(cave: bool) -> void:
+## 戶外是明亮的藍天，礦坑是近乎全黑的冷色。reach 是戶外看多遠
+func set_zone(cave: bool, reach: float = 420.0) -> void:
 	env.background_color = Color(0.012, 0.020, 0.032) if cave else Color(0.60, 0.68, 0.83)
-	env.ambient_light_color = Color(0.61, 0.66, 0.88)
-	env.ambient_light_energy = 0.0 if cave else 0.92
+	env.ambient_light_color = SceneLook.light("amb")
+	env.ambient_light_energy = 0.0 if cave else SceneLook.light("dim")
 	env.fog_light_color = Color(0.020, 0.052, 0.075) if cave else Color(0.50, 0.67, 0.82)
 	env.fog_density = 0.015 if cave else 0.0100
-	cam.far = 90.0 if cave else 420.0
+	cam.far = 90.0 if cave else reach
 
 func fade(to: float) -> void:
 	_dark_to = to

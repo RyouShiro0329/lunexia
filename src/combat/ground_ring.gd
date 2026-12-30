@@ -23,7 +23,7 @@ func show_at(p: Vector3, r: float, mode: int, col: Vector3) -> void:
 		for i in n + 1:
 			var x := (float(i) / n * 2.0 - 1.0) * r
 			var z := (float(j) / n * 2.0 - 1.0) * r
-			var h := Forest.height(p.x + x, p.z + z) - p.y
+			var h := Land.height(p.x + x, p.z + z) - p.y
 			v.append(Vector3(x, clampf(h, -0.8, 0.8) + 0.06, z))
 			uv.append(Vector2(float(i) / n, float(j) / n))
 			if i < n and j < n:

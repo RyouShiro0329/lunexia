@@ -10,6 +10,8 @@ func _ready() -> void:
 	await get_tree().create_timer(0.3).timeout
 	Game.reset_progress()
 	seed(20261226)
+	if main.get("first_map") != null:
+		main.first_map = "hunt" if arg.get_slice("=", 1) == "late" else "tsukika"
 	main._start(false)
 	await get_tree().process_frame
 	var late := arg.get_slice("=", 1) == "late"
@@ -62,7 +64,20 @@ func _ready() -> void:
 	q.contract = "source" if late else "boar"
 	q.stage = 1
 	q.count = 2 if late else 1
-	q.checkpoint = Forest.CAMP2 if late else main.world.forest.start
+	var land = main.world.get("land")      # 0.24 起不只一張地圖：剛開始玩的在月霞送信，玩很久的在獵場做主線，月霞走過一輪、搭了營地
+	q.checkpoint = Forest.CAMP2 if late else (land.start if land != null else main.world.forest.start)
+	if land != null:
+		if late:
+			q.camp = {"map": "tsukika", "x": -120.5, "z": 60.25, "yaw": 0.5}
+			for i in 40:
+				pf.atlas.look("tsukika", Vector2(0, i * 10 - 200))
+			for k in ["home", "castle", "port"]:
+				pf.atlas.mark("tsukika", "found", k)
+				pf.atlas.mark("tsukika", "post", k)
+			pf.errands = ["letter"]
+			main.world.picked[Vector2(12.5, -40.25)] = 2
+		else:
+			q.contract = "letter"
 	main.world.kills = 5
 	q.save()
 	Game.save_all()

@@ -63,6 +63,15 @@ static func _shape(s: Dictionary) -> Array:
 	l.sort()
 	return l
 
+## 照名字排好，和從檔案讀進來的順序一樣才能比
+static func _sorted(d: Dictionary) -> Dictionary:
+	var r := {}
+	var l := d.keys()
+	l.sort()
+	for k in l:
+		r[k] = d[k]
+	return r
+
 static func _one(d, file: String) -> Array:
 	var bad: Array = []
 	var eq := func(what: String, got, want) -> void:
@@ -95,9 +104,16 @@ static func _one(d, file: String) -> Array:
 		elif not k in GONE:
 			bad.append("物品 %s 不見了，也沒有退錢" % k)
 	eq.call("錢", b.coin, a.coin + back)
-	for k in ["made", "notes"]:
-		if a.has(k):
-			eq.call(k, b[k], a[k])
+	if a.has("made"):
+		eq.call("made", b.made, a.made)
+	if a.has("notes"):      # 記下的做法一樣都不能少；多出來的只能是這一版一開始就教的
+		var taught: Dictionary = PlayerProfile.new().notes
+		taught.merge(a.notes, true)
+		eq.call("notes", b.notes, _sorted(taught))
+	if a.has("atlas"):
+		eq.call("走過的地圖", b.atlas, a.atlas)
+	if a.has("errands"):
+		eq.call("做完就沒有的委託", b.errands, a.errands)
 	if a.has("wounds"):
 		eq.call("受的傷", b.wounds, a.wounds)      # 哪些傷、幾級、穩住了沒、放了多久
 	# 熟練度、職業、技能
@@ -142,6 +158,11 @@ static func _one(d, file: String) -> Array:
 	var q: Quest = d.main.world.quest
 	eq.call("委託", [q.contract, q.stage, q.count], [was.quest.contract, int(was.quest.stage), int(was.quest.count)])
 	eq.call("打倒幾隻", d.main.world.kills, int(was.quest.kills))
+	eq.call("在哪張地圖", d.main.world.land.id, was.quest.get("map", "hunt"))
+	if was.quest.has("camp"):
+		eq.call("搭好的營地", q.camp, was.quest.camp)
+	if was.quest.has("picked"):
+		eq.call("撿過的地方", d.main.world.picked.size(), was.quest.picked.size())
 	if d.main.player.pos.distance_to(Vector2(was.quest.x, was.quest.z)) > 2.0:
 		bad.append("沒有回到存檔的地方：%s" % d.main.player.pos)
 	# 用現在的版本存一次再讀，不能再變

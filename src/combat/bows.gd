@@ -131,7 +131,7 @@ func _wedge(by, c: Dictionary, e, h: Dictionary, q: Dictionary) -> float:
 	if w.has("burst"):      # 裂開的箭桿飛向四周
 		var mid: Vector3 = e.at() + Vector3(0, e.height * 0.5, 0)
 		fx.spray(mid, 6 + 3 * n, 5.0, ArtFx.EL.steel)
-		fx.world.fx.shock(Forest.ground(e.pos.x, e.pos.y), w.burst, ArtFx.vec(ArtFx.EL.steel[0]))
+		fx.world.fx.shock(Land.ground(e.pos.x, e.pos.y), w.burst, ArtFx.vec(ArtFx.EL.steel[0]))
 		for e2 in fx.world.enemies:
 			if e2 != e and e2.alive() and absf(e2.y - e.y) < 3.0 and e2.pos.distance_to(e.pos) < w.burst + e2.radius:
 				by.hurt(e2, {"dmg": h.dmg * w.more * n, "el": "steel"}, _way(e2.pos - e.pos), c, true)
@@ -201,7 +201,7 @@ func _caught(o: Dictionary, _dt: float) -> bool:
 	var e = o.e
 	if o.t > o.T or not e.alive():
 		return false
-	var g := Forest.ground(e.pos.x, e.pos.y)
+	var g := Land.ground(e.pos.x, e.pos.y)
 	if o.has("jaw"):
 		if not e.boss:
 			_jaw(g, o.jaw, 1.0)
@@ -232,9 +232,9 @@ func _caught(o: Dictionary, _dt: float) -> bool:
 func unfurl(by, c: Dictionary, p: Vector2, h: Dictionary, hit = null, all: bool = false) -> void:
 	var trap: bool = c.tags.has("trap")
 	fx.field(by, c, p, {"r": h.net, "T": 0.7, "el": "steel", "web": true})
-	Sfx.at("rope", Forest.ground(p.x, p.y), 0.8, 0.0)
+	Sfx.at("rope", Land.ground(p.x, p.y), 0.8, 0.0)
 	fx.world.fx.dust(p.x, p.y, 8, 0.5)
-	var g := Forest.height(p.x, p.y)
+	var g := Land.height(p.x, p.y)
 	for e in fx.world.enemies:
 		if not e.alive() or absf(e.y - g) > 3.0 or e.pos.distance_to(p) > h.net + e.radius:
 			continue
@@ -318,7 +318,7 @@ func rearm(by, big: float = 1.0, k: float = 1.0) -> int:
 			n += 1
 			fx.trap(by, o.c, o.p, o.d, _grown(o.h, big, k))
 			fx.world.fx.dust(o.p.x, o.p.y, 6, 0.4)
-			Sfx.at("trap", Forest.ground(o.p.x, o.p.y), 0.8, -5.0)
+			Sfx.at("trap", Land.ground(o.p.x, o.p.y), 0.8, -5.0)
 	return n
 
 func _grown(h: Dictionary, big: float, k: float) -> Dictionary:
@@ -351,13 +351,13 @@ func _peg(o: Dictionary, _dt: float) -> bool:
 
 func _line(a: Vector2, b: Vector2, col: Color, k: float) -> void:
 	for p in [a, b]:
-		var g := Forest.ground(p.x, p.y)
+		var g := Land.ground(p.x, p.y)
 		fx.gm.line(g, g + Vector3(0, 0.45, 0), 0.05, Color(0.62, 0.46, 0.28), 1.0)
 	var n := maxi(1, ceili(a.distance_to(b) / 1.5))
-	var was := Forest.ground(a.x, a.y) + Vector3(0, 0.32, 0)
+	var was := Land.ground(a.x, a.y) + Vector3(0, 0.32, 0)
 	for i in n:      # 跟著地面起伏
 		var p := a.lerp(b, (i + 1.0) / n)
-		var now := Forest.ground(p.x, p.y) + Vector3(0, 0.32, 0)
+		var now := Land.ground(p.x, p.y) + Vector3(0, 0.32, 0)
 		fx.gm.line(was, now, 0.022, col, k)
 		was = now
 
@@ -369,7 +369,7 @@ func _cord(o: Dictionary, _dt: float) -> bool:
 		if not e.alive() or e.flying or o.t < o.got.get(e, -9.0) + 2.0:
 			continue
 		var q := Geometry2D.get_closest_point_to_segment(e.pos, o.a, o.b)
-		if q.distance_to(e.pos) < e.radius + 0.2 and absf(e.y - Forest.height(q.x, q.y)) < 1.5:
+		if q.distance_to(e.pos) < e.radius + 0.2 and absf(e.y - Land.height(q.x, q.y)) < 1.5:
 			o.got[e] = o.t
 			_trip(o, e, q)
 			o.used += 1
@@ -380,7 +380,7 @@ func _cord(o: Dictionary, _dt: float) -> bool:
 ## 敵人碰到線
 func _trip(o: Dictionary, e, q: Vector2) -> void:
 	var h: Dictionary = o.h
-	Sfx.at("xbow_lock", Forest.ground(q.x, q.y), 1.2)
+	Sfx.at("xbow_lock", Land.ground(q.x, q.y), 1.2)
 	fx.world.say(e.at() + Vector3(0, e.height + 0.8, 0), "絆到", "y")
 	o.by.hurt(e, h, _way(e.pos - q), o.c, false)
 	fx.knives.tripped(o.by, e, {"c": o.c})
@@ -403,13 +403,13 @@ func _blaze(o: Dictionary) -> void:
 	var n := maxi(1, ceili(o.a.distance_to(o.b) / 1.8))
 	for i in n + 1:
 		var p: Vector2 = o.a.lerp(o.b, float(i) / n)
-		fx.world.fx.flare.explode(Forest.ground(p.x, p.y), z.r * 0.8)
+		fx.world.fx.flare.explode(Land.ground(p.x, p.y), z.r * 0.8)
 		fx.knives.kindle(p, z.r)
-	Sfx.at("fire_burst", Forest.ground(o.b.x, o.b.y), 0.9, -2.0)
+	Sfx.at("fire_burst", Land.ground(o.b.x, o.b.y), 0.9, -2.0)
 	o.by.quake(0.5)
 	for e in fx.world.enemies:
 		var q := Geometry2D.get_closest_point_to_segment(e.pos, o.a, o.b)
-		if e.alive() and q.distance_to(e.pos) < z.r + e.radius and absf(e.y - Forest.height(q.x, q.y)) < 3.0:
+		if e.alive() and q.distance_to(e.pos) < z.r + e.radius and absf(e.y - Land.height(q.x, q.y)) < 3.0:
 			o.by.hurt(e, z, _way(e.pos - q), o.c, true)
 	if not o.by.remote and o.by.alive() and Geometry2D.get_closest_point_to_segment(o.by.pos, o.a, o.b).distance_to(o.by.pos) < z.r:
 		o.by.scald(o.by.profile.max_hp() * 0.12)
@@ -452,7 +452,7 @@ func _camp(o: Dictionary, _dt: float) -> bool:
 			o.by.buffs.erase(o.k)
 			o.by._say("氣散了", "d")
 		return false
-	fx.gm.hoop(o.pts, Forest.ground(o.p.x, o.p.y), 0.05, ArtFx.EL.gold[1], 0.55 * smoothstep(0.0, 0.3, o.t))
+	fx.gm.hoop(o.pts, Land.ground(o.p.x, o.p.y), 0.05, ArtFx.EL.gold[1], 0.55 * smoothstep(0.0, 0.3, o.t))
 	return true
 
 func _later(o: Dictionary, _dt: float) -> bool:

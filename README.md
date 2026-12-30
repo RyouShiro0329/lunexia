@@ -1,13 +1,13 @@
 # 露涅希亞 Lunexia
 
-第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。像素寫實畫風：高解析場景搭配像素貼圖。玩家可以選了白、狐人、狼人或米諾陶斯，角色正一族一族換成照設定圖做的立體模型。
+第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。場景有厚塗寫實與像素寫實兩種畫風，設定裡隨時能換。玩家可以選了白、狐人、狼人或米諾陶斯，角色正一族一族換成照設定圖做的立體模型。
 
 世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：十種武器、二十三個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
 - 用 Godot 4.4.1 開啟這個資料夾（手機可用 Godot 官方的 Android 編輯器），按執行。
-- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`textures_land.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。
+- 模型、貼圖、礦坑資料已經附在 `assets/`。要重新產生時：在 `tools/art` 依序執行 `chars.py`、`beasts.py`、`weapons.py`、`textures.py`、`textures_land.py`、`scenery.py`、`cave.py`（需要 Python、numpy、scipy、scikit-image、Pillow、opencv 與 gcc），再執行 `godot --headless -s tools/art/import_art.gd`。厚塗寫實的貼圖另外在 `tools/art/oil/`，步驟在 `docs/ARCHITECTURE.md`〈畫風〉。
 - 匯出手機瀏覽器版：`tools/build_web.sh`，結果在 `export/web/`。
 - 匯出招式試玩版（試作）：`tools/build_web.sh trial`，結果在 `export/trial/`。
 - 匯出測試頁：`SLOT=lunexia-v11 tools/build_web.sh`，紀錄和平常玩的版本分開（名稱可以換），結果在 `export/web/`。
@@ -66,13 +66,14 @@
 | `src/anim/` | 動作系統：反向運動學、腳步、揮砍、四足步態、布料 |
 | `src/actors/` | 玩家角色、同伴電腦、敵人（野豬、狼、蝙蝠、巨熊） |
 | `src/combat/` | 投射物、粒子、刀光、地面危險區、魔眼殘影、招式事件與特效（`art_events.gd`、`art_fx.gd`）、異常狀態 |
-| `src/world/` | 世界規則、森林、礦坑、委託流程 |
+| `src/world/` | 世界規則、兩張戶外地圖（`isle.gd`、`forest.gd`，共用 `land.gd`）、礦坑、委託流程、驛站與營地 |
 | `src/net/` | 多人連線 |
 | `src/trial/` | 招式試玩版，正式版不打包 |
 | `src/render/` | 3D 畫面與自動畫質、模型庫、角色合併網格、跟隨鏡頭 |
 | `src/world/village.gd` | 村莊佈置、村民、補給處位置 |
 | `src/ui/` | 介面外觀、畫筆（`ui_paint.gd`）、圖示、觸控按鍵、戰鬥資訊、操作提示（`coach.gd`）、選單 |
 | `tools/art/` | 產生所有美術的腳本 |
+| `tools/map/` | 產生月霞的地形與擺設（`tsukika.py`）、地圖頁的羊皮紙底圖（`chart.py`） |
 | `tools/sfx/` | 刀劍音效的混音腳本與錄音來源（CC0） |
 | `tools/web/` | 瀏覽器端：聲音（`audio.js`、`sfx.js`、`sfx/`）、連線（`net.js`）、繪圖加速（`gl.js`）、影格率上限（`pace.js`） |
 | `docs/` | 架構說明、世界觀對照、招式總表（`SKILLS.md`）、文字檢查清單（`WRITING_STYLE.md`） |
@@ -84,6 +85,7 @@
 - 加招式、改職業：`src/data/arts/`，改完跑 `godot --headless -s tools/skills_doc.gd` 更新 `docs/SKILLS.md`。熟練度門檻：`src/data/arts.gd` 的 `GATE`；熟練度曲線：`src/data/growth.gd` 的 `need()`。
 - 屬性與角色升級曲線：`src/data/skills.gd`。物品、價格、重量、剝取：`src/data/items.gd`。委託與報酬：`src/data/contracts.gd`。
 - 改模型：改 `tools/art` 裡的腳本並執行，再執行 `godot --headless -s tools/art/import_art.gd`。改到樹或枝葉、樹皮的貼圖時，再跑一次 `tools/art/bake_far.gd` 重拍遠景的樹（用法在檔案開頭）。
+- 改月霞的地形、地名、村民、擺設：`tools/map/tsukika.py`，步驟在 `docs/ARCHITECTURE.md`〈改地圖要重跑的東西〉。船與驛車去哪裡：`src/data/voyages.gd`。
 - 改礦坑地形與擺設：`tools/art/cave.py`（地形公式在 `cave.c`），光影會一起重新烘焙。
 - 加敵人：繼承 `src/actors/enemy.gd`，在 `GameWorld.make_enemy()` 與 `spawn_all()` 登記，並在 `src/net/net_room.gd` 的 `KINDS`、`EST` 補上種類與狀態名稱。
 - 加同伴、改同伴的台詞：`src/data/companions.gd`。誰在哪件委託加入：`src/data/contracts.gd` 的 `with`。什麼時候說話在 `src/world/quest.gd` 的 `_chat()`。

@@ -42,7 +42,7 @@ func add(by, c: Dictionary, h: Dictionary, base: Dictionary = {}) -> void:
 	o.merge(base, true)
 	for i in 2:
 		var d := Vector2(1.5, 0) if i == 0 else Vector2(0, 1.5)
-		o.slope[i] = clampf((Forest.height(o.p.x + d.x, o.p.y + d.y) - Forest.height(o.p.x - d.x, o.p.y - d.y)) / 3.0, -0.5, 0.5)
+		o.slope[i] = clampf((Land.height(o.p.x + d.x, o.p.y + d.y) - Land.height(o.p.x - d.x, o.p.y - d.y)) / 3.0, -0.5, 0.5)
 	if h.k == "plow":
 		plows.append({"by": by, "t": 0.0, "T": h.T, "on": false, "p": Vector3.ZERO})
 		return
@@ -85,11 +85,11 @@ func add(by, c: Dictionary, h: Dictionary, base: Dictionary = {}) -> void:
 		var met := []      # 好幾道裂縫從同一個地方出去，一隻只吃一下
 		for i in h.get("n", 1):
 			var d: Vector2 = o.d.rotated(TAU * i / h.get("n", 1))
-			var at: Array = [Forest.ground(tip.x, tip.y)]
+			var at: Array = [Land.ground(tip.x, tip.y)]
 			for j in range(1, int(h.d / STEP) + 1):
 				var q := tip + d * STEP * j + Vector2(-d.y, d.x) * (0.16 if j % 2 == 0 else -0.16)
-				var g := Forest.ground(q.x, q.y)
-				if absf(g.y - at[-1].y) > 0.6 or fx.world.forest.blocked(q, g.y + 0.5):      # 裂到牆腳就停
+				var g := Land.ground(q.x, q.y)
+				if absf(g.y - at[-1].y) > 0.6 or fx.world.land.blocked(q, g.y + 0.5):      # 裂到牆腳就停
 					break
 				at.append(g)
 			l.append(o.merged({"p": tip, "d": d, "at": at, "hits": met}, true))
@@ -177,10 +177,10 @@ func _plow(o: Dictionary, dt: float) -> bool:
 		var d: Vector2 = o.by.dir
 		for i in 2:
 			var q: Vector2 = o.by.pos + d * [0.30, -0.27][i] + Vector2(-d.y, d.x) * [-0.17, 0.17][i]
-			fx.hurls.furrow(o.feet, i, Forest.ground(q.x, q.y), -d, 0.17)
+			fx.hurls.furrow(o.feet, i, Land.ground(q.x, q.y), -d, 0.17)
 		return true
 	var x: Vector3 = o.by.blade() * Vector3(0, 0, TIP)
-	var g := Forest.ground(x.x, x.z)
+	var g := Land.ground(x.x, x.z)
 	if x.y > g.y + 0.16:
 		o.on = false
 		return true
@@ -203,14 +203,14 @@ func _plow(o: Dictionary, dt: float) -> bool:
 ## 翻開的土：顏色不一的土貼在地上
 func _soil(p: Vector3, s: float) -> void:
 	var q := p + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) * s
-	fx.world.fx.decal(Vector3(q.x, Forest.height(q.x, q.z) + 0.045, q.z), s * randf_range(0.8, 1.3), fx.world.fx.lit(SOIL[randi() % 2].darkened(randf() * 0.35), q.x, q.z))
+	fx.world.fx.decal(Vector3(q.x, Land.height(q.x, q.z) + 0.045, q.z), s * randf_range(0.8, 1.3), fx.world.fx.lit(SOIL[randi() % 2].darkened(randf() * 0.35), q.x, q.z))
 
 func _clod(p: Vector3, v: Vector3, s: float) -> void:
 	fx.world.fx.add(p + Vector3(0, 0.05, 0), v, s, randf_range(0.5, 1.0), fx.world.fx.lit(SOIL[randi() % 3] if randf() < 0.72 or p.x > Cave.X0 else Fx.LEAF, p.x, p.z), -15.0, 0.2, 0.0, false)
 
 ## 地面被砸壞：以 c 為中心往四面裂開，土塊飛起來；n 塊石板立起來圍成一圈
 func _break(by, c: Vector2, k: float, n: int, ring: float, loud: bool = true) -> void:
-	var g := Forest.ground(c.x, c.y)
+	var g := Land.ground(c.x, c.y)
 	var cr: Array = []
 	var m := 4 + roundi(1.6 * k) if loud else 0      # 沿著一條線裂過去的時候，裂痕由那條線自己畫
 	for i in roundi(7.0 * k):      # 中間整片土翻開，愈外面愈碎
@@ -227,7 +227,7 @@ func _break(by, c: Vector2, k: float, n: int, ring: float, loud: bool = true) ->
 		for j in far:      # 左一折、右一折地往外裂；隨便亂彎會像樹根
 			way = way.rotated(bend * (1.0 if j % 2 == 0 else -1.0))
 			q += way * randf_range(0.10, 0.24) * (0.6 + 0.4 * k)
-			var b := Forest.ground(q.x, q.y) + Vector3(0, 0.05, 0)
+			var b := Land.ground(q.x, q.y) + Vector3(0, 0.05, 0)
 			if absf(b.y - a.y) > 0.6:
 				break
 			cr.append([a, b, 0.045 * sqrt(k) * (1.0 - float(j) / far), 0.012 * j])
@@ -317,7 +317,7 @@ func _heave(o: Dictionary, r: float) -> void:
 		var d := Vector2.from_angle(randf() * TAU)
 		var f := sqrt(randf())
 		var q: Vector2 = o.p + d * r * f * 0.8
-		_clod(Vector3(q.x, Forest.height(q.x, q.y), q.y), Vector3(d.x * 3.4, lerpf(6.4, 2.2, f) * randf_range(0.6, 1.0), d.y * 3.4), lerpf(0.19, 0.08, f) * randf_range(0.7, 1.2))
+		_clod(Vector3(q.x, Land.height(q.x, q.y), q.y), Vector3(d.x * 3.4, lerpf(6.4, 2.2, f) * randf_range(0.6, 1.0), d.y * 3.4), lerpf(0.19, 0.08, f) * randf_range(0.7, 1.2))
 	for i in roundi(7.0 * r):
 		var d := Vector2.from_angle((i + randf()) * TAU / roundi(7.0 * r))
 		for f in [0.55, 0.95]:

@@ -1,6 +1,6 @@
 class_name Forest
-extends Node3D
-## 森林關卡：地形、樹石草的擺放、碰撞圓。擺放用固定種子，所有玩家看到的地圖相同。
+extends Land
+## 獵場：獵場村、針葉林與北側高台。地形是公式算的，開場一次全部建好。擺放用固定種子，所有玩家看到的地圖相同。
 
 const RADIUS := 44.0
 const CELL := 24.0
@@ -14,21 +14,16 @@ const BR_D := Vector2(0.361, 0.933)
 const PORTAL := Vector2(PX, 51.6)
 const CAMP2 := Vector2(PX + 4.6, 46.0)
 const HOUSE := Vector2(6.4, -25.0)
-var start := Vector2(path_x(-36.0), -36.0)
-var house := HOUSE
-var camp := Vector2(2.2, -30.8)
 var clearings: Array = []
-var _cols: Dictionary = {}       ## 格子編號 -> [{x, z, r, h, kind}]
 var _seed := 7
 var _wild := false               ## 正在用亂數撒樹石：村莊範圍內跳過
-var sun: DirectionalLight3D
-static var _climbs: Array = []
+var _climbs: Array = []
 
 static func river_z(x: float) -> float:
 	return 2.0 + 5.0 * sin(x * 0.07) + 1.6 * sin(x * 0.19 + 1.0)
 
-## 地形本體（不含木橋）
-static func terrain(x: float, z: float) -> float:
+## 地形的公式（不含木橋）
+static func shape(x: float, z: float) -> float:
 	var h := 1.2 * sin(x * 0.045 + 1.0) * cos(z * 0.05) + 0.4 * sin(x * 0.13 + z * 0.11)
 	var dr := absf(z - river_z(x))
 	if dr < 11.0:
@@ -54,11 +49,11 @@ static func terrain(x: float, z: float) -> float:
 			h = lerpf(h, lerpf(top, 15.0 + 1.5 * sin(x * 0.7), smoothstep(53.0, 54.6, z)), side)
 	return h
 
-## 腳踩得到的高度：地形、木橋、礦坑
-static func height(x: float, z: float) -> float:
-	if x > Cave.X0:
-		return Cave.height(x, z)
-	var h := terrain(x, z)
+func _terrain(x: float, z: float) -> float:
+	return shape(x, z)
+
+func _height(x: float, z: float) -> float:
+	var h := shape(x, z)
 	var dx := x - BR.x
 	var dz := z - BR.y
 	if absf(dz) < 5.5 and absf(dx) < 4.5:
@@ -70,24 +65,61 @@ static func height(x: float, z: float) -> float:
 static func path_x(z: float) -> float:
 	return 6.0 * sin(z * 0.08) + 3.0 * sin(z * 0.031 + 2.0)
 
-static func ground(x: float, z: float) -> Vector3:
-	return Vector3(x, height(x, z), z)
+func _water(_x: float, _z: float) -> float:
+	return WATER
 
-## 可攀爬的藤蔓牆。回傳牆的資料或 null
-static func climb_at(p: Vector2, y: float) -> Variant:
+func _safe(p: Vector2, m: float) -> bool:
+	return Village.inside(p, m)
+
+func _bound(p: Vector2) -> Vector2:
+	return p.normalized() * 60.0 if p.length() > 60.0 else p
+
+func _walls() -> Array:
 	if _climbs.is_empty():
-		for w in [{"c": Vector2(PX, PZ - 0.12), "n": Vector2(0, -1), "w": 4.3}, Cave.WALL.duplicate()]:
-			var a: Vector2 = w.c + w.n * 0.8
-			var b: Vector2 = w.c - w.n * 1.6
-			w["y0"] = height(a.x, a.y)
-			w["y1"] = height(b.x, b.y)
-			_climbs.append(w)
-	for w in _climbs:
-		var d: Vector2 = p - w.c
-		var dn: float = d.dot(w.n)
-		if dn > -0.6 and dn < 0.98 and absf(d.x * w.n.y - d.y * w.n.x) < w.w and y > w.y0 - 0.6 and y < w.y1 - 0.9:
-			return w
-	return null
+		_climbs = [Land.wall(Vector2(PX, PZ - 0.12), Vector2(0, -1), 4.3), Land.wall(Cave.WALL.c, Cave.WALL.n, Cave.WALL.w)]
+	return _climbs
+
+func floor_at(p: Vector2) -> String:
+	var t := shape(p.x, p.y)
+	if _height(p.x, p.y) > t + 0.05:
+		return "step_wood"
+	if t < WATER - 0.05:
+		return "step_water"
+	if t > 5.0:
+		return "step_stone"
+	return "step_dirt" if absf(p.x - path_x(p.y)) < 1.3 else "step_grass"
+
+func place(p: Vector2, was: String) -> String:
+	return "獵場村" if Village.inside(p, 0.8 if was == "獵場村" else -0.8) else "針葉林獵場"
+
+func foes() -> Array:
+	return [["boar", path_x(-7.0) + 3.5, -6.5], ["boar", path_x(14.0) + 9.0, 14.0], ["boar", path_x(14.0) + 5.0, 19.0],
+		["wolf", path_x(30.0) - 5.0, 28.0], ["wolf", path_x(30.0) - 2.0, 32.0], ["wolf", path_x(30.0) - 6.5, 32.5], ["boar", -24.0, -4.0]]
+
+func fires() -> Array:
+	return [["camp1", camp, 3.0, 0.2], ["camp2", CAMP2, 3.6, 0.0]]
+
+func hearths(p: Vector2) -> Array:
+	return smokes if p.y < 0.0 else []
+
+func splash_at(p: Vector2) -> float:
+	return maxf(clampf(1.0 - absf(p.y - river_z(p.x)) / 15.0, 0.0, 1.0) * 0.45, clampf(1.0 - p.distance_to(Vector2(-44, 1)) / 34.0, 0.0, 1.0))
+
+## 要去的地方在河對岸而且橋不遠，就先走到橋頭、過橋，不要跳進河裡。橋太遠就直接涉水
+func route(from: Vector2, y: float, to: Vector2) -> Vector2:
+	var b := to.y - river_z(to.x)
+	if absf(b) < 3.2:      # 對方就在河裡
+		return to
+	var far := 1.0 if b > 0.0 else -1.0
+	var here := from - BR
+	var s := here.dot(BR_D) * far      # 沿著橋走了多遠，正的是快到對岸
+	if absf(s) < 4.6 and absf(here.x * BR_D.y - here.y * BR_D.x) < 1.45 and y > -0.1:      # 已經在橋上
+		return to if s > 3.0 else BR + BR_D * 5.6 * far
+	var a := (from.y - river_z(from.x)) * far
+	if a > -3.2 or minf(here.length(), to.distance_to(BR)) > 16.0:      # 同一岸、已經在河裡、或橋太遠
+		return to
+	var foot := BR - BR_D * 5.2 * far
+	return foot if from.distance_to(foot) > 0.9 else BR + BR_D * 5.6 * far
 
 func _rnd() -> float:
 	_seed = (_seed * 16807) % 2147483647
@@ -97,6 +129,23 @@ func _rr(a: float, b: float) -> float:
 	return a + (b - a) * _rnd()
 
 func _init() -> void:
+	id = "hunt"
+	start = Vector2(path_x(-36.0), -36.0)
+	camp = Vector2(2.2, -30.8)
+	board = Village.BOARD
+	counter = Village.COUNTER
+	house = HOUSE
+	turn_name = "獵場守望屋"
+	dock = Vector2(5.6, -38.6)      # 驛車停在村口旁邊的空地
+	chart = "res://assets/maps/hunt.webp"
+	chart_at = Rect2(-66.0, -66.0, 132.0, 132.0)
+	places = {"camp1": ["獵場村", camp, 0.0], "camp2": ["溪北營火", CAMP2, 0.0]}
+	portal = PORTAL
+	portal_out = Vector2(PX, 48.6)
+	portal_name = "北側高台"
+	folk = Village.FOLK
+	mists = [Vector3(-43.4, WATER, 1.0)]
+	Land.cur = self
 	clearings = [[start.x, start.y, 5.5], [path_x(-12.0), -12.0, 8.0], [path_x(13.0) + 7.0, 15.0, 8.5], [path_x(31.0) - 3.0, 30.0, 8.0], [house.x, house.y, 7.0], [camp.x, camp.y, 3.0], [PX, 37.5, 7.0], [BR.x, BR.y, 5.0], [-38.0, river_z(-38.0) + 4.0, 5.0]]
 	_build_ground()
 	_build_river()
@@ -108,66 +157,17 @@ func _init() -> void:
 	_build_far()
 	_flush_solids()
 	add_child(halos(_halos))
-	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.84, 0.66)
-	sun.light_energy = 1.78
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 42.0
-	sun.shadow_bias = 0.07      # 再小的話，正面受光的臉和衣物會出現一條條黑線
-	sun.shadow_normal_bias = 2.2
-	sun.shadow_opacity = 0.88
-	add_child(sun)
-	sun.look_at_from_position(Vector3(-0.62, 0.74, -0.30) * 50.0, Vector3.ZERO)
+	_sun()
+	for i in 3:
+		smokes.append(Village.chimney(i))
 
 # ---------- 碰撞 ----------
-func _ck(x: float, z: float) -> int:
-	return (floori(x / 4.0) + 64) * 128 + floori(z / 4.0) + 64
+func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> Dictionary:
+	return {} if _wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0 else super(x, z, r, kind, h)
 
-func add_col(x: float, z: float, r: float, kind: String, h: float = -1.0) -> void:
-	if _wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0:
-		return
-	if h < 0.0:
-		h = {"log": 0.7, "tree": 9.0, "rock": 2.4}.get(kind, 9.0)
-	var c := {"x": x, "z": z, "r": r, "h": h, "kind": kind}
-	for i in range(floori((x - r) / 4.0), floori((x + r) / 4.0) + 1):
-		for j in range(floori((z - r) / 4.0), floori((z + r) / 4.0) + 1):
-			var k := (i + 64) * 128 + j + 64
-			if not _cols.has(k):
-				_cols[k] = []
-			_cols[k].append(c)
-
-## 把半徑 r 的圓推出障礙物。腳底高度 y 比障礙頂端高就能越過。回傳 [新位置, 撞到的障礙或 null]
-func collide(p: Vector2, r: float, y: float) -> Array:
-	if p.x > Cave.X0:
-		return Cave.collide(p, r, y)
-	var hit = null
-	var k0 := -1
-	for i in 5:
-		var o := Vector2.ZERO if i == 0 else Vector2.from_angle(i * PI / 2.0) * r
-		var k := _ck(p.x + o.x, p.y + o.y)
-		if k == k0:
-			continue
-		k0 = k if i == 0 else k0
-		for c in _cols.get(k, []):
-			var d := Vector2(p.x - c.x, p.y - c.z)
-			var m: float = r + c.r
-			var l := d.length()
-			if l < m and l > 1e-4 and y < terrain(c.x, c.z) + c.h - 0.12:
-				p = Vector2(c.x, c.z) + d / l * m
-				hit = c
-	if p.length() > 60.0:
-		p = p.normalized() * 60.0
-	return [p, hit]
-
-## 線段是否被樹或岩石擋住（給投射物用）
-func blocked(p: Vector2, y: float) -> bool:
-	if p.x > Cave.X0:
-		return Cave.wall(p.x, p.y) < 0.05 or y > Cave.ceiling(p.x, p.y)
-	for c in _cols.get(_ck(p.x, p.y), []):
-		if c.kind != "log" and Vector2(p.x - c.x, p.y - c.z).length() < c.r and y < terrain(c.x, c.z) + c.h:
-			return true
-	return false
+func add_forage(kind: String, x: float, z: float) -> void:
+	if not (_wild and Village.inside(Vector2(x, z), 1.4) and Vector2(x, z).length() < 47.0):
+		super(kind, x, z)
 
 func in_clear(x: float, z: float, m: float = 0.0) -> bool:
 	for c in clearings:
@@ -196,8 +196,8 @@ func _build_ground() -> void:
 	for z in zs:
 		for x in xs:
 			var e := 0.4
-			st.set_normal(Vector3(terrain(x - e, z) - terrain(x + e, z), 2.0 * e, terrain(x, z - e) - terrain(x, z + e)).normalized())
-			st.add_vertex(Vector3(x, terrain(x, z), z))
+			st.set_normal(Vector3(shape(x - e, z) - shape(x + e, z), 2.0 * e, shape(x, z - e) - shape(x, z + e)).normalized())
+			st.add_vertex(Vector3(x, shape(x, z), z))
 	for j in nz - 1:
 		for i in nx - 1:
 			var a := j * nx + i
@@ -212,8 +212,8 @@ func _build_ground() -> void:
 
 func _ground_mat() -> ShaderMaterial:
 	var gm := ShaderMaterial.new()
-	gm.shader = preload("res://shaders/ground.gdshader")
-	for k in ["grass", "dirt", "rock"]:
+	gm.shader = SceneLook.shader("ground")
+	for k in ["grass", "dirt", "rock"] + (["litter"] if SceneLook.oil() else []):
 		gm.set_shader_parameter(k + "_tex", ModelLib.tex(k))
 	gm.set_shader_parameter("noise_n", ModelLib.tex("noise"))
 	gm.set_shader_parameter("noise_l", ModelLib.tex("noise"))
@@ -221,34 +221,6 @@ func _ground_mat() -> ShaderMaterial:
 	return gm
 
 # ---------- 建築與遠景 ----------
-var _stat := {}                  ## 靜態建物：貼圖面|淡出|格子 -> SurfaceTool
-
-## 放一個不會動的建物。同一區、同材質的最後會併成一個網格
-func _solid(name: String, x: float, z: float, ry: float = 0.0, fade: bool = false, dy: float = 0.0, y: float = -99.0) -> void:
-	fade = fade or not name in ["ivywall", "bridge", "rail", "garden"]      # 會擋鏡頭的都用可淡出的材質
-	var m := ModelLib.env(name, fade)
-	var p := Vector3(x, (terrain(x, z) if y < -98.0 else y) + dy, z)
-	var xf := Transform3D(Basis(Vector3.UP, ry), p)
-	for i in m.get_surface_count():
-		var sn := m.surface_get_name(i)
-		var k := "%s|%s|%d|%d" % [sn, fade, floori(x / 40.0 + 0.5), floori(z / 40.0 + 0.5)]
-		if not _stat.has(k):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_stat[k] = [st, sn, fade]
-		_stat[k][0].append_from(m, i, xf)
-
-func _flush_solids() -> void:
-	for k in _stat:
-		var e: Array = _stat[k]
-		var m := MeshInstance3D.new()
-		m.mesh = e[0].commit()
-		m.material_override = ModelLib.env_mat(e[1], e[2])
-		if e[1] in ["flame", "glow", "dark"]:
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
-	_stat.clear()
-
 func _build_river() -> void:
 	# 河面：沿河道的長條，兩側頂點標成岸邊
 	var st := SurfaceTool.new()
@@ -293,38 +265,6 @@ func _build_river() -> void:
 			var q: Vector2 = BR + BR_D * (u - 4) * 1.02 + o
 			add_col(q.x, q.y, 0.16, "log", 2.8)
 
-var _halos: Array = []
-
-## 一次畫完所有光暈。l 的每一筆：[位置, 大小, 顏色]
-static func halos(l: Array) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 2.0
-	mm.mesh = q
-	mm.instance_count = l.size()
-	for i in l.size():
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * l[i][1]), l[i][0]))
-		mm.set_instance_color(i, l[i][2])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/halo.gdshader")
-	m.render_priority = 1
-	n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
-
-func _torch(x: float, z: float) -> void:
-	_solid("torch", x, z)
-	_halos.append([Vector3(x, terrain(x, z) + 2.3, z), 1.1, Color(1.0, 0.55, 0.20)])
-
-func _fire(p: Vector2) -> void:
-	_halos.append([Vector3(p.x, terrain(p.x, p.y) + 0.6, p.y), 1.9, Color(1.0, 0.52, 0.18)])
-	_solid("campfire", p.x, p.y)
-	add_col(p.x, p.y, 0.55, "log", 0.6)
-
 func _build_house() -> void:
 	_solid("house", house.x, house.y, 0.0, true)
 	for i in [-1.0, 0.0, 1.0]:
@@ -353,7 +293,7 @@ func _build_house() -> void:
 
 ## 北側岩壁：藤蔓牆、高台、礦坑口
 func _build_north() -> void:
-	_solid("ivywall", PX, PZ + 0.32, 0.0, false, -0.1, terrain(PX, PZ - 1.0))
+	_solid("ivywall", PX, PZ + 0.32, 0.0, false, -0.1, shape(PX, PZ - 1.0))
 	_solid("portal", PORTAL.x, PORTAL.y + 0.9)
 	for s in [-1.0, 1.0]:
 		_torch(PORTAL.x + s * 3.2, PORTAL.y - 0.9)
@@ -399,19 +339,7 @@ func _build_far() -> void:
 		m.material_override = gm
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
-	var sky := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 380.0
-	sm.height = 760.0
-	sm.radial_segments = 24
-	sm.rings = 12
-	sky.mesh = sm
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/sky.gdshader")
-	mat.render_priority = 10
-	sky.material_override = mat
-	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sky)
+	_sky(380.0)
 
 # ---------- 樹、石、蕨 ----------
 var _inst: Dictionary = {}
@@ -475,13 +403,16 @@ func _build_props() -> void:
 			add_col(x, z, 0.95 * s, "rock", 1.35 * s)
 		elif t < 0.75:
 			_put("snag", x, z, _rr(0.9, 1.3), _rr(0, TAU), c, true)
+			add_forage("snag", x, z)
 			add_col(x, z, 0.3, "tree")
 		elif t < 0.88:
 			_put("stump", x, z, _rr(0.9, 1.2), _rr(0, TAU), c)
+			add_forage("stump", x, z)
 			add_col(x, z, 0.36, "log", 0.6)
 		else:
 			var a := _rr(0, PI)
 			_put("log", x, z, 1.0, a, c)
+			add_forage("log", x, z)
 			for u in [-1.2, -0.4, 0.4, 1.2]:
 				add_col(x + sin(a) * u, z + cos(a) * u, 0.42, "log")
 	for n in 460:
@@ -525,28 +456,6 @@ func _build_props() -> void:
 		_multi(k + "_far", all[k], false, Vector2(TREE_NEAR, 0), 0.0, 0.0, 0)
 		_multi(k + "_sh", all[k].filter(func(q): return Vector2(q[0], q[1]).length() < 62.0), false, Vector2.ZERO, 0.0, 0.0, 2)
 	_inst.clear()
-
-## shadow：0 不投影、1 投影、2 只投影不顯示
-func _multi(kind: String, l: Array, fade: bool, lod: Vector2, shrink: float, far: float, shadow: int) -> void:
-	var c := Vector3.ZERO
-	for q in l:
-		c += Vector3(q[0], 0, q[1]) / l.size()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = ModelLib.env(kind, fade, false, lod, shrink)
-	mm.instance_count = l.size()
-	for n in l.size():
-		var q: Array = l[n]
-		var b := Basis(Vector3.UP, q[3]) * Basis.from_scale(Vector3(q[2], q[2] * q[5], q[2]))
-		mm.set_instance_transform(n, Transform3D(b, Vector3(q[0], height(q[0], q[1]) - 0.06, q[1]) - c))
-		mm.set_instance_color(n, q[4])
-	var a := MultiMeshInstance3D.new()
-	a.multimesh = mm
-	a.position = c
-	a.visibility_range_end = far
-	a.cast_shadow = [GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY][shadow]
-	add_child(a)
 
 # ---------- 草 ----------
 func _build_grass() -> void:

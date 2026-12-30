@@ -62,10 +62,10 @@ func _run(o: Dictionary, dt: float) -> bool:
 		var side := Vector2(-o.d.y, o.d.x)
 		for i in 2:      # 兩隻腳把土蹬起來
 			var q: Vector2 = by.pos - o.d * 0.2 + side * [0.18, -0.18][i]
-			fx.hurls.furrow(o.feet, i, Forest.ground(q.x, q.y), -o.d, 0.20)
+			fx.hurls.furrow(o.feet, i, Land.ground(q.x, q.y), -o.d, 0.20)
 		for i in 3:      # 腳後面揚起一大片土
 			var q: Vector2 = by.pos - o.d * randf_range(0.2, 0.7) + side * randf_range(-0.3, 0.3)
-			fx.rubble._clod(Forest.ground(q.x, q.y), Vector3(-o.d.x * randf_range(1.0, 5.0) + side.x * randf_range(-1.5, 1.5), randf_range(1.5, 4.8), -o.d.y * randf_range(1.0, 5.0) + side.y * randf_range(-1.5, 1.5)), randf_range(0.06, 0.17))
+			fx.rubble._clod(Land.ground(q.x, q.y), Vector3(-o.d.x * randf_range(1.0, 5.0) + side.x * randf_range(-1.5, 1.5), randf_range(1.5, 4.8), -o.d.y * randf_range(1.0, 5.0) + side.y * randf_range(-1.5, 1.5)), randf_range(0.06, 0.17))
 		fx.world.fx.dust(by.pos.x - o.d.x * 0.5, by.pos.y - o.d.y * 0.5, 2, 0.55)
 	_wind(o)
 	return o.on or not o.at.is_empty() and o.t - o.at[-1][1] < TRAIL
@@ -107,7 +107,7 @@ func _push(o: Dictionary, dt: float) -> void:
 		_brace(e, o.d, -0.32 * minf(1.0, o.t / 0.15))
 		for i in 2:      # 四隻腳撐在地上，還是被推著犁過去
 			var q: Vector2 = e.pos + side * [0.6, -0.6][i] * e.radius
-			fx.hurls.furrow(g.feet, i, Forest.ground(q.x, q.y), o.d, 0.19)
+			fx.hurls.furrow(g.feet, i, Land.ground(q.x, q.y), o.d, 0.19)
 		if (e.pos - by.pos).dot(o.d) < g.f - 0.9 and (e.pos - was).dot(o.d) < 1.0 * dt:      # 被頂到岩壁上，走不動了
 			_jam(o)
 			return
@@ -158,7 +158,7 @@ func _wind(o: Dictionary) -> void:
 			far += p.distance_to(at[i + 1][0]) if i < at.size() - 1 else 0.0
 			var out := 1.0 - (1.0 - old) * (1.0 - old)
 			var q: Vector3 = p + side * s * (0.02 + 1.9 * out) + Vector3(0, -0.30 * out, 0)
-			q.y = maxf(q.y, Forest.height(q.x, q.z) + 0.12)
+			q.y = maxf(q.y, Land.height(q.x, q.z) + 0.12)
 			var w := 0.22 + 1.05 * out
 			fx.sm.rung(q - side * s * w * 0.8, q + Vector3(0, w * 0.75, 0), far * 0.7 + o.u + s * 9.0, Vector2(old * old * 0.95, minf(1.3, 0.35 + far * 1.6)), Color(Reap.GLOW, 1.0), i < at.size() - 1)
 
@@ -186,7 +186,7 @@ func _pierce(o: Dictionary) -> void:
 	for i in n + 1:
 		var f: float = 0.9 + (h.r - 0.3) * i / n
 		var q: Vector2 = by.pos + o.d * f + side * (0.05 if i % 2 == 0 else -0.05)
-		var g := Forest.ground(q.x, q.y)
+		var g := Land.ground(q.x, q.y)
 		if absf(g.y - by.y) > 1.2:
 			if g.y > by.y:
 				o.far = f - 0.3
@@ -251,7 +251,7 @@ func _pin(o: Dictionary) -> void:
 	var out := 1.0 - pow(1.0 - minf((o.t + 0.05) / 0.07, 1.0), 2.0)
 	var far: float = maxf(0.2, o.far - (Vector2(a.x, a.z) - by.pos).dot(o.d))      # 從劍身算起還有多長
 	var b: Vector3 = a + d * lerpf(minf(1.6, far), far, out)
-	b.y = minf(maxf(b.y, Forest.height(b.x, b.z) + 0.4), by.y + 1.7)      # 跟著坡走，但是不順著岩壁往上爬
+	b.y = minf(maxf(b.y, Land.height(b.x, b.z) + 0.4), by.y + 1.7)      # 跟著坡走，但是不順著岩壁往上爬
 	o.tip = b
 	var k := 1.0 - smoothstep(0.30, 1.0, o.t / STAY)
 	var fat: float = (1.0 + 0.8 * o.big) * minf(1.0, a.distance_to(b) / 3.0)      # 貼著岩壁時光很短，跟著變細

@@ -1,5 +1,6 @@
 extends SceneTree
 # 把 tools/art 產生的貼圖與模型轉成 Godot 資源。用法：godot --headless -s tools/art/import_art.gd
+# 只匯入月霞的（isle.py 的輸出）：後面加 -- isle
 # 只多做一把武器時不用全部重來：先跑 weapons.py，再在後面加上模型名稱，例如 -- hammer
 func _pv(a: Array) -> PackedVector3Array:
 	var o := PackedVector3Array()
@@ -46,54 +47,16 @@ func _char_mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return m
-func _init() -> void:
-	if not OS.get_cmdline_user_args().is_empty():
-		var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/weapons.json"))
-		for n in OS.get_cmdline_user_args():
-			print(n, " 存檔：", error_string(ResourceSaver.save(_char_mesh([w.parts[n]]), "res://assets/models/%s.res" % n)))
-		quit()
-		return
-	DirAccess.make_dir_recursive_absolute("res://assets/models")
-	DirAccess.make_dir_recursive_absolute("res://assets/tex")
-	for f in DirAccess.get_files_at("res://tools/art/tex"):
+func _textures(dir: String) -> void:
+	for f in DirAccess.get_files_at(dir):
 		if not f.ends_with(".png"):
 			continue
-		var im := Image.load_from_file("res://tools/art/tex/" + f)
+		var im := Image.load_from_file(dir + f)
 		im.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(im), "res://assets/tex/%s.res" % f.get_basename())
-	var piv := {}
-	var bend := {}
-	var count := 0
-	var rig := {}
-	for src in ["chars", "beasts", "weapons"]:
-		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/%s.json" % src))
-		piv.merge(d.piv)
-		bend.merge(d.bend)
-		for n in d.parts:
-			var pre: String = n.left(2)
-			var solo: bool = src == "weapons" or bend.has(n) or n == "h_saya"
-			if not solo:      # 硬零件併成一整隻，用 CUSTOM0.w 記零件編號
-				if not rig.has(pre):
-					rig[pre] = {"names": [], "hi": [], "lo": []}
-				rig[pre].names.append(n)
-				rig[pre].hi.append(d.parts[n])
-				rig[pre].lo.append(d.parts[n].lo)
-				continue
-			var m := _char_mesh([d.parts[n]])
-			if bend.has(n):      # 會彎曲，包圍盒放大避免被提早裁掉
-				m.custom_aabb = AABB(Vector3(-1, -1, -1) * bend[n] * 1.3, Vector3(2, 2, 2) * bend[n] * 1.3)
-			ResourceSaver.save(m, "res://assets/models/%s.res" % n)
-			count += 1
-	var names := {}
-	for pre in rig:
-		names[pre] = rig[pre].names
-		ResourceSaver.save(_char_mesh(rig[pre].hi), "res://assets/models/rig_%s.res" % pre)
-		ResourceSaver.save(_char_mesh(rig[pre].lo), "res://assets/models/rig_%slo.res" % pre)
-		count += 2
-	var fp := FileAccess.open("res://assets/models/pivots.json", FileAccess.WRITE)
-	fp.store_string(JSON.stringify({"piv": piv, "bend": bend, "rig": names}))
-	fp.close()
-	var e: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/env.json"))
+## 場景模型：每個貼圖一個面
+func _env(path: String, dir: String = "models") -> void:
+	var e: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	for n in e:
 		var m := ArrayMesh.new()
 		for tex in e[n]:
@@ -113,7 +76,65 @@ func _init() -> void:
 			arr[Mesh.ARRAY_INDEX] = _idx(p.i)
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			m.surface_set_name(m.get_surface_count() - 1, tex)
-		ResourceSaver.save(m, "res://assets/models/env_%s.res" % n)
+		ResourceSaver.save(m, "res://assets/%s/env_%s.res" % [dir, n])
+## 人物、魔物、武器。from 是要匯入哪幾個 json；其他的關節資料留著不動
+func _chars(from: Array) -> int:
+	var was: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/pivots.json"))
+	var piv: Dictionary = was.piv
+	var bend: Dictionary = was.bend
+	var count := 0
+	var rig := {}
+	for src in from:
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/%s.json" % src))
+		piv.merge(d.piv, true)
+		bend.merge(d.bend, true)
+		for n in d.parts:
+			var pre: String = n.left(2)
+			var solo: bool = src == "weapons" or bend.has(n) or n == "h_saya"
+			if not solo:      # 硬零件併成一整隻，用 CUSTOM0.w 記零件編號
+				if not rig.has(pre):
+					rig[pre] = {"names": [], "hi": [], "lo": []}
+				rig[pre].names.append(n)
+				rig[pre].hi.append(d.parts[n])
+				rig[pre].lo.append(d.parts[n].lo)
+				continue
+			var m := _char_mesh([d.parts[n]])
+			if bend.has(n):      # 會彎曲，包圍盒放大避免被提早裁掉
+				m.custom_aabb = AABB(Vector3(-1, -1, -1) * bend[n] * 1.3, Vector3(2, 2, 2) * bend[n] * 1.3)
+			ResourceSaver.save(m, "res://assets/models/%s.res" % n)
+			count += 1
+	var names: Dictionary = was.rig
+	for pre in rig:
+		names[pre] = rig[pre].names
+		ResourceSaver.save(_char_mesh(rig[pre].hi), "res://assets/models/rig_%s.res" % pre)
+		ResourceSaver.save(_char_mesh(rig[pre].lo), "res://assets/models/rig_%slo.res" % pre)
+		count += 2
+	var fp := FileAccess.open("res://assets/models/pivots.json", FileAccess.WRITE)
+	fp.store_string(JSON.stringify({"piv": piv, "bend": bend, "rig": names}))
+	fp.close()
+	return count
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute("res://assets/models")
+	DirAccess.make_dir_recursive_absolute("res://assets/tex")
+	if "folk" in OS.get_cmdline_user_args():
+		_chars(["folk"])
+		quit()
+		return
+	if "isle" in OS.get_cmdline_user_args():
+		_textures("res://tools/art/tex_isle/")
+		_env("res://tools/art/env_isle.json")
+		quit()
+		return
+	if not OS.get_cmdline_user_args().is_empty():
+		var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/weapons.json"))
+		for n in OS.get_cmdline_user_args():
+			print(n, " 存檔：", error_string(ResourceSaver.save(_char_mesh([w.parts[n]]), "res://assets/models/%s.res" % n)))
+		quit()
+		return
+	_textures("res://tools/art/tex/")
+	var count := _chars(["chars", "beasts", "weapons", "folk"])
+	_env("res://tools/art/env.json")
 	var b := FileAccess.open("res://tools/art/cave_mesh.bin", FileAccess.READ)
 	var chunks := b.get_32()
 	for c in chunks:
@@ -182,5 +203,5 @@ func _init() -> void:
 		m.surface_set_name(0, "%s|%d" % [tn, fd])
 		ResourceSaver.save(m, "res://assets/models/caveprop_%d.res" % c)
 	print("cave chunks ", chunks, " props ", pcs)
-	print("ok ", count, " ", e.size())
+	print("ok ", count)
 	quit()

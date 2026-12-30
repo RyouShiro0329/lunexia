@@ -2,7 +2,7 @@ extends Node
 ## 全域狀態（自動載入，名稱 Game）：版本、設定、玩家進度存檔。
 ## 戰鬥中的東西不放這裡，放在 GameWorld，這樣之後一個房間一個世界。
 
-const VERSION := "0.26.0"
+const VERSION := "0.27.0"
 const MAX_PLAYERS := 4
 
 signal settings_changed
@@ -12,8 +12,8 @@ var profiles: Array = []          ## PlayerProfile；第 0 個是本機玩家
 var quest_save := {}              ## 單人委託進行到哪裡，空的表示沒有可接續的
 var first_run := true             ## 這台裝置還沒有存檔
 var in_cave := false              ## 音效要不要加洞穴回音
-## hero：用哪個角色（Heroes）；picked：選過角色了；hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：手機震動；px：畫面行數，0＝自動；cap：每秒最多畫幾次，0＝不限；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]；keys：動作 -> 改過的鍵盤按鍵
-const DEFAULTS := {"px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "picked": false, "fps": true, "calm": false, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
+## look：場景的畫風，見 SceneLook；hero：用哪個角色（Heroes）；picked：選過角色了；hints：教過的操作提示；assist：戰鬥時鏡頭轉向敵人；buzz：手機震動；px：畫面行數，0＝自動；cap：每秒最多畫幾次，0＝不限；layout：按鍵名 -> [x 比例, y 比例, 大小倍率]；keys：動作 -> 改過的鍵盤按鍵
+const DEFAULTS := {"look": "oil", "px": 0, "cap": 60, "mute": false, "landscape": true, "buddy": true, "hero": "ryohaku", "picked": false, "fps": true, "calm": false, "assist": true, "buzz": true, "hints": [], "pack": {}, "layout": {}, "keys": {}, "flip_y": false,
 	"vol_all": 100, "vol_music": 100, "vol_sfx": 100, "vol_amb": 100, "cam_speed": 100, "cam_dist": 100, "shake": 100, "key_alpha": 100}
 const RANGES := {"vol_all": [0, 100], "vol_music": [0, 100], "vol_sfx": [0, 100], "vol_amb": [0, 100], "cam_speed": [40, 250], "cam_dist": [70, 160], "shake": [0, 100], "key_alpha": [30, 100]}      ## 百分比類的設定可以調的範圍
 const KEEP := ["hero", "picked", "buddy", "hints", "pack", "layout", "keys"]      ## 「改回預設」不動的：不是偏好，或另外有自己的重設
@@ -21,6 +21,13 @@ var settings := DEFAULTS.duplicate(true)
 
 var _js: JavaScriptObject = null
 var _path := "user://save.json"
+
+## 舊的 App 收到遊戲內更新時，project.godot 還是舊的，沒有登記後來才加的著色器共用變數；要在著色器編譯之前補上
+func _init() -> void:
+	if not ProjectSettings.has_setting("shader_globals/haze"):
+		RenderingServer.global_shader_parameter_add("haze", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(5.0, 0.0168, 1.30, 0.94))
+	if not ProjectSettings.has_setting("shader_globals/oil"):
+		RenderingServer.global_shader_parameter_add("oil", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
 func _ready() -> void:
 	if OS.has_feature("web"):
@@ -79,6 +86,11 @@ var _dirty := 0.0                 ## 還有多久要存檔，0 是沒有要存
 ## 換武器、撿東西這類會連續發生的變動：最後一次變動後 0.6 秒才真的存，狂按也只存一次
 func save_soon() -> void:
 	_dirty = 0.6
+
+## 走路時一直在變的東西（地圖的迷霧）：已經排好要存就不往後延，最多每 8 秒存一次
+func save_later() -> void:
+	if _dirty <= 0.0:
+		_dirty = 8.0
 
 func _process(dt: float) -> void:
 	if _dirty > 0.0:

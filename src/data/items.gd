@@ -21,6 +21,7 @@ const DEFS := {
 	"char": {"name": "炭水角", "kind": "consumable", "desc": "獸角裝的炭粉水，解毒用。喝下去，炭會把肚子裡的毒吸住。喝完角還在。"},
 	"balm": {"name": "長屋膏", "kind": "consumable", "desc": "樺樹皮盒裝的松脂膏，長屋裡家家都備著。敷在燒傷上，把空氣隔開。"},
 	"arrow": {"name": "箭", "kind": "ammo", "desc": "短弓用。"},
+	"kit": {"name": "紮營組", "kind": "consumable", "desc": "在野外的平地打開，就有一堆火和擋風的斜棚。用一次就沒了。"},
 	"tusk": {"name": "污染野豬獠牙", "kind": "material", "desc": "公會認定的野豬驗證部位。"},
 	"fang": {"name": "污染狼的耳與尾尖", "kind": "material", "desc": "公會認定的狼類驗證部位。"},
 	"wing": {"name": "污染蝙蝠翼", "kind": "material", "desc": "驗證部位。薄膜裡卡著魔礦粉塵。"},
@@ -30,9 +31,9 @@ const DEFS := {
 	"bearskin": {"name": "晶背巨熊皮", "kind": "material", "desc": "一張就半個人重。"},
 	"hide": {"name": "污染野豬皮", "kind": "material", "desc": "北方毛皮賣得掉，就是重。"},
 	"bog": {"name": "水苔", "kind": "material", "desc": "苔原和沼地邊上到處都是，踩下去會冒水。"},
-	"twig": {"name": "樹枝", "kind": "material", "desc": "筆直的乾枝，折斷時聲音很脆。"},
+	"twig": {"name": "樹枝", "kind": "material", "desc": "筆直的乾枝，折斷時聲音很脆。野外的倒木和枯木上就有。"},
 	"bark": {"name": "樺樹皮", "kind": "material", "desc": "一撕就是一大片，下雨天也點得著。"},
-	"resin": {"name": "樹脂", "kind": "material", "desc": "松樹受傷時流出來的，放久了變硬。"},
+	"resin": {"name": "樹脂", "kind": "material", "desc": "松樹受傷時流出來的，放久了變硬。老樹樁的木心裡最多。"},
 	"berry": {"name": "雲莓", "kind": "material", "desc": "夏天的沼地才有，熟了是金黃色。"},
 	"salt": {"name": "海鹽", "kind": "material", "desc": "海邊曬的粗鹽。北方人醃肉、鞣皮都靠它。"},
 	"honey": {"name": "蜂蜜", "kind": "material", "desc": "村裡買得到的一小罐。"},
@@ -65,6 +66,7 @@ const MATS := {
 	"horn": {"step": 1, "w": 1, "price": 2},
 	"thong": {"step": 5, "w": 1, "price": 0},
 	"stick": {"step": 1, "w": 3, "price": 0},
+	"kit": {"step": 1, "w": 4, "price": 0},
 }
 ## 醫療物品。t 是要花幾秒，left 是用完會留下的容器
 const CARE := {

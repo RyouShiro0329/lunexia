@@ -166,7 +166,7 @@ func step(dt: float) -> void:
 	if alive() and (world.ails.has(self, "ice") or world.ails.has(self, "bind")):      # 整隻凍住、武器被纏住：連正要咬下去的動作也停在半路
 		t -= dt
 	elif state != "dead" and not ghost:
-		if target == null or not target.alive() or target.hidden() or Village.inside(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
+		if target == null or not target.alive() or target.hidden() or Land.safe(target.pos) or (state in ["roam", "stalk", "circle"] and randf() < dt * 1.5):
 			target = world.nearest_player(pos)
 		var lure = world.ails.lure(self)
 		if lure != null:      # 有人在敲盾叫陣，只看得見那個人
@@ -181,7 +181,7 @@ func step(dt: float) -> void:
 	if not ghost:
 		if push.length() > 0.05:
 			shift(pos + push * dt)
-		y = lerpf(y, Forest.height(pos.x, pos.y), 1.0 - exp(-20.0 * dt))
+		y = lerpf(y, Land.height(pos.x, pos.y), 1.0 - exp(-20.0 * dt))
 	vel = (pos - old) / maxf(dt, 0.004)
 	if vel.length() > 25.0:
 		vel = Vector2.ZERO
@@ -232,7 +232,7 @@ func face(ty: float, turn: float, dt: float) -> void:
 func shift(to: Vector2) -> Array:
 	var r: Array = world.walk(pos, to, y, radius)
 	var m := radius + 0.5
-	if not Village.inside(r[0], m) or Village.inside(pos, m) and r[0].y > pos.y:
+	if not Land.safe(r[0], m) or Land.safe(pos, m) and r[0].y > pos.y:
 		pos = r[0]
 	return r
 

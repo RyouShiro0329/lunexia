@@ -50,7 +50,7 @@ func seed_() -> float:
 
 func spark(p: Vector3, v: Vector3, life: float, w: float, c: Color, gr: float = -14.0) -> void:
 	if _s.size() < MAXS:
-		_s.append([p, v, life, 0.0, w, c, gr, Forest.height(p.x, p.z) + 0.03])      # 地面高度只查這一次，火花飛不遠
+		_s.append([p, v, life, 0.0, w, c, gr, Land.height(p.x, p.z) + 0.03])      # 地面高度只查這一次，火花飛不遠
 
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, wait: float = 0.0, hot: float = 1.0, k: int = 4, c: Color = Color.WHITE) -> void:
 	if _q.size() >= MAXQ:
@@ -94,7 +94,7 @@ func fireball(o: Dictionary, r: float) -> void:
 	for i in 2:
 		puff(o.p - f * randf_range(0.1, 0.5) + Vector3(randf_range(-r, r), randf_range(-r, r), randf_range(-r, r)) * 0.6, f * 3.0 + Vector3(0, 0.7, 0), r * randf_range(1.5, 2.0), r * randf_range(0.7, 1.6), randf_range(0.18, 0.30), 0.0, 1.15)
 	spark(o.p, -f * randf_range(0, 3) + Vector3(randf_range(-2, 2), randf_range(-0.5, 2.5), randf_range(-2, 2)), randf_range(0.25, 0.6), 0.016, Color(1.0, 0.55, 0.15), -3.0)
-	var h := Forest.height(o.p.x, o.p.z)
+	var h := Land.height(o.p.x, o.p.z)
 	_g.append({"p": Vector3(o.p.x, h, o.p.z), "r": 2.0, "T": 0.001, "t": 0.0, "k": 2.0, "c": Color(1.0, 0.45, 0.12, 0.42)})
 
 func explode(p: Vector3, r: float) -> void:
@@ -111,7 +111,7 @@ func explode(p: Vector3, r: float) -> void:
 		var a := randf() * TAU
 		var s := randf_range(3.0, 10.0)
 		spark(p, Vector3(cos(a) * s, randf_range(1.0, 8.0), sin(a) * s), randf_range(0.3, 0.8), randf_range(0.016, 0.034), Color(1.0, randf_range(0.42, 0.72), 0.16), -12.0)
-	var b := Vector3(p.x, Forest.height(p.x, p.z), p.z)
+	var b := Vector3(p.x, Land.height(p.x, p.z), p.z)
 	_g.append({"p": b, "r": r * 0.62, "T": 3.0, "t": 0.0, "k": 7.0 + seed_(), "c": Color.WHITE})
 	_g.append({"p": b, "r": r * 1.5, "T": 0.34, "t": 0.0, "k": 5.0, "c": Color(1.0, 0.55, 0.20, 0.95)})
 	_g.append({"p": b, "r": r * 1.15, "T": 0.45, "t": 0.0, "k": 2.0, "c": Color(1.0, 0.45, 0.12, 0.8)})
@@ -120,11 +120,11 @@ func _ground(o: Dictionary, u: float) -> void:
 	var n := V.size()
 	if int(o.k) == 5:      # 震波：內外兩圈。地面高度只查圓心與最外圈，中間用比例推
 		if not o.has("y"):
-			o.y = Forest.height(o.p.x, o.p.z)
+			o.y = Land.height(o.p.x, o.p.z)
 			o.rim = []
 			for i in 32:
 				var a := i * TAU / 32.0
-				o.rim.append(Forest.height(o.p.x + cos(a) * o.r, o.p.z + sin(a) * o.r))
+				o.rim.append(Land.height(o.p.x + cos(a) * o.r, o.p.z + sin(a) * o.r))
 		var r: float = 0.15 + 0.85 * (1.0 - pow(1.0 - u, 2.5))
 		for i in 33:
 			var a := i * TAU / 32.0
@@ -144,7 +144,7 @@ func _ground(o: Dictionary, u: float) -> void:
 		for j in o.n + 1:
 			for i in o.n + 1:
 				var q := Vector3(o.p.x + (2.0 * i / o.n - 1.0) * o.r, 0, o.p.z + (2.0 * j / o.n - 1.0) * o.r)
-				q.y = Forest.height(q.x, q.z) + (0.05 if o.k >= 7.0 else 0.08)
+				q.y = Land.height(q.x, q.z) + (0.05 if o.k >= 7.0 else 0.08)
 				o.at.append(q)
 	var c: Color = o.c
 	if int(o.k) == 2:
@@ -289,7 +289,7 @@ static func flying(m: BrushMesh, fx: Fx, o: Dictionary, h: Dictionary, a: float,
 			ys.append([q, b, x, k])
 		for i in range(0, n + 1, 4):
 			for j in 2:
-				ys[i][j].y = Forest.height(ys[i][j].x, ys[i][j].z) + 0.08
+				ys[i][j].y = Land.height(ys[i][j].x, ys[i][j].z) + 0.08
 		for i in n + 1:
 			var y: Array = ys[i]
 			var lo := i - i % 4

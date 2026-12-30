@@ -1,16 +1,19 @@
 class_name Cave
 extends Node3D
 ## 廢礦坑：整座洞穴由 tools/art/cave.py 離線產生（地形、光影、道具擺放），這裡負責載入、碰撞與查詢。
-## 礦坑擺在 x > X0 的地方，和森林共用同一套座標與規則。
+## 礦坑擺在 x > X0 的地方，和戶外的地圖共用同一套座標與規則。戶外最大到正負 2000 公尺，不會碰到。
+## 模型、格子與道具都是照 cave.py 的座標（從 x=140 開始）烘好的，擺進遊戲時整個往東移 DX。
 
-const X0 := 140.0
-const START := Vector2(166.0, -44.5)
-const EXIT := Vector2(165.7, -49.2)
-const ARENA := Vector2(184.0, 38.0)
-const SEAL := Vector2(192.6, 28.6)          ## 頭目戰開打時被結晶封住的入口
-const GATE := Vector2(171.2, 9.0)           ## 打贏才開的捷徑鐵門
-const CHEST := Vector2(161.0, -12.6)
-const WALL := {"c": Vector2(213.5, 3.05), "n": Vector2(0, -1), "w": 3.6}
+const DX := 2860.0
+const X0 := 140.0 + DX
+const START := Vector2(166.0 + DX, -44.5)
+const EXIT := Vector2(165.7 + DX, -49.2)
+const ARENA := Vector2(184.0 + DX, 38.0)
+const SEAL := Vector2(192.6 + DX, 28.6)          ## 頭目戰開打時被結晶封住的入口
+const GATE := Vector2(171.2 + DX, 9.0)           ## 打贏才開的捷徑鐵門
+const CHEST := Vector2(161.0 + DX, -12.6)
+const FALL := Vector2(224.5 + DX, -12.6)         ## 瀑布
+const WALL := {"c": Vector2(213.5 + DX, 3.05), "n": Vector2(0, -1), "w": 3.6}
 
 static var _wx := 0
 static var _wz := 0
@@ -27,13 +30,17 @@ static var _lm: PackedFloat32Array
 static var blocks: Array = []               ## 動態障礙：{x, z, r, h, kind}
 static var pool_y := -3.22
 
+## cave.py 裡的座標換成遊戲裡的位置
+static func at(x: float, z: float) -> Vector2:
+	return Vector2(x + DX, z)
+
 static func load_data() -> void:
 	if _wx > 0:
 		return
 	var f := FileAccess.open("res://assets/data/cave.bin", FileAccess.READ)
 	_wx = f.get_32()
 	_wz = f.get_32()
-	_ox = f.get_float()
+	_ox = f.get_float() + DX
 	_oz = f.get_float()
 	_q = f.get_float()
 	_ls = f.get_float()
@@ -105,22 +112,27 @@ var _seal: Node3D
 var _gate: Node3D
 var _lid: Node3D
 var _drop: Node3D
+var _mat := ShaderMaterial.new()
+
+## 洞壁與地面照現在的畫風。洞裡的道具由 ModelLib.restyle 換
+func restyle() -> void:
+	_mat.shader = SceneLook.shader("cave")
+	_mat.set_shader_parameter("rock_tex", ModelLib.tex("rock"))
+	_mat.set_shader_parameter("dirt_tex", ModelLib.tex("dirt"))
 
 func _init() -> void:
 	load_data()
 	blocks.clear()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/cave.gdshader")
-	mat.set_shader_parameter("rock_tex", ModelLib.tex("rock"))
-	mat.set_shader_parameter("dirt_tex", ModelLib.tex("dirt"))
-	mat.set_shader_parameter("noise_n", ModelLib.tex("noise"))
-	mat.set_shader_parameter("noise_l", ModelLib.tex("noise"))
-	mat.render_priority = 5      # 最後畫地形，被道具擋住的地方就不用算
+	restyle()
+	_mat.set_shader_parameter("noise_n", ModelLib.tex("noise"))
+	_mat.set_shader_parameter("noise_l", ModelLib.tex("noise"))
+	_mat.render_priority = 5      # 最後畫地形，被道具擋住的地方就不用算
 	var i := 0
 	while ResourceLoader.exists("res://assets/models/cave_%d.res" % i):
 		var m := MeshInstance3D.new()
 		m.mesh = load("res://assets/models/cave_%d.res" % i)
-		m.material_override = mat
+		m.material_override = _mat
+		m.position.x = DX
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		i += 1
@@ -187,6 +199,10 @@ func _build_props() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/cave_props.json"))
 	var solid := {"crate": [0.5, 0.75], "barrel": [0.42, 1.0], "cart": [0.95, 1.1], "crystalA": [0.55, 2.0], "crystalB": [0.5, 2.0], "crystalC": [0.7, 3.0]}
 	for q in d.props:
+		q[1] += DX
+	for q in d.torches:
+		q[0] += DX
+	for q in d.props:
 		if solid.has(q[0]) and q[2] < height(q[1], q[3]) + 0.4:
 			blocks.append({"x": q[1], "z": q[3], "r": solid[q[0]][0] * q[5], "h": solid[q[0]][1] * q[5], "kind": "log" if solid[q[0]][1] < 1.2 else "rock"})
 	var i := 0
@@ -195,6 +211,7 @@ func _build_props() -> void:
 		var tag := ms.surface_get_name(0).split("|")
 		var n := MeshInstance3D.new()
 		n.mesh = ms
+		n.position.x = DX
 		n.material_override = ModelLib.env_mat(tag[0], tag[1] == "1", true, Vector2.ZERO, 0.0, true)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
@@ -206,13 +223,13 @@ func _build_props() -> void:
 	for q in d.props:
 		if q[0].begins_with("crystal"):
 			h.append([Vector3(q[1], q[2] + (0.9 * q[5] if q[0] != "crystalW" else 0.0), q[3]), 1.9 * q[5], Color(0.05, 0.30, 0.36)])
-	add_child(Forest.halos(h))
+	add_child(Land.halos(h))
 	# 高台的藤蔓牆。擺的位置在崖面上，高度要用崖腳的地面算，不然整片會飄到高台上方擋住視線
 	var foot := height(WALL.c.x, WALL.c.y - 0.8) - height(WALL.c.x, WALL.c.y + 0.35)
 	one("ivycave", Vector3(WALL.c.x, foot, WALL.c.y + 0.35), 0.0, 1.0, self)
 
 func _build_water() -> void:
-	var c := Vector2(222.0, -12.5)
+	var c := at(222.0, -12.5)
 	add_child(make_pool(c, 6.6, pool_y, 1.0))
 	_drop = Node3D.new()
 	add_child(_drop)
@@ -222,7 +239,7 @@ func _build_water() -> void:
 		qm.size = Vector2(3.4 - i * 0.8, 10.5)
 		m.mesh = qm
 		m.material_override = _fall_mat(1.05 + i * 0.3)
-		m.position = Vector3(225.0 - i * 0.22, pool_y + 5.0, -12.6 + (i - 1) * 0.25)
+		m.position = Vector3(225.0 + DX - i * 0.22, pool_y + 5.0, -12.6 + (i - 1) * 0.25)
 		m.rotation = Vector3(0, -1.40, 0)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_drop.add_child(m)
@@ -231,6 +248,7 @@ static func _fall_mat(speed: float, cave: bool = true) -> ShaderMaterial:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://shaders/fall.gdshader")
 	fm.set_shader_parameter("tex", ModelLib.tex("fall"))
+	fm.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	fm.set_shader_parameter("speed", speed)
 	fm.set_shader_parameter("tint", Vector3(0.42, 0.74, 0.84) if cave else Vector3(0.92, 0.98, 1.0))
 	return fm
@@ -262,6 +280,7 @@ static func water_mat(cave: float) -> ShaderMaterial:
 	var w := ShaderMaterial.new()
 	w.shader = preload("res://shaders/water.gdshader")
 	w.set_shader_parameter("tex", ModelLib.tex("water"))
+	w.set_shader_parameter("noise_l", ModelLib.tex("noise"))
 	w.set_shader_parameter("cave", cave)
 	return w
 

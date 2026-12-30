@@ -123,7 +123,7 @@ func _walled(o: Dictionary, to: Vector2) -> bool:
 	var n := int(o.p.distance_to(to) / 0.8)
 	for i in range(1, n):
 		var q: Vector2 = o.p.lerp(to, float(i) / n)
-		if Forest.height(q.x, q.y) > o.y + 1.6 or q.x > Cave.X0 and Cave.wall(q.x, q.y) < 0.05:
+		if Land.height(q.x, q.y) > o.y + 1.6 or q.x > Cave.X0 and Cave.wall(q.x, q.y) < 0.05:
 			return true
 	return false
 
@@ -138,7 +138,7 @@ func _erupt(o: Dictionary, f: float) -> void:
 		by.snd("moon_cut", 1.0 + 0.09 * o.beat, -5.0)
 		for i in 7:      # 往上噴的碎光
 			var w: Vector2 = o.p + o.d.rotated(_angle(o, span * (o.beat + randf()) / 4.0)) * h.r * 0.92
-			fx.world.fx.add(Forest.ground(w.x, w.y) + Vector3(0, 0.3, 0), Vector3(d.x * randf_range(0, 3), randf_range(3.5, 9.0), d.y * randf_range(0, 3)), randf_range(0.06, 0.15), randf_range(0.4, 0.9), Color.WHITE if randf() < 0.5 else BLAZE[randi() % 2], -9.0, 0.6)
+			fx.world.fx.add(Land.ground(w.x, w.y) + Vector3(0, 0.3, 0), Vector3(d.x * randf_range(0, 3), randf_range(3.5, 9.0), d.y * randf_range(0, 3)), randf_range(0.06, 0.15), randf_range(0.4, 0.9), Color.WHITE if randf() < 0.5 else BLAZE[randi() % 2], -9.0, 0.6)
 		by.quake(0.4)
 		o.beat += 1
 	if f > 1.0 + h.wall.stay / h.wall.run:      # 已經在散了，走進去也不會被打到
@@ -167,7 +167,7 @@ func _plane(o: Dictionary) -> Array:
 ## 平面上角度 a（正的在右邊）、離圓心 r 的點。地勢高起來的地方跟著抬高，才不會埋進土裡
 func _at(b: Array, a: float, r: float) -> Vector3:
 	var q: Vector3 = b[0] + (b[1] * cos(a) + b[2] * sin(a)) * r
-	var g := Forest.height(q.x, q.z) + 0.25      # 慢慢貼上地面，不要折一個角
+	var g := Land.height(q.x, q.z) + 0.25      # 慢慢貼上地面，不要折一個角
 	var k := clampf(0.5 + 0.5 * (q.y - g) / 1.8, 0.0, 1.0)
 	q.y = lerpf(g, q.y, k) + 1.8 * k * (1.0 - k)
 	return q
@@ -194,7 +194,7 @@ func _debris(o: Dictionary, was: float) -> void:
 		var along := Vector2(d.y, -d.x) * turn
 		var r: float = h.r * sqrt(randf_range(0.06, 1.0))
 		var q: Vector2 = o.p + d * r
-		var y := Forest.height(q.x, q.y)
+		var y := Land.height(q.x, q.y)
 		if y > o.y + 1.6:
 			continue
 		var v := along * randf_range(3.0, 8.0) + d * randf_range(1.5, 5.0)
@@ -279,7 +279,7 @@ func _eddy(o: Dictionary, b: Array) -> void:
 		if g.size() <= i:
 			var a := _angle(o, lerpf(x0, _span(h), f))
 			var d: Vector3 = b[1] * cos(a) + b[2] * sin(a)
-			g.append([Forest.ground(o.p.x + d.x * 0.8, o.p.y + d.z * 0.8) + Vector3(0, 0.12, 0), Forest.ground(o.p.x + d.x * 3.6, o.p.y + d.z * 3.6) + Vector3(0, 1.0, 0)])
+			g.append([Land.ground(o.p.x + d.x * 0.8, o.p.y + d.z * 0.8) + Vector3(0, 0.12, 0), Land.ground(o.p.x + d.x * 3.6, o.p.y + d.z * 3.6) + Vector3(0, 1.0, 0)])
 		fx.bm.rung(g[i][0], g[i][1], f * 11.0 + 50.0, Vector2(o.t - 0.03 - h.T * f, 0.16), Color(EDDY, 0.35 + 0.65 * sin(PI * f)), i > 0)
 
 ## 沿著斬痕炸起來的光刃：外面一道又高又尖，裡面一道矮的。剛炸開時帶火光，要散的時候退成月色
@@ -299,7 +299,7 @@ func _blades(o: Dictionary, col: Color) -> void:
 			var z: float = t - q.run * f
 			if at.size() <= i:
 				var e: Vector2 = o.d.rotated(_angle(o, span * f))
-				at.append([e, Forest.ground(o.p.x + e.x * h.r * row[0], o.p.y + e.y * h.r * row[0])])
+				at.append([e, Land.ground(o.p.x + e.x * h.r * row[0], o.p.y + e.y * h.r * row[0])])
 			var d: Vector2 = at[i][0]
 			var g: Vector3 = at[i][1]
 			if z <= -0.03 or z > q.stay + 0.6 or g.y > o.y + 1.6:

@@ -61,7 +61,7 @@ func wave(c: Vector3, radius: float, dmg: float, src) -> void:
 ## 預警後從地上刺出的結晶
 func spike(p: Vector2, r: float, delay: float, dmg: float, src) -> void:
 	_tell(["s", snappedf(p.x, 0.1), snappedf(p.y, 0.1), r, snappedf(delay, 0.01), dmg, src.id])
-	var c := Vector3(p.x, Forest.height(p.x, p.y), p.y)
+	var c := Vector3(p.x, Land.height(p.x, p.y), p.y)
 	_push({"k": "spike", "c": c, "r": r, "d": delay, "dmg": dmg, "src": src, "ring": _ring(c, r, 0, Vector3(0.95, 0.25, 0.16)), "node": null, "s": randf_range(0.75, 1.15)})
 
 ## 從天而降的結晶
@@ -69,7 +69,7 @@ func drop(p: Vector2, r: float, delay: float, dmg: float, src) -> void:
 	if Cave.wall(p.x, p.y) < 0.6:
 		return
 	_tell(["d", snappedf(p.x, 0.1), snappedf(p.y, 0.1), r, snappedf(delay, 0.01), dmg, src.id])
-	var c := Vector3(p.x, Forest.height(p.x, p.y), p.y)
+	var c := Vector3(p.x, Land.height(p.x, p.y), p.y)
 	_push({"k": "drop", "c": c, "r": r, "d": delay, "dmg": dmg, "src": src, "ring": _ring(c, r, 0, Vector3(0.95, 0.25, 0.16)), "node": null, "s": randf_range(0.7, 1.0)})
 
 ## 連線：房主把同一輪出現的危險合成一個事件，其他人照著重現
@@ -88,7 +88,7 @@ func from_net(l: Array) -> void:
 			continue
 		var p := Vector2(a[1], a[2])
 		match str(a[0]):
-			"w": wave(Vector3(p.x, Forest.height(p.x, p.y), p.y), a[3], a[5], src)
+			"w": wave(Vector3(p.x, Land.height(p.x, p.y), p.y), a[3], a[5], src)
 			"s": spike(p, a[3], a[4], a[5], src)
 			"d": drop(p, a[3], a[4], a[5], src)
 

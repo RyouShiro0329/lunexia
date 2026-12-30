@@ -64,7 +64,7 @@ func _near(p: Vector2, r: float, skip: Array = []) -> Array:
 func post(by, c: Dictionary, h: Dictionary) -> void:
 	posts = posts.filter(func(o): return o.by != by)
 	var q: Vector2 = by.pos + by.dir * 0.6
-	posts.append({"by": by, "c": c, "h": h, "t": 0.0, "p": Forest.ground(q.x, q.y) + HOVER, "tick": 0.3})
+	posts.append({"by": by, "c": c, "h": h, "t": 0.0, "p": Land.ground(q.x, q.y) + HOVER, "tick": 0.3})
 	by.snd("rune", 0.8)
 
 func post_of(by):
@@ -78,7 +78,7 @@ func _post(o: Dictionary, dt: float) -> bool:
 	if o.t > h.T or not o.by.alive() or o.by.weapon_id() != "relic":
 		return false
 	var p2 := Vector2(o.p.x, o.p.z)
-	fx.gm.hoop(fx._pts(p2, 0.7, 16), Forest.ground(p2.x, p2.y), 0.05, ArtFx.EL.moon[0], 0.7 * clampf(h.T - o.t, 0.0, 1.0))
+	fx.gm.hoop(fx._pts(p2, 0.7, 16), Land.ground(p2.x, p2.y), 0.05, ArtFx.EL.moon[0], 0.7 * clampf(h.T - o.t, 0.0, 1.0))
 	o.tick -= dt
 	if o.tick <= 0.0:
 		var l := _near(p2, h.range)
@@ -130,7 +130,7 @@ func flip(by, c: Dictionary, h: Dictionary) -> void:
 func _flip(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
 	var ails: Ailments = fx.world.ails
-	var g := Forest.ground(o.p.x, o.p.y)
+	var g := Land.ground(o.p.x, o.p.y)
 	var col: Array = ArtFx.EL.dark
 	var on := clampf(o.t / h.wait, 0.0, 1.0)
 	if not o.down:
@@ -138,7 +138,7 @@ func _flip(o: Dictionary, dt: float) -> bool:
 		fx.gm.hoop(fx._pts(o.p, h.r, 24), g, 0.10, col[1], on)
 		if randf() < dt * (20.0 + 50.0 * on):      # 碎石子先飄起來
 			var q: Vector2 = o.p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * h.r
-			fx.world.fx.add(Forest.ground(q.x, q.y), Vector3(0, randf_range(1.0, 2.6) * (0.4 + on), 0), randf_range(0.05, 0.13), 0.9, col[1].lerp(Color(0.5, 0.44, 0.38), randf()), 0.6, 0.0)
+			fx.world.fx.add(Land.ground(q.x, q.y), Vector3(0, randf_range(1.0, 2.6) * (0.4 + on), 0), randf_range(0.05, 0.13), 0.9, col[1].lerp(Color(0.5, 0.44, 0.38), randf()), 0.6, 0.0)
 	if o.t < h.wait:
 		return true
 	if not o.up:
@@ -169,7 +169,7 @@ func _flip(o: Dictionary, dt: float) -> bool:
 		o.l.remove_at(i)
 		if not is_instance_valid(e) or not e.alive() or h.dmg <= 0.0:
 			continue
-		var at := Forest.ground(e.pos.x, e.pos.y)
+		var at := Land.ground(e.pos.x, e.pos.y)
 		fx.world.fx.shock(at, 1.8, ArtFx.vec(col[0]))
 		fx.spray(at + Vector3(0, 0.2, 0), 8, 4.0, ArtFx.EL.earth, -8.0)
 		Sfx.at("slam", at, 0.8, -2.0)
@@ -186,7 +186,7 @@ func hole(by, c: Dictionary, h: Dictionary) -> void:
 
 func _hole(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
-	var g := Forest.ground(o.p.x, o.p.y)
+	var g := Land.ground(o.p.x, o.p.y)
 	if not o.by.alive():
 		return false
 	if o.t >= h.T:
@@ -224,7 +224,7 @@ func ball(c: Vector3, r: float, t: float, a: float, wide: float) -> void:
 		gm.arc(c, f, f.cross(Vector3.UP).normalized(), r * (1.55 + 0.45 * k), 0.07, 2.4, col[1 if k == 0 else 0], a, 12)
 	gm.rounds(c, gm.cam.x, gm.cam.y, r * 1.18, col[1], a, 14)
 	gm.rounds(c + gm.cam.z * 0.02, gm.cam.x, gm.cam.y, r * 1.06, Color(0.05, 0.02, 0.09), a, 14)
-	var g := Forest.ground(c.x, c.z)
+	var g := Land.ground(c.x, c.z)
 	for k in 2:      # 地上一圈一圈往中間縮
 		var u := 1.0 - fmod(t * 0.9 + k * 0.5, 1.0)
 		gm.hoop(fx._pts(Vector2(c.x, c.z), maxf(0.2, wide * u), 22), g, 0.08, col[0].lerp(col[1], u), a * (1.0 - u) * 1.6)
@@ -325,7 +325,7 @@ func _tie(o: Dictionary, dt: float) -> bool:
 				fx._drag(e, e.pos + v.normalized() * minf(v.length(), 16.0 * dt))
 		if o.t > 0.25 and (far < 0.7 or o.t > 0.9):
 			o.hit = true
-			var g := Forest.ground(c.x, c.y)
+			var g := Land.ground(c.x, c.y)
 			fx.world.fx.shock(g, 2.2, ArtFx.vec(ArtFx.EL.gold[0]))
 			Sfx.at("burst_gold", g, 1.2, -4.0)
 			o.by.quake(0.7)
@@ -461,7 +461,7 @@ func _dome(o: Dictionary, dt: float) -> bool:
 
 ## 半圓罩子：幾道弧線加一圈地上的光
 func _shell(p: Vector2, r: float, a: float, t: float, ping: float) -> void:
-	var g := Forest.ground(p.x, p.y)
+	var g := Land.ground(p.x, p.y)
 	var col: Array = ArtFx.EL.gold
 	fx.gm.hoop(fx._pts(p, r, 32), g, 0.09, col[1], a)
 	for k in 6:
@@ -493,7 +493,7 @@ func _cover(o: Dictionary, _dt: float) -> bool:
 func guards(p, info: Dictionary) -> String:
 	if info.get("kind", "") in THROWN:
 		for o in domes:
-			if o.p.distance_to(p.pos) < o.h.r and absf(Forest.height(o.p.x, o.p.y) - p.y) < 3.0:
+			if o.p.distance_to(p.pos) < o.h.r and absf(Land.height(o.p.x, o.p.y) - p.y) < 3.0:
 				o.ping = 1.0
 				Sfx.at("ward", p.ground(), 1.5, -3.0)
 				_saved(p, o.by, info.dmg)
@@ -528,7 +528,7 @@ func crater(by, c: Dictionary, p: Vector2, r: float) -> float:
 	for o in pits:
 		if o.by == by and o.p.distance_to(p) < o.r + r * 0.5:
 			pits.erase(o)
-			fx.world.say(Forest.ground(p.x, p.y) + Vector3(0, 1.0, 0), "同一個坑", "y")
+			fx.world.say(Land.ground(p.x, p.y) + Vector3(0, 1.0, 0), "同一個坑", "y")
 			return 1.0 + k / 100.0
 	var big: bool = by.perk("pitbig") > 0.0
 	pits.append({"by": by, "p": p, "r": maxf(1.0, r * (0.9 if big else 0.6)), "t": 0.0, "T": PIT * (2.0 if big else 1.0)})
@@ -538,7 +538,7 @@ func crater(by, c: Dictionary, p: Vector2, r: float) -> float:
 
 func _pit(o: Dictionary, _dt: float) -> bool:
 	var a := clampf((o.T - o.t) / 0.6, 0.0, 1.0)
-	var g := Forest.ground(o.p.x, o.p.y) + Vector3(0, 0.05, 0)
+	var g := Land.ground(o.p.x, o.p.y) + Vector3(0, 0.05, 0)
 	var l := fx._pts(o.p, o.r, 16)
 	fx.gm.floor_disc(l, g, Color(0.10, 0.07, 0.05), 0.75 * a, 0.35 * a)
 	fx.gm.hoop(l, g, 0.09, ArtFx.EL.fire[0], a * (0.35 + 0.2 * sin(o.t * 5.0)))

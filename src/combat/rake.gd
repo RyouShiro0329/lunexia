@@ -57,12 +57,12 @@ func _lanes(by, h: Dictionary) -> Array:
 		var x := i - (n - 1) / 2.0
 		var d: Vector2 = by.dir.rotated(x * h.get("fan", 0.0))
 		var p: Vector2 = Vector2(g.x, g.z) + d * FROM + Vector2(-by.dir.y, by.dir.x) * x * h.get("gap", 0.0)
-		var at: Array = [Forest.ground(p.x, p.y)]
+		var at: Array = [Land.ground(p.x, p.y)]
 		var far: float = h.d * (1.0 - 0.10 * absf(x))      # 中間那一爪最長
 		for k in range(1, int(far / STEP) + 1):
 			var q := p + d * STEP * k
-			var b := Forest.ground(q.x, q.y)
-			if absf(b.y - at[-1].y) > 0.6 or fx.world.forest.blocked(q, b.y + 0.5):
+			var b := Land.ground(q.x, q.y)
+			if absf(b.y - at[-1].y) > 0.6 or fx.world.land.blocked(q, b.y + 0.5):
 				break
 			at.append(b)
 		var rise := PackedVector2Array()      # 每一節火光多高、多亮：腳邊矮、愈遠愈高，才不會擋住人

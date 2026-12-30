@@ -24,7 +24,7 @@ func arc(from: Vector3, to: Vector3, speed: float) -> Array:
 			if u * flat > flat - 0.6:      # 最後一小段讓箭落到目標身上
 				break
 			var p := from.lerp(to, u)
-			if p.y + 4.0 * h * u * (1.0 - u) < Forest.height(p.x, p.z) + 0.12:
+			if p.y + 4.0 * h * u * (1.0 - u) < Land.height(p.x, p.z) + 0.12:
 				ok = false
 				break
 		if ok:
@@ -81,7 +81,7 @@ func step(dt: float) -> void:
 						break
 			if done:
 				break
-			if o.p.y < Forest.height(o.p.x, o.p.z) + 0.03 or world.forest.blocked(p2, o.p.y):
+			if o.p.y < Land.height(o.p.x, o.p.z) + 0.03 or world.land.blocked(p2, o.p.y):
 				o.stuck = 12.0
 				Sfx.at("arrow_hit", o.p, 0.9, -6.0)
 				break

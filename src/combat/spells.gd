@@ -42,7 +42,7 @@ func step(dt: float) -> void:
 
 ## 以 p 為中心半徑 r 內的敵人。土石打不到天上的
 func _in(p: Vector2, r: float, air: bool = true) -> Array:
-	var g := Forest.height(p.x, p.y)
+	var g := Land.height(p.x, p.y)
 	return fx.world.enemies.filter(func(e): return e.alive() and (air or not e.flying) and absf(e.y - g) < 3.5 and e.pos.distance_to(p) < r + e.radius)
 
 func _away(e, p: Vector2, by) -> Vector2:
@@ -64,7 +64,7 @@ func _bolt(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
 	if o.e != null and is_instance_valid(o.e) and o.e.alive():
 		o.p = o.e.pos
-	var g := Forest.ground(o.p.x, o.p.y)
+	var g := Land.ground(o.p.x, o.p.y)
 	var u := clampf(o.t / h.delay, 0.0, 1.0)
 	_cloud(o.p, h.r * 1.2, 0.0, dt * 26.0)
 	if o.t < h.delay:
@@ -78,7 +78,7 @@ func _bolt(o: Dictionary, dt: float) -> bool:
 
 ## 劈下來的那一下。k 是多粗
 func _strike(o: Dictionary, p: Vector2, h: Dictionary, k: float = 1.0) -> void:
-	var g := Forest.ground(p.x, p.y)
+	var g := Land.ground(p.x, p.y)
 	var top := g + Vector3(randf_range(-1.0, 1.0), SKY, randf_range(-1.0, 1.0))
 	for i in 2 + int(k):
 		fx.bolt(top, g + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)) * i, ArtFx.EL.bolt[mini(1, i)])
@@ -101,7 +101,7 @@ func _cloud(p: Vector2, r: float, low: float, n: float) -> void:
 	while randf() < n:
 		n -= 1.0
 		var q: Vector2 = p + Vector2.from_angle(randf() * TAU) * r * sqrt(randf())
-		fx.world.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + SKY - low + randf_range(-0.5, 0.5), q.y), Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), randf_range(0.6, 1.2), randf_range(0.7, 1.3), CLOUD, 0.0, 0.6, 0.5)
+		fx.world.fx.add(Vector3(q.x, Land.height(q.x, q.y) + SKY - low + randf_range(-0.5, 0.5), q.y), Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), randf_range(0.6, 1.2), randf_range(0.7, 1.3), CLOUD, 0.0, 0.6, 0.5)
 
 func storm(by, c: Dictionary, h: Dictionary) -> void:
 	storms.append({"by": by, "c": c, "h": h, "t": 0.0, "p": ArtEvents.spot(by, h.get("at", "foe"), h.get("f", 6.0)), "next": 0.3, "left": h.n})
@@ -109,7 +109,7 @@ func storm(by, c: Dictionary, h: Dictionary) -> void:
 func _storm(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
 	_cloud(o.p, h.r, 0.0, dt * 70.0)
-	fx.gm.hoop(fx._pts(o.p, h.r, 32), Forest.ground(o.p.x, o.p.y), 0.06, ArtFx.EL.bolt[0], 0.45)
+	fx.gm.hoop(fx._pts(o.p, h.r, 32), Land.ground(o.p.x, o.p.y), 0.06, ArtFx.EL.bolt[0], 0.45)
 	while o.left > 0 and o.t >= o.next:
 		o.next += h.T / h.n
 		o.left -= 1
@@ -124,7 +124,7 @@ func _storm(o: Dictionary, dt: float) -> bool:
 		if o.t < h.T + 0.9:      # 全部的雷往一個地方收
 			if not o.has("aim"):
 				o.aim = _thick(o)
-			var g := Forest.ground(o.aim.x, o.aim.y)
+			var g := Land.ground(o.aim.x, o.aim.y)
 			var u := clampf((o.t - h.T) / 0.9, 0.0, 1.0)
 			fx.gm.hoop(fx._pts(o.aim, lerpf(h.r, o.by.res(h.last).r if not o.by.remote else 4.2, u), 28), g, 0.16, ArtFx.EL.bolt[1], u)
 			if randf() < dt * 30.0:
@@ -151,7 +151,7 @@ func _thick(o: Dictionary) -> Vector2:
 ## 地面從中心往外結冰。濕透的敵人整隻凍住，沒濕的只變慢（見 Hero._reckon 的 freeze）
 func frost(by, c: Dictionary, h: Dictionary) -> void:
 	var p := ArtEvents.spot(by, h.get("at", "foe"), h.get("f", 5.0))
-	var g := Forest.ground(p.x, p.y)
+	var g := Land.ground(p.x, p.y)
 	fx.field(by, c, p, {"r": h.r, "T": maxf(1.0, h.get("freeze", 0.0)), "el": "ice"})
 	fx.world.fx.shock(g, h.r, ArtFx.vec(ArtFx.EL.ice[0]))
 	fx.spray(g + Vector3(0, 0.3, 0), 18, 4.0, ArtFx.EL.ice, -7.0)
@@ -208,7 +208,7 @@ func _jail(o: Dictionary, dt: float) -> bool:
 	var c: Vector3 = e.at() + Vector3(0, e.height * 0.5, 0)
 	if o.t >= h.T:
 		fx.world.fx.splash(e.at(), 16)
-		fx.world.fx.shock(Forest.ground(e.pos.x, e.pos.y), h.pop.r, ArtFx.vec(ArtFx.EL.water[0]))
+		fx.world.fx.shock(Land.ground(e.pos.x, e.pos.y), h.pop.r, ArtFx.vec(ArtFx.EL.water[0]))
 		Sfx.at("water_burst", c, 1.0, 1.0)
 		o.by.quake(0.4)
 		if fx.world.ails.of.has(e):      # 先放出來再炸，不然自己的水牢會把這一下擋掉一半
@@ -240,11 +240,11 @@ func grove(by, c: Dictionary, h: Dictionary) -> void:
 		var d := Vector2.from_angle(by.dir.angle() + (i + 0.5) * TAU / h.n)
 		var q: Vector2 = p + d * (h.r + 0.55)
 		var k := fx._rock("spike")
-		k.n.position = Forest.ground(q.x, q.y)
+		k.n.position = Land.ground(q.x, q.y)
 		l.append([k, d])
 		fx.world.fx.dust(q.x, q.y, 6, 0.6)
 	groves.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "l": l, "met": [], "down": false})
-	Sfx.at("rock_rise", Forest.ground(p.x, p.y), 0.8, 1.0)
+	Sfx.at("rock_rise", Land.ground(p.x, p.y), 0.8, 1.0)
 	_hit({"by": by, "c": c}, p, h.merged({"r": h.r + 0.4}, true), false)
 
 func _grove(o: Dictionary, dt: float) -> bool:
@@ -261,7 +261,7 @@ func _grove(o: Dictionary, dt: float) -> bool:
 		_fence(o, dt)
 	if over >= 0.16 and not o.down:
 		o.down = true
-		var g := Forest.ground(o.p.x, o.p.y)
+		var g := Land.ground(o.p.x, o.p.y)
 		fx.world.fx.shock(g, h.fall.r, ArtFx.vec(ArtFx.EL.earth[0]))
 		fx.world.fx.dust(o.p.x, o.p.y, 18, 0.9)
 		fx.spray(g + Vector3(0, 0.4, 0), 20, 5.0, ArtFx.EL.earth, -9.0)
@@ -283,7 +283,7 @@ func _fence(o: Dictionary, _dt: float) -> void:
 	for e in fx.world.enemies:
 		var v: Vector2 = e.pos - o.p
 		var lim: float = o.h.r + 0.55 + e.radius + 0.35
-		if not e.alive() or e.flying or v.length() > lim or absf(e.y - Forest.height(o.p.x, o.p.y)) > 2.0:
+		if not e.alive() or e.flying or v.length() > lim or absf(e.y - Land.height(o.p.x, o.p.y)) > 2.0:
 			continue
 		if e.state in ["charge", "leap"] and not o.met.has(e):
 			o.met.append(e)
@@ -299,12 +299,12 @@ func _pull(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
 	const LONG := 0.28
 	var u := clampf(o.t / LONG, 0.0, 1.0)
-	var g := Forest.ground(o.p.x, o.p.y)
+	var g := Land.ground(o.p.x, o.p.y)
 	var col := ArtFx.el(h, "fire")
 	for k in 18:
 		var an := k * TAU / 18.0
 		var q: Vector2 = o.p + Vector2.from_angle(an) * lerpf(h.r, h.to, u * u)
-		var b := Forest.ground(q.x, q.y)
+		var b := Land.ground(q.x, q.y)
 		fx.gm.tongue(b, b + Vector3(-cos(an) * 0.8, 2.2 + u, -sin(an) * 0.8), 0.7, col[1], col[0], 1.0)
 	if o.t < LONG:
 		for e in _in(o.p, h.r):
@@ -323,14 +323,14 @@ func _pull(o: Dictionary, dt: float) -> bool:
 
 func peak(by, c: Dictionary, h: Dictionary) -> void:
 	var p := ArtEvents.spot(by, h.get("at", "foe"), h.get("f", 5.0))
-	var g := Forest.ground(p.x, p.y)
+	var g := Land.ground(p.x, p.y)
 	var l: Array = []
 	for i in 9:      # 中間最高，外圍一圈往外斜
 		var d := Vector2.from_angle(i * 2.4)
 		var far: float = 0.0 if i == 0 else (0.38 if i < 4 else 0.72)
 		var q: Vector2 = p + d * h.r * far
 		var k := fx._rock("spike")
-		k.n.position = Forest.ground(q.x, q.y) - Vector3(0, 0.3, 0)
+		k.n.position = Land.ground(q.x, q.y) - Vector3(0, 0.3, 0)
 		k.n.basis = Basis(Vector3(d.y, 0, -d.x), 0.45 * far) * Basis(Vector3.UP, i * 1.7)
 		l.append([k, 4.2 - 3.4 * far, far * 0.12])
 	peaks.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "l": l})

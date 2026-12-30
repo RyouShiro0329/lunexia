@@ -65,8 +65,8 @@ func follow_warp(at: Vector2, yaw: float) -> void:
 	for i in l.size():      # 找一個沒東西擋住、不是懸崖、也沒有別的同伴的位置
 		var o: Vector2 = l[(i + world.buddies.find(self)) % l.size()]
 		var q: Vector2 = at + Vector2(cos(yaw), -sin(yaw)) * o.x + Vector2(sin(yaw), cos(yaw)) * o.y
-		var h := Forest.height(q.x, q.y)
-		if absf(h - Forest.height(at.x, at.y)) < 0.6 and world.forest.collide(q, 0.5, h)[1] == null:
+		var h := Land.height(q.x, q.y)
+		if absf(h - Land.height(at.x, at.y)) < 0.6 and world.land.collide(q, 0.5, h)[1] == null:
 			me.pos = q
 			break
 	me.yaw = yaw
@@ -91,7 +91,7 @@ func think(dt: float) -> void:
 		return
 	_rest -= dt
 	_tick -= dt
-	if Village.inside(me.pos) and me.profile.count("arrow") < 60:
+	if Land.safe(me.pos) and me.profile.count("arrow") < 60:
 		supply()
 	var gap := me.pos.distance_to(lead.pos)
 	var dy := lead.y - me.y
@@ -136,7 +136,7 @@ func _catch_up(dt: float, gap: float, dy: float) -> bool:
 		return false
 	_far = 0.0
 	var at := lead.pos - lead.facing() * 1.6
-	if absf(Forest.height(at.x, at.y) - lead.y) > 1.0 or world.forest.collide(at, 0.4, lead.y)[1] != null:
+	if absf(Land.height(at.x, at.y) - lead.y) > 1.0 or world.land.collide(at, 0.4, lead.y)[1] != null:
 		at = lead.pos
 	me.pos = at
 	me.yaw = lead.yaw
@@ -149,23 +149,9 @@ func _walk(to: Vector2, k: float = 1.0) -> void:
 	_goal = _route(to)
 	_go((_goal - me.pos).normalized() * k)
 
-## 要去的地方在河對岸而且橋不遠，就先走到橋頭、過橋，不要跳進河裡。橋太遠就直接涉水
+## 中間隔著河的話先繞去過橋，走法看是哪一張地圖
 func _route(to: Vector2) -> Vector2:
-	if me.in_cave() or to.x > Cave.X0:
-		return to
-	var b := to.y - Forest.river_z(to.x)
-	if absf(b) < 3.2:      # 對方就在河裡
-		return to
-	var far := 1.0 if b > 0.0 else -1.0
-	var here := me.pos - Forest.BR
-	var s := here.dot(Forest.BR_D) * far      # 沿著橋走了多遠，正的是快到對岸
-	if absf(s) < 4.6 and absf(here.x * Forest.BR_D.y - here.y * Forest.BR_D.x) < 1.45 and me.y > -0.1:      # 已經在橋上
-		return to if s > 3.0 else Forest.BR + Forest.BR_D * 5.6 * far
-	var a := (me.pos.y - Forest.river_z(me.pos.x)) * far
-	if a > -3.2 or minf(here.length(), to.distance_to(Forest.BR)) > 16.0:      # 同一岸、已經在河裡、或橋太遠
-		return to
-	var foot := Forest.BR - Forest.BR_D * 5.2 * far
-	return foot if me.pos.distance_to(foot) > 0.9 else Forest.BR + Forest.BR_D * 5.6 * far
+	return to if me.in_cave() or to.x > Cave.X0 else world.land.route(me.pos, me.y, to)
 
 ## 走不動或越走沒有越近：先試著跳，再往旁邊繞一段
 func _unstick(dt: float) -> void:
@@ -221,7 +207,7 @@ func _sees(e) -> bool:
 	var n := ceili(a.distance_to(b) / 0.5)
 	for i in range(1, n - 1):
 		var p := a.lerp(b, float(i) / n)
-		if world.forest.blocked(Vector2(p.x, p.z), p.y):
+		if world.land.blocked(Vector2(p.x, p.z), p.y):
 			return false
 	return true
 
@@ -233,7 +219,7 @@ func _ready_main() -> void:
 
 func _follow(dt: float, gap: float, dy: float) -> void:
 	# 需要攀爬時走向藤蔓牆
-	if dy > 2.4 and lead.state in ["climb", "mantle", "idle", "run"]:
+	if dy > 2.4 and (me.in_cave() or world.land.id == "hunt") and lead.state in ["climb", "mantle", "idle", "run"]:
 		var w: Dictionary = Cave.WALL if me.in_cave() else {"c": Vector2(Forest.PX, Forest.PZ - 0.12), "n": Vector2(0, -1)}
 		var foot: Vector2 = w.c + w.n * 0.5 + Vector2(clampf(me.pos.x - w.c.x, -2.0, 2.0), 0)
 		if foot.distance_to(me.pos) < 16.0:

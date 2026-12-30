@@ -1131,7 +1131,7 @@ func _dive(dt: float) -> void:
 	if t + dt < atk.a0:
 		vy = maxf(vy, -cur.get("sink", 1.0))
 		return
-	var h := y - Forest.height(pos.x, pos.y)
+	var h := y - Land.height(pos.x, pos.y)
 	if _high <= 0.0:
 		_high = maxf(h, 0.3)
 		vy = minf(vy, -cur.dive)
@@ -1726,7 +1726,7 @@ func _move(dt: float) -> void:
 	if cur.has("hover"):
 		on_ground = false
 		vy = 0.0
-		y = lerpf(y, Forest.height(pos.x, pos.y) + cur.hover, 1.0 - exp(-5.0 * dt))
+		y = lerpf(y, Land.height(pos.x, pos.y) + cur.hover, 1.0 - exp(-5.0 * dt))
 		vnow = Vector2.ZERO
 		if cur.has("walk") and input.move.length() > 0.15:      # 踩著風在半空走
 			dir = input.world_move().normalized()
@@ -1763,11 +1763,11 @@ func _step_dash(dt: float) -> void:
 	var n := maxi(1, ceili(pos.distance_to(to) / 0.35))
 	for i in n:
 		var q: Vector2 = world.walk(pos, pos + (to - pos) / (n - i), y, radius)[0]
-		if absf(Forest.height(q.x, q.y) - y) > 1.0:
+		if absf(Land.height(q.x, q.y) - y) > 1.0:
 			u = 1.0
 			break
 		pos = q
-		y = Forest.height(pos.x, pos.y)
+		y = Land.height(pos.x, pos.y)
 	vnow = (pos - p0) / maxf(dt, 0.004)
 	if vnow.length() > 9.0:
 		vnow = vnow.normalized() * 9.0
@@ -2259,9 +2259,9 @@ func _foreseen(src) -> String:
 		set_state("idle" if on_ground else "air")
 	var to: Vector2 = (src.pos - pos).normalized() if src.pos.distance_to(pos) > 0.05 else dir
 	var p: Vector2 = world.walk(pos, src.pos + to * (src.radius + 1.1), y, radius)[0]
-	if absf(Forest.height(p.x, p.y) - y) < 1.2:
+	if absf(Land.height(p.x, p.y) - y) < 1.2:
 		pos = p
-		y = Forest.height(p.x, p.y)
+		y = Land.height(p.x, p.y)
 	dir = (src.pos - pos).normalized() if src.pos.distance_to(pos) > 0.05 else -to
 	yaw = atan2(dir.x, dir.y)
 	inv = 0.6

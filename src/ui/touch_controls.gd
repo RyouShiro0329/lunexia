@@ -15,7 +15,7 @@ const HOLD := 0.35                ## 按住幾秒算長按：副手鍵換架式�
 const BASE := {
 	"attack": [74, 74, 46, "atk", ""], "block": [172, 48, 31, "block", ""], "roll": [160, 128, 32, "roll", ""], "jump": [82, 172, 31, "jump", ""],
 	"s1": [248, 54, 31, "", ""], "s2": [238, 132, 31, "", ""], "s3": [208, 213, 31, "", ""], "s4": [134, 246, 31, "", ""],
-	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 112, 30, "use", "剝取"],
+	"core": [300, 204, 35, "", ""], "off": [54, 250, 27, "", ""], "use": [324, 124, 30, "use", "剝取"],
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "t-tonic", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
@@ -56,7 +56,7 @@ var _pen: UiPaint
 var _over: Control
 var _top: UiPaint
 var _sig := []                   ## 上次畫的內容，沒變就不重畫
-var _body := false               ## 腳邊有屍體可以剝，剝取鍵才出現
+var _body := ""                  ## 腳邊有屍體可以剝、有東西可以撿，剝取鍵才出現。這裡是鍵上的字，空的就是沒有
 var _open := 0.0                 ## 指令選單還開著幾秒
 
 func _init() -> void:
@@ -380,7 +380,7 @@ func _crew() -> bool:
 
 ## 現在看得到、按得到的鍵
 func _shown(k: String) -> bool:
-	return editing or (k != "use" or _body) and (k != "order" or _crew()) and (k != "eye" or player == null or player.can_eye()) and not _under_orders(k)
+	return editing or (k != "use" or _body != "") and (k != "order" or _crew()) and (k != "eye" or player == null or player.can_eye()) and not _under_orders(k)
 
 ## 指令選單打開時，被選項蓋到的鍵先收起來
 func _under_orders(k: String) -> bool:
@@ -531,7 +531,8 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var p := player
 	var g: Growth = p.profile.growth
-	_body = p.alive() and (p.state == "carve" or p.world.corpse_near(p) != null)
+	var near = null if not p.alive() else p.body_at if p.state == "carve" else p.world.hand_near(p)
+	_body = "" if near == null else Forage.ACT[near.kind] if near is Forage else NAMES.use
 	var ready: bool = p.ult >= p.core_cost()
 	var sig := [_stick_v, _touch.values(), editing, _sel, _body, _open > 0.0, p.world.buddies[0].order if _crew() else "", g.main, p.off_id(), p.core_id(), g.slots().hash(), p.charge, p.charge_stage, int(p.ult), ceili(p.mp / 4.0), p.st > 0.0, p.art,
 		p.buffs.has("flow"), p.buffs.has("read"), p.ammo(), p.profile.count("tonic"), p.state, p.wounds.plan(true), p.eye_on, p.eye_lock > 0.0, p.can_eye(), marks, Engine.get_process_frames() / 3 if ready or not marks.is_empty() else 0]
@@ -647,6 +648,7 @@ func _button(k: String, wave: float) -> void:
 			fill = p.mp / 100.0
 			weak = p.eye_lock > 0.0 or p.mp < 12.0 and not p.eye_on
 		"use":
+			name = _body if _body != "" else name
 			fill = p.charge if p.state == "carve" else -1.0
 		"order":
 			if _crew() and _open <= 0.0:

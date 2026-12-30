@@ -100,7 +100,7 @@ func ambient(dt: float, me) -> void:
 		return
 	_amb = 0.09
 	var c: Vector3 = me.ground()
-	for s in [Vector3(-43.4, Forest.WATER, 1.0), Vector3(224.4, Cave.pool_y, -12.6)]:      # 瀑布底的水霧
+	for s in Land.cur.mists + [Vector3(224.4 + Cave.DX, Cave.pool_y, -12.6)]:      # 瀑布底的水霧
 		if s.distance_squared_to(c) < 900.0:
 			for i in 2:
 				add(s + Vector3(randf_range(-0.7, 0.7), 0.1, randf_range(-1.7, 1.7)), Vector3(randf_range(-0.6, 0.6), randf_range(0.5, 1.5), randf_range(-0.5, 0.5)), randf_range(0.25, 0.5), randf_range(0.8, 1.6), lit(Color(0.88, 0.95, 0.98, 0.45), s.x, s.z), 0.0, 1.2, 1.4)
@@ -154,17 +154,17 @@ func blood(pos: Vector3, n: int, dir: Vector2) -> void:
 	for i in 2:
 		var x := pos.x + dir.x * randf_range(0.2, 1.4) + randf_range(-0.5, 0.5)
 		var z := pos.z + dir.y * randf_range(0.2, 1.4) + randf_range(-0.5, 0.5)
-		decal(Vector3(x, Forest.height(x, z) + 0.04, z), randf_range(0.3, 0.7), lit(Color(0.4, 0.07, 0.06), x, z))
+		decal(Vector3(x, Land.height(x, z) + 0.04, z), randf_range(0.3, 0.7), lit(Color(0.4, 0.07, 0.06), x, z))
 
 func dust(x: float, z: float, n: int, s: float, col: Color = DUST) -> void:
-	var y := Forest.height(x, z)
+	var y := Land.height(x, z)
 	for i in n:
 		var a := randf() * TAU
 		var r := randf_range(0.5, 2.2)
 		add(Vector3(x, y + 0.15, z), Vector3(cos(a) * r, randf_range(0.3, 1.2), sin(a) * r), s * randf_range(0.6, 1.1), randf_range(0.35, 0.8), lit(Color(col, 0.7), x, z), 0.0, 2.5, 1.3)
 
 func leaves(x: float, z: float, n: int) -> void:
-	var y := Forest.height(x, z)
+	var y := Land.height(x, z)
 	for i in n:
 		add(Vector3(x + randf_range(-1.2, 1.2), y + randf_range(2, 6), z + randf_range(-1.2, 1.2)), Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)), randf_range(0.08, 0.15), randf_range(1, 2), LEAF, -3.0, 1.0, 0.0, false)
 
@@ -195,7 +195,7 @@ func step(dt: float) -> void:
 		o.v *= exp(-o.d * dt)
 		o.p += o.v * dt
 		if o.g < 0.0:
-			var h := Forest.height(o.p.x, o.p.z)
+			var h := Land.height(o.p.x, o.p.z)
 			if o.p.y < h:
 				o.p.y = h + 0.02
 				o.v = Vector3(o.v.x * 0.6, -o.v.y * 0.35, o.v.z * 0.6)

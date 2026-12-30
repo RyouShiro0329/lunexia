@@ -165,7 +165,7 @@ func step(dt: float, at: Vector3, yaw: float, vel: Vector2, time: float) -> void
 			legs[i].put(x * free[i], yaw, 0.35, 1.0 - exp(-24.0 * dt))
 	# 身體順著坡度
 	var fw := Vector2(sin(yaw), cos(yaw)) * 0.6
-	var sl := atan((Forest.height(at.x + fw.x, at.z + fw.y) - Forest.height(at.x - fw.x, at.z - fw.y)) / 1.2)
+	var sl := atan((Land.height(at.x + fw.x, at.z + fw.y) - Land.height(at.x - fw.x, at.z - fw.y)) / 1.2)
 	_slope = lerpf(_slope, clampf(sl, -0.6, 0.6), 1.0 - exp(-8.0 * dt))
 	var h := minf(dt, 0.033)
 	var P := _spring(0, cp + Vector3(0, bob - drop, 0), h, stiff, damp)

@@ -68,7 +68,7 @@ func _fly(o: Dictionary, dt: float) -> bool:
 	if w.length() > 0.2:
 		o.d = o.d.rotated(clampf(o.d.angle_to(w), -TURN * dt, TURN * dt))
 	at += o.d * h.v * dt
-	var g := Forest.height(at.x, at.y)
+	var g := Land.height(at.x, at.y)
 	o.p = Vector3(at.x, lerpf(o.p.y, g + 0.95 + 0.25 * sin(o.t * 8.0 + o.i), 1.0 - exp(-12.0 * dt)), at.y)
 	for e in fx.world.enemies:
 		if home or not e.alive() or o.t - o.bit.get(e, -9.0) < h.gap or e.pos.distance_to(at) > e.radius + 0.7 or absf(e.y + e.hover + e.height * 0.5 - o.p.y) > e.height * 0.5 + 1.3:
@@ -100,7 +100,7 @@ func rive(by, c: Dictionary, h: Dictionary) -> void:
 	var e = by.foe(h.d)
 	var p: Vector2 = e.pos + e.velocity() * h.get("delay", 0.2) * 0.8 if e != null else by.pos + by.dir * minf(6.0, h.d)
 	var side: Vector2 = Vector2(-by.dir.y, by.dir.x)
-	cracks.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "y": Forest.height(p.x, p.y) + 1.05, "s": side, "d": by.dir, "cut": false})
+	cracks.append({"by": by, "c": c, "h": h, "t": 0.0, "p": p, "y": Land.height(p.x, p.y) + 1.05, "s": side, "d": by.dir, "cut": false})
 
 func _crack(o: Dictionary, dt: float) -> bool:
 	var h: Dictionary = o.h
@@ -175,4 +175,4 @@ func _fog(o: Dictionary, dt: float) -> bool:
 func _puff(p: Vector2, r: float, v: float, dark: bool = false) -> void:
 	var an := randf() * TAU
 	var q := p + Vector2.from_angle(an) * r * sqrt(randf())
-	fx.world.fx.add(Vector3(q.x, Forest.height(q.x, q.y) + randf_range(0.2, 1.3), q.y), Vector3(cos(an) * v, randf_range(0.05, 0.35), sin(an) * v), randf_range(0.35, 0.75) * (1.25 if dark else 1.0), randf_range(1.0, 1.9), SMOKE if dark else FOG, 0.0, 1.0, 0.8)
+	fx.world.fx.add(Vector3(q.x, Land.height(q.x, q.y) + randf_range(0.2, 1.3), q.y), Vector3(cos(an) * v, randf_range(0.05, 0.35), sin(an) * v), randf_range(0.35, 0.75) * (1.25 if dark else 1.0), randf_range(1.0, 1.9), SMOKE if dark else FOG, 0.0, 1.0, 0.8)
