@@ -760,7 +760,7 @@ func step(dt: float) -> void:
 			if a.anim == "dash" and t > a.a0 - 0.08 and t < a.a1 and world.time - _ghost_t > 0.055:
 				_ghost_t = world.time
 				world.fx.after_image(self, Color(1.0, 0.45, 0.35))
-			if t >= a.get("land", a.a0) and t <= a.a1 and on_ground:      # land 是砸到的那一刻：重的東西舉高到落下有一段路
+			if t >= a.get("land", a.a0) and t - (dt if a.has("land") else 0.0) <= a.a1 and on_ground:      # land 是砸到的那一刻：重的東西舉高到落下有一段路。這一段很短，畫面慢的時候一格就跨過去，跨過去也算砸到
 				_melee_hits(a, w)
 				if a.get("quake", false) and not _quaked:      # 崩擊砸地
 					_quaked = true
@@ -996,7 +996,11 @@ func _land(gy: float) -> void:
 	if state == "air":
 		set_state("idle")
 	elif state == "atk" and atk.get("anim", "") == "plunge":
-		t = atk.a0 + 0.1 if weapon_id() != "hammer" else maxf(t, atk.a1 - 0.03)
+		if weapon_id() == "hammer":      # 腳落地就是砸到的那一刻，當下就算。留到下一格的話，畫面慢的手機會跳過判定
+			t = maxf(t, atk.a1 - 0.03)
+			_melee_hits(atk, wdef())
+		else:
+			t = atk.a0 + 0.1
 		world.fx.shock(ground(), 2.4)
 		world.add_shake(0.5)
 

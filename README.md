@@ -2,7 +2,7 @@
 
 第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。像素寫實畫風：高解析場景搭配像素貼圖。玩家可以選了白、狐人、狼人或米諾陶斯，角色正一族一族換成照設定圖做的立體模型。
 
-世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：十種武器、二十四個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
+世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：十種武器、二十三個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
@@ -45,7 +45,7 @@
 | `godot --headless --fixed-fps 30 -- --dev=climb` | 爬上森林與礦坑的藤蔓牆，檢查爬得上去、鏡頭沒有被牆擋住 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
 | `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、hammer、spear、dagger、bow、fist、staff） |
-| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 十種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
+| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 十種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十三個職業打巨熊；後面加 `:dao` 只測一種武器） |
 | `RES=480x222 tools/run_local.sh 900 --fixed-fps 30 res://src/trial/trial.tscn -- --trial=flash:rift` | 閃光安全：這一招有沒有大片畫面一秒閃超過 3 下（可換武器名稱，或 `1/4` 分四份） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |

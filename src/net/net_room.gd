@@ -261,7 +261,7 @@ func send_hit(e, info: Dictionary) -> void:
 	for v in _ev:
 		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
 			v[4] += int(info.dmg)
-			v[6] = (v[6] | how) & 3 | way
+			v[6] = (v[6] | how) & 3 | (way if info.dmg > 0 else v[6] & ~3)      # 只上狀態、不傷人的不算最後一下
 			v[8] = maxi(v[8], Grit.of(info))
 			for k in ail:      # 短的不能蓋掉長的
 				if absf(ail[k]) > absf(v[7].get(k, 0.0)):

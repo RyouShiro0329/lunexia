@@ -13,6 +13,7 @@ const WEAK := {"soft": "cut", "tough": "stab", "hard": "bash"}
 const SAY := {"soft": "砍開", "tough": "刺穿", "hard": "砸碎"}      ## 打對時跳在傷害數字前面
 
 const MAGIC := ["moon", "wind", "fire", "water", "earth", "dark", "ice", "bolt"]
+const FLOWS := ["wind", "water"]                                     ## 吹的、沖的：推得動人，但不是拿東西砸
 const THRUSTS := ["stab", "poke", "half", "drive", "pry"]            ## 刺出去的動作
 const SWEEPS := ["sweep", "l1", "l2", "l3", "up", "hv", "dash"]      ## 長槍用槍刃掃的動作
 const POINTED := ["spear", "bow"]                                    ## 沒有特別的動作就是刺
@@ -21,9 +22,9 @@ const POINTED := ["spear", "bow"]                                    ## 沒有�
 static func way(weapon: String, h: Dictionary, tags: Array = []) -> String:
 	if h.has("way"):
 		return h.way
-	if h.get("blunt", false):
-		return "bash"
 	var anim: String = h.get("anim", "")
+	if h.get("blunt", false):
+		return "" if anim == "" and FLOWS.has(h.get("el", "")) else "bash"
 	if weapon == "staff" or weapon == "relic" or anim == "" and MAGIC.has(h.get("el", "")):
 		return ""
 	if weapon == "fist":
@@ -51,6 +52,8 @@ static func of_art(tree: String, id: String) -> String:
 		var only: Array = s.only if s.get("only", 0) is Array else [s.get("only", 0)]
 		if not only.any(func(k): return k is String and k in ["a", "b", "x"] or k is int and k > 1):
 			_dig(l, Arts.base(tree), a.tag, s)
+	if a.has("hit"):      # 次元斬不走動作清單
+		_note(l, way(Arts.base(tree), a.hit, a.tag))
 	return _join(l)
 
 static func _dig(l: Array, weapon: String, tags: Array, d) -> void:
@@ -60,7 +63,7 @@ static func _dig(l: Array, weapon: String, tags: Array, d) -> void:
 		for k in d:
 			if not str(k).begins_with("x"):
 				_dig(l, weapon, tags, d[k])
-	elif d is Array and not (d.size() > 3 and d[3] is String):      # 事件的第四格是哪一種變化才有
+	elif d is Array and not (d.size() > 3 and d[3] is String and not d[3].begins_with("-")):      # 事件的第四格是哪一種變化才有，前面有減號的是沒選那種變化時的原本打法
 		for e in d:
 			_dig(l, weapon, tags, e)
 

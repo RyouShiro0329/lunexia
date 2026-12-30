@@ -11,6 +11,7 @@ static func run(d) -> void:
 	_ways(d)
 	_table(d)
 	_real(d)
+	_drops(d)
 	_pelts(d)
 	_pace(d)
 	box.clear()
@@ -22,13 +23,22 @@ static func _ways(d) -> void:
 	for q in [["dao", "砍"], ["sword", "砍"], ["greatsword", "砍"], ["spear", "刺、砍"], ["hammer", "砸"], ["dagger", "砍"], ["bow", "刺"], ["fist", "砸"], ["staff", "法術"], ["relic", "法術"]]:
 		d.ok(Matchup.light(q[0]) == q[1], "%s 的輕擊寫成「%s」，應該是「%s」" % [q[0], Matchup.light(q[0]), q[1]])
 	for q in [["dao", "iai", "砍"], ["dao", "d-scab", "砸"], ["sword", "s-thrust", "刺"], ["sword", "s-bash", "砸"], ["greatsword", "g-pierce", "刺"], ["greatsword", "g-crack", "砸"], ["hammer", "c-spike", "刺"], ["hammer", "c-crack", "砸"], ["hammer", "c-peck", "刺"], ["spear", "p-sweep", "砸"], ["spear", "p-brace", "刺"],
-			["dagger", "k-throw", "刺"], ["bow", "b-three", "刺"], ["fist", "f-rush", "砸"], ["staff", "w-fire", "法術"], ["relic", "r-rock", "砸"]]:
+			["dagger", "k-throw", "刺"], ["bow", "b-three", "刺"], ["fist", "f-rush", "砸"], ["staff", "w-fire", "法術"], ["relic", "r-rock", "砸"], ["staff", "w-flood", "法術"], ["dao", "d-gut", "刺、砸"], ["ryohaku", "rift", "砍"]]:
 		d.ok(Matchup.of_art(q[0], q[1]) == q[2], "%s %s 寫成「%s」，應該是「%s」" % [q[0], q[1], Matchup.of_art(q[0], q[1]), q[2]])
+	# 每一招會傷人的都要寫得出是哪一種，技能頁才不會少一行。這四招學會時不傷人，強化或選了變化才會
+	for t in Arts.ORDER + Arts.CAST:
+		for id in Arts.W[t].arts:
+			d.ok(Matchup.of_art(t, id) != "" or id in ["s-wall", "m-edge", "w-crust", "r-light"] or not _hurts(Arts.art(t, id)), "%s %s 會傷人，卻寫不出是砍、刺還是砸" % [t, id])
 	# 每把武器都要有一種辦法對付硬的：不拿副手時的那一下是砸
 	for w in Arts.ORDER:
 		d.ok(Matchup.way(w, Hero.BUTT.get(w, Hero.BUTT.dao)) == "bash", "%s 的副手鍵不是砸" % w)
 	# 左手的東西照那樣東西算，不管右手拿什麼
 	d.ok(Matchup.way("staff", Hero.OFF.sword.seq[0]) == "cut" and Matchup.way("dao", Hero.OFF.dagger.seq[0].ev[0][2]) == "stab", "左手的劍與短劍算錯")
+
+static func _hurts(v) -> bool:
+	if v is Dictionary:
+		return v.has("dmg") and v.dmg > 0 or v.keys().any(func(k): return not str(k).begins_with("x") and _hurts(v[k]))
+	return v is Array and not (v.size() > 3 and v[3] is String and not v[3].begins_with("-")) and v.any(_hurts)
 
 ## 每種敵人的每一面、每一種打法的倍率。打對多五成，其他和關掉的時候一模一樣
 static func _table(d) -> void:
@@ -101,6 +111,37 @@ static func _real(d) -> void:
 		var k: float = got[1] / maxf(got[0], 1.0)
 		d.ok(got[0] > 0.0 and absf(k - (1.5 if q[4] else 1.0)) < 0.06, "%s 打%s%s：%d → %d，%.2f 倍" % [q[1], "狼" if q[2] == "wolf" else "野豬", "正面" if q[3] > 0 else "背後", got[0], got[1], k])
 	w.sandbox.match = true
+
+## 戰錘砸到的那一刻很短：畫面再慢也要打得到人（畫面幀數可以選 30，手機忙的時候更低）
+static func _drops(d) -> void:
+	var p = d.main.player
+	var w = d.main.world
+	for fps in [12, 20, 30, 45, 60, 120]:
+		for q in ["light", "drop", "c-drop", "c-crack"]:
+			d.use("hammer", q if q.begins_with("c-") else Growth.first("hammer"), 1)
+			d.go()
+			var e = d.foe("boar", 1.3)
+			e.max_hp = 9999.0
+			e.hp = 9999.0
+			var first := 0.0      # 第一下打掉多少。跳劈、墜錘是錘子本身，震波另外算
+			for i in fps * 3:
+				e.pos = p.pos + p.dir * 1.3
+				e.set_state("roam")
+				if i == 1 and q.begins_with("c-"):
+					d.cast(q)
+				if q == "drop":
+					p.input.jump = 0.2 if i == 1 else 0.0
+					p.input.attack = i >= fps / 4 and i < fps / 4 + 2
+				elif q == "light":
+					p.input.attack = i < 2
+				w._hold = 0.0
+				w._slow = 0.0
+				w.step(1.0 / fps)
+				if first == 0.0 and e.hp < 9999.0:
+					first = 9999.0 - e.hp
+			p.input.attack = false
+			var all: float = 9999.0 - e.hp
+			d.ok(first > 0.0 and (q != "c-drop" or all > 150.0), "每秒 %d 格，戰錘的 %s 打野豬只扣 %d" % [fps, q, all])
 
 ## 皮完不完整看最後一下
 static func _pelts(d) -> void:
