@@ -41,7 +41,7 @@ func setup(p: PlayerProfile, h: Hero, fs: int, tall: bool, now: String) -> void:
 		var f := HFlowContainer.new()
 		v.add_child(f)
 		for id in g[1]:
-			f.add_child(UiTheme.cell(Items.icon_of(id), -1 if Items.GEAR.has(id) else profile.count(id), fs, CELL, id == now, func(): look.emit(id)))
+			f.add_child(UiTheme.cell(Items.icon_of(id), -1 if Items.GEAR.has(id) or Wear.DEFS.has(id) else profile.count(id), fs, CELL, id == now, func(): look.emit(id)))
 	_about(body, now, tall)
 
 ## 分成幾堆：[標題, 有哪些]。空的那一堆不列
@@ -50,6 +50,8 @@ func _groups() -> Array:
 	var gear := [p.weapon()]
 	if p.off() != "" and p.off() != p.weapon():
 		gear.append(p.off())
+	if p.wear != "":
+		gear.append(p.wear)
 	var has := func(k: String) -> bool: return p.count(k) > 0
 	var stuff := Items.DEFS.keys().filter(has)
 	return [
@@ -57,7 +59,7 @@ func _groups() -> Array:
 		["補給", stuff.filter(func(k): return Items.DEFS[k].kind in ["consumable", "ammo"])],
 		["材料", stuff.filter(func(k): return Craft.TRAITS.has(k) and not Items.LOOT.has(k))],
 		["戰利品", stuff.filter(func(k): return Items.LOOT.has(k))],
-		["放在村裡", Items.GEAR.keys().filter(func(k): return p.owns(k) and not k in gear)],
+		["放在村裡", (Items.GEAR.keys() + Wear.DEFS.keys()).filter(func(k): return p.owns(k) and not k in gear)],
 	].filter(func(g): return not g[1].is_empty())
 
 # ---------- 最上面 ----------
@@ -74,7 +76,7 @@ func _top(tall: bool) -> void:
 	h.add_child(v)
 	var row := HBoxContainer.new()
 	v.add_child(row)
-	row.add_child(UiTheme.label("負重 %d／%d%s" % [profile.weight(), Items.CAP, "　太重，跑不快" if over else ""], UiTheme.RED if over else UiTheme.INK))
+	row.add_child(UiTheme.label("負重 %d／%d%s" % [profile.weight(), Items.CAP, profile.load_say()], UiTheme.RED if over else UiTheme.INK))
 	row.add_child(UiTheme.label("錢　%s" % Contracts.coin(profile.coin), UiTheme.LIT, false))
 	v.add_child(UiTheme.meter(_fs, float(profile.weight()) / Items.CAP, UiTheme.RED if over else UiTheme.GOLD))
 	var two := HBoxContainer.new()
@@ -136,11 +138,13 @@ func _about(to: Control, id: String, tall: bool) -> void:
 		row.add_child(UiTheme.button("拿去合成", _fs, func(): mix.emit(id), true, 7.0))
 	if Items.LOOT.has(id):
 		row.add_child(UiTheme.button("丟掉一個", _fs, func(): profile.add(id, -1), true, 7.0))
-	if Items.GEAR.has(id):
-		row.add_child(UiTheme.button("到武器頁", _fs, func(): to_tab.emit("weapon"), true, 7.0))
+	if Items.GEAR.has(id) or Wear.DEFS.has(id):
+		row.add_child(UiTheme.button("到裝備頁", _fs, func(): to_tab.emit("weapon"), true, 7.0))
 
 ## 名稱底下的一行：幾個、多重、賣多少
 func _facts(id: String) -> String:
+	if Wear.DEFS.has(id):
+		return "重 %d　%s" % [Wear.DEFS[id].w, Wear.note(id)]
 	if Items.GEAR.has(id):
 		return "重 %d%s" % [Items.GEAR[id].w, "　輕擊是" + Matchup.light(id) if Arts.ORDER.has(id) else ""]
 	var l := ["有 %d 個" % profile.count(id)]

@@ -1430,6 +1430,237 @@ def wing():
             rng.random(),
         )
 
+# ---------- 護具：沒有人穿著的上半身，正面朝 -y ----------
+BODY = [(-1.22, 0.74, 0.46), (-0.85, 0.66, 0.42), (-0.50, 0.61, 0.38), (-0.15, 0.68, 0.43), (0.20, 0.80, 0.50), (0.50, 0.86, 0.50), (0.78, 0.84, 0.42), (0.96, 0.66, 0.34), (1.08, 0.40, 0.27), (1.16, 0.30, 0.25)]
+
+
+def body(z, a, out=0.0):
+    """軀幹表面上的一點：高度 z、繞一圈的角度 a（-90 度是正前方），往外推 out"""
+    i = max(j for j in range(len(BODY) - 1) if BODY[j][0] <= max(z, BODY[0][0]))
+    q = min(1, max(0, (z - BODY[i][0]) / (BODY[i + 1][0] - BODY[i][0])))
+    q = q * q * (3 - 2 * q)
+    w, d = [BODY[i][k] + (BODY[i + 1][k] - BODY[i][k]) * q + out for k in (1, 2)]
+    e = lambda v: math.copysign(abs(v) ** 0.85, v)
+    return (e(cos(a)) * w, e(sin(a)) * d, z)
+
+
+def torso(m, z0, z1, out=0.0, n=40, flare=0.0, **k):
+    zs = [z0 + (z1 - z0) * i / n for i in range(n + 1)]
+    return loft([[body(z, j / 72 * 2 * pi, out + flare * max(0, (-0.5 - z)) ** 1.5) for j in range(72)] for z in zs], m, cap=False, **k)
+
+
+def sleeve(m, s, l, r=0.33, drop=1.05, out=0.0):
+    """袖子：從肩膀往外下方，s 是左右，l 是長度"""
+    R = []
+    for i in range(-5, 13):
+        t = i / 12
+        c = (s * (0.66 + l * t * 0.62), 0.02, 0.70 - l * t * drop * 0.78 - 0.55 * min(0, t) ** 2)
+        q = r * (1 - 0.18 * max(0, t)) + out
+        R.append([(c[0] + s * cos(a) * q * 0.78, c[1] + sin(a) * q, c[2] + cos(a) * q * 0.62) for a in [k / 36 * 2 * pi for k in range(36)]])
+    loft(R, m, cap=False)
+    return R
+
+
+def lining(col=(0.012, 0.010, 0.010)):
+    torso(mat('in', col, 0.9), -1.18, 1.10, -0.05)
+
+
+def strap(z0, z1, a0, a1, w, out, m):
+    """貼著身體的一條帶子，從 (z0, a0) 到 (z1, a1)"""
+    R = []
+    for i in range(41):
+        t = i / 40
+        z, a = z0 + (z1 - z0) * t, a0 + (a1 - a0) * t
+        R.append([body(z + w, a, out), body(z + w * 0.8, a, out + 0.035), body(z - w * 0.8, a, out + 0.035), body(z - w, a, out)])
+    loft(R, m, smooth=False, bevel=0.008)
+
+
+def rivet(z, a, out, m, r=0.032):
+    ball(r, body(z, a, out), m, (1, 0.7, 1), 16)
+
+
+def cloth():  # 冒險者服：麻布衣，領口綁繩，腰上一條皮帶
+    M = mat('linen', (0.34, 0.27, 0.17), 0.95, 0, 0.8, 9, 0.35, (5, 5, 1.2))
+    D = mat('blue', (0.045, 0.075, 0.15), 0.95, 0, 0.8, 9, 0.35, (5, 5, 1.2))
+    lining()
+    o = torso(M, -1.2, 1.12, 0.0, 60, 0.35)
+    for v in o.data.vertices:      # 布的皺褶：腰上面和下襬比較多
+        z, a = v.co.z, math.atan2(v.co.y, v.co.x)
+        k = 0.016 + 0.05 * max(0, -0.45 - z) + 0.018 * math.exp(-((z + 0.25) ** 2) * 14)
+        q = 1 + k * sin(a * 11 + 3 * sin(z * 4)) + 0.010 * sin(z * 17 + a * 5)
+        v.co.x *= q
+        v.co.y *= q
+    for s in (-1, 1):
+        R = sleeve(M, s, 0.72, 0.34)
+        tube(R[-1] + [R[-1][0]], 0.035, D)
+    for s in (-1, 1):
+        tube([body(1.12 - 0.62 * t, -pi / 2 + s * 0.42 * (1 - t) ** 0.8, 0.02) for t in [i / 24 for i in range(25)]], 0.045, D)
+    v = [body(1.14 - 0.62 * t, -pi / 2 + q * 0.40 * (1 - t) ** 0.8, 0.008) for t in [i / 16 for i in range(17)] for q in (-1, 0, 1)]
+    mesh(v, [(i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3) for i in range(16) for j in range(2)], mat('gap', (0.02, 0.015, 0.012), 0.9))
+    C = leather((0.30, 0.16, 0.07))
+    for i in range(4):
+        z = 0.98 - i * 0.12
+        g = 0.42 * (1 - (1.12 - z) / 0.62) ** 0.8 if z > 0.5 else 0
+        tube([body(z, -pi / 2 - g, 0.05), body(z - 0.05, -pi / 2, 0.06), body(z - 0.10, -pi / 2 + g * 0.8, 0.05)], 0.018, C)
+    L = leather((0.20, 0.09, 0.035))
+    strap(-0.50, -0.50, 0, 2 * pi, 0.095, 0.045, L)
+    B = brass()
+    for x in (-0.13, 0.13):
+        tube([(x, -0.50, -0.63), (x, -0.50, -0.37)], 0.026, B)
+    for z in (-0.63, -0.37):
+        tube([(-0.13, -0.50, z), (0.13, -0.50, z)], 0.026, B)
+
+
+def harness():  # 皮甲：煮硬的厚皮，肩、肘、胸口補鐵片
+    M = mat('boil', (0.17, 0.075, 0.030), 0.42, 0, 0.9, 12, 0.5, coat=0.25)
+    E = leather((0.055, 0.028, 0.016))
+    I = dark()
+    S = steel()
+    lining()
+    torso(M, -0.55, 1.06, 0.03)
+    for i in range(3):      # 腰下面三層皮片
+        z = -0.48 - i * 0.24
+        torso(M, z - 0.30, z, 0.055 + 0.03 * (3 - i), 6, 0.25)
+        for j in range(15):
+            rivet(z - 0.05, -pi + j / 14 * pi, 0.075 + 0.03 * (3 - i), S, 0.026)
+    strap(1.06, 1.06, 0, 2 * pi, 0.05, 0.045, E)
+    for s in (-1, 1):
+        for i in range(3):      # 肩膀一片疊一片
+            R = []
+            for t in [k / 10 for k in range(11)]:
+                c = (s * (0.60 + 0.055 * i), 0.0, 0.80 - 0.17 * i)
+                q = 0.38 + 0.015 * i
+                R.append([(c[0] + s * sin(t * 1.95) * q * 0.95, c[1] + cos(b) * q * (0.86 + 0.14 * t) * 1.02, c[2] + cos(t * 1.95) * q * 0.62 * (0.55 + 0.45 * sin(b))) for b in [j / 24 * pi for j in range(25)]])
+            v = [p for r in R for p in r]
+            mesh(v, [(a * 25 + b, a * 25 + b + 1, a * 25 + b + 26, a * 25 + b + 25) for a in range(10) for b in range(24)], I if i == 0 else M, sub=1)
+        strap(0.98, 0.05, -pi / 2 + s * 0.62, -pi / 2 + s * 0.50, 0.0, 0.05, E)
+        tube([body(1.0 - 1.25 * t, -pi / 2 + s * (0.70 - 0.05 * t), 0.075) for t in [i / 24 for i in range(25)]], 0.030, E)
+    v = []      # 胸口的鐵片
+    for i in range(13):
+        t = i / 12
+        for j in range(13):
+            u = j / 12 * 2 - 1
+            v.append(body(0.68 - 0.52 * t, -pi / 2 + u * (0.46 - 0.18 * t * t), 0.10 - 0.02 * u * u))
+    mesh(v, [(a * 13 + b, a * 13 + b + 1, a * 13 + b + 14, a * 13 + b + 13) for a in range(12) for b in range(12)], I)
+    for z, u in [(0.63, 0.40), (0.63, -0.40), (0.22, 0.24), (0.22, -0.24), (0.42, 0.37), (0.42, -0.37)]:
+        rivet(z, -pi / 2 + u, 0.11, S, 0.035)
+    strap(-0.42, -0.42, 0, 2 * pi, 0.10, 0.15, E)
+    B = brass()
+    for x in (-0.14, 0.14):
+        tube([(x, -0.62, -0.55), (x, -0.62, -0.29)], 0.028, B)
+    for z in (-0.55, -0.29):
+        tube([(-0.14, -0.62, z), (0.14, -0.62, z)], 0.028, B)
+
+
+def links(f, nu, nv, r, m):
+    """在表面 f(u, v) 上鋪滿鐵環，一排一排交錯，兩排往相反方向斜"""
+    V, F = [], []
+    A, C = 12, 6
+    for j in range(nv):
+        for i in range(nu):
+            u, w = (i + 0.5 * (j % 2)) / nu, (j + 0.5) / nv
+            p = Vector(f(u, w))
+            du = (Vector(f(u + 0.004, w)) - Vector(f(u - 0.004, w))).normalized()
+            dv = (Vector(f(u, min(1, w + 0.004))) - Vector(f(u, max(0, w - 0.004)))).normalized()
+            n = du.cross(dv).normalized()
+            x = (du + n * (0.42 if j % 2 else -0.42)).normalized()
+            y = dv
+            k = x.cross(y).normalized()
+            b = len(V)
+            for a in range(A):
+                q = a / A * 2 * pi
+                o = x * cos(q) + y * sin(q)
+                for c in range(C):
+                    h = c / C * 2 * pi
+                    V.append(tuple(p + o * (r + cos(h) * r * 0.21) + k * sin(h) * r * 0.21))
+            for a in range(A):
+                for c in range(C):
+                    F.append((b + a * C + c, b + (a + 1) % A * C + c, b + (a + 1) % A * C + (c + 1) % C, b + a * C + (c + 1) % C))
+    me = bpy.data.meshes.new('links')
+    me.from_pydata(V, [], F)
+    me.materials.append(m)
+    for p in me.polygons:
+        p.use_smooth = True
+    o = bpy.data.objects.new('links', me)
+    bpy.context.scene.collection.objects.link(o)
+
+
+def hauberk():  # 鎖子甲：鐵環一個扣一個，領口、袖口、下襬有皮邊
+    S = mat('ring', (0.62, 0.64, 0.68), 0.34, 1, 0.1, 30, 0.35)
+    lining((0.02, 0.016, 0.013))
+    torso(mat('pad', (0.035, 0.026, 0.020), 0.95), -1.2, 1.08, 0.0)
+    fl = lambda z: 0.035 + 0.30 * max(0, -0.5 - z) ** 1.5
+    links(lambda u, v: body(-1.24 + 2.32 * v, pi + u * pi, fl(-1.24 + 2.32 * v)), 34, 58, 0.040, S)
+    for s in (-1, 1):
+        R = sleeve(mat('pad2', (0.035, 0.026, 0.020), 0.95), s, 0.80, 0.33)
+
+        def arm(u, v, s=s):
+            t = v * 1.36 - 0.36
+            q = 0.33 * (1 - 0.18 * max(0, t)) + 0.03
+            a = -pi / 2 + (u - 0.5) * 1.9 * pi
+            return (s * (0.66 + 0.80 * t * 0.62) + s * cos(a) * q * 0.78, 0.02 + sin(a) * q, 0.70 - 0.80 * t * 1.05 * 0.78 - 0.55 * min(0, t) ** 2 + cos(a) * q * 0.62)
+
+        links(arm, 30, 23, 0.040, S)
+        tube(R[-1] + [R[-1][0]], 0.045, leather((0.13, 0.06, 0.028)))
+    L = leather((0.13, 0.06, 0.028))
+    tube([body(1.10, a / 48 * 2 * pi, 0.03) for a in range(49)], 0.050, L)
+    strap(-0.50, -0.50, 0, 2 * pi, 0.075, 0.07, L)
+    B = brass()
+    for x in (-0.11, 0.11):
+        tube([(x, -0.53, -0.61), (x, -0.53, -0.39)], 0.024, B)
+    for z in (-0.61, -0.39):
+        tube([(-0.11, -0.53, z), (0.11, -0.53, z)], 0.024, B)
+
+
+def cuirass():  # 鐵甲：胸甲中間有稜，肩甲一片疊一片，腰下面是裙甲
+    S = mat('plate', (0.58, 0.61, 0.67), 0.24, 1, 0.12, 5, 0.18)
+    E = mat('edge', (0.30, 0.31, 0.35), 0.34, 1, 0.2, 14, 0.3)
+    B = brass()
+    lining()
+    R = []
+    for i in range(41):
+        z = -0.50 + 1.46 * i / 40
+        r = []
+        for j in range(72):
+            a = j / 72 * 2 * pi
+            x, y, _ = body(z, a, 0.05)
+            f = max(0, -sin(a)) ** 6
+            bulge = 0.16 * math.exp(-((z - 0.10) ** 2) * 5)
+            r.append((x, y - f * bulge - 0.07 * math.exp(-(x / 0.05) ** 2) * max(0, -sin(a)) * min(1, (z + 0.55) * 2), z))
+        R.append(r)
+    loft(R, S, cap=False)
+    for q, m in ((0, E), (-1, E)):
+        tube(R[q] + [R[q][0]], 0.040, m)
+    for s in (-1, 1):      # 胸甲兩側的壓槽
+        for k in (0.0, 0.11):
+            q = []
+            for i in range(25):
+                t = i / 24
+                z, a = 0.74 - 0.62 * t - k, -pi / 2 + s * (0.22 + 0.72 * t ** 1.6)
+                x, y, _ = body(z, a, 0.055)
+                q.append((x, y - max(0, -sin(a)) ** 6 * 0.16 * math.exp(-((z - 0.10) ** 2) * 5), z))
+            tube(q, 0.013, E)
+    for i in range(4):      # 裙甲
+        z = -0.46 - i * 0.18
+        torso(S, z - 0.23, z, 0.075 + 0.025 * i, 5, 0.42)
+        c = [body(z - 0.23, j / 72 * 2 * pi, 0.080 + 0.025 * i + 0.42 * max(0, -0.5 - z + 0.23) ** 1.5) for j in range(73)]
+        tube(c, 0.018, E)
+        for u in (-0.95, -0.35, 0.35, 0.95):
+            rivet(z - 0.10, -pi / 2 + u, 0.10 + 0.025 * i + 0.42 * max(0, -0.4 - z) ** 1.5, B, 0.030)
+    lathe([(0.60, 0.86), (0.46, 0.98), (0.33, 1.06), (0.30, 1.14), (0.33, 1.20)], S)      # 護喉
+    torus(0.33, 0.028, (0, 0, 1.20), E)
+    for s in (-1, 1):
+        for i in range(4):
+            g = []
+            c = (s * (0.60 + 0.045 * i), 0.0, 0.84 - 0.17 * i)
+            q = 0.45 - 0.012 * i
+            for t in [k / 12 for k in range(13)]:
+                g.append([(c[0] + s * sin(t * 2.0) * q * 0.92, cos(b) * q * (0.80 + 0.20 * t), c[2] + cos(t * 2.0) * q * 0.66 * (0.50 + 0.50 * sin(b))) for b in [j / 28 * pi for j in range(29)]])
+            v = [p for r in g for p in r]
+            mesh(v, [(a * 29 + b, a * 29 + b + 1, a * 29 + b + 30, a * 29 + b + 29) for a in range(12) for b in range(28)], S, sub=1)
+            tube([(p[0], p[1], p[2]) for p in g[-1]], 0.022, E)
+            ball(0.034, (c[0] + s * q * 0.74, -q * 0.62, c[2] + 0.02), B, (1, 0.7, 1), 16)
+
 
 FAT = {'spear': 1.35, 'staff': 1.25, 'arrow': 1.4, 'hammer': 1.25}  # 截面加粗，縮成按鍵大小才看得清楚
 JOB = {
@@ -1441,6 +1672,10 @@ JOB = {
     'bell': (bell, (16, 0, 0)),
     'anvil': (anvil, (20, 0, 28)),
     'relic': (relic, (10, 0, -14)),
+    'cloth': (cloth, (8, 0, -18)),
+    'leather': (harness, (8, 0, -18)),
+    'mail': (hauberk, (8, 0, -18)),
+    'plate': (cuirass, (8, 0, -18)),
     'arrow': (arrow, (12, 0, 0)),
     'bow': (bow, (8, 0, 0)),
     'fist': (fist, (14, 0, -26)),

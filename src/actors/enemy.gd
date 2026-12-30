@@ -289,7 +289,7 @@ func strike(dmg: float, r: float, cone: float, lv: int, top: float = 1.1, area: 
 			continue
 		if cone > -1.0 and d > 0.5 and dv.dot(facing()) / d < cone:
 			continue
-		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "area": area})
+		var k: String = p.take_hit({"dmg": dmg, "dir": dv / maxf(d, 0.01), "lv": lv, "src": self, "kind": state, "way": edge(), "area": area})
 		if k != "miss":
 			res = k
 	return res
@@ -421,6 +421,10 @@ func react(what: String) -> void:
 ## 這一刻有沒有殺傷力：回傳 strike() 的參數 [傷害, 距離, 夾角餘弦, 打斷幾級, 可跳過的高度, 是不是整片]，沒有就回空陣列。房主與其他玩家都用這個判斷
 func blow() -> Array:
 	return []
+
+## 現在這一招打在人身上算砍、刺還是砸。拿武器的敵人看手上拿什麼，改寫這一個就好
+func edge() -> String:
+	return Wear.BLOW.get(state, "")
 
 ## 對自己畫面上的玩家判定。回傳 miss、hit、block、parry
 func try_blow() -> String:

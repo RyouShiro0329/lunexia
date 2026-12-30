@@ -13,8 +13,9 @@ func _ready() -> void:
 	var p := Game.local_profile()
 	for w in Arts.CAST:
 		p.growth.teach(w)
-	for k in Items.GEAR:
-		p.bag[k] = 1
+	for k in Items.GEAR.keys() + Wear.DEFS.keys():
+		if k != "":
+			p.bag[k] = 1
 	if Game.first_run or p.old:
 		for w in Arts.ORDER + Arts.CAST:
 			p.growth.data[w] = Growth.fresh(w).merged({"lv": Arts.MAX_LV}, true)
@@ -25,7 +26,7 @@ func _ready() -> void:
 	p.stash = true
 	ui.add_child(quick)
 	ui.move_child(quick, menu.get_index())
-	for e in [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"]]:
+	for e in [["bag", "背包"], ["weapon", "裝備"], ["skill", "技能"], ["field", "試招場"]]:
 		quick.add_child(_btn(e[1], _open_tab.bind(e[0])))
 	quick.add_child(_btn("重擺", func(): _go(world.field)))
 	touch.taps.append_array(quick.get_children())
@@ -58,7 +59,7 @@ func _layout() -> void:
 	quick.position = Vector2(_area.x - quick.get_combined_minimum_size().x - 10 * u, 8 * u)
 
 func _title_lines() -> Array:
-	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["新規則：打對身體，傷害多五成。\n毛皮怕砍、厚皮怕刺、頭骨和結晶怕砸。\n規則可以在「試招場」裡關掉，比比看差多少。", _fs, UiTheme.BODY, 2]]
+	return [["露涅希亞", _fs * 4, UiTheme.INK, 3], ["招式試玩版（試作）", _fs * 3 / 2, UiTheme.GOLD, 2], ["新規則：打對身體，傷害多五成。\n毛皮怕砍、厚皮怕刺、頭骨和結晶怕砸。\n你穿的護具也一樣：皮甲和鎖子甲怕刺，鐵甲怕砸。", _fs, UiTheme.BODY, 2]]
 
 func _title_cols() -> int:
 	if _area.x < _area.y:
@@ -66,7 +67,7 @@ func _title_cols() -> int:
 	return 3 if _area.y < _fs * 30 and _area.x > _fs * 48 else 2      # 又寬又扁的手機，三排會超出畫面
 
 func _title_buttons() -> Array:
-	var l := [["試打對身體", _begin_match], ["試新武器：戰錘", _begin_hammer], ["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
+	var l := [["試護具與負重", _begin_wear], ["試戰錘，打對身體", _begin_hammer], ["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
@@ -79,13 +80,6 @@ func _begin(n: int) -> void:
 	if n > 0:
 		_open_tab("skill")
 
-## 新規則的試法：招式全會，三種身體的靶子站著給你打
-func _begin_match() -> void:
-	menu.profile = player.profile
-	menu._rule(0)
-	world.field = "flesh"
-	_start(false)
-
 ## 換上戰錘、照「碎甲」路線把招式配好，直接打三種靶子
 func _begin_hammer() -> void:
 	menu.profile = player.profile
@@ -95,6 +89,14 @@ func _begin_hammer() -> void:
 	player.profile.growth.plan(0)
 	world.field = "flesh"
 	_start(false)
+
+## 試護具：三個靶子分別用砍、刺、砸打你，先打開裝備頁挑一件穿
+func _begin_wear() -> void:
+	menu.profile = player.profile
+	menu._rule(0)
+	world.field = "wear"
+	_start(false)
+	_open_tab("weapon")
 
 ## 會受傷的試法：給一套補給和材料，直接進狼群
 func _begin_hurt() -> void:

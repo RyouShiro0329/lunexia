@@ -13,6 +13,9 @@ const DEFS := {
 	"relic": {"name": "魔導具", "kind": "weapon"},
 	"hammer": {"name": "戰錘", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
+	"leather": {"name": "皮甲", "kind": "armor", "desc": "用熱水燙硬的厚牛皮，肩、肘、胸口補了鐵片。爪子抓不破，被撞也有得緩衝；尖的東西一刺就穿。"},
+	"mail": {"name": "鎖子甲", "kind": "armor", "desc": "幾萬個鐵環一個扣一個。刀砍不開，尖的會從環中間鑽進去。重量幾乎都掛在肩上，翻滾和喘氣都比較吃力。"},
+	"plate": {"name": "鐵甲", "kind": "armor", "desc": "一片一片照身形打出來的鋼板。砍和刺都會滑開；鈍的砸下去，鋼板凹進來，力道照樣傳到身上。穿著跑，很快就喘。"},
 	"tonic": {"name": "蜜鹽角", "kind": "consumable", "desc": "獸角裝的蜂蜜鹽水。先回 10 點生命，再慢慢回 30 點，挨打也不會中斷。喝完角還在。"},
 	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。出血 II 直接好，出血 III 先穩住。"},
 	"flask": {"name": "洗塵囊", "kind": "consumable", "desc": "獸囊裝的鹽水，用力一擠就有水柱，把傷口裡的髒東西沖掉。用完囊還在。"},
@@ -114,7 +117,8 @@ const CARVE := {
 	"bat": [["wing", 1.0]],
 	"bear": [["claw", 1.0], ["core", 1.0], ["bearskin", 1.0]],
 }
-const CAP := 40                  ## 負重上限：隨身武器、補給、戰利品全部算在內
+const CAP := 40                  ## 負重上限：隨身武器、護具、補給、戰利品全部算在內
+const LIGHT := 16                ## 到這裡為止算輕裝：耐力恢復快一成，翻滾少耗一成
 const START_COIN := 50           ## 新角色身上的錢（銅露恩）
 const BACK := 3                  ## 自己做的東西退給補給處，只拿得回幾分之一的錢（主人 2026-12-25）
 

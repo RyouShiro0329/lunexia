@@ -7,7 +7,7 @@ var world
 
 func _init() -> void:
 	super()
-	tabs = [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["field", "試招場"], ["set", "設定"]]
+	tabs = [["bag", "背包"], ["weapon", "裝備"], ["skill", "技能"], ["field", "試招場"], ["set", "設定"]]
 	tab = "weapon"
 	note = "名稱、數值都還可以改"
 	skill.plans = true

@@ -330,6 +330,12 @@ func in_cave() -> bool:
 func heavy() -> bool:
 	return not bot and not remote and profile.over() > 0.0
 
+## 背得輕，或穿了重的護具，耐力花多少。大於 1 是比較累
+func burden() -> float:
+	if bot or remote:
+		return 1.0
+	return (0.9 if profile.light() else 1.0) + Wear.DEFS[profile.wear].tire
+
 ## 動作系統用的持武方式
 func style() -> String:
 	if not armed:
@@ -1292,14 +1298,14 @@ func _pace(m: float, dt: float) -> float:
 
 ## 耐力自然恢復的倍率
 func st_rate() -> float:
-	return (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0)
+	return (0.75 if heavy() else 1.0) * (1.0 + perk("regen") / 100.0) * (2.0 - burden())
 
 ## 魔力自然恢復的倍率
 func mp_rate() -> float:
 	return 1.0
 
 func roll_cost() -> float:
-	return 22.0 * (1.0 - perk("roll") / 100.0) * (1.5 if heavy() else 1.0)
+	return 22.0 * (1.0 - perk("roll") / 100.0) * (1.5 if heavy() else 1.0) * burden()
 
 func _roll(mvn: Vector2) -> void:
 	st = maxf(0.0, st - roll_cost())
@@ -1505,6 +1511,7 @@ func take_hit(info: Dictionary) -> String:
 	var lv := Grit.of(info)
 	var down := lv >= 3
 	var w := wdef()
+	var worn := Wear.mul(profile.wear, Wear.way(info))      # 護具擋掉之後剩幾成。擋在武器上的不算，擋不住的那一份才輪到護具
 	if state == "block" and facing().dot((src.pos - pos).normalized()) > 0.2:
 		var shield := has_shield()
 		var window: float = w.parry + perk("parry") / 1000.0 + (0.05 if off_id() == "dagger" and weapon_id() != "dagger" else 0.0)
@@ -1536,8 +1543,8 @@ func take_hit(info: Dictionary) -> String:
 		if st <= 0.0:
 			st = 0.0
 			_say("破防", "d")
-			return _damage(info.dmg * 0.6, d, 2)
-		hp -= info.dmg * (1.0 - red)
+			return _damage(info.dmg * 0.6 * worn, d, 2)
+		hp -= info.dmg * (1.0 - red) * worn
 		vel = d * (6.0 if down else 2.5)
 		recoil = 1.0
 		body.hit_impulse(_local(d), 0.5)
@@ -1548,9 +1555,20 @@ func take_hit(info: Dictionary) -> String:
 		if hp <= 0.0:
 			return _damage(0.0, d, 1)
 		return "block"
+	if worn < 1.0 or Matchup.fits(Wear.way(info), Wear.DEFS[profile.wear].flesh):
+		_dent(info)
+	info = info.merged({"dmg": info.dmg * worn}, true)
 	if hp > info.dmg and not Grit.breaks(lv, resist()):
 		return _endure(info)
 	return _damage(info.dmg, d, lv)
+
+## 打在護具上：怕的那一種跳紅字，鐵的有金屬聲
+func _dent(info: Dictionary) -> void:
+	var id := profile.wear
+	if Matchup.fits(Wear.way(info), Wear.DEFS[id].flesh):
+		_say(Wear.HOLE[Wear.DEFS[id].flesh], "r")
+	elif id != "leather":
+		Sfx.play("block", 1.25 if id == "mail" else 0.9, -7.0)
 
 func _damage(dmg: float, d: Vector2, lv: int) -> String:
 	var down := lv >= 3

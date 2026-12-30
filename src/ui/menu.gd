@@ -10,7 +10,7 @@ signal request_title
 signal request_buddy(on: bool)
 
 var profile: PlayerProfile
-var tabs := [["bag", "背包"], ["weapon", "武器"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
+var tabs := [["bag", "背包"], ["weapon", "裝備"], ["skill", "技能"], ["attr", "能力"], ["set", "設定"]]
 var tab := "bag"
 const BAG := {"item": "背包", "craft": "合成", "wound": "傷勢"}
 var part := "item"               ## 背包分頁裡看的是哪一頁

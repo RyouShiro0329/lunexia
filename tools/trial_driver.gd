@@ -10,10 +10,12 @@ extends Node
 ##   --trial=med           受傷、補生命、處理傷口、合成、退貨的規則
 ##   --trial=match         打對身體：砍、刺、砸對軟、韌、硬的倍率，皮完不完整，第二把武器的經驗
 ##   --trial=matchui[:場地] 上一行的畫面：選單、三種靶子頭上的字、打對與沒打對的數字。加場地（flesh、wolf…）只拍那幾張
+##   --trial=wear          護具與負重：砍、刺、砸各擋多少，輕裝，鐵甲比較喘，存檔
+##   --trial=wearui        上一行的畫面：裝備頁、背包、會打人的三個靶子
 ##   --trial=medui         上一行的畫面：喝蜜鹽角與處理傷口的動作、血條、傷勢頁、合成頁
 ##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
-##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次；KIT=3 是帶 3 個蜜鹽角與各一份霜苔、洗塵囊、鯨骨夾，會找空檔喝、找空檔處理
+##   --trial=bear[:武器]   打巨熊。LV 熟練度、N 場數，WHO=1 會多印每一招打掉多少、放了幾次；WEAR=plate 是穿鐵甲；KIT=3 是帶 3 個蜜鹽角與各一份霜苔、洗塵囊、鯨骨夾，會找空檔喝、找空檔處理
 ##   --trial=shots:招式,招式[:等級]   招式連拍（要有畫面，見 tools/run_local.sh）
 ##   --trial=film:招式:等級  照遊戲真正的流程一格一格拍下來（含運鏡、頓幀、白閃），檔名 f_000.png 起；FOE 換場地、LEN 拍幾秒、EVERY 每幾格存一張、PIC 二選一選哪個（0、1）、APEX=1 極意也打開
 ##   --trial=pages         每一頁在各種手機尺寸都放得下（含下一行）
@@ -33,6 +35,7 @@ static var TREES: Array = Arts.ORDER + Arts.CAST      ## 十種武器加上特�
 
 const MedCases := preload("res://tools/med_cases.gd")
 const MatchCases := preload("res://tools/match_cases.gd")
+const WearCases := preload("res://tools/wear_cases.gd")
 const FlashMeter := preload("res://tools/flash_meter.gd")
 
 var main
@@ -48,7 +51,7 @@ func _ready() -> void:
 	main.set_process(false)
 	var rest := arg.get_slice(":", 1) if ":" in arg else ""
 	var ws: Array = Array(rest.split(",")) if rest != "" else TREES
-	if not arg.get_slice(":", 0) in ["bear", "shots", "film", "ui", "pages", "matchui"] or OS.get_environment("MATCH") == "0":      # 其他測試量的是招式本身的傷害，剋不剋另外在 match 測。MATCH=0 可以把它關掉，比打巨熊差多少
+	if not arg.get_slice(":", 0) in ["bear", "shots", "film", "ui", "pages", "matchui", "wearui"] or OS.get_environment("MATCH") == "0":      # 其他測試量的是招式本身的傷害，剋不剋另外在 match 測。MATCH=0 可以把它關掉，比打巨熊差多少
 		main.world.sandbox.match = false
 	if "/" in rest:      # 1/3：全部武器分三份，這是第一份。一次跑完要好幾分鐘，分開跑才不會超過時限
 		ws = range(int(rest.get_slice("/", 0)) - 1, TREES.size(), int(rest.get_slice("/", 1))).map(func(k): return TREES[k])
@@ -77,6 +80,8 @@ func _ready() -> void:
 		"fist": _case_fist()
 		"med": MedCases.run(self)
 		"match": MatchCases.run(self)
+		"wear": WearCases.run(self)
+		"wearui": await _wear_ui()
 		"medui": await _med_ui(rest)
 		"matchui": await _match_ui(rest)
 		"edge": _edge(ws, true)
@@ -840,6 +845,7 @@ func _cases() -> void:
 	_case_traps()
 	MedCases.run(self)
 	MatchCases.run(self)
+	WearCases.run(self)
 	_edge(["dao", "sword", "greatsword", "dagger"])
 
 ## 硬直三級：打斷比得上抵抗就打斷，抵抗三級什麼都打不斷，撐住照樣扣血
@@ -11509,6 +11515,8 @@ func _bear(ws: Array) -> void:
 				for k in Wounds.DEFS.values().map(func(o): return o.fix).reduce(func(x, y): return x + y, []):
 					p.profile.bag[k] = int(kit > 0 and k != "stick")
 				p.profile.bag["tonic"] = kit
+				if OS.get_environment("WEAR") != "":      # 穿護具打，比比看差多少
+					p.profile.put_on(OS.get_environment("WEAR"))
 				var n := 0
 				var tired := false      # 耐力見底就停手，回到一半再打
 				var wait := g.slots().filter(func(k): return k != "" and (Arts.art(m, k).seq[0].has("guard") and not Arts.art(m, k).seq[0].has("dmg") or k in ["y-omen", "y-sever"]))      # 反擊招看到預警才按，不會拿來亂揮
@@ -12280,6 +12288,39 @@ func _match_ui(only: String = "") -> void:
 					break
 				await get_tree().process_frame
 		await _shot("match_%s_%s_%d" % q)
+	main.set_process(false)
+
+func _wear_ui() -> void:
+	main.set_process(true)
+	main._show_title()
+	await wait(0.6)
+	await _shot("wear_title")
+	main._begin_wear()
+	await wait(0.4)
+	for id in Wear.DEFS:
+		main.player.profile.put_on(id)
+		main.menu._refresh()
+		await wait(0.3)
+		if id in ["", "plate"]:
+			await _shot("wear_page_" + id)
+	main._open_tab("bag")
+	await wait(0.3)
+	await _shot("wear_bag")
+	main.menu.close()
+	for i in 3:
+		main.player.profile.put_on(["leather", "mail", "plate"][i])
+		var e = main.world.enemies[i]
+		main.player.pos = e.pos + (main.world.center() - e.pos).normalized() * 1.5
+		main.player.yaw = atan2(e.pos.x - main.player.pos.x, e.pos.y - main.player.pos.y)
+		main.cam.yaw = main.player.yaw
+		main.player.warp()
+		main.player.hp = main.player.top()
+		for k in 400:
+			await get_tree().process_frame
+			if main.player.state == "hurt":
+				break
+		await wait(0.25)
+		await _shot("wear_hit_%d" % i)
 	main.set_process(false)
 
 func _med_ui(only: String = "") -> void:

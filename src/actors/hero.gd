@@ -2357,7 +2357,7 @@ func _guarded(info: Dictionary) -> String:
 				_next()
 			return "miss"
 		"brace":      # 沉肩：真的吃下這一下，力道留到下一拳
-			var got: float = info.dmg * (1.0 - cur.get("soften", 0.0)) * (1.0 - minf(75.0, perk("cut") + _buff("cut") + perks("armor", ctx.tags)) / 100.0)
+			var got: float = info.dmg * (1.0 - cur.get("soften", 0.0)) * (1.0 - minf(75.0, perk("cut") + _buff("cut") + perks("armor", ctx.tags)) / 100.0) * Wear.mul(profile.wear, Wear.way(info))
 			if got >= hp and not world.sandbox.god:
 				return _damage(got, d, 2)
 			if not world.sandbox.god:
@@ -2384,7 +2384,7 @@ func _guarded(info: Dictionary) -> String:
 			inv = 0.12
 			if not world.sandbox.god:
 				var was := hp
-				hp = maxf(1.0, hp - got * 0.25)
+				hp = maxf(1.0, hp - got * 0.25 * Wear.mul(profile.wear, Wear.way(info)))
 				wounds.hit(was - hp, info, true)
 			Sfx.play("block", 0.75)
 			world.add_shake(0.25)

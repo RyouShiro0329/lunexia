@@ -14,9 +14,10 @@ var bag := {}                    ## 物品 id -> 數量
 var made := {}                   ## 補給品裡有幾個是自己做的：用的時候先用這些，退錢時只退三分之一
 var notes := {"moss": ["bog", "thong"], "tonic": ["horn", "honey", "salt"]}      ## 合成筆記：做得出來的東西 -> 上次放了什麼。前兩樣是老獵人教的
 var wounds := {}                 ## 身上的傷：哪一種 -> [幾級, 穩住了沒, 放了幾秒, 滿幾秒會變]，見 Wounds
-var stash := false               ## 材料放在村裡的箱子裡，不算負重（試玩版用）
+var stash := false               ## 材料放在村裡的箱子裡、箭用不完，都不算負重（試玩版用）
 var slots := ["dagger", "bow"]   ## 同伴隨身的兩把武器
 var active := 0                  ## 同伴目前拿在手上的是第幾把
+var wear := ""                   ## 身上穿的護具，見 Wear。空的是平常那身冒險者服
 var coin := Items.START_COIN     ## 身上的錢，單位是銅露恩
 var who := Heroes.FIRST          ## 現在用哪個角色。跟著設定走，不存在這裡
 var old := false                 ## 讀進來的是 0.10 以前的存檔
@@ -137,13 +138,14 @@ func loot() -> Dictionary:
 			d[k] = count(k)
 	return d
 
-## 隨身武器、副手、戰利品、材料的重量（不含補給）
+## 隨身武器、副手、護具、戰利品、材料的重量（不含補給）
 func gear_weight() -> int:
 	var w := 0
 	for id in carried():
 		w += Items.GEAR[id].w
 	if off() != "" and off() != weapon():
 		w += Items.GEAR[off()].w
+	w += Wear.DEFS[wear].w
 	if stash:
 		return w
 	for k in Items.LOOT:
@@ -152,11 +154,22 @@ func gear_weight() -> int:
 
 ## 目前的負重
 func weight() -> int:
-	return gear_weight() + Items.weight(supplies())
+	var d := supplies()
+	if stash:
+		d.erase("arrow")
+	return gear_weight() + Items.weight(d)
 
 ## 超重的程度：0 是沒超重，1 是嚴重超重（超過上限一半）
 func over() -> float:
 	return clampf((float(weight()) / Items.CAP - 1.0) * 2.0, 0.0, 1.0)
+
+## 背得輕，耐力好用一點
+func light() -> bool:
+	return weight() <= Items.LIGHT
+
+## 負重後面接的那句話
+func load_say() -> String:
+	return "　太重，跑不快" if over() > 0.0 else ("　輕裝" if light() else "")
 
 ## 賣掉戰利品，回傳拿到多少錢
 func sell(id: String, n: int) -> int:
@@ -166,11 +179,12 @@ func sell(id: String, n: int) -> int:
 	add(id, -n)
 	return got
 
-## 買武器或盾
+## 買武器、盾或護具
 func buy(id: String) -> bool:
-	if count(id) > 0 or coin < Items.GEAR[id].price:
+	var price: int = (Wear.DEFS if Wear.DEFS.has(id) else Items.GEAR)[id].price
+	if count(id) > 0 or coin < price:
 		return false
-	coin -= Items.GEAR[id].price
+	coin -= price
 	add(id, 1)
 	return true
 
@@ -210,6 +224,12 @@ func spend_attr(id: String) -> bool:
 func owns(id: String) -> bool:
 	return count(id) > 0
 
+## 換護具，空的是換回冒險者服
+func put_on(id: String) -> void:
+	if id == "" or owns(id):
+		wear = id
+		changed.emit()
+
 ## 換主武器，或換成特殊角色的技能樹（要會，也要有那把武器）
 func equip(id: String) -> void:
 	if can_equip(id):
@@ -239,7 +259,7 @@ func equip_off(id: String) -> void:
 		growth.set_off(id)
 
 func to_dict() -> Dictionary:
-	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "made": made, "notes": notes, "wounds": wounds, "coin": coin, "growth": growth.to_dict()}
+	return {"name": name, "level": level, "xp": xp, "attr_pts": attr_pts, "attrs": attrs, "bag": bag, "made": made, "notes": notes, "wounds": wounds, "wear": wear, "coin": coin, "growth": growth.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
 	old = false
@@ -273,6 +293,9 @@ func from_dict(d: Dictionary) -> void:
 		var w := Wounds.read(id, hurt[k])
 		if not w.is_empty():
 			wounds[id] = w
+	wear = Saved.text(d, "wear", "")
+	if not Wear.DEFS.has(wear) or wear != "" and not owns(wear):
+		wear = ""
 	if not Weapons.DEFS.keys().any(owns):      # 不會有空手的人
 		bag.dao = 1
 	if d.has("coin"):

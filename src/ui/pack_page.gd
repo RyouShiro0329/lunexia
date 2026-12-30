@@ -1,6 +1,6 @@
 class_name PackPage
 extends StallPage
-## 補給處：出發前買補給與武器、回來賣戰利品。武器、補給、戰利品共用一個負重上限，路上沒有地方補，所以要自己取捨。
+## 補給處：出發前買補給、武器與護具、回來賣戰利品。武器、補給、戰利品共用一個負重上限，路上沒有地方補，所以要自己取捨。
 
 signal done(packed: bool)
 
@@ -40,7 +40,7 @@ func _build() -> void:
 	_head = UiTheme.title_bar(head, "補給處", "", _fs, [_button("關閉", func(): _close(false), 5.0)])
 	_bar = HBoxContainer.new()
 	head.add_child(_bar)
-	_tabs([["pack", "補給"], ["gear", "武器"], ["sell", "賣戰利品"]], tab, func(t): tab = t; _build())
+	_tabs([["pack", "補給"], ["gear", "裝備"], ["sell", "賣戰利品"]], tab, func(t): tab = t; _build())
 	match tab:
 		"pack": _tab_pack()
 		"gear": _tab_gear()
@@ -88,7 +88,16 @@ func _tab_gear() -> void:
 		h.add_child(UiTheme.label("重 %d" % e.w, UiTheme.DIM, false))
 		h.add_child(_button("已有" if own else Contracts.coin(e.price), func(): _buy(k), 9.0, not own and profile.coin - maxi(0, _cost()) >= e.price))
 	body.add_child(g)
-	body.add_child(UiTheme.label("買了之後打開選單的武器頁換上。主武器帶一把，單手武器可以再配副手，帶在身上的才算重量。", UiTheme.DIM))
+	UiTheme.section(body, "護具", _fs)
+	for id in Wear.DEFS:
+		if id == "":
+			continue
+		var k: String = id
+		var own := profile.owns(k)
+		_line(Items.name_of(k), 5.0, UiTheme.INK, "重 %d　%s" % [Wear.DEFS[k].w, Wear.note(k)], UiTheme.DIM,
+			[_button("已有" if own else Contracts.coin(Wear.DEFS[k].price), func(): _buy(k), 9.0, not own and profile.coin - maxi(0, _cost()) >= Wear.DEFS[k].price)], false, Wear.icon_of(k))
+	body.add_child(UiTheme.label(Wear.RULE, UiTheme.DIM))
+	body.add_child(UiTheme.label("買了之後打開選單的裝備頁換上。主武器帶一把，單手武器可以再配副手，帶在身上的才算重量。", UiTheme.DIM))
 
 func _tab_sell() -> void:
 	var l := profile.loot()
@@ -159,7 +168,7 @@ func _step(k: String, s: int) -> void:
 
 func _show() -> void:
 	var w := _load()
-	_head.tell("錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ""])
+	_head.tell("錢 %s　　負重 %d／%d%s" % [Contracts.coin(profile.coin), w, Items.CAP, "　太重了，會跑不快" if w > Items.CAP else ("　輕裝" if w <= Items.LIGHT else "")])
 	UiTheme.empty(_bar)
 	_bar.add_child(UiTheme.meter(_fs, float(w) / Items.CAP, UiTheme.RED if w > Items.CAP else UiTheme.GOLD))
 	if tab != "pack":

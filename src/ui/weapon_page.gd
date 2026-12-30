@@ -24,7 +24,7 @@ func setup(p: PlayerProfile, fs: int, wide: float, at_home: bool) -> void:
 ## 熟練度、經驗有沒有被別處改掉
 func _facts() -> Array:
 	var g := profile.growth
-	return [g.main, g.off(), g.lv(), g.of().xp, g.title()]
+	return [g.main, g.off(), g.lv(), g.of().xp, g.title(), profile.wear, profile.weight()]
 
 func catch_up() -> void:
 	if _shown != _facts():
@@ -59,7 +59,7 @@ func _fill() -> void:
 		b.disabled = not own or not home and g.main != w
 		grid.add_child(UiTheme.with_icon(b, Arts.W[w].icon))
 	if not home:
-		left.add_child(UiTheme.label("要換武器或副手得回村裡。招式和技能點隨時可以改。", UiTheme.DIM))
+		left.add_child(UiTheme.label("要換武器、副手或護具得回村裡。招式和技能點隨時可以改。", UiTheme.DIM))
 	elif not g.free:
 		left.add_child(UiTheme.label("其他武器在村裡的補給處買。熟練度跟著武器走，用那把武器打倒敵人才會漲；還不到最高那把的一半，經驗拿兩倍。", UiTheme.DIM))
 	var right := UiTheme.column(self)
@@ -77,8 +77,24 @@ func _fill() -> void:
 		right.add_child(UiTheme.label("雙手武器，沒有副手。副手鍵是「%s」：%s" % Arts.BUTT[profile.weapon()], UiTheme.GOLD))
 	else:
 		_offs(right, g)
+	_wear(right)
 	var b := UiTheme.button("技能" if Arts.CAST.has(g.main) else "技能與職業", _fs, func(): to_skills.emit(), true, 9.0)
 	right.add_child(b)
+
+## 身上穿的。照正式規則要在村裡換
+func _wear(to: Control) -> void:
+	UiTheme.section(to, "護具", _fs)
+	var row := HFlowContainer.new()
+	to.add_child(row)
+	for id in Wear.DEFS:
+		var own: bool = id == "" or profile.owns(id)
+		var b := UiTheme.choice("%s\n%s" % [Wear.name_of(id), "重 %d" % Wear.DEFS[id].w if own else "還沒有"], _fs, profile.wear == id, func(): profile.put_on(id); refresh(), 7.4)
+		b.disabled = not own or not home and profile.wear != id
+		row.add_child(UiTheme.with_icon(b, Wear.icon_of(id)))
+	to.add_child(UiTheme.label("%s。%s" % [Wear.note(profile.wear), Items.DEFS[profile.wear].desc if profile.wear != "" else "平常穿的，不佔負重。"], UiTheme.BODY))
+	to.add_child(UiTheme.label(Wear.RULE, UiTheme.DIM))
+	var tire: float = Wear.DEFS[profile.wear].tire
+	to.add_child(UiTheme.label("負重 %d／%d%s%s" % [profile.weight(), Items.CAP, profile.load_say(), "　翻滾多耗 %d%%，耐力慢回 %d%%" % [roundi(tire * 100.0), roundi(tire * 100.0)] if tire > 0.0 else ""], UiTheme.GOLD))
 
 func _offs(to: Control, g: Growth) -> void:
 	to.add_child(UiTheme.label("副手（按副手鍵做一個動作就回到主武器）", UiTheme.GOLD))
