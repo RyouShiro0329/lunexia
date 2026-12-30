@@ -549,7 +549,7 @@ func iai_fail() -> float:
 
 ## 次元斬打在這個敵人身上的那一擊
 func iai_info(e) -> Dictionary:
-	return {"dmg": IAI_DMG * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true, "lv": 3}
+	return {"dmg": IAI_DMG * iai_mul(), "dir": (e.pos - pos).normalized(), "heavy": true, "src": self, "skull": 1.0, "back": 1.0, "stun": 2.2, "rift": true, "lv": 3, "way": "cut"}
 
 ## 收刀那一聲：範圍內同時結算
 func _iai_hit() -> void:
@@ -1338,7 +1338,7 @@ func _step_kao() -> float:
 func _bump(e, to: Vector2) -> void:
 	world.hitstop(0.06)
 	world.fx.sparks(Vector3(e.pos.x, y + 1.0, e.pos.y), 5)
-	e.take_hit(KAO.merged({"dir": to, "src": self}))
+	e.take_hit(KAO.merged({"dir": to, "src": self, "way": "bash"}))
 
 ## charged：已經蓄好力，跳過舉起武器的前段。回傳有沒有真的出手（沒耐力就揮不動）
 func _melee(a: Dictionary, charged: bool = false) -> bool:
@@ -1394,7 +1394,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 		_hitset.append(e)
 		var counter: bool = a.get("auto", false) and not a.get("blunt", false)
 		e.take_hit({"dmg": a.dmg * profile.melee_mul() * (1.2 if lead > 0.0 else 1.0), "dir": ev / maxf(d, 0.001), "heavy": a.get("heavy", false) or counter, "src": self,
-			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1})
+			"skull": 1.0 if a.get("auto", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1, "way": Matchup.way(weapon_id(), a)})
 
 func _aim_target():
 	if bot and mark != null and mark.alive():

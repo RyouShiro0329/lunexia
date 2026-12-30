@@ -38,6 +38,7 @@ var _held_at := -9.0
 var firm := false                ## 這次被打斷只是停下動作，沒有露出破綻
 var crystal := Color(0.45, 0.95, 0.92)
 var cuts := 0                    ## 屍體已經剝了幾刀
+var end_way := ""                ## 最後一下是砍、刺、砸還是燒（burn），剝皮時看皮破了沒
 var sink := -1.0                 ## 屍體開始消失後過了幾秒，負的是還留著
 const FALL := {"wolf": ["die_wolf", 0.38, 1.15, -4.0], "boar": ["die_boar", 0.42, 1.0, -1.0], "bat": ["die_bat", 0.55, 1.6, -9.0], "bear": ["die_bear", 1.15, 0.6, 5.0]}      ## 倒下的叫聲、幾秒後身體著地、著地那一聲的音高與分貝
 var _fall: Array = []            ## 還沒著地的那一聲
@@ -121,6 +122,14 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [b, "背刺" if b >= 2.0 else "", "y" if b >= 2.0 else ""]
 	return [1.0, "", ""]
 
+## 朝著這一擊的這一面是軟、韌、硬哪一種（見 Matchup），空的是沒有特別怕的。front 是正面對著的程度：1 正面、-1 背後
+func flesh(_front: float) -> String:
+	return "soft"
+
+## 打對了，倍率變多少
+func struck(mul: float) -> float:
+	return maxf(mul, 1.0) * Matchup.MORE
+
 ## lv 是這一擊的打斷等級
 func on_hurt(lv: int, info: Dictionary) -> void:
 	_flinch(lv, info)
@@ -193,7 +202,7 @@ func present(dt: float) -> void:
 ## 屍體還能剝到什麼：[物品 id, 機率]，沒有就是空的
 func next_cut() -> Array:
 	var l: Array = Items.CARVE.get(kind, [])
-	return l[cuts] if state == "dead" and sink < 0.0 and cuts < l.size() else []
+	return Matchup.pelt(l[cuts], end_way) if state == "dead" and sink < 0.0 and cuts < l.size() else []
 
 ## 屍體留在原地讓人剝取，剝完或放太久才沉下去
 func _rot(dt: float) -> void:
@@ -299,6 +308,8 @@ func take_hit(info: Dictionary) -> void:
 	if ghost:      # 連線：數字先顯示，實際扣血交給房主
 		var i := info.duplicate()
 		i.dmg = dmg
+		if dmg > 0:      # 剝皮是每個人各剝各的，照自己最後打中的那一下算
+			end_way = "burn" if info.get("el", "") == "fire" else info.get("way", "")
 		world.net_hit(self, i)
 		last_by = info.get("src")
 		last_at = world.time
@@ -316,10 +327,15 @@ func measure(info: Dictionary) -> Array:
 	if info.dmg <= 0.0:      # 只上狀態、不傷人
 		return [0, "", ""]
 	var d: Vector2 = info.dir
-	var w := weak(info, -1.0 if info.get("behind", false) else -d.dot(facing()))
+	var front := -1.0 if info.get("behind", false) else -d.dot(facing())
+	var w := weak(info, front)
 	var mul: float = w[0]
 	var txt: String = w[1]
 	var col: String = w[2]
+	var kindof := flesh(front)
+	var fit: bool = world.sandbox.get("match", true) and Matchup.fits(info.get("way", ""), kindof)
+	if fit:
+		mul = struck(mul)
 	if world.ails.has(self, "crack"):      # 破甲：頭骨擋不住，全身都比較痛
 		mul = maxf(mul, 1.0) * 1.25
 	if world.ails.has(self, "jail"):      # 隔著一層水打不痛
@@ -328,6 +344,9 @@ func measure(info: Dictionary) -> Array:
 		mul = maxf(mul, 1.0) * 1.5
 		txt = "破綻"
 		col = "y"
+	if fit and w[1] != "背刺":      # 連續的小傷害只換顏色，不然整個畫面都是字
+		txt = "" if info.get("soft", false) else Matchup.SAY[kindof]
+		col = "o"
 	if info.get("flat", false):      # 倍率早就算過了
 		mul = 1.0
 	if info.get("crit", false):
@@ -359,6 +378,8 @@ func apply_hit(dmg: int, info: Dictionary) -> void:
 	if by != null and not info.get("rift", false):
 		by.gain_ult(minf(dmg, hp) * 0.09 + (6.0 if dmg >= hp else 0.0))
 	hp -= dmg
+	if dmg > 0:
+		end_way = "burn" if info.get("el", "") == "fire" else info.get("way", "")
 	impact(info)
 	_held(Grit.of(info))
 	if hp > 0.0 and randf() < 0.6 and not _hushed(info):      # 倒下有自己的叫聲，不要兩聲疊在一起
@@ -384,6 +405,7 @@ func drain(dmg: int, by, col: String) -> void:
 	world.say(at() + Vector3(randf_range(-0.3, 0.3), height + 0.1, 0), str(dmg), col)
 	hp -= dmg
 	flash = maxf(flash, 0.35)
+	end_way = "burn" if col == "y" else "cut"      # 黃字是火，紅字是流血
 	if hp <= 0.0:
 		hp = 0.0
 		die({"dir": Vector2.ZERO, "src": by})

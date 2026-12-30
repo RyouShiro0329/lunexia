@@ -1,14 +1,27 @@
 extends Boar
 ## 試作（可丟棄）：站著不動、打不死的靶子。
 
-func _init(w, p: Vector2, index: int) -> void:
+const COAT := {"soft": ["毛皮靶子", Vector3(1.75, 1.45, 0.85)], "tough": ["厚皮靶子", Vector3(1.25, 0.8, 0.6)], "hard": ["硬殼靶子", Vector3(0.95, 1.15, 1.5)]}
+
+var layer := ""                  ## 整隻都是這一種，空的就和真的野豬一樣（正面硬、身體韌）
+
+func _init(w, p: Vector2, index: int, coat: String = "") -> void:
 	super(w, p, index)
-	name = "稻草野豬"
+	layer = coat
+	name = COAT[coat][0] if coat != "" else "稻草野豬"
 	yaw = PI
 	max_hp = 4000.0
 	hp = max_hp
 	for m in q.all_mats():
-		m.set_shader_parameter("tint", Vector3(1.75, 1.45, 0.85))
+		m.set_shader_parameter("tint", COAT[coat][1] if coat != "" else Vector3(1.75, 1.45, 0.85))
+
+func flesh(front: float) -> String:
+	return layer if layer != "" else super(front)
+
+func weak(info: Dictionary, front: float) -> Array:
+	if layer == "":
+		return super(info, front)
+	return super(info, 1.0) if layer == "hard" else [1.0, "", ""]
 
 func warning() -> bool:
 	return false

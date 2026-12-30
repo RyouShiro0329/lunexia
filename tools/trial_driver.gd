@@ -8,6 +8,8 @@ extends Node
 ##   --trial=cases         以前出過的毛病，確認沒有再犯（含下一行五棵樹的逐招測試）
 ##   --trial=dao、ryohaku、staff、relic、sword、bow   只測那一棵樹：說明寫的段數、範圍、變化、被動，逐招對過
 ##   --trial=med           受傷、補生命、處理傷口、合成、退貨的規則
+##   --trial=match         打對身體：砍、刺、砸對軟、韌、硬的倍率，皮完不完整，第二把武器的經驗
+##   --trial=matchui[:場地] 上一行的畫面：選單、三種靶子頭上的字、打對與沒打對的數字。加場地（flesh、wolf…）只拍那幾張
 ##   --trial=medui         上一行的畫面：喝蜜鹽角與處理傷口的動作、血條、傷勢頁、合成頁
 ##   --trial=edge[:武器]   揮砍時是不是刃口先走，逐招列出來
 ##   --trial=fields        每個場地、每把武器亂按二十秒
@@ -30,6 +32,7 @@ const RING := [["w-fwall", 1], ["p-hedge", 1]]
 static var TREES: Array = Arts.ORDER + Arts.CAST      ## 九種武器加上特殊角色的樹
 
 const MedCases := preload("res://tools/med_cases.gd")
+const MatchCases := preload("res://tools/match_cases.gd")
 const FlashMeter := preload("res://tools/flash_meter.gd")
 
 var main
@@ -45,6 +48,8 @@ func _ready() -> void:
 	main.set_process(false)
 	var rest := arg.get_slice(":", 1) if ":" in arg else ""
 	var ws: Array = Array(rest.split(",")) if rest != "" else TREES
+	if not arg.get_slice(":", 0) in ["bear", "shots", "film", "ui", "pages", "matchui"] or OS.get_environment("MATCH") == "0":      # 其他測試量的是招式本身的傷害，剋不剋另外在 match 測。MATCH=0 可以把它關掉，比打巨熊差多少
+		main.world.sandbox.match = false
 	if "/" in rest:      # 1/3：全部武器分三份，這是第一份。一次跑完要好幾分鐘，分開跑才不會超過時限
 		ws = range(int(rest.get_slice("/", 0)) - 1, TREES.size(), int(rest.get_slice("/", 1))).map(func(k): return TREES[k])
 	match arg.get_slice(":", 0):
@@ -71,7 +76,9 @@ func _ready() -> void:
 		"bow": _case_bow()
 		"fist": _case_fist()
 		"med": MedCases.run(self)
+		"match": MatchCases.run(self)
 		"medui": await _med_ui(rest)
+		"matchui": await _match_ui(rest)
 		"edge": _edge(ws, true)
 		"fields": _fields(ws)
 		"bear": _bear(ws)
@@ -827,6 +834,7 @@ func _cases() -> void:
 	_case_lunge()
 	_case_traps()
 	MedCases.run(self)
+	MatchCases.run(self)
 	_edge(["dao", "sword", "greatsword", "dagger"])
 
 ## 硬直三級：打斷比得上抵抗就打斷，抵抗三級什麼都打不斷，撐住照樣扣血
@@ -12225,6 +12233,50 @@ func profile_free(w: String, j: int) -> void:
 
 ## 受傷與醫療的畫面
 ## 醫療與合成的畫面。only 是 pose 只拍動作，是 page 只拍畫面
+func _match_menu() -> void:
+	main._open_tab("field")
+	await wait(0.4)
+	await _shot("match_menu")
+	for e in [["weapon", "sword", ""], ["skill", "sword", "s-bash"]]:
+		profile_free(e[1], 0)
+		main._open_tab(e[0])
+		if e[2] != "":
+			main.menu.skill.show_node(e[2])
+		await wait(0.3)
+		await _shot("match_" + e[0])
+
+func _match_ui(only: String = "") -> void:
+	main.set_process(true)
+	await wait(0.6)
+	if only == "":
+		await _match_menu()
+	main.menu.visible = false
+	for q in [["flesh", "dao", -1], ["flesh", "dao", 0], ["flesh", "spear", 1], ["flesh", "fist", 2], ["flesh", "dao", 1], ["wolf", "dao", 1], ["boar", "spear", 0], ["bear", "dao", 0]]:
+		if only != "" and not only.contains(q[0]):
+			continue
+		main.player.profile.equip(q[1])
+		main.world.go(q[0])
+		main._set_zone(q[0] == "bear")
+		main.world.auto = false
+		await wait(0.5)
+		if q[2] >= 0:      # 站到那一隻前面打三下
+			var e = main.world.enemies[q[2]]
+			main.player.pos = e.pos + e.facing() * (3.0 if q[0] == "bear" else (2.2 if q[1] == "spear" else 1.7))
+			main.player.yaw = e.yaw + PI
+			main.cam.yaw = main.player.yaw
+			main.player.warp()
+			for i in 45:
+				main.player.input.attack = i % 6 < 3
+				main.input.attack = i % 6 < 3
+				await get_tree().process_frame
+			main.input.attack = false
+			for i in 200 if q[0] == "bear" else 0:      # 等牠站起來準備重砸，肚子露出來
+				if e.state == "slam" and e.t > 0.3:
+					break
+				await get_tree().process_frame
+		await _shot("match_%s_%s_%d" % q)
+	main.set_process(false)
+
 func _med_ui(only: String = "") -> void:
 	main.touch.visible = false
 	main.hud.visible = false

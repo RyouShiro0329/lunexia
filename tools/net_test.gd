@@ -451,6 +451,17 @@ func _ready() -> void:
 	check("乙的普攻打不斷野豬", not cut.call([1]))
 	check("乙的招式打得斷野豬", cut.call([2]))
 	check("併成一筆的打斷等級取大的", cut.call([1, 2, 1]))
+	# 剝皮的是房主那邊的屍體，所以最後一下是刺、是燒也要送過去；同一格併成一筆時照後面那一下
+	for q in [[["stab"], "stab"], [["cut", "bash"], "bash"], [["stab", "burn"], "burn"], [[""], ""]]:
+		for i in 12:
+			for o in a.w.buddies:
+				o.follow_warp(ea.pos + Vector2(40, 0), 0.0)
+			ea.hp = 900.0
+			if i == 2:
+				for s in q[0]:
+					eb.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": b.p, "way": "" if s == "burn" else s, "el": "fire" if s == "burn" else ""})
+			tick.call(1)
+		check("房主知道最後一下怎麼打的", ea.end_way == q[1], "%s → 「%s」" % [q[0], ea.end_way])
 	check("乙也知道野豬沒有露出破綻", not seen.is_empty() and seen.all(func(o): return o[0] and o[1]), str(seen))
 	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
 	for i in 16:

@@ -16,6 +16,7 @@ const EST := ["roam", "stalk", "tele", "charge", "skid", "gore", "stun", "flinch
 const KINDS := ["boar", "wolf", "bat", "bear"]
 const AIL := {"stun": 6.0, "dot": 400.0, "slow": 12.0, "root": 8.0, "burn": 12.0, "bleed": 12.0, "crack": 15.0, "mark": 15.0, "knock": 30.0, "lift": 12.0, "dizzy": 5.0, "slam": 30.0, "fell": 5.0, "leg": 5.0, "trip": 5.0, "pry": 5.0, "pryboss": 5.0, "solo": 1.0, "wet": 20.0, "shock": 20.0, "ice": 8.0, "jail": 6.0, "thin": 1.0, "dry": 1.0, "unshock": 1.0, "deep": 15.0,
 	"blind": 8.0, "bind": 1.0, "taunt": 12.0, "rile": 12.0, "daze": 8.0, "floor": 5.0, "press": 1.0, "maim": 10.0}      ## 收得下的異常狀態與上限
+const WAYS := ["", "cut", "stab", "bash", "burn"]      ## 這一下是砍、刺、砸還是燒，跟輕重放在同一個數字裡送
 
 var main
 var world
@@ -251,6 +252,7 @@ func _event(a: Array) -> void:
 ## 旋風、火牆這種連續傷害一秒幾十下，還沒送出去的就併進同一筆
 func send_hit(e, info: Dictionary) -> void:
 	var how := int(info.get("heavy", false)) + 2 * int(not info.get("soft", false))
+	var way: int = maxi(0, WAYS.find("burn" if info.get("el", "") == "fire" else info.get("way", ""))) << 2      # 最後一下是什麼，房主剝皮時要用
 	var got: Dictionary = info.get("ail", {"stun": info.get("stun", 0.0)})
 	var ail := {}
 	for k in got:
@@ -259,13 +261,13 @@ func send_hit(e, info: Dictionary) -> void:
 	for v in _ev:
 		if v[0] > _sent and v[2] == "h" and v[3] == e.id:
 			v[4] += int(info.dmg)
-			v[6] |= how
+			v[6] = (v[6] | how) & 3 | way
 			v[8] = maxi(v[8], Grit.of(info))
 			for k in ail:      # 短的不能蓋掉長的
 				if absf(ail[k]) > absf(v[7].get(k, 0.0)):
 					v[7][k] = ail[k]
 			return
-	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how, ail, Grit.of(info)])
+	_event(["h", e.id, int(info.dmg), roundi(rad_to_deg(info.dir.angle())), how | way, ail, Grit.of(info)])
 
 ## 自己格擋的結果影響敵人：parry 失衡、block 衝鋒被擋下
 func send_react(e, what: String) -> void:
@@ -379,7 +381,7 @@ func _handle(o: Dictionary, e: Array) -> void:
 					for k in AIL:
 						if e[6].has(k):
 							ail[k] = clampf(float(e[6][k]), -AIL[k], AIL[k])
-					var info := {"dir": Vector2.from_angle(deg_to_rad(float(e[4]))), "heavy": how & 1 == 1, "soft": how & 2 == 0, "stun": ail.get("stun", 0.0), "src": o.actor, "dmg": float(e[3]), "remote": true}
+					var info := {"dir": Vector2.from_angle(deg_to_rad(float(e[4]))), "heavy": how & 1 == 1, "soft": how & 2 == 0, "stun": ail.get("stun", 0.0), "src": o.actor, "dmg": float(e[3]), "remote": true, "way": WAYS[clampi(how >> 2, 0, WAYS.size() - 1)]}
 					if e.size() > 7:
 						info.lv = int(e[7])
 					if not ail.is_empty():

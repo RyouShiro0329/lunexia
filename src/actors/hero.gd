@@ -7,8 +7,8 @@ extends PlayerActor
 const MAGIC := ["wave", "fire", "water", "wind", "earth", "moon", "ice", "chant", "qi"]      ## 有這些標籤就算法術，看精神
 const OFF := {      # 副手鍵的動作：做完就回到主武器，不能強化
 	"shield": {"seq": [{"anim": "bash", "dur": 0.5, "a0": 0.12, "a1": 0.26, "dmg": 18, "blunt": true, "stun": 1.7, "reach": 2.0, "arc": 1.2, "lunge": 6.0}]},
-	"sword": {"seq": [{"anim": "l1", "left": true, "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 42, "reach": 2.0, "arc": 1.2, "lunge": 4.5}]},
-	"dagger": {"tag": ["light", "off", "throw"], "seq": [{"pose": "throw", "left": true, "dur": 0.34, "cancel": 0.24, "ev": [[0.12, "fire", {"proj": "dagger", "dmg": 30, "speed": 30.0, "skull": 0.8}]]}]},
+	"sword": {"seq": [{"anim": "l1", "left": true, "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 42, "reach": 2.0, "arc": 1.2, "lunge": 4.5, "way": "cut"}]},
+	"dagger": {"tag": ["light", "off", "throw"], "seq": [{"pose": "throw", "left": true, "dur": 0.34, "cancel": 0.24, "ev": [[0.12, "fire", {"proj": "dagger", "dmg": 30, "speed": 30.0, "skull": 0.8, "way": "stab"}]]}]},
 }
 const BUTT := {      # 沒有副手時的動作
 	"dao": {"anim": "butt", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 16, "blunt": true, "stun": 0.9, "reach": 1.7, "arc": 1.0, "lunge": 5.0},
@@ -1979,7 +1979,7 @@ func _reckon(e, h: Dictionary, d: Vector2, c: Dictionary, ranged: bool = false, 
 	var skull: float = h.get("skull", 1.0 if blunt or c.core else 0.6)
 	var info := {"dmg": dmg, "dir": d, "heavy": h.get("heavy", false), "src": self, "skull": skull + (1.0 - skull) * minf(1.0, (perk("skull") + (perk("seam") if bare else 0.0)) / 100.0),
 		"back": h.get("back", 2.0 if weapon_id() == "dagger" and not soft and not tags.has("trap") else 1.25), "stun": h.get("stun", 0.0) * (1.0 + perk("stun") / 100.0), "blunt": blunt, "counter": h.get("counter", false),
-		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "lv": mini(3, _force(h, c, soft) + int(bare and perk("breakin") > 0.0)), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
+		"rift": c.core or h.get("cool", false), "ranged": ranged, "crit": crit, "soft": soft, "proj": h.get("proj", ""), "spare": h.get("spare", false), "way": Matchup.way(weapon_id(), h, tags), "lv": mini(3, _force(h, c, soft) + int(bare and perk("breakin") > 0.0)), "el": h.get("el", h.get("glow", "steel" if weapon_id() == "dao" else ""))}
 	for k in ["stop", "gash", "poise", "inside"]:
 		if h.has(k):
 			info[k] = h[k]
@@ -2105,7 +2105,7 @@ func _melee_hits(a: Dictionary, w: Dictionary) -> void:
 			hurt(e, a, to)
 		else:
 			var counter: bool = a.get("auto", false) and not a.get("blunt", false)
-			hurt(e, {"dmg": a.dmg + (7.0 * edge.get("thick", 1.0) if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0), "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1}.merged({"floor": a.floor} if a.has("floor") else {}), to)
+			hurt(e, {"dmg": a.dmg + (7.0 * edge.get("thick", 1.0) if _blade() != "" else 0.0), "heavy": a.get("heavy", false) or counter, "skull": 1.0 if a.get("auto", false) or a.get("blunt", false) else 0.6, "back": w.get("back", 1.25), "stun": a.get("stun", 0.0), "blunt": a.get("blunt", false), "counter": counter, "knock": a.get("knock", 0.0), "way": Matchup.way(weapon_id(), a), "lv": 2 if a.get("heavy", false) or a.get("auto", false) else 1}.merged({"floor": a.floor} if a.has("floor") else {}), to)
 		if _blade() != "":
 			world.fxs.glint(e.at() + Vector3(0, e.height * 0.6, 0), 0.9, ArtFx.EL[_blade()][0])
 

@@ -49,7 +49,7 @@ func _field(v: VBoxContainer) -> void:
 	v.add_child(_label("規則", UiTheme.GOLD))
 	var r := HFlowContainer.new()
 	v.add_child(r)
-	for e in [["god", "不會受傷"], ["core", "核心技能隨時能放"], ["nocd", "招式沒有冷卻"]]:
+	for e in [["match", "打對身體加五成"], ["tips", "標出弱點"], ["god", "不會受傷"], ["core", "核心技能隨時能放"], ["nocd", "招式沒有冷卻"]]:
 		r.add_child(UiTheme.choice("%s：%s" % [e[1], "開" if world.sandbox[e[0]] else "關"], _fs, world.sandbox[e[0]], func(): world.sandbox[e[0]] = not world.sandbox[e[0]]; _refresh(), 9.0))
 	r.add_child(UiTheme.choice("打完自動補敵人：%s" % ("開" if world.auto else "關"), _fs, world.auto, func(): world.auto = not world.auto; _refresh(), 9.0))
 	v.add_child(_label("技能點", UiTheme.GOLD))
