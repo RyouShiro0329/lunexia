@@ -49,8 +49,8 @@
 以下是各項單獨執行的方式。
 
 1. `tools/check.sh`：腳本能否編譯。
-2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=dao`，另有 sword、greatsword、spear、dagger、bow、fist、staff。
-3. 招式與職業：`godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves`（每一招放一遍）、`--trial=grit`（硬直三級：每一招、每種敵人的打斷與抵抗）與 `--trial=rules`（熟練度、點數、轉職、副手的規則）。改到打斷、場地或平衡時另外跑 `cut`、`fields`、`bear`。
+2. 自動對戰：`godot --headless --fixed-fps 30 -- --dev=fight=dao`，另有 sword、greatsword、hammer、spear、dagger、bow、fist、staff。
+3. 招式與職業：`godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves`（每一招放一遍）、`--trial=grit`（硬直三級：每一招、每種敵人的打斷與抵抗）、`--trial=rules`（熟練度、點數、轉職、副手的規則）與 `--trial=match`（打對身體：砍、刺、砸對軟、韌、硬的倍率）。改到打斷、場地或平衡時另外跑 `cut`、`fields`、`bear`。
 4. 完整流程：`godot --headless --fixed-fps 30 -- --dev=play=dao`（委託從頭跑到尾）、`--dev=loop`（遠征規則逐條檢查）、`--dev=trip=boar`（自動跑一趟遠征，可換 wolf）、`--dev=resume`（存檔接續）與 `godot --headless --fixed-fps 30 res://tools/net_test.tscn`（連線規則）。
 5. 改到畫面時用 `tools/run_local.sh` 截圖並親眼看過。
 6. 動到更新或聲音：`tools/update_test.sh`（下載、換版、壞檔、斷電、退回）、`godot --headless -- --dev=sound`（Android 版用到的聲音都有檔案、播得出來）。

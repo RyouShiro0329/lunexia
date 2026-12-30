@@ -825,6 +825,53 @@ def staff():
     loft(R, m, smooth=False, bevel=0.012)
 
 
+def hammer():  # 長柄戰錘：錘面朝 -x，錘背是往下彎的尖嘴，頂端一根四稜刺，柄頭釘著鐵條
+    W = wood((0.16, 0.075, 0.032))
+    I = mat('iron2', (0.34, 0.36, 0.40), 0.36, 1, 0.30, 12, 0.30)
+    S = steel()
+    B = brass()
+    box = lambda c, r, n=4, tw=pi / 4: [(c[0] + cos(k * 2 * pi / n + tw) * r, c[1] + sin(k * 2 * pi / n + tw) * r, c[2]) for k in range(n)]
+    loft([box((0, 0, z), r, 8, pi / 8) for z, r in ((-2.5, 0.125), (0.4, 0.125), (1.6, 0.135))], W, auto=30, bevel=0.01)
+    wrap(-1.75, -0.55, 0.142, 0.142, 13, 0.026, leather((0.10, 0.04, 0.02)))
+    lathe([(0, -3.02), (0.05, -2.86), (0.10, -2.72), (0.17, -2.66), (0.165, -2.45), (0.14, -2.41)], I)
+    for sx, sy in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # 四面的鐵條與鉚釘
+        w, d = (0.02, 0.055) if sx else (0.055, 0.02)
+        cx, cy = sx * 0.145, sy * 0.145
+        loft([[(cx + a * w, cy + b * d, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (0.35, 1.6)], I, smooth=False, bevel=0.008)
+        for z in (0.5, 0.85, 1.2):
+            ball(0.036, (cx * 1.16, cy * 1.16, z), B, seg=16)
+    loft([box((0, 0, z), r) for z, r in ((1.50, 0.27), (1.56, 0.32), (2.10, 0.32), (2.18, 0.24))], I, smooth=False, bevel=0.02)
+    # 錘面：頸子收細，再往外張開，正面刻成四顆方釘
+    q = lambda x, r: [(x, cos(k * pi / 4 + pi / 8) * r, 1.83 + sin(k * pi / 4 + pi / 8) * r) for k in range(8)]
+    loft([q(-0.18, 0.24), q(-0.34, 0.20), q(-0.46, 0.22), q(-0.62, 0.37), q(-0.98, 0.40), q(-1.02, 0.37)], I, smooth=False, bevel=0.016)
+    for y in (-0.14, 0.14):
+        for z in (-0.14, 0.14):
+            loft([[(x, y + a * r, 1.83 + z + b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, r in ((-1.0, 0.125), (-1.12, 0.035))], S, smooth=False, bevel=0.008)
+    R = []  # 尖嘴
+    for i in range(15):
+        t = i / 14
+        r = 0.21 * (1 - t) ** 0.8 + 0.006
+        R.append([(0.18 + 1.18 * t, cos(k * pi / 2) * r * 0.75, 1.86 - 0.34 * t * t + sin(k * pi / 2) * r) for k in range(4)])
+    loft(R, S, smooth=False, bevel=0.006)
+    loft([box((0, 0, z), r, 4, 0) for z, r in ((2.14, 0.13), (2.26, 0.15), (3.05, 0.008))], S, smooth=False, bevel=0.006)
+
+
+def bell():  # 戰錘「震腦」用的銅鐘
+    g = mat('bronze', (0.42, 0.24, 0.09), 0.36, 1, 0.35, 10, 0.35)
+    lathe([(0.0, 1.08), (0.30, 1.06), (0.52, 0.92), (0.62, 0.62), (0.68, 0.1), (0.80, -0.42), (1.02, -0.82), (1.16, -0.98), (1.14, -1.06), (0.98, -1.02), (0.80, -0.7), (0.6, 0.0)], g, cap=False)
+    for r, z in ((0.665, 0.46), (0.70, 0.02), (0.80, -0.40), (1.10, -0.92)):
+        torus(r, 0.028, (0, 0, z), g)
+    torus(0.24, 0.085, (0, 0, 1.24), dark(), rot=(pi / 2, 0, 0))
+    ball(0.21, (0, 0, -1.10), dark())
+
+
+def anvil():  # 戰錘「鐵砧」用的鐵砧
+    I = mat('cast', (0.20, 0.21, 0.24), 0.40, 1, 0.45, 9, 0.35)
+    slab = lambda R: loft([[(cx + a * w, b * d, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for cx, w, d, z in R], I, smooth=False, bevel=0.03)
+    slab([(0, 0.95, 0.62, -1.0), (0, 0.95, 0.62, -0.80), (0, 0.62, 0.42, -0.62), (0, 0.46, 0.32, -0.30), (0, 0.50, 0.34, -0.05), (0.05, 0.85, 0.42, 0.18), (0.05, 0.95, 0.44, 0.62)])
+    loft([[(x, cos(k * pi / 12) * r * 1.1, 0.62 - r * 0.9 + sin(k * pi / 12) * r * 0.9) for k in range(24)] for x, r in ((-0.86, 0.36), (-1.2, 0.30), (-1.6, 0.18), (-1.95, 0.03))], I)
+
+
 def relic():  # 魔導具：黃銅渾天儀架著一塊紫魔石
     g = brass()
     S = steel()
@@ -1384,12 +1431,15 @@ def wing():
         )
 
 
-FAT = {'spear': 1.35, 'staff': 1.25, 'arrow': 1.4}  # 截面加粗，縮成按鍵大小才看得清楚
+FAT = {'spear': 1.35, 'staff': 1.25, 'arrow': 1.4, 'hammer': 1.25}  # 截面加粗，縮成按鍵大小才看得清楚
 JOB = {
     'sword': (sword, (16, 0, 0)),
     'dagger': (dagger, (16, 0, 0)),
     'spear': (spear, (12, 0, 0)),
     'staff': (staff, (12, 0, 0)),
+    'hammer': (hammer, (12, 0, 0)),
+    'bell': (bell, (16, 0, 0)),
+    'anvil': (anvil, (20, 0, 28)),
     'relic': (relic, (10, 0, -14)),
     'arrow': (arrow, (12, 0, 0)),
     'bow': (bow, (8, 0, 0)),
@@ -1427,7 +1477,7 @@ for n in sys.argv[1].split(',') if len(sys.argv) > 1 else JOB:
     objs = [o for o in s.objects if o.type in ('MESH', 'CURVE')]
     if n == 'bow':
         M = Matrix.Rotation(rad(43), 4, 'Y') @ Matrix.Rotation(rad(-8), 4, 'X') @ Matrix.Rotation(rad(-14), 4, 'Z')
-    elif n in ('greatsword', 'dao', 'h_saya', 'sword', 'dagger', 'spear', 'staff', 'arrow'):
+    elif n in ('greatsword', 'dao', 'h_saya', 'sword', 'dagger', 'spear', 'staff', 'arrow', 'hammer'):
         M = Matrix.Rotation(rad(43), 4, 'Y') @ Matrix.Rotation(rad(-r[0]), 4, 'X') @ Matrix.Rotation(rad(-24), 4, 'Z')
     elif n == 'bandage':
         M = Matrix.Rotation(rad(20), 4, 'X') @ Matrix.Rotation(rad(-38), 4, 'Z')

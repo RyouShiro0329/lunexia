@@ -15,6 +15,18 @@ func _draw_status() -> void:
 		_ink(c, "%d 連" % t.n, UiTheme.LIT, fs * 2, false, a)
 		_ink(c + Vector2(0, 17 * u), "合計 %d" % roundi(t.dmg), UiTheme.INK, 0, false, a)
 
+## 每隻敵人頭上寫現在朝著你的這一面怕什麼。正式版沒有，要自己看出來
+func _draw_floats() -> void:
+	if world.sandbox.tips and world.sandbox.match:
+		for e in world.enemies:
+			var d: float = e.pos.distance_to(player.pos)
+			var layer: String = e.flesh((player.pos - e.pos).normalized().dot(e.facing())) if e.alive() and e.state != "sleep" and d < 20.0 else ""
+			var pr: Array = view.project(e.at() + Vector3(0, e.height + 0.35, 0)) if layer != "" else [Vector2.ZERO, false]
+			if pr[1]:
+				var s: String = "%s・怕%s" % [Matchup.BODY[layer], Matchup.WAY[Matchup.WEAK[layer]]]
+				_ink(pr[0] - Vector2(UiPaint.width(s, fs) + fs * 2.6, 0), s, UiTheme.LIT)      # 放在血條左邊，不跟傷害數字疊在一起
+	super()
+
 func _draw_compass() -> void:
 	if _boss_a <= 0.0:
 		_plaque(Vector2(size.x / 2, (20 if size.x > size.y else 50) * fs / 12.0), world.quest.title(), UiTheme.INK)

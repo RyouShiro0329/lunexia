@@ -1,5 +1,6 @@
 extends SceneTree
 # 把 tools/art 產生的貼圖與模型轉成 Godot 資源。用法：godot --headless -s tools/art/import_art.gd
+# 只多做一把武器時不用全部重來：先跑 weapons.py，再在後面加上模型名稱，例如 -- hammer
 func _pv(a: Array) -> PackedVector3Array:
 	var o := PackedVector3Array()
 	for i in range(0, a.size(), 3):
@@ -46,6 +47,12 @@ func _char_mesh(parts: Array) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return m
 func _init() -> void:
+	if not OS.get_cmdline_user_args().is_empty():
+		var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/weapons.json"))
+		for n in OS.get_cmdline_user_args():
+			print(n, " 存檔：", error_string(ResourceSaver.save(_char_mesh([w.parts[n]]), "res://assets/models/%s.res" % n)))
+		quit()
+		return
 	DirAccess.make_dir_recursive_absolute("res://assets/models")
 	DirAccess.make_dir_recursive_absolute("res://assets/tex")
 	for f in DirAccess.get_files_at("res://tools/art/tex"):

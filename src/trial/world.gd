@@ -5,6 +5,7 @@ const FreeQuest := preload("res://src/trial/quest.gd")
 const Dummy := preload("res://src/trial/dummy.gd")
 const FIELDS := {      # 名稱、說明、敵人 [種類, 橫向, 往前]
 	"dummy": ["稻草野豬", "不會動、打不死，看傷害用", [["dummy", 0, 3.6], ["dummy", -2.6, 5.2], ["dummy", 2.6, 5.2]]],
+	"flesh": ["軟、韌、硬", "不會動，頭上寫著怕哪一種", [["soft", 5.2, 4.8], ["tough", 2.7, 4.4], ["hard", -1.2, 4.2]]],
 	"boar": ["野豬 ×2", "會衝鋒，拿來練架槍、盾牆、反擊", [["boar", -3, 9], ["boar", 4, 10]]],
 	"wolf": ["狼群 ×4", "會包抄，拿來練範圍招式", [["wolf", -4, 9], ["wolf", 0, 11], ["wolf", 4, 9], ["wolf", 7, 6]]],
 	"bat": ["蝙蝠 ×4", "在天上飛，拿來練弓、法杖和空中的招", [["bat", -3, 8], ["bat", 0, 9], ["bat", 3, 8], ["bat", 5, 5]]],
@@ -23,7 +24,7 @@ var _down := -1.0
 func _init() -> void:
 	super()
 	quest = FreeQuest.new(self)
-	sandbox = {"nocd": false, "god": true, "core": true}
+	sandbox = {"nocd": false, "god": true, "core": true, "match": true, "tips": true}
 	_open_view()
 
 ## 起點正後方的樹拿掉：往後滑的招不會把鏡頭塞進樹裡
@@ -83,13 +84,17 @@ func _fill() -> void:
 	var c := center()
 	for q in FIELDS[field][2]:
 		var at := c + Vector2(q[1], q[2])
-		add_enemy(Dummy.new(self, at, enemies.size()) if q[0] == "dummy" else make_enemy(q[0], at, enemies.size()))
+		add_enemy(Dummy.new(self, at, enemies.size(), "" if q[0] == "dummy" else q[0]) if q[0] in ["dummy", "soft", "tough", "hard"] else make_enemy(q[0], at, enemies.size()))
 		if q[0] != "bear":
 			fx.dust(at.x, at.y, 6, 0.5)
 
 func on_enemy_killed(e, killer) -> void:
 	kills += 1
-	e.cuts = 99      # 不用剝
+	e.cuts = 99      # 不用剝，直接說皮完不完整
+	var l: Array = Items.CARVE.get(e.kind, [])
+	if l.size() == 2:
+		var k: float = Matchup.pelt(l[1], e.end_way)[1]
+		say(e.at() + Vector3(0, e.height + 0.9, 0), "皮完整的機會 %d%%" % roundi(k * 100.0), "g" if k > l[1][1] else "d")
 	if killer != null:
 		killer.killed(e)
 	if e.boss:

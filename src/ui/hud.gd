@@ -44,6 +44,7 @@ const CREAM := UiTheme.INK
 const BLOOD := Color("b5382e")
 const RIM := Color("8f7444")     ## 血條外框的古銅色
 const HOT := Color("ff8a2a")
+const FIT := Color("7fe3d0")     ## 打對身體（砍開、刺穿、砸碎）的傷害數字
 const ALLY := Color("9fd0e8")
 const SMALL := Color("b8ad98")   ## 小傷
 const LIGHT := Color("e8c27a")   ## 中傷
@@ -296,7 +297,7 @@ func _draw_floats() -> void:
 		var pr: Array = view.project(f.p)
 		if pr[1]:
 			var up: float = 1.0 - pow(1.0 - minf(1.0, f.t * 1.8), 3.0)
-			var z: int = fs * 3 / 2 if f.k in ["y", "n", "r"] else fs
+			var z: int = fs * 3 / 2 if f.k in ["y", "n", "r", "o"] else fs
 			var w := UiPaint.width(f.s, z)
 			l.append([f, Rect2(pr[0].x + f.x * up * fs - w / 2, pr[0].y - up * 3.0 * fs - f.o - z, w, z)])
 	l.sort_custom(func(a, b): return a[1].end.y > b[1].end.y)
@@ -311,7 +312,7 @@ func _draw_floats() -> void:
 		f.o += e[1].position.y - r.position.y
 		if f.o > fs * 4:      # 頂到太高的快點消失
 			f.t = maxf(f.t, 0.8)
-		var col: Color = {"y": UiTheme.LIT, "d": Color("c9c0a8"), "g": UiTheme.GREEN, "r": HOT}.get(f.k, CREAM)
+		var col: Color = {"y": UiTheme.LIT, "d": Color("c9c0a8"), "g": UiTheme.GREEN, "r": HOT, "o": FIT}.get(f.k, CREAM)
 		# 字級固定，彈出的放大用變形做。字級每格都變的話，每次都要重新產生字型貼圖，手機會卡
 		_pen.text(r.position + Vector2(0, r.size.y * 0.85), f.s, int(r.size.y), col, false, clampf((1.0 - f.t) * 3.0, 0, 1), FRAME, 1.0 + 0.6 * maxf(0.0, 1.0 - f.b * 9.0))
 

@@ -15,6 +15,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 		KaoAnim.apply(p, dt)
 		return
 	var g := b.tg
+	g.slip = 0.0
 	var s: String = p.state
 	var t: float = p.t
 	var style: String = p.style()
@@ -49,7 +50,7 @@ static func apply(p: PlayerActor, dt: float) -> void:
 	b.lean.y = lerpf(b.lean.y, clampf(-p.turn * spd * 0.055, -0.38, 0.38), k8)
 	b.spin = 0.0
 	b.pace = lerpf(b.pace, spd, 1.0 - exp(-14.0 * dt))
-	b.tail = {"gs": 0.20, "2h": 0.17, "sp": 1.0, "half": 1.0}.get(style, 0.0) if b.fit and not s in ["iai", "heal"] else 0.0
+	b.tail = (0.62 if p.weapon_id() == "hammer" and style == "gs" else {"gs": 0.20, "2h": 0.17, "sp": 1.0, "half": 1.0}.get(style, 0.0)) if b.fit and not s in ["iai", "heal"] else 0.0
 	match s:
 		"idle", "run", "block", "draw", "shot", "ready":
 			_loco(p, b, g, style, spd, vf, vs, time, dt)
@@ -406,8 +407,10 @@ static func _swing(p: PlayerActor, g: Pose, a: Dictionary, k: float, style: Stri
 			g.rq = IK.aim(Vector3(0.18, 0.60, 0.78), Vector3.UP)
 			g.lq = IK.aim(Vector3(-0.18, 0.60, 0.78), Vector3.UP)
 	else:
-		f = Swings.sample(nm, k, g)
-		if nm in Swings.CUTS and not a.get("blunt", false):
+		f = Swings.sample(Swings.HAMMER.get(nm, nm) if p.weapon_id() == "hammer" else nm, k, g)
+		if p.weapon_id() == "hammer":
+			g.rq = g.rq * Swings.facing(nm, a.get("beak", false))
+		elif nm in Swings.CUTS and not a.get("blunt", false):
 			g.rq = _edge_on(p, g.rq)
 		if nm == "bash":
 			_bash(g, k)
@@ -614,9 +617,9 @@ static func _left(g: Pose, style: String, p: PlayerActor) -> void:
 	g.rp = Vector3(-0.8, -0.35, -0.6)
 	g.lp = Vector3(0.8, -0.35, -0.6)
 	if style == "2h" or style == "gs":
-		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * (4.2 if style == "2h" else 6.0) * U
+		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * ((4.2 if style == "2h" else 6.0) * U + g.slip)
 	elif style == "sp" or style == "half":
-		_shaft(g)
+		_shaft(g, 8.4 if p.weapon_id() == "hammer" else 12.0)
 	elif p.has_shield():
 		g.l = v(6.0, 1.8, 4.6)
 		g.lq = _shield(Vector3(0.8, 0.1, 0.7))
@@ -628,8 +631,8 @@ static func _left(g: Pose, style: String, p: PlayerActor) -> void:
 		g.lq = IK.aim(Vector3(0.1, 0.35, 0.9), Vector3.UP)
 
 ## 前手扶著槍桿（或劍刃中段）。往前刺出去時手沿著桿子滑回來，不會搆不到
-static func _shaft(g: Pose) -> void:
-	g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * clampf(12.0 - g.r.z / U, 3.0, 9.5) * U
+static func _shaft(g: Pose, far: float = 12.0) -> void:
+	g.l = g.r + (Basis(g.rq) * Vector3(0, 0, 1)) * clampf(far - g.r.z / U, 3.0, 9.5) * U
 
 static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 	g.hp.y -= 0.06
@@ -669,6 +672,11 @@ static func _block(p: PlayerActor, g: Pose, style: String) -> void:
 		g.r = v(-3.6, 5.2, 8.6 - rc)
 		g.rq = IK.aim(Vector3(0.10, 0.80, 0.55), Vector3(0, -0.5, 0.85))
 		g.l = v(3.6, 5.2, 8.6 - rc)
+	elif p.weapon_id() == "hammer":      # 兩手分開握，把柄斜著架在身前，用中段的鐵條去擋
+		g.r = v(-6.6, 7.2, 7.8 - rc)
+		g.rq = IK.aim(Vector3(-0.80, 0.59, 0.08), Vector3(0, 0.12, -1))
+		g.slip = 5.5 * U
+		g.l = g.r + (Basis(g.rq) * Vector3(0, 0, -1)) * (6.0 * U + g.slip)
 	elif style == "gs":
 		g.r = v(-4.2, 8.4, 6.8 - rc)
 		g.rq = IK.aim(Vector3(0.36, -0.92, 0.1), Vector3(0, 0, 1))

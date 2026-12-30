@@ -27,7 +27,7 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 	var g: Growth = b.p.profile.growth
 	var ra = a.n.peers.values()[0].actor
 	var good := true
-	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["dao", "", -1]]:
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["hammer", "", 0], ["dao", "", -1]]:
 		g.main = q[0]
 		g.of().lv = 40
 		g.of().job = q[2]
@@ -52,8 +52,8 @@ func _arts(a: Dictionary, b: Dictionary, tick: Callable) -> void:
 	a.p.pos = at + Vector2(9, 0)
 	a.p.warp()
 	var prey: Enemy = a.w.add_enemy(a.w.make_enemy("boar", at + Vector2(0, 2.2), 0))
-	prey.max_hp = 300000.0      # 每一招都打完也不能倒，倒了最後一下就對不起來
-	prey.hp = 300000.0
+	prey.max_hp = 900000.0      # 每一招都打完也不能倒，倒了最後一下就對不起來。十種武器打完約 29 萬
+	prey.hp = 900000.0
 	b.w.sandbox.nocd = true
 	b.w.sandbox.core = true
 	g.free = true
@@ -397,6 +397,10 @@ func _ready() -> void:
 	check("兩邊都看到對方", a.n.count() == 2 and b.n.count() == 2)
 	check("先進房的是房主", a.n.is_host() and not b.n.is_host())
 	check("乙的敵人交給房主控制", b.w.enemies.all(func(e): return e.ghost) and not a.w.enemies[0].ghost)
+	# 老獵人一開場就在射這頭野豬：先把血加多，不然走到下面「敵人同步」之前牠可能已經死了，後面十幾項會一起沒過
+	var ea = a.w.enemies[0]
+	ea.max_hp = 9000.0
+	ea.hp = 9000.0
 	# 位置同步
 	a.p.input.move = Vector2(0, 1)
 	tick.call(40)
@@ -409,9 +413,7 @@ func _ready() -> void:
 		_heroes(a, b, tick)
 		pa = b.n.peers.values()[0].actor
 	# 敵人同步：把兩人放到野豬旁
-	var ea = a.w.enemies[0]
-	ea.max_hp = 900.0      # 老獵人也在射這頭野豬：血多一點，才撐得到後面幾項
-	ea.hp = 900.0
+	ea.hp = ea.max_hp
 	a.p.pos = ea.pos + Vector2(6, 0)
 	b.p.pos = ea.pos + Vector2(0, -7)
 	a.p.warp()
@@ -451,6 +453,24 @@ func _ready() -> void:
 	check("乙的普攻打不斷野豬", not cut.call([1]))
 	check("乙的招式打得斷野豬", cut.call([2]))
 	check("併成一筆的打斷等級取大的", cut.call([1, 2, 1]))
+	# 剝皮是每個人剝自己畫面上的那一具。房主那邊也要知道最後一下是刺、是燒；同一格併成一筆時照後面那一下，只上狀態、不傷人的（none）不算
+	for q in [[["stab"], "stab"], [["cut", "bash"], "bash"], [["stab", "burn"], "burn"], [["stab", "none"], "stab"], [[""], ""]]:
+		for i in 12:
+			for o in a.w.buddies:
+				o.follow_warp(ea.pos + Vector2(40, 0), 0.0)
+			ea.hp = 900.0
+			if i == 2:
+				for s in q[0]:
+					eb.take_hit({"dmg": 0.0 if s == "none" else 1.0, "dir": Vector2(0, 1), "src": b.p, "way": {"burn": "", "none": "cut"}.get(s, s), "el": "fire" if s == "burn" else ""})
+			tick.call(1)
+		check("房主知道最後一下怎麼打的", ea.end_way == q[1], "%s → 「%s」" % [q[0], ea.end_way])
+		check("乙自己也記得", eb.end_way == q[1], "%s → 「%s」" % [q[0], eb.end_way])
+	# 乙放的火慢慢燒：扣血在房主那邊，乙剝皮時也要算燒的
+	ea.hp = 900.0
+	eb.take_hit({"dmg": 1.0, "dir": Vector2(0, 1), "src": b.p, "way": "stab", "ail": {"burn": 1.4, "dot": 2.0}})
+	var stab: String = eb.end_way
+	tick.call(30)
+	check("乙放的火燒著的，剝皮時算燒的", stab == "stab" and eb.end_way == "burn", "%s → %s" % [stab, eb.end_way])
 	check("乙也知道野豬沒有露出破綻", not seen.is_empty() and seen.all(func(o): return o[0] and o[1]), str(seen))
 	# 敵人打乙：由乙自己判斷。乙站在野豬衝得到的地方：中間沒有樹，也不在村莊門口
 	for i in 16:

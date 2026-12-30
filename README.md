@@ -2,7 +2,7 @@
 
 第三人稱動作冒險，用 Godot 4.4 製作，在手機瀏覽器裡就能玩。像素寫實畫風：高解析場景搭配像素貼圖。玩家可以選了白、狐人、狼人或米諾陶斯，角色正一族一族換成照設定圖做的立體模型。
 
-世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：八種武器、二十四個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
+世界觀參考小說《露涅希亞》的正典。版本寫在 `src/core/game.gd`。目前的試玩內容：十種武器、二十三個職業、三次轉職；北大陸氏族聯盟的針葉林獵場與一座廢礦坑，從討伐污染野豬開始，攀上藤蔓岩壁，深入礦坑，擊敗晶背巨熊後回守望屋回報。可以單人（麥琪同行，也能請她留在村裡）或最多四人連線，有些委託會有 NPC 加入。
 
 ## 怎麼開
 
@@ -44,8 +44,8 @@
 | `godot --headless --fixed-fps 30 -- --dev=pages` | 每一頁在 17 種手機、摺疊機、平板尺寸都放得下、按得到；另外檢查升級訊息、重置確認、回標題 |
 | `godot --headless --fixed-fps 30 -- --dev=climb` | 爬上森林與礦坑的藤蔓牆，檢查爬得上去、鏡頭沒有被牆擋住 |
 | `godot --headless --fixed-fps 30 -- --dev=trip=boar` | 自動接委託、買補給、打獵、剝取、交付，回報賺多少（可換 wolf） |
-| `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、spear、dagger、bow、fist、staff） |
-| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 九種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十四個職業打巨熊；後面加 `:dao` 只測一種武器） |
+| `godot --headless --fixed-fps 30 -- --dev=fight=sword` | 森林自動對戰（可換 dao、greatsword、hammer、spear、dagger、bow、fist、staff） |
+| `godot --headless --fixed-fps 30 res://src/trial/trial.tscn -- --trial=moves` | 十種武器的每一招自動放一遍，看傷害與次數（`rules` 規則、`cases` 以前出過的毛病、`cut` 放到一半被打、`pages` 各種畫面大小、`fields` 每個場地亂按、`bear` 二十三個職業打巨熊；後面加 `:dao` 只測一種武器） |
 | `RES=480x222 tools/run_local.sh 900 --fixed-fps 30 res://src/trial/trial.tscn -- --trial=flash:rift` | 閃光安全：這一招有沒有大片畫面一秒閃超過 3 下（可換武器名稱，或 `1/4` 分四份） |
 | `godot --headless --fixed-fps 30 res://tools/net_test.tscn` | 兩個世界互連，檢查連線規則 |
 | `godot --headless -- --dev=sound` | 檢查 Android 版的聲音 |
@@ -62,7 +62,7 @@
 | `shaders/` | 角色、外框、場景、地面、礦坑、水、火、天空、特效、調色 |
 | `src/core/` | 進入點、全域狀態與存檔、音效介面、玩家輸入 |
 | `src/data/` | 資料表：武器、物品、屬性、同伴、玩家進度、武器熟練度（`growth.gd`） |
-| `src/data/arts/` | 八種武器的技能樹、職業與招式，一種武器一個檔 |
+| `src/data/arts/` | 十種武器的技能樹、職業與招式，一種武器一個檔 |
 | `src/anim/` | 動作系統：反向運動學、腳步、揮砍、四足步態、布料 |
 | `src/actors/` | 玩家角色、同伴電腦、敵人（野豬、狼、蝙蝠、巨熊） |
 | `src/combat/` | 投射物、粒子、刀光、地面危險區、魔眼殘影、招式事件與特效（`art_events.gd`、`art_fx.gd`）、異常狀態 |

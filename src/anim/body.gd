@@ -1010,6 +1010,7 @@ func apply(dt: float, clip: String, blend: float) -> void:
 		_ov.l = cur.l - tg.l
 		_ov.rp = cur.rp - tg.rp
 		_ov.lp = cur.lp - tg.lp
+		_ov.slip = cur.slip - tg.slip
 		_ov.hr = cur.hr * tg.hr.inverse()
 		_ov.tr = cur.tr * tg.tr.inverse()
 		_ov.ne = cur.ne * tg.ne.inverse()
@@ -1027,6 +1028,7 @@ func apply(dt: float, clip: String, blend: float) -> void:
 		cur.l += _ov.l * w
 		cur.rp += _ov.rp * w
 		cur.lp += _ov.lp * w
+		cur.slip += _ov.slip * w
 		var id := Quaternion.IDENTITY
 		cur.hr = id.slerp(_ov.hr, w) * tg.hr
 		cur.tr = id.slerp(_ov.tr, w) * tg.tr

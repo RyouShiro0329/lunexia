@@ -61,13 +61,14 @@ func _fill() -> void:
 	if not home:
 		left.add_child(UiTheme.label("要換武器或副手得回村裡。招式和技能點隨時可以改。", UiTheme.DIM))
 	elif not g.free:
-		left.add_child(UiTheme.label("其他武器在村裡的補給處買。熟練度跟著武器走，用那把武器打倒敵人才會漲。", UiTheme.DIM))
+		left.add_child(UiTheme.label("其他武器在村裡的補給處買。熟練度跟著武器走，用那把武器打倒敵人才會漲；還不到最高那把的一半，經驗拿兩倍。", UiTheme.DIM))
 	var right := UiTheme.column(self)
 	right.get_parent().back("info", at)
 	var d: Dictionary = Arts.W[g.main]
 	right.add_child(UiTheme.head(g.title(), _fs))
 	right.add_child(UiTheme.label(d.say, UiTheme.BODY))
 	right.add_child(UiTheme.label(Weapons.DEFS[profile.weapon()].trait, UiTheme.DIM))
+	right.add_child(UiTheme.label("輕擊是%s。%s" % [Matchup.light(profile.weapon()), Matchup.RULE], UiTheme.GOLD))
 	if not g.free:
 		var p: Dictionary = g.of()
 		var next: int = Arts.stage_at(p.lv) + 1

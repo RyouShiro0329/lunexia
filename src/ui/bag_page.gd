@@ -142,7 +142,7 @@ func _about(to: Control, id: String, tall: bool) -> void:
 ## 名稱底下的一行：幾個、多重、賣多少
 func _facts(id: String) -> String:
 	if Items.GEAR.has(id):
-		return "重 %d" % Items.GEAR[id].w
+		return "重 %d%s" % [Items.GEAR[id].w, "　輕擊是" + Matchup.light(id) if Arts.ORDER.has(id) else ""]
 	var l := ["有 %d 個" % profile.count(id)]
 	if Items.LOOT.has(id):
 		l.append("一個重 %d" % Items.LOOT[id].w)

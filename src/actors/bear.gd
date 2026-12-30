@@ -53,6 +53,17 @@ func weak(_info: Dictionary, front: float) -> Array:
 		return [1.35, "結晶", "y"]
 	return [1.0, "", ""]
 
+## 平常哪一種都不怕，看準時機才有弱點：站起來準備重砸時露出肚子、衝過來時迎面往槍尖上撞、背後的結晶
+func flesh(front: float) -> String:
+	if front < -0.1:
+		return "hard"
+	if state == "slam" and t < 1.05:
+		return "soft"
+	return "tough" if state == "tele" or state == "charge" else ""
+
+func struck(mul: float) -> float:      # 結晶本來就比較痛，兩種不疊在一起
+	return maxf(mul, Matchup.MORE)
+
 func stagger() -> void:      # 被完美格擋：累積失衡
 	if ghost:
 		world.net_react(self, "parry")

@@ -38,6 +38,9 @@ func weak(info: Dictionary, front: float) -> Array:
 		return [m, "顱骨" if m < 1.0 else "", "d"]
 	return super(info, front)
 
+func flesh(front: float) -> String:      # 正面是頭骨，其他地方是一層厚皮
+	return "hard" if front > 0.55 else "tough"
+
 func resist() -> int:      # 皮厚，普攻打不斷；刨地準備衝、甩頭的那一刻最脆弱
 	return 1 if state == "tele" or state == "gore" else 2
 

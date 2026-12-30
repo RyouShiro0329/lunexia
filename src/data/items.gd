@@ -11,6 +11,7 @@ const DEFS := {
 	"fist": {"name": "拳套", "kind": "weapon"},
 	"staff": {"name": "法杖", "kind": "weapon"},
 	"relic": {"name": "魔導具", "kind": "weapon"},
+	"hammer": {"name": "戰錘", "kind": "weapon"},
 	"shield": {"name": "盾", "kind": "offhand"},
 	"tonic": {"name": "蜜鹽角", "kind": "consumable", "desc": "獸角裝的蜂蜜鹽水。先回 10 點生命，再慢慢回 30 點，挨打也不會中斷。喝完角還在。"},
 	"moss": {"name": "霜苔", "kind": "consumable", "desc": "曬乾壓緊的水苔，止血用。出血 II 直接好，出血 III 先穩住。"},
@@ -90,6 +91,7 @@ const GEAR := {
 	"staff": {"w": 4, "price": 200},
 	"relic": {"w": 3, "price": 260},
 	"greatsword": {"w": 8, "price": 280},
+	"hammer": {"w": 9, "price": 260},
 }
 ## 已經從遊戲拿掉的東西，舊存檔裡有的就照這個價錢退錢
 const REFUND := {"crossbow": 220, "musket": 500, "bolt": 2, "bullet": 5, "bandage": 4}
