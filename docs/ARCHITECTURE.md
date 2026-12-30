@@ -37,7 +37,7 @@
 
 ## 武器、職業與招式
 
-- 武器九種：刀、單手劍、雙手劍、長槍、短劍、弓、拳、法杖、魔導具。基本數值與普攻在 `src/data/weapons.gd`。
+- 武器十種：刀、單手劍、雙手劍、戰錘、長槍、短劍、弓、拳、法杖、魔導具。基本數值與普攻在 `src/data/weapons.gd`。
 - 技能樹與招式是純資料：`src/data/arts/` 一種武器一個檔，`src/data/arts.gd` 讀進來、排位置、回答查詢，檔頭註解列出所有欄位。看得懂的總表是 `docs/SKILLS.md`，改完招式用 `godot --headless -s tools/skills_doc.gd` 重新產生。
 - 技能樹一律是四欄兩路線，畫面是 `src/ui/skill_grid.gd`。舊版（通用頁 7 格、職業頁 13 格，`src/ui/skill_tree.gd` 的畫法、`Arts.COMMON_AT`、`JOB_AT`、`Arts.is_grid`）已經沒有武器在用，程式還沒拿掉。
 - 法杖是兩兩搭配的樹：`staff.gd` 的四個職業各只寫一條路線（`half`），`Arts._pairs` 展開成十二種搭配，編號是「主屬性 × 3＋第幾個第二屬性」。同一格在不同搭配裡可能在左邊或右邊，所以查位置要用 `Growth.node()`（照目前職業）或 `Arts.node(武器, 格子, 職業編號)`。

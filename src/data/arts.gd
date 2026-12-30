@@ -1,12 +1,12 @@
 class_name Arts
-## 九種武器的技能樹與招式。資料在 src/data/arts/，一種武器一個檔；這裡讀進來、排位置、回答查詢。
+## 十種武器的技能樹與招式。資料在 src/data/arts/，一種武器一個檔；這裡讀進來、排位置、回答查詢。
 ## 名稱、效果、數值都是提案，主人可以改。
 ##
 ## 節點：[id, 名稱, 種類, 說明, 其他]。種類 p 被動、a 招式、c 核心、x 進階（把前面學過的某一招改掉）
 ##   被動的「其他」是效果清單 [[鍵, 標籤, 每級數值], ...]，說明裡的 {0}、{1} 會換成目前等級的數值
 ##   進階的「其他」是要改的那一招的 id，改了什麼寫在那一招的 xx 裡
 ## 舊版（2026-12-25 起已經沒有武器在用，讀取的程式還留著）：通用頁固定 7 格、職業頁固定 13 格，順序見 COMMON_AT、JOB_AT，位置與連線由順序決定。
-## 新版（主人 2026-12-24 同意的骨架，九種武器與了白都是這種）：一排四格，空格寫 null，一直欄由上往下接。
+## 新版（主人 2026-12-24 同意的骨架，十種武器與了白都是這種）：一排四格，空格寫 null，一直欄由上往下接。
 ##   每一排要多少熟練度見 COMMON_ROWS、JOB_ROWS。職業頁左兩欄、右兩欄是兩條路線（side 0、1），名稱寫在職業的 paths。
 ##   被動上限 5 級，後面再接 [滿級的說明, 滿級的效果]。多出三種：
 ##   b 動作：1 點，「其他」是效果清單。s 二選一：1 點，「其他」是要改的那一招，再接 [[名稱, 說明], [名稱, 說明]]，改了什麼寫在那一招的 xa、xb 裡。
@@ -24,7 +24,7 @@ class_name Arts
 ##   loop 整串重複 [平常幾次, 第 10 級幾次]、read 剛格擋或看破時不管冷卻，傷害乘上這個倍率
 ## 動作有 anim 就是揮砍（欄位同 Weapons，拳腳的動作在 Fists），有 pose 就是擺姿勢（ArtPoses）。共同欄位：
 ##   dur 全長、cancel 幾秒後可以接下一招、aim 出手前轉向、inv 無敵 [起, 訖]、armor 這段動作的抵抗是幾級（見 Grit，沒寫是一級；核心技能一律三級）、through 穿過敵人、sheathed 刀在鞘裡、
-##   left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
+##   land 真的砸到的時間（見 Weapons）、beak 戰錘轉半圈用錘背的尖嘴、left 用左手（動作左右對調）、rep 重複 [平常, 第 10 級]（四個數字就是每一段各幾次）、again 跳回第幾個動作一起重複 [平常幾輪, 第 10 級幾輪, 第幾個]、ev 事件 [時間, 名稱, 參數, 條件]、tick 每隔幾秒做一次 [間隔, 名稱, 參數]、
 ##   guard 架式（counter 反擊、wall 擋、soak 吸收、spear 架槍）、hit_to 被打中跳到第幾個、miss_to 沒事發生跳到第幾個、calm 沒被打到也不算露出破綻、end 做完就結束、
 ##   release 親手按鍵是放開就接下一個動作，電腦與測試是再按一次提早放（見 Holds）、walk 可以走多快（揮砍也能寫，就是邊走邊揮）、hover 浮在多高、hang 在空中慢慢落下、gloom 四周變暗、onland 落地時的事件、
 ##   chant 詠唱的咒文（長度受詠唱速度影響）、hold 抓著的敵人放在哪裡 [前, 上]、cam 運鏡 [注視高度, 仰角, 距離, 視角, 快慢, 左右, 畫面歪幾度, 往後拉開的快慢, 至少繞到側面幾弧度]（後四個可以不寫；除了快慢與側面都是加減多少）、
@@ -148,6 +148,7 @@ const FILES := {
 	"dao": preload("res://src/data/arts/dao.gd"),
 	"sword": preload("res://src/data/arts/sword.gd"),
 	"greatsword": preload("res://src/data/arts/greatsword.gd"),
+	"hammer": preload("res://src/data/arts/hammer.gd"),
 	"spear": preload("res://src/data/arts/spear.gd"),
 	"dagger": preload("res://src/data/arts/dagger.gd"),
 	"bow": preload("res://src/data/arts/bow.gd"),
@@ -156,7 +157,7 @@ const FILES := {
 	"relic": preload("res://src/data/arts/relic.gd"),
 	"ryohaku": preload("res://src/data/arts/ryohaku.gd"),
 }
-const ORDER := ["dao", "sword", "greatsword", "spear", "dagger", "bow", "fist", "staff", "relic"]
+const ORDER := ["dao", "sword", "greatsword", "hammer", "spear", "dagger", "bow", "fist", "staff", "relic"]
 const CAST := ["ryohaku"]                ## 特殊角色的技能樹：完全獨立，不跟著武器走。要得到那個角色，或拜他為師才有（主人 2026-12-24）
 const GATE := [1, 15, 30, 70, 120]       ## 每個階段要多少熟練度（主人 2026-12-23 暫定）
 const STAGE := ["通用", "選職業", "一轉", "二轉", "三轉"]
@@ -193,6 +194,7 @@ const OFFS := {
 ## 不拿副手（或雙手武器）時，副手鍵的動作
 const BUTT := {
 	"dao": ["柄擊", "用刀柄尾端撞開眼前的敵人。"], "sword": ["柄擊", "用劍柄尾端撞開眼前的敵人。"], "greatsword": ["柄擊", "用劍柄尾端撞開眼前的敵人。"],
+	"hammer": ["柄尾撞", "倒轉長柄，用包鐵的柄尾撞開眼前的敵人。"],
 	"spear": ["槍尾掃", "倒轉槍桿，掃開貼上來的敵人。"], "dagger": ["肘擊", "貼上去補一肘。"], "bow": ["踢開", "一腳踢開貼上來的敵人。"],
 	"fist": ["蹬腿", "一腳蹬開眼前的敵人。"], "staff": ["杖尾戳", "用杖尾戳開貼上來的敵人。"],
 	"relic": ["掌推", "手掌往前一推，把貼上來的敵人震開。"],

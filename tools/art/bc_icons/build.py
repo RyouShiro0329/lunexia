@@ -27,6 +27,7 @@ for i,batch in enumerate(json.loads((HERE/"manifest.json").read_text())):
         x2,y2=round((j%5+1)*w/5),round((j//5+1)*h/5)
         tiles[name]=(p,(x+2,y+2,x2-x-4,y2-y-4))
 required=set(json.loads(re.search(r"const IDS := (\[.*\])",(ROOT/"src/ui/icon_ids.gd").read_text()).group(1)))
+required-={p.stem for p in (HERE.parent/"med").glob("*.webp")}      # 還在用暫代圖的
 assert required<=tiles.keys(),required-tiles.keys()
 ids=list(tiles)+["hud-"+x for x in tiles if x not in FRAMES]
 with tempfile.TemporaryDirectory() as d:

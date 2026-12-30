@@ -1,6 +1,6 @@
 extends "res://src/core/main.gd"
 ## 招式試玩版的進入點。地圖、戰鬥、介面都是正式版的，只換掉流程：沒有委託，武器全給，直接進試招場。
-## 九種武器都換成新技能樹了：標題選「全部學會」直接試，或照正式規則自己配點。
+## 十種武器都換成新技能樹了：標題選「全部學會」直接試，或照正式規則自己配點。
 
 const TrialWorld := preload("res://src/trial/world.gd")
 const TrialHud := preload("res://src/trial/hud.gd")
@@ -66,7 +66,7 @@ func _title_cols() -> int:
 	return 3 if _area.y < _fs * 30 and _area.x > _fs * 48 else 2      # 又寬又扁的手機，三排會超出畫面
 
 func _title_buttons() -> Array:
-	var l := [["試打對身體", _begin_match], ["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
+	var l := [["試打對身體", _begin_match], ["試新武器：戰錘", _begin_hammer], ["全部學會，直接試", _begin.bind(0)], ["試受傷、醫療與合成", _begin_hurt], ["熟練度 150，自己配點", _begin.bind(Arts.MAX_LV)]]
 	if not Game.first_run:
 		l.append(["照上次的繼續", func(): _start(false)])
 	return l + [["全螢幕", _fullscreen]]
@@ -83,6 +83,16 @@ func _begin(n: int) -> void:
 func _begin_match() -> void:
 	menu.profile = player.profile
 	menu._rule(0)
+	world.field = "flesh"
+	_start(false)
+
+## 換上戰錘、照「碎甲」路線把招式配好，直接打三種靶子
+func _begin_hammer() -> void:
+	menu.profile = player.profile
+	menu._rule(0)
+	player.profile.equip("hammer")
+	player.profile.growth.choose(0)
+	player.profile.growth.plan(0)
 	world.field = "flesh"
 	_start(false)
 

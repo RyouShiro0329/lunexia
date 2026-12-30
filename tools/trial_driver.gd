@@ -20,7 +20,7 @@ extends Node
 ##   --trial=taps[:寬x高]  點了之後頁面不能自己捲走：四種大小，真的送點擊進去
 ##   --trial=drags         每一頁能捲的地方都用手指從各種位置拖一遍
 ##   --trial=gear          技能頁最下面那排格子裝招的規則
-##   --trial=ui            介面截圖
+##   --trial=ui[:武器]     介面截圖。加武器只拍那一把：武器頁、技能頁、招式總覽、戰鬥畫面
 
 ## 本來就不直接造成傷害的招：增益、位移、只撞暈
 const SOFT := ["m-edge", "hard", "step", "s-wall", "s-taunt", "k-hide", "k-smoke", "k-bury", "b-gaze", "b-cord", "p-flag", "w-blink", "w-veil", "w-crust", "w-prime", "d-haze", "y-omen", "r-light", "r-hex", "r-charm", "r-dome"]
@@ -29,7 +29,7 @@ const SOFT := ["m-edge", "hard", "step", "s-wall", "s-taunt", "k-hide", "k-smoke
 const CALM := [["d-wrap", 1], ["r-pass", 1], ["s-bash", 1], ["f-brace", 0]]
 const RING := [["w-fwall", 1], ["p-hedge", 1]]
 
-static var TREES: Array = Arts.ORDER + Arts.CAST      ## 九種武器加上特殊角色的樹
+static var TREES: Array = Arts.ORDER + Arts.CAST      ## 十種武器加上特殊角色的樹
 
 const MedCases := preload("res://tools/med_cases.gd")
 const MatchCases := preload("res://tools/match_cases.gd")
@@ -89,7 +89,11 @@ func _ready() -> void:
 			await _pages()
 			await _taps()
 			await _drags()
-		"ui": await _ui()
+		"ui":
+			if rest != "":
+				await _ui_arm(rest)
+			else:
+				await _ui()
 		"hold": _case_hold()
 		"holdui": await _hold_ui()
 	print("［試玩版］問題 %d 件　亂數檢查碼 %d" % [bad, randi() % 100000])      # 同一份程式每次跑、每台電腦跑，檢查碼都要一樣；不一樣就是有東西跟著時間或機器在變
@@ -593,7 +597,8 @@ func _rules() -> void:
 		var more: String = Arts.page(m, -1).filter(func(k): return k != first and g.why(k) == "")[0]
 		g.learn(more, 2)
 		g.choose(0)
-		ok(g.left() == 12 and g.level(more) == 2 and g.of().lv == 15, "%s 換職業要只退職業頁、熟練度不變（剩 %d）" % [m, g.left()])
+		# 只有一個職業的（戰錘）沒有別的可以換，再選一次同一個，點數一點都不能動
+		ok(g.left() == (12 if Arts.W[m].jobs.size() > 1 else 12 - cost) and g.level(more) == 2 and g.of().lv == 15, "%s 換職業要只退職業頁、熟練度不變（剩 %d）" % [m, g.left()])
 		# 照順序一直點到沒點：150 級也點不滿
 		g.of().lv = Arts.MAX_LV
 		var every := Arts.page(m, -1) + Arts.page(m, 0)
@@ -12346,6 +12351,29 @@ func _med_ui(only: String = "") -> void:
 	await wait(0.3)
 	await _shot("med_notes")
 	main.menu.close()
+
+func _ui_arm(w: String) -> void:
+	main.set_process(true)
+	var s: SkillPage = main.menu.skill
+	profile_free(w, 0)
+	main._open_tab("weapon")
+	await wait(0.4)
+	await _shot("ui_arm_weapon")
+	for id in [""] + Arts.moves(w, 0).slice(0, 1) + Arts.moves(w, -1).slice(0, 1):
+		main._open_tab("skill")
+		if id != "":
+			s.show_node(id)
+		await wait(0.3)
+		await _shot("ui_arm_skill" + ("" if id == "" else "_" + id))
+	for t in ["job", "common"]:
+		s.tab = t
+		s.cards = true
+		s.refresh()
+		await wait(0.3)
+		await _shot("ui_arm_cards_" + t)
+	main.menu.close()
+	await wait(0.6)
+	await _shot("ui_arm_play")
 
 func _ui() -> void:
 	main.set_process(true)

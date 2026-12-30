@@ -19,9 +19,9 @@ static func run(d) -> void:
 
 ## 每把武器的輕擊與招式是哪幾種
 static func _ways(d) -> void:
-	for q in [["dao", "砍"], ["sword", "砍"], ["greatsword", "砍"], ["spear", "刺、砍"], ["dagger", "砍"], ["bow", "刺"], ["fist", "砸"], ["staff", "法術"], ["relic", "法術"]]:
+	for q in [["dao", "砍"], ["sword", "砍"], ["greatsword", "砍"], ["spear", "刺、砍"], ["hammer", "砸"], ["dagger", "砍"], ["bow", "刺"], ["fist", "砸"], ["staff", "法術"], ["relic", "法術"]]:
 		d.ok(Matchup.light(q[0]) == q[1], "%s 的輕擊寫成「%s」，應該是「%s」" % [q[0], Matchup.light(q[0]), q[1]])
-	for q in [["dao", "iai", "砍"], ["dao", "d-scab", "砸"], ["sword", "s-thrust", "刺"], ["sword", "s-bash", "砸"], ["greatsword", "g-pierce", "刺"], ["greatsword", "g-crack", "砸"], ["spear", "p-sweep", "砸"], ["spear", "p-brace", "刺"],
+	for q in [["dao", "iai", "砍"], ["dao", "d-scab", "砸"], ["sword", "s-thrust", "刺"], ["sword", "s-bash", "砸"], ["greatsword", "g-pierce", "刺"], ["greatsword", "g-crack", "砸"], ["hammer", "c-spike", "刺"], ["hammer", "c-crack", "砸"], ["hammer", "c-peck", "刺"], ["spear", "p-sweep", "砸"], ["spear", "p-brace", "刺"],
 			["dagger", "k-throw", "刺"], ["bow", "b-three", "刺"], ["fist", "f-rush", "砸"], ["staff", "w-fire", "法術"], ["relic", "r-rock", "砸"]]:
 		d.ok(Matchup.of_art(q[0], q[1]) == q[2], "%s %s 寫成「%s」，應該是「%s」" % [q[0], q[1], Matchup.of_art(q[0], q[1]), q[2]])
 	# 每把武器都要有一種辦法對付硬的：不拿副手時的那一下是砸

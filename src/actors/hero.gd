@@ -13,6 +13,7 @@ const OFF := {      # 副手鍵的動作：做完就回到主武器，不能強�
 const BUTT := {      # 沒有副手時的動作
 	"dao": {"anim": "butt", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 16, "blunt": true, "stun": 0.9, "reach": 1.7, "arc": 1.0, "lunge": 5.0},
 	"spear": {"anim": "sweep", "flip": true, "dur": 0.5, "a0": 0.16, "a1": 0.3, "dmg": 18, "blunt": true, "knock": 6.0, "reach": 2.2, "arc": 1.7, "lunge": 1.0},
+	"hammer": {"anim": "stab", "flip": true, "dur": 0.5, "a0": 0.15, "a1": 0.28, "dmg": 18, "blunt": true, "knock": 6.0, "stun": 0.6, "reach": 1.9, "arc": 0.8, "lunge": 4.0},
 	"dagger": {"anim": "elbow", "dur": 0.36, "a0": 0.1, "a1": 0.2, "dmg": 16, "blunt": true, "stun": 0.8, "reach": 1.5, "arc": 0.9, "lunge": 6.0},
 	"bow": {"anim": "fkick", "dur": 0.46, "a0": 0.13, "a1": 0.26, "dmg": 16, "blunt": true, "knock": 8.0, "reach": 1.8, "arc": 0.9, "lunge": 2.0},
 	"fist": {"anim": "fkick", "dur": 0.42, "a0": 0.12, "a1": 0.24, "dmg": 24, "blunt": true, "knock": 8.0, "reach": 1.9, "arc": 0.9, "lunge": 3.0},
@@ -38,10 +39,12 @@ const SURGE := 5                 ## 氣勢最多疊幾次
 const SURGE_T := 4.0             ## 幾秒沒突進就歸零
 const FAST := 12.0               ## 借力：敵人衝到每秒幾公尺算最快（野豬的衝撞）
 const RUSH_BY := {"spear": {"name": "順勢刺", "anim": "stab", "dur": 0.70, "a0": 0.13, "a1": 0.30, "dmg": 62, "reach": 3.6, "arc": 0.5, "lunge": 13.0, "st": 14, "heavy": true, "knock": 5.0},
+	"hammer": {"name": "順勢掄", "anim": "haul", "dur": 0.92, "a0": 0.22, "a1": 0.42, "land": 0.27, "ease": 1.3, "dmg": 64, "reach": 2.8, "arc": 1.5, "lunge": 9.0, "st": 14, "heavy": true, "blunt": true, "knock": 9.0},
 	"fist": {"name": "飛膝", "anim": "knee", "dur": 0.66, "a0": 0.14, "a1": 0.32, "dmg": 58, "reach": 1.9, "arc": 0.8, "lunge": 13.0, "st": 14, "heavy": true, "blunt": true, "knock": 6.0}}
 const PULL := 3.0                ## 招式的拉弓最多快幾倍
 const RISING := {"name": "起身斬", "anim": "l3", "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 54, "reach": 3.1, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "knock": 8.0}
-const RISING_BY := {"fist": {"name": "起身掃腿", "anim": "round", "spin": 1.0, "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 46, "reach": 2.4, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "blunt": true, "floor": 1.4, "knock": 3.0}}
+const RISING_BY := {"hammer": {"name": "起身掄", "anim": "l3", "dur": 0.92, "a0": 0.24, "a1": 0.52, "dmg": 54, "reach": 2.9, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "blunt": true, "knock": 9.0},
+	"fist": {"name": "起身掃腿", "anim": "round", "spin": 1.0, "dur": 0.80, "a0": 0.20, "a1": 0.44, "dmg": 46, "reach": 2.4, "arc": 3.2, "lunge": 0.0, "st": 14, "heavy": true, "blunt": true, "floor": 1.4, "knock": 3.0}}
 
 var cds := {}                    ## 招式 -> [剩幾秒, 總共幾秒]
 var buffs := {}                  ## 增益 -> 剩幾秒
@@ -257,13 +260,17 @@ func _attr(tags: Array) -> float:
 func _place_weapons() -> void:
 	super()
 	if _flip and armed and weapon_id() != "fist":      # 倒過來握：尾端朝前
-		_wnode(weapon_id()).transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0, 0.62 if weapon_id() == "spear" else 0.0))
+		_wnode(weapon_id()).transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0, {"spear": 0.62, "hammer": 0.34}.get(weapon_id(), 0.0)))
 	if _out:
 		_shield.visible = false
 	if _bare and _wn.has("spear"):
 		_wn["spear"].visible = false
 	if _half and off_id() in ["sword", "dagger"]:      # 兩手都握在劍上，副手先收著
 		_move_to(_lnode(off_id())[0], _lnode(off_id())[1])
+
+func _slide(n: Node3D) -> void:
+	if not _flip:
+		super(n)
 
 func refresh_equipment() -> void:
 	super()

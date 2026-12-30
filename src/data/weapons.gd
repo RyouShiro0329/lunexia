@@ -1,6 +1,7 @@
 class_name Weapons
 ## 武器資料表。要加新武器只要在這裡加一筆，再在 tools/art/weapons.py 做模型、src/anim/swings.gd 排動作。
 ## 近戰招式欄位：anim 動作、dur 全長、a0~a1 判定時間、dmg 傷害、st 耗耐力、reach 距離、arc 半角（弧度）、lunge 前衝速度
+## land 是真的砸到的時間（沒寫就是 a0）：戰錘從頭頂落下來要一段路，傷害、停頓、聲音要等錘頭到了才算
 ## left 是左右對調（左拳、左手劍），cast 是揮出去的同時射出的東西（法杖、魔導具）
 ## heavy 是蓄力段數表，由短到長排列：hold 是按住幾秒到達這一段，name 是這一段的招式名。
 ## 每把武器的段數與效果都不同，放開時出目前蓄到的那一段。
@@ -32,6 +33,21 @@ const DEFS := {
 			{"hold": 1.8, "name": "崩擊", "anim": "hv", "dur": 1.2, "a0": 0.42, "a1": 0.62, "dmg": 140, "st": 52, "reach": 3.0, "arc": 1.9, "lunge": 4.2, "heavy": true, "stun": 1.8, "quake": true},
 		],
 		"block": 0.8, "parry": 0.16, "riposte": 0.0, "back": 1.25, "charge_speed": 1.1,
+	},
+	"hammer": {
+		"name": "戰錘", "type": "melee", "model": "hammer", "hand": "r", "two_hand": true,
+		"trait": "雙手持用，不能配盾。每一下都是砸，對付頭骨、結晶這種硬的最痛。舉起來最慢，落空就露出破綻。重擊可蓄三段：重砸、碎骨、撼地；撼地會掃到四周並震暈敵人。",
+		"light": [
+			{"anim": "maul", "dur": 0.98, "a0": 0.40, "a1": 0.60, "land": 0.52, "ease": 1.4, "dmg": 42, "st": 21, "reach": 2.4, "arc": 1.1, "lunge": 2.4, "blunt": true},
+			{"anim": "maulback", "dur": 1.0, "a0": 0.40, "a1": 0.60, "land": 0.52, "ease": 1.4, "dmg": 44, "st": 21, "reach": 2.4, "arc": 1.1, "lunge": 2.2, "blunt": true},
+			{"anim": "pound", "dur": 1.25, "a0": 0.50, "a1": 0.70, "land": 0.64, "ease": 1.5, "dmg": 62, "st": 26, "reach": 2.5, "arc": 0.8, "lunge": 2.6, "blunt": true},
+		],
+		"heavy": [
+			{"hold": 0.4, "name": "重砸", "anim": "pound", "dur": 1.15, "a0": 0.40, "a1": 0.58, "land": 0.52, "ease": 1.5, "dmg": 68, "st": 32, "reach": 2.5, "arc": 0.7, "lunge": 3.0, "heavy": true, "blunt": true},
+			{"hold": 1.1, "name": "碎骨", "anim": "pound", "dur": 1.2, "a0": 0.40, "a1": 0.58, "land": 0.52, "ease": 1.5, "dmg": 108, "st": 42, "reach": 2.6, "arc": 0.8, "lunge": 3.6, "heavy": true, "blunt": true, "stun": 1.2},
+			{"hold": 2.0, "name": "撼地", "anim": "pound", "dur": 1.35, "a0": 0.40, "a1": 0.60, "land": 0.54, "ease": 1.5, "dmg": 156, "st": 54, "reach": 2.9, "arc": 1.9, "lunge": 4.0, "heavy": true, "blunt": true, "stun": 2.2, "quake": true},
+		],
+		"block": 0.85, "parry": 0.14, "riposte": 0.0, "back": 1.25, "charge_speed": 0.9,
 	},
 	"dagger": {
 		"name": "短劍", "type": "melee", "model": "dagger", "hand": "r",

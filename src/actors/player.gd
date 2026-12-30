@@ -2,7 +2,7 @@ class_name PlayerActor
 ## 一名角色。只讀自己的 PlayerInput 與 PlayerProfile，所以本機、連線玩家、同伴都用同一套。
 ## 真人玩家用繼承它的 Hero（多了招式、核心技能、副手與被動）；同伴與村民直接用這個。
 
-const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0, "relic": 0.4}
+const BLADE_LEN := {"sword": 1.05, "dagger": 0.42, "dao": 1.08, "greatsword": 1.5, "spear": 2.2, "staff": 1.0, "relic": 0.4, "hammer": 1.3}
 const RUN_SPEED := 4.8
 const ROLL_T := 0.55
 ## 米諾陶斯沒有翻滾，換成鐵山靠（主人 2026-12-27）：沒有無敵時間，整段打不斷、受傷少三成，靠過去的時候把敵人撞開
@@ -135,6 +135,7 @@ const HOLSTER := {      # 收納位置：母節、握把位置（格）、刃尖
 	"dao": ["hips", [5.9, 2.4, 3.4], [0.16, -0.34, -0.93], [0.0, -0.94, 0.34]],
 	"sword": ["torso", [-5.6, 9.6, -4.9], [0.55, -0.83, 0.05], [0, 0.06, -1]],
 	"greatsword": ["torso", [-7.0, 12.0, -5.2], [0.55, -0.83, 0.05], [0, 0.06, -1]],
+	"hammer": ["torso", [-5.4, -9.0, -5.6], [0.36, 0.93, 0.0], [1, 0, -0.3]],
 	"dagger": ["hips", [-4.8, 1.6, -4.4], [0.95, -0.25, -0.1], [0, 0, -1]],
 	"bow": ["torso", [0.6, 1.6, -5.6], [0.62, -0.78, 0], [0, 0.0, -1]],
 	"spear": ["torso", [-3.0, -12.0, -5.4], [0.24, 0.97, 0.0], [0, 0, -1]],
@@ -337,7 +338,7 @@ func style() -> String:
 	match id:
 		"dao", "sword":
 			return "2h" if off_id() == "" else "1h"
-		"greatsword":
+		"greatsword", "hammer":
 			return "gs"
 		"dagger":
 			return "dg"
@@ -401,6 +402,10 @@ func _place_weapons() -> void:
 	_shield.visible = off == "shield" and armed
 	_shield_back.visible = off == "shield" and not armed
 	_arrow.visible = false
+
+## 右手順著長柄滑：手的位置由姿勢決定，這裡讓柄往反方向退
+func _slide(n: Node3D) -> void:
+	n.position.z = -body.cur.slip * body.k / body.gear
 
 ## 喝蜜鹽角：空著的那隻手拿角，左手的盾或副手武器先放下
 func _step_horn() -> void:
@@ -747,7 +752,7 @@ func step(dt: float) -> void:
 			fast_turn = true
 			var a := atk
 			if a.anim == "plunge" and not on_ground:      # 還在空中：停在下劈的姿勢直到落地
-				t = minf(t, 0.17)
+				t = minf(t, 0.17) if weapon_id() != "hammer" else minf(t + 2.0 * dt, lerpf(a.a1 - 0.01, a.a0, clampf((y - Forest.height(pos.x, pos.y)) / 2.2, 0.0, 1.0)))      # 戰錘跟著身體一起掉下來，腳落地時錘頭剛好砸進土裡
 				vy = minf(vy, -9.0)
 				sp = 1.5
 			if t < a.a1:
@@ -755,7 +760,7 @@ func step(dt: float) -> void:
 			if a.anim == "dash" and t > a.a0 - 0.08 and t < a.a1 and world.time - _ghost_t > 0.055:
 				_ghost_t = world.time
 				world.fx.after_image(self, Color(1.0, 0.45, 0.35))
-			if t >= a.a0 and t <= a.a1 and on_ground:
+			if t >= a.get("land", a.a0) and t <= a.a1 and on_ground:      # land 是砸到的那一刻：重的東西舉高到落下有一段路
 				_melee_hits(a, w)
 				if a.get("quake", false) and not _quaked:      # 崩擊砸地
 					_quaked = true
@@ -923,6 +928,8 @@ func present(dt: float) -> void:
 	body.root.position = ground()
 	body.root.rotation.y = yaw + body.spin
 	HeroAnim.apply(self, dt)
+	if weapon_id() == "hammer" and armed:
+		_slide(_wnode("hammer"))
 	body.root.rotation.y = yaw + body.spin
 	var mts := body.all_mats()
 	for mt in mts:
@@ -989,7 +996,7 @@ func _land(gy: float) -> void:
 	if state == "air":
 		set_state("idle")
 	elif state == "atk" and atk.get("anim", "") == "plunge":
-		t = atk.a0 + 0.1
+		t = atk.a0 + 0.1 if weapon_id() != "hammer" else maxf(t, atk.a1 - 0.03)
 		world.fx.shock(ground(), 2.4)
 		world.add_shake(0.5)
 

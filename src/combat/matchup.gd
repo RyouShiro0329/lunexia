@@ -28,6 +28,8 @@ static func way(weapon: String, h: Dictionary, tags: Array = []) -> String:
 		return ""
 	if weapon == "fist":
 		return "bash"
+	if weapon == "hammer":      # 頂端的尖刺捅出去才是刺，其他都是砸
+		return "stab" if THRUSTS.has(anim) else "bash"
 	if THRUSTS.has(anim) or anim == "plunge" and (weapon == "dagger" or tags.has("thrust")):
 		return "stab"
 	if POINTED.has(weapon):

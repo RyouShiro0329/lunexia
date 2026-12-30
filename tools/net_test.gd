@@ -27,7 +27,7 @@ func _gear(a: Dictionary, b: Dictionary, tick: Callable) -> bool:
 	var g: Growth = b.p.profile.growth
 	var ra = a.n.peers.values()[0].actor
 	var good := true
-	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["dao", "", -1]]:
+	for q in [["sword", "shield", 1], ["staff", "dagger", 2], ["relic", "shield", 1], ["greatsword", "", 0], ["hammer", "", 0], ["dao", "", -1]]:
 		g.main = q[0]
 		g.of().lv = 40
 		g.of().job = q[2]
@@ -397,6 +397,10 @@ func _ready() -> void:
 	check("兩邊都看到對方", a.n.count() == 2 and b.n.count() == 2)
 	check("先進房的是房主", a.n.is_host() and not b.n.is_host())
 	check("乙的敵人交給房主控制", b.w.enemies.all(func(e): return e.ghost) and not a.w.enemies[0].ghost)
+	# 老獵人一開場就在射這頭野豬：先把血加多，不然走到下面「敵人同步」之前牠可能已經死了，後面十幾項會一起沒過
+	var ea = a.w.enemies[0]
+	ea.max_hp = 9000.0
+	ea.hp = 9000.0
 	# 位置同步
 	a.p.input.move = Vector2(0, 1)
 	tick.call(40)
@@ -409,9 +413,7 @@ func _ready() -> void:
 		_heroes(a, b, tick)
 		pa = b.n.peers.values()[0].actor
 	# 敵人同步：把兩人放到野豬旁
-	var ea = a.w.enemies[0]
-	ea.max_hp = 900.0      # 老獵人也在射這頭野豬：血多一點，才撐得到後面幾項
-	ea.hp = 900.0
+	ea.hp = ea.max_hp
 	a.p.pos = ea.pos + Vector2(6, 0)
 	b.p.pos = ea.pos + Vector2(0, -7)
 	a.p.warp()

@@ -114,4 +114,20 @@ for i in range(60):
 for x in range(-1,2):
     for j in range(-1,2): v.set(x,j,5,c(0xd98a2b))      # 裡面的蜂蜜鹽水
 mesh('horn',v,.029,(0,0,0),(-.5,-.5,-.5))
+IR=shade([0x4e5762,0x424a54,0x5b6571]); WN=c(0x8d98a4)      # 戰錘的鐵：比劍身暗，砸過的地方磨亮
+v=V()                         # 戰錘：長柄，握在柄尾那一段。錘面朝 -y（打刀的刃也在這一側），背面是往下彎的尖嘴，頂端一根尖刺
+v.box(0,1,0,1,-9,43,WD); v.box(-1,2,-1,2,-11,-9,IR); v.set(0,0,-12,WN)
+for z in range(-9,8): v.set(0,0,z,LE(0,0,0) if z%5 else c(0x6a4a36))
+for x in (-1,1): v.box(x,x+1,0,1,24,37,IR)      # 兩側的鐵條把錘頭釘在柄上，也擋得住砍過來的刀
+for z in (26,30,34): v.set(-1,0,z,WN); v.set(1,0,z,WN)
+v.box(-1,2,-1,2,37,44,IR); v.box(-1,2,-3,-1,39,42,IR); v.box(-2,3,-7,-3,38,43,IR,1)
+for x in range(-2,3):
+    for z in range(38,43): v.set(x,-7,z,c(0xa9b3bd) if (x+z)%2 else IR(0,0,0))      # 錘面磨出一格一格的齒，砸在鐵甲上才不會滑開
+for i,(y,z0,z1,w) in enumerate([(2,38,43,1),(3,38,43,1),(4,38,42,1),(5,37,41,0),(6,36,40,0),(7,35,38,0),(8,34,36,0)]):
+    for x in range(-w,w+1): v.box(x,x+1,y,y+1,z0,z1,c(0xb8c1ca) if i>5 else (WN if i>4 else IR))
+v.box(-1,2,-1,2,44,45,BR)
+for z in range(45,53):
+    w=1 if z<47 else 0
+    for x in range(-w,w+1): v.set(x,0,z,c(0xc3ccd4) if z>50 else (WN if z>48 else IR(0,0,0))); v.set(0,x,z,c(0xc3ccd4) if z>50 else (WN if z>48 else IR(0,0,0)))
+mesh('hammer',v,.030,(0,0,0),(-.5,-.5,0))
 save('weapons.json'); print(len(P))
