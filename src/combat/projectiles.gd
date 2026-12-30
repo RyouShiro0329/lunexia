@@ -72,7 +72,7 @@ func step(dt: float) -> void:
 				if p2.distance_to(e.pos) < e.radius + 0.2 and o.p.y > gy and o.p.y < gy + e.height + 0.2:
 					o.hit.append(e)
 					var d2 := Vector2(o.v.x, o.v.z).normalized()
-					e.take_hit({"dmg": o.dmg, "dir": d2, "src": o.owner, "ranged": true, "proj": o.w.proj, "skull": o.w.get("skull", 0.6), "back": 1.25})
+					e.take_hit({"dmg": o.dmg, "dir": d2, "src": o.owner, "ranged": true, "proj": o.w.proj, "skull": o.w.get("skull", 0.6), "back": 1.25, "way": "stab"})
 					if o.pierce > 0:
 						o.pierce -= 1
 						o.dmg *= 0.6

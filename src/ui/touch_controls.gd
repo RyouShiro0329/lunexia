@@ -19,7 +19,7 @@ const BASE := {
 	"order": [-46, 218, 25, "order", "指令"], "item": [-116, 226, 25, "t-tonic", ""], "eye": [-182, 198, 25, "eye", "魔眼"],
 }
 const TALL := {"core": [300, 221], "use": [324, 330], "order": [-46, 270], "item": [-116, 290], "eye": [-46, 340]}      ## 直向時換位置的按鍵；直向的按鍵都縮小一點，才不會壓到搖桿
-const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff", "relic": "butt-relic"}      ## 沒拿副手時那顆鍵的圖
+const BUTT_ICON := {"dao": "butt-dao", "sword": "butt-sword", "greatsword": "butt-greatsword", "hammer": "butt-hammer", "spear": "butt-spear", "dagger": "butt-dagger", "bow": "butt-bow", "fist": "butt-fist", "staff": "butt-staff", "relic": "butt-relic"}      ## 沒拿副手時那顆鍵的圖
 
 var input: PlayerInput
 var cam: FollowCamera

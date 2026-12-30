@@ -215,6 +215,11 @@ func step(dt: float) -> void:
 		if e.ghost:
 			for k in NAMES:
 				s[k] = s.get(k, 0.0) - dt
+			if s.get("burn", 0.0) > 0.0 or s.get("bleed", 0.0) > 0.0:      # 扣血是房主的事，這裡只跟著記最後一下是燒還是流血，自己剝皮時要用
+				s.tick -= dt
+				if s.tick <= 0.0:
+					s.tick += DOT
+					e.end_way = "burn" if s.get("burn", 0.0) > 0.0 else "cut"
 			_bake(e, s, dt)
 			continue
 		if s.has("held"):

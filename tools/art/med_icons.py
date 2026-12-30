@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """醫療物品、合成材料、受傷狀態的彩色圖示：med/ 裡的去背原圖配上暗色底，拼成一張圖集。
+戰錘（w-、atk-、butt-、c- 開頭）的圖由 hammer_pics.py 產生，本來就畫滿整格，直接放進來。
 正式美術畫好之後，改放進 bc_icons/，再把這裡同名的檔案刪掉。用法：python3 tools/art/med_icons.py（需要 Pillow）"""
 import json, pathlib
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
@@ -15,6 +16,8 @@ def back():
 
 def tile(p):
     im = Image.open(p).convert('RGBA')
+    if p.stem[:2] not in ('t-', 'h-'):
+        return im.convert('RGB').resize((S, S), Image.LANCZOS)
     n = int(S * (0.80 if p.stem.startswith('t-') else 0.74))
     im = im.resize((n, n), Image.LANCZOS)
     rgb = ImageEnhance.Contrast(ImageEnhance.Color(im.convert('RGB')).enhance(1.08)).enhance(1.12)

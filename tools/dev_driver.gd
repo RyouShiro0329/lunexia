@@ -1555,6 +1555,33 @@ func _crew() -> void:
 	w.quest.accept("source")
 	main._show_title()
 	ck.call("標題畫面只有麥琪", w.buddies.size() == 1 and w.buddies[0].me.cid == "maggie")
+	# 同伴打的也分砍、刺、砸，不然他們怎麼打都沒有加成。各出一下，看敵人記下的最後一下是什麼
+	for q in [["dagger", "cut"], ["bow", "stab"]]:
+		e = only.call("boar", at + Vector2(0, 4), false)
+		m.pos = e.pos + Vector2(0, -1.4)
+		m.dir = Vector2(0, 1)
+		var d: Dictionary = Weapons.DEFS[q[0]]
+		if d.type == "bow":
+			w.projectiles.fire(m, d, Vector3(m.pos.x, e.y + 0.6, m.pos.y + 0.3), Vector3(0, 0, 30), 5.0, 0.0)
+			for i in 10:
+				w.projectiles.step(1.0 / 60.0)
+		else:
+			m.profile.active = m.profile.slots.find(q[0])
+			m._hitset.clear()
+			m._melee_hits(d.light[0], d)
+		ck.call("同伴用%s打的算%s" % [Items.name_of(q[0]), Matchup.WAY[q[1]]], e.hp < e.max_hp and e.end_way == q[1], "「%s」" % e.end_way)
+	# 練第二把武器：打倒敵人，熟練度經驗真的照兩倍進來
+	var gr: Growth = p.profile.growth
+	var other := "bow" if gr.main != "bow" else "dao"
+	for q in [[1, 7], [9, 14]]:
+		gr.of().lv = 4
+		gr.of().xp = 0
+		gr.of(other).lv = q[0]
+		e = only.call("boar", at + Vector2(0, 9), false)
+		e.xp = 7
+		e.last_by = null
+		w.on_enemy_killed(e, null)
+		ck.call("手上這把 4 級、另一把 %d 級：7 點經驗進來 %d 點" % q, gr.of().xp == q[1], str(gr.of().xp))
 	print("RESULT 通過 %d 失敗 %d" % n)
 
 ## App 圖示：了白的半身像，背景全透明（主人 2026-12-24 選的）。存成 assets/icon/ 底下的 fg.png（前景）、bg.png（底層，整張透明）、icon.png（舊手機用的整張）。

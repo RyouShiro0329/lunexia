@@ -423,7 +423,7 @@ func carve(p, e) -> void:
 		say(p.ground() + Vector3(0, 1.7, 0), "%s +1" % Items.name_of(c[0]), "g")
 		Sfx.at("grab", p.ground())
 	else:
-		say(p.ground() + Vector3(0, 1.7, 0), "皮破了，賣不掉", "d")
+		say(p.ground() + Vector3(0, 1.7, 0), "皮燒壞了，賣不掉" if e.end_way == "burn" else "皮破了，賣不掉", "d")
 	quest.on_carved(c[0])
 
 func alive_enemies() -> int:
@@ -580,7 +580,7 @@ func on_enemy_killed(e, killer) -> void:
 			player_event.emit(p, "level")
 		var w: String = p.profile.growth.main
 		var was: int = p.profile.growth.lv(w)
-		if p.profile.growth.gain(w, e.xp) > 0:
+		if p.profile.growth.gain(w, e.xp * p.profile.growth.pace(w)) > 0:
 			player_event.emit(p, "skill")
 			if Arts.stage_at(p.profile.growth.lv(w)) > Arts.stage_at(was):
 				player_event.emit(p, "job")

@@ -336,6 +336,9 @@ func _art_info(v: VBoxContainer, id: String, lv: int) -> void:
 		"arrow": cost.append("用一支箭")
 	cost.append("傷害 %d%%（每級 +6%%）" % roundi(Arts.power(maxi(1, lv)) * 100))
 	v.add_child(UiTheme.label("　".join(cost), UiTheme.DIM))
+	var how := Matchup.of_art(growth.main, id)
+	if how != "":
+		v.add_child(UiTheme.label("這一招是：" + how, UiTheme.GOLD))
 	var alt := growth.extra(id) if peek < 0 else 0      # 按法照現在選的變化寫
 	var touch := Holds.kind_of(growth.main, id, Arts.tier(maxi(1, lv)), alt)
 	if touch != "":

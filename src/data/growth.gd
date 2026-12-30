@@ -60,6 +60,10 @@ func of(w: String = main) -> Dictionary:
 static func need(lv: int) -> int:
 	return 30 + 12 * lv
 
+## 練第二把武器比較快：熟練度還不到最高那把的一半，經驗拿兩倍（主人 2026-12-30 同意的方案）
+func pace(w: String = main) -> int:
+	return 2 if data.keys().any(func(k): return data[k].lv > lv(w) * 2) else 1
+
 ## 用這把武器打倒敵人，回傳升了幾級
 func gain(w: String, n: int) -> int:
 	var d := of(w)

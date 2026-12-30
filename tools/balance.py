@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify
 
-ARMS = "dao,sword,greatsword,spear,dagger,bow,fist,staff,relic,ryohaku"
+ARMS = "dao,sword,greatsword,hammer,spear,dagger,bow,fist,staff,relic,ryohaku"
 LEAST = 0.05      # 差不到 5% 不提
 
 

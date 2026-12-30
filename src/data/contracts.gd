@@ -9,10 +9,10 @@ class_name Contracts
 
 const DEFS := {
 	"letter": {"name": "送信到漁港", "grade": "F", "map": "tsukika", "once": true, "place": "穗月村到漁港", "kind": "", "parts": {}, "to": "船主", "aim": "把信交給漁港的船主", "pay": 30, "note": "順著大路一直往南，會經過大瀑布和月霞城。不急，沿路走走。"},
-	"bamboo": {"name": "討伐竹林野豬", "grade": "E", "map": "tsukika", "place": "野豬竹林", "kind": "boar", "parts": {"tusk": 3}, "pay": 40, "note": "在穗月村西南邊。牠們晚上會來翻田。"},
-	"ridge": {"name": "清剿狼嶺", "grade": "E", "map": "tsukika", "place": "狼嶺", "kind": "wolf", "parts": {"fang": 3}, "pay": 80, "note": "在島的東岸，路遠又陡。狼會圍上來，別落單。"},
-	"boar": {"name": "討伐污染野豬", "grade": "E", "place": "針葉林南側", "kind": "boar", "parts": {"tusk": 3}, "pay": 40, "note": "近，路好走。野豬皮可以多賺一點。"},
-	"wolf": {"name": "清剿污染狼群", "grade": "E", "place": "北側小徑", "kind": "wolf", "parts": {"fang": 3}, "pay": 60, "note": "要過河。狼會圍上來，別落單。"},
+	"bamboo": {"name": "討伐竹林野豬", "grade": "E", "map": "tsukika", "place": "野豬竹林", "kind": "boar", "parts": {"tusk": 3}, "pay": 40, "note": "在穗月村西南邊。牠們晚上會來翻田。皮厚，用刺的才刺得穿；正面的頭骨要用砸的。"},
+	"ridge": {"name": "清剿狼嶺", "grade": "E", "map": "tsukika", "place": "狼嶺", "kind": "wolf", "parts": {"fang": 3}, "pay": 80, "note": "在島的東岸，路遠又陡。狼會圍上來，別落單。牠們皮毛軟，用砍的最快。"},
+	"boar": {"name": "討伐污染野豬", "grade": "E", "place": "針葉林南側", "kind": "boar", "parts": {"tusk": 3}, "pay": 40, "note": "近，路好走。皮厚，用刺的才刺得穿；正面的頭骨要用砸的。野豬皮可以多賺一點。"},
+	"wolf": {"name": "清剿污染狼群", "grade": "E", "place": "北側小徑", "kind": "wolf", "parts": {"fang": 3}, "pay": 60, "note": "要過河。狼會圍上來，別落單。牠們皮毛軟，用砍的最快。"},
 	"bat": {"name": "廢礦坑調查", "grade": "D", "place": "廢礦坑", "kind": "bat", "parts": {"wing": 4}, "pay": 120, "note": "先爬藤蔓岩壁，再進礦坑。路遠，補給要算準。"},
 	"source": {"name": "追查污染源", "grade": "C", "place": "針葉林到礦坑深處", "kind": "bear", "parts": {"claw": 1, "core": 1}, "pay": 450, "with": ["hunter"], "note": "一路追到最深處。結晶核由公會收走，算在報酬裡。"},
 }

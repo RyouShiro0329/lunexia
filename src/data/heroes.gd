@@ -14,8 +14,8 @@ const TEACH := {      # 鐵山靠躲不掉攻擊，這幾句不能只換名字
 }
 const ORDER := ["ryohaku", "maggie", "X2", "X3", "Q2", "Q3", "K2", "K3"]
 const DEFS := {
-	"ryohaku": {"name": "了白", "say": "九種武器都能用，張得開魔眼。"},
-	"maggie": {"name": "麥琪", "multi": true, "say": "九種武器都能用。單人遊戲時她是同伴，多人連線才能選。"},
+	"ryohaku": {"name": "了白", "say": "十種武器都能用，張得開魔眼。"},
+	"maggie": {"name": "麥琪", "multi": true, "say": "十種武器都能用。單人遊戲時她是同伴，多人連線才能選。"},
 	"X2": {"name": "狐人男生", "race": "fox"},
 	"X3": {"name": "狐人女生", "race": "fox"},
 	"Q2": {"name": "狼人男生", "race": "wolf"},
