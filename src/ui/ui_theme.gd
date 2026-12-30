@@ -41,7 +41,15 @@ const Med := preload("res://src/ui/med_ids.gd")      ## 醫療物品、材料與
 const MEDS := preload("res://assets/ui/med_pics.webp")
 static var font: Font = preload("res://assets/fonts/serif.woff2")
 
-## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字或新字級，整張貼圖都要重傳一次，手機會卡
+## 按住時中間那一條上面的字、技能鍵上「長按」的字級
+static func cue(fs: int) -> int:
+	return roundi(fs * 1.25)
+
+static func badge(fs: int) -> int:
+	return maxi(9, roundi(fs * 0.92))
+
+## 把遊戲會用到的字先畫進字型貼圖。沒先畫的話，每出現一個新字，整張貼圖都要重傳一次；每出現一個新字級，整個字型檔都要重新解開一次，手機會卡。
+## 玩的時候會用到的字級都要列在這裡
 static var _warmed := 0
 static func warm(fs: int) -> void:
 	if _warmed == fs or DisplayServer.get_name() == "headless":
@@ -49,7 +57,7 @@ static func warm(fs: int) -> void:
 	_warmed = fs
 	var ts := TextServerManager.get_primary_interface()
 	var rid: RID = font.get_rids()[0]
-	for s in [[fs, Charset.ALL + Charset.ASCII], [fs * 3 / 2, Charset.POP + Charset.ASCII], [fs * 2, Charset.BIG + Charset.ASCII], [fs * 3, Charset.TITLE], [fs * 5, "次元斬"]]:
+	for s in [[fs, Charset.ALL + Charset.ASCII], [fs * 3 / 2, Charset.POP + Charset.ASCII], [fs * 2, Charset.BIG + Charset.ASCII], [fs * 3, Charset.TITLE], [fs * 5, "次元斬"], [cue(fs), Charset.CUE], [badge(fs), Charset.BADGE]]:
 		for c in s[1]:
 			var g := ts.font_get_glyph_index(rid, s[0], c.unicode_at(0), 0)
 			ts.font_render_glyph(rid, Vector2i(s[0], 0), g)

@@ -254,7 +254,7 @@ func _draw_hold() -> void:
 	if ready:
 		_pen.rect(Rect2(c, Vector2(w, h)).grow((2.5 + 2.0 * pulse) * u), Color(UiTheme.LIT, 0.45 + 0.45 * pulse))
 	_bar(Rect2(c, Vector2(w, h)), b.k, 0.0, UiTheme.LIT if b.full else GOLD)
-	var z := roundi(fs * 1.25)
+	var z := UiTheme.cue(fs)
 	var tw := UiPaint.width(b.cue, z)
 	_pen.rect(Rect2(size.x / 2 - tw / 2 - 8 * u, c.y - z * 1.42, tw + 16 * u, z * 1.3), Color(FRAME, 0.55))
 	_ink(Vector2(size.x / 2, c.y - z * 0.42), b.cue, UiTheme.LIT if b.full else CREAM, z, true)

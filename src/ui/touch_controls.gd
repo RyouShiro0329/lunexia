@@ -705,7 +705,7 @@ func _button(k: String, wave: float) -> void:
 		_top.ring(c, r - 2.2 * a, 2.5 * a, UiTheme.GOLD, 1.0 - cd[0] / cd[1])
 		_top.text(c + Vector2(0, _fs * (0.3 if holdy else 0.5)), "%.1f" % cd[0] if cd[0] < 3.0 else str(ceili(cd[0])), _fs * 3 / 2, UiTheme.INK, true)
 	if holdy:      # 「長按」兩個字壓在圖示的下緣。放在鍵外面會蓋到隔壁鍵的名字，鍵的位置又是玩家自己擺的
-		var z := maxi(9, roundi(_fs * 0.92))
+		var z := UiTheme.badge(_fs)
 		var at := c + Vector2(0, r * 0.62)
 		var box := Rect2(at - Vector2(z * 1.35, z * 0.68), Vector2(z * 2.7, z * 1.36))
 		_top.rect(box, Color(DARK, 0.9))

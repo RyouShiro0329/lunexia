@@ -35,6 +35,7 @@ var _area := Vector2.ZERO
 var _travel = null               ## 換場景中：[玩家, 是否進礦坑]
 var _warm: Array = []
 var _warm_n := 0
+var _peeks: Array = []           ## 標題時要先畫一次的礦坑：[站在哪裡, 往哪裡看]
 var _mood_t := 0.0
 
 func _ready() -> void:
@@ -155,10 +156,11 @@ func _confirm_boot() -> void:
 		await get_tree().process_frame
 	Updater.confirm_boot()
 
-## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓
+## 標題畫面時先把所有著色器各畫一次，避免第一次出現時卡頓。同一支著色器，單獨畫、一批一起畫、投影子各算一種，用到哪種就要畫哪種。
+## 這些小片要留到檔案全部讀完：沒有人拿著的著色器會被引擎丟掉，用到時又要重做一次
 func _warm_up() -> void:
 	var i := 0
-	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "rift_pane", "rift_shade", "rift_field", "gloom", "glow", "slash", "blaze", "skin", "skin_line", "skin_top", "after_skin", "rift_shade_skin"]:
+	for s in ["ring", "blob", "ghost", "after", "flare", "particle", "flat", "ray", "water", "fall", "cave", "char_rig", "outline_rig", "rift_pane", "rift_shade", "rift_field", "gloom", "glow", "slash", "blaze", "skin", "skin_line", "skin_top", "after_skin", "rift_shade_skin"]:
 		var m := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * 0.003
@@ -169,39 +171,83 @@ func _warm_up() -> void:
 			mt.set_shader_parameter("k", 0.0)
 		m.material_override = mt
 		m.position = Vector3(-0.3 + i * 0.05, 0, -1.0)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not s in ["skin", "char_rig"]:      # 會投影子的只有身體
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.cam.add_child(m)
 		_warm.append(m)
 		i += 1
-	var cut := MultiMesh.new()      # 次元斬的刀痕是 MultiMesh，要照樣畫一次才會編到同一種
-	cut.transform_format = MultiMesh.TRANSFORM_3D
-	cut.use_colors = true
-	cut.use_custom_data = true
-	cut.mesh = _warm[0].mesh
-	cut.instance_count = 1
-	cut.set_instance_custom_data(0, Color(0, 0.5, 0.003, 2))
-	var tear := MultiMeshInstance3D.new()
-	tear.multimesh = cut
-	tear.material_override = ShaderMaterial.new()
-	tear.material_override.shader = load("res://shaders/rift_tear.gdshader")
-	tear.position = Vector3(0.1, 0.05, -1.0)
-	tear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.cam.add_child(tear)
-	_warm.append(tear)
+	for s in ["rift_tear", "particle"]:      # 次元斬的刀痕、火花與塵土
+		var n := _warm_many(_warm[0].mesh, 0.1, true)
+		n.material_override = ShaderMaterial.new()
+		n.material_override.shader = load("res://shaders/%s.gdshader" % s)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mt in ModelLib.make_mats():      # 飛刀、魔導具、從天上落下的長槍：一次畫好幾把
+		_warm_many(ModelLib.mesh("dagger"), 0.15, false).material_override = mt
 	for e in ["torch", "crystalA", "support"]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.use_colors = true
-		mm.mesh = ModelLib.env(e, e == "support", true)
-		mm.instance_count = 1
-		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.position = Vector3(0.0 + i * 0.02, 0.1, -1.0)
-		view.cam.add_child(n)
-		_warm.append(n)
-		i += 1
+		_warm_many(ModelLib.env(e, e == "support", true), 0.2, true)
+	for s in ["ui", "calm_now", "calm_past"]:      # 體力條與按鍵、減少閃光
+		var c := ColorRect.new()
+		c.size = Vector2.ONE
+		c.material = ShaderMaterial.new()
+		c.material.shader = load("res://shaders/%s.gdshader" % s)
+		ui.add_child(c)
+		_warm.append(c)
+	var box := Panel.new()      # 選單的框
+	box.size = Vector2.ONE
+	box.add_theme_stylebox_override("panel", UiTheme.skin(UiTheme.SKIN.keys()[0], 1))
+	ui.add_child(box)
+	_warm.append(box)
+	for at in [Cave.START, Cave.ARENA]:
+		for k in 4:
+			_peeks.append([at, k * PI / 2])
+
+func _warm_many(mesh: Mesh, x: float, tint: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = tint
+	mm.use_colors = tint
+	mm.mesh = mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))      # 沒設的話全部是零，等於沒畫
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.position = Vector3(x, 0.1, -1.0)
+	view.cam.add_child(n)
+	_warm.append(n)
+	return n
+
+## 畫一次礦坑的一個方向，不顯示出來。燈光不同，要用的著色器也不同，只在戶外畫過不算
+func _peek() -> void:
+	var e: Array = _peeks.pop_front()
+	var was := view.cam.global_transform
+	_set_zone(true)
+	view.cam.global_transform = Transform3D(Basis(Vector3.UP, e[1]), Vector3(e[0].x, Cave.height(e[0].x, e[0].y) + 1.6, e[0].y))
+	view.cam.force_update_transform()
+	RenderingServer.force_draw(false)
+	_set_zone(false)
+	view.cam.global_transform = was
+
+func _warm_show(yes: bool) -> void:
+	for m in _warm:
+		m.visible = yes
+
+## 前四格在戶外畫，讀完檔案再到礦坑畫，都畫過才收掉
+func _step_warm() -> void:
+	if _warm_n < 4:
+		_warm_n += 1
+		if _warm_n == 4:
+			world.rift.clear()
+			_warm_show(false)
+	elif loader.done and page_kind == "title" and not _peeks.is_empty():
+		_warm_show(true)
+		_peek()
+		_warm_show(false)
+		if _peeks.is_empty():
+			for m in _warm:
+				m.queue_free()
+			_warm.clear()
+			_on_prepared()
+
 # ---------- 版面 ----------
 func _layout() -> void:
 	var win := Vector2(get_tree().root.size)
@@ -396,13 +442,17 @@ func _show_title() -> void:
 	ui.add_child(page)
 	update_page.show_on_top()
 
-## 檔案都讀進來、也查過有沒有新版了，才能開始
+## 檔案都讀進來、都畫過一次、也查過有沒有新版了，才能開始
 func prepared() -> bool:
-	return loader.done and update_page.ready_to_play
+	return loader.done and _peeks.is_empty() and update_page.ready_to_play
 
 func _on_prepared() -> void:
 	if prepared() and page_kind == "title":
 		_show_title()
+
+## 準備到幾成了
+func _loaded() -> float:
+	return loader.ratio() * (1.0 - 0.01 * _peeks.size())
 
 ## 還沒準備好的時候，按鈕的位置放進度
 func _title_progress(v: Control, w: float) -> void:
@@ -418,8 +468,8 @@ func _title_progress(v: Control, w: float) -> void:
 	bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.GOLD, UiTheme.GOLD, 0, 0))
 	v.add_child(bar)
 	var tick := func():
-		bar.value = loader.ratio()
-		var say := "檢查更新中" if loader.done else "載入遊戲檔案 %d%%" % (loader.ratio() * 100)
+		bar.value = _loaded()
+		var say := "檢查更新中" if _loaded() >= 1.0 else "載入遊戲檔案 %d%%" % (_loaded() * 100)
 		if l.say != say:
 			l.tell(say)
 	tick.call()
@@ -935,13 +985,7 @@ func _hints(dt: float) -> void:
 # ---------- 每格 ----------
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
-	if _warm_n < 4:
-		_warm_n += 1
-		if _warm_n == 4:
-			world.rift.clear()
-			for m in _warm:
-				m.queue_free()
-			_warm.clear()
+	_step_warm()
 	if _travel != null and view.is_dark():
 		var to: bool = _travel[1]
 		world.travel(_travel[0], to)
