@@ -7,6 +7,23 @@ const [root, out] = process.argv.slice(2);
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg' };
 const errors = [];
 
+// 標題第一顆按鍵的左半邊（沒有字的地方）是不是金色
+async function gold(page) {
+  const png = (await page.screenshot({ clip: { x: 62, y: 206, width: 40, height: 16 }, timeout: 60000 })).toString('base64');
+  return page.evaluate(async (src) => {
+    const im = new Image();
+    im.src = 'data:image/png;base64,' + src;
+    await im.decode();
+    const c = document.createElement('canvas').getContext('2d');
+    c.drawImage(im, 0, 0);
+    const a = c.getImageData(0, 0, im.width, im.height).data;
+    let r = 0, b = 0;
+    for (let i = 0; i < a.length; i += 4) { r += a[i]; b += a[i + 2]; }
+    const n = a.length / 4;
+    return r / n > 70 && (r - b) / n > 40;
+  }, png);
+}
+
 (async () => {
   const server = http.createServer((q, r) => {
     const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
@@ -24,8 +41,11 @@ const errors = [];
     await page.waitForFunction(() => !document.getElementById('status') || /失敗/.test(document.getElementById('msg').textContent), null, { timeout: 90000 });
     const bad = await page.evaluate(() => document.getElementById('status') && document.getElementById('msg').textContent);
     if (bad) throw new Error(bad);
-    await page.waitForTimeout(4000);
     await shot('web_title');
+    // 標題先把東西準備好才出現按鍵，要多久看機器忙不忙，所以看到金色的「開始冒險」才往下，不數秒數
+    for (const end = Date.now() + 90000; !(await gold(page)); await page.waitForTimeout(300)) {
+      if (Date.now() > end) throw new Error('標題等了 90 秒，還沒出現「開始冒險」');
+    }
     await page.touchscreen.tap(125, 214);      // 標題的第一顆按鍵「開始冒險」；版面改了就要跟著改
     await page.waitForTimeout(3000);
     await shot('web_pick');

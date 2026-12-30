@@ -41,6 +41,8 @@ static func _choose(d, ck: Callable) -> void:
 	s.picked = false
 	Game.quest_save = {}
 	main._show_title()
+	while not main.prepared():      # 標題還在準備的時候沒有「開始冒險」，和玩家一樣等它出現
+		await d.get_tree().process_frame
 	ck.call("沒選過角色：按開始冒險先去選", _press(main, "開始冒險") and main.page_kind == "hero" and not main.playing)
 	ck.call("單人不能選麥琪", not _press(main, Heroes.name_of("maggie")))
 	var no: Array = []
